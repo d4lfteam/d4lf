@@ -26,6 +26,7 @@ def build(release_dir: Path) -> None:
             str(release_dir.parent),
             "--paths",
             "src",
+            "--exclude-module=colorama",  # pytest can pull it into the Windows build environment.
             r"src\main.py",
         ],
         check=True,
