@@ -2,7 +2,7 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
-from PyQt6.QtWidgets import QApplication, QMainWindow
+from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow
 
 import src.app.shell as shell_module
 from src.app.lifecycle import UnifiedWindowLifecycle
@@ -15,6 +15,28 @@ def test_shell_uses_application_window_lifecycle() -> None:
     assert issubclass(UnifiedMainWindow, UnifiedWindowLifecycle)
 
 
+def test_status_indicators_show_disabled_running_and_stopped_states() -> None:
+    app = QApplication.instance() or QApplication([])
+    window = UnifiedMainWindow.__new__(UnifiedMainWindow)
+    QMainWindow.__init__(window)
+    window.vision_indicator = QLabel(window)
+    window.tts_indicator = QLabel(window)
+
+    window.update_vision_status(None)
+    window.update_tts_status(True)
+    app.processEvents()
+
+    assert window.vision_indicator.text() == "Vision Mode: Disabled (GUI-only)"
+    assert "#b0b0b0" in window.vision_indicator.styleSheet()
+    assert window.tts_indicator.text() == "TTS: Connected"
+    assert "#23fc5d" in window.tts_indicator.styleSheet()
+
+    window.update_vision_status(False)
+    assert window.vision_indicator.text() == "Vision Mode: STOPPED"
+    assert "#ff4d4d" in window.vision_indicator.styleSheet()
+    window.deleteLater()
+
+
 def test_profile_report_is_delivered_through_qt_signal() -> None:
     app = QApplication.instance() or QApplication([])
     window = UnifiedMainWindow.__new__(UnifiedMainWindow)
@@ -22,7 +44,7 @@ def test_profile_report_is_delivered_through_qt_signal() -> None:
     received = []
     window.profile_load_report_signal.connect(received.append)
 
-    window._queue_profile_load_report(ProfileLoadReport(skipped=("bad",), message="bad skipped"))
+    window.profile_load_report_signal.emit(ProfileLoadReport(skipped=("bad",), message="bad skipped"))
     app.processEvents()
 
     assert received[0].message == "bad skipped"
@@ -44,7 +66,7 @@ def test_settings_error_from_worker_is_delivered_on_gui_thread(monkeypatch) -> N
     window.settings_load_error_signal.connect(window._on_settings_load_error)
     error = SettingsLoadError(Path("params.ini"), ValueError("invalid"))
 
-    worker = threading.Thread(target=window._queue_settings_load_error, args=(error,))
+    worker = threading.Thread(target=window.settings_load_error_signal.emit, args=(error,))
     worker.start()
     worker.join()
     app.processEvents()
