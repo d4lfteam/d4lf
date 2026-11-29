@@ -1,18 +1,14 @@
 from typing import Protocol, runtime_checkable
 
 from PyQt6.QtCore import QSignalBlocker, Qt
-from PyQt6.QtGui import QDoubleValidator, QIntValidator
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QMessageBox, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QWidget
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import GameCatalog
 from src.profiles import AffixFilterModel, SealFilterModel
 from src.profiles.editor import refresh_widget_style, searchable_combo
 from src.profiles.pool_controls.helpers import affix_dict_for_widget, get_affixes_for_set, get_set_and_base_for_key
-
-AFFIX_VALUE_MODE = "Value"
-AFFIX_PERCENT_MODE = "Min %"
-MAX_PERCENT = 100
+from src.profiles.pool_controls.threshold import ThresholdWidget
 
 
 @runtime_checkable
@@ -20,9 +16,9 @@ class GreaterCountParent(Protocol):
     def refresh_greater_count(self) -> None: ...
 
 
-class AffixWidget(QWidget):
+class AffixWidget(ThresholdWidget):
     def __init__(self, affix: AffixFilterModel, parent: QWidget | None = None) -> None:
-        super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
+        super().__init__(affix, parent)
         self.affix = affix
         self.filtered_affixes: dict[str, str] = {}
         self.setup_ui()
@@ -49,10 +45,6 @@ class AffixWidget(QWidget):
 
         self.create_affix_name_combobox()
         self.create_greater_checkbox()
-        self.create_mode_combobox()
-        self.create_value_input()
-        self.mode_combo.currentTextChanged.connect(self.update_mode)
-        self.update_mode(self.mode_combo.currentText())
 
         layout.addWidget(self.name_combo)
         layout.addWidget(self.greater_checkbox)
@@ -137,20 +129,6 @@ class AffixWidget(QWidget):
                 break
             parent = parent.parent()
 
-    def create_mode_combobox(self) -> None:
-        self.mode_combo = IgnoreScrollWheelComboBox()
-        self.mode_combo.setFixedSize(100, self.mode_combo.sizeHint().height())
-        self.mode_combo.addItems([AFFIX_VALUE_MODE, AFFIX_PERCENT_MODE])
-        if self.affix.min_percent_of_affix:
-            self.mode_combo.setCurrentText(AFFIX_PERCENT_MODE)
-        else:
-            self.mode_combo.setCurrentText(AFFIX_VALUE_MODE)
-
-    def create_value_input(self) -> None:
-        self.value_edit = QLineEdit()
-        self.value_edit.setFixedSize(100, self.value_edit.sizeHint().height())
-        self.value_edit.textChanged.connect(self.update_value)
-
     def update_name(self, current_text: str | None = None) -> None:
         """Update the model only when the editable combobox contains a valid affix."""
         is_seal = self.get_parent_seal_config() is not None
@@ -164,53 +142,5 @@ class AffixWidget(QWidget):
             reverse_dict = {v: k for k, v in affix_dict.items()}
             self.affix.name = reverse_dict.get(text, "")
 
-    def refresh_value_input(self) -> None:
-        if self.mode_combo.currentText() == AFFIX_PERCENT_MODE:
-            self.value_edit.setPlaceholderText("Percent (0-100)")
-            self.value_edit.setValidator(QIntValidator(0, 100, self.value_edit))
-            display_value = "" if self.affix.min_percent_of_affix == 0 else str(self.affix.min_percent_of_affix)
-        else:
-            self.value_edit.setPlaceholderText("Value (optional)")
-            self.value_edit.setValidator(QDoubleValidator(self.value_edit))
-            display_value = "" if self.affix.value is None else str(self.affix.value)
-
-        with QSignalBlocker(self.value_edit):
-            self.value_edit.setText(display_value)
-
-    def update_mode(self, current_text: str | None = None) -> None:
-        mode = current_text or self.mode_combo.currentText()
-        if mode == AFFIX_PERCENT_MODE:
-            self.affix.value = None
-        else:
-            self.affix.min_percent_of_affix = 0
-        self.refresh_value_input()
-
-    def update_value(self, value: str) -> None:
-        if self.mode_combo.currentText() == AFFIX_PERCENT_MODE:
-            try:
-                percent = int(value) if value else 0
-            except ValueError:
-                return
-            if not 0 <= percent <= MAX_PERCENT:
-                QMessageBox.warning(self, "Warning", "Min % must be between 0 and 100.")
-                self.refresh_value_input()
-                return
-            self.affix.min_percent_of_affix = percent
-            self.affix.value = None
-            return
-
-        try:
-            self.affix.value = float(value) if value else None
-        except ValueError:
-            return
-        self.affix.min_percent_of_affix = 0
-
     def update_greater(self) -> None:
         self.affix.want_greater = self.greater_checkbox.isChecked()
-
-    def set_min_percent(self, percent: int, convert_mode: bool = False) -> None:
-        if convert_mode and self.mode_combo.currentText() != AFFIX_PERCENT_MODE:
-            self.mode_combo.setCurrentText(AFFIX_PERCENT_MODE)
-        if self.mode_combo.currentText() != AFFIX_PERCENT_MODE:
-            return
-        self.value_edit.setText(str(percent))

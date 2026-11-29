@@ -42,9 +42,17 @@ class _ThresholdFilterModel(AffixAspectFilterModel):
     model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
     percent_field: ClassVar[str]
 
+    @property
+    def min_percent(self) -> int:
+        return int(getattr(self, self.percent_field))
+
+    @min_percent.setter
+    def min_percent(self, percent: int) -> None:
+        setattr(self, self.percent_field, percent)
+
     @model_validator(mode="after")
     def value_and_percent_are_mutually_exclusive(self) -> Self:
-        if self.value not in (None, 0) and getattr(self, self.percent_field):
+        if self.value not in (None, 0) and self.min_percent:
             msg = f"value and {type(self).model_fields[self.percent_field].alias} cannot both be set"
             raise ValueError(msg)
         return self
