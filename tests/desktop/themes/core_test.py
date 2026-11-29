@@ -12,6 +12,7 @@ def test_theme_templates_keep_the_shared_application_selectors() -> None:
         assert "QCheckBox::indicator:checked" in template
         assert "QWidget#profile-row" in template
         assert "{accent}" in template
+        assert "@" not in template
 
 
 def test_theme_key_badge_does_not_declare_a_font_family() -> None:
