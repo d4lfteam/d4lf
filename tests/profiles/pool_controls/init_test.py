@@ -6,7 +6,10 @@ def test_pool_controls_public_interface() -> None:
         "AffixPoolSection",
         "AffixPoolWidget",
         "AffixWidget",
+        "FilterTabGroup",
+        "GeneralRow",
         "GreaterAffixControls",
+        "GroupEditor",
         "UniqueAspectSection",
         "UniqueAspectWidget",
     }
