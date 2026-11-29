@@ -1,4 +1,3 @@
-import json
 import logging
 from typing import TYPE_CHECKING, cast
 
@@ -21,10 +20,9 @@ from src.importing.maxroll.data import _find_item_name, _merge_localized_data
 from src.importing.maxroll.items import _find_item_affixes, _find_item_rarity
 from src.importing.maxroll.paragon import extract_maxroll_paragon_steps
 from src.importing.maxroll.planner import (
-    extract_planner_url_and_id_from_guide,
-    extract_planner_url_and_id_from_planner,
     find_item_type,
     find_legendary_aspect,
+    load_planner,
     resolve_visible_profile_index,
     unique_name_special_handling,
 )
@@ -43,31 +41,17 @@ type PlannerObject = JsonObject
 URL_HINT = "a maxroll build guide or maxroll planner url"
 
 
-def _planner_api_url(url: str) -> str:
-    if BUILD_GUIDE_BASE_URL in url:
-        api_url, _, _ = extract_planner_url_and_id_from_guide(url)
-    else:
-        api_url, _, _ = extract_planner_url_and_id_from_planner(url)
-    return api_url
-
-
-def _load_planner_data(url: str) -> tuple[JsonObject, JsonObject]:
-    response = get_with_retry(url=_planner_api_url(url))
-    all_data = cast("JsonObject", response.json())
-    return all_data, cast("JsonObject", json.loads(str(all_data["data"])))
-
-
 def fetch_variants_maxroll(request: ImportRequest) -> list[VariantMetadata]:
     if (url := validated_url(request, PLANNER_BASE_URL, BUILD_GUIDE_BASE_URL, hint=URL_HINT)) is None:
         return []
     LOGGER.info(f"Loading {url} for variants")
     try:
-        _all_data, build_data = _load_planner_data(url)
+        planner = load_planner(url)
     except ConnectionError:
         LOGGER.error("Couldn't get planner")
         return []
     variants: list[VariantMetadata] = []
-    profiles = cast("list[PlannerObject]", build_data["profiles"])
+    profiles = cast("list[PlannerObject]", planner.build_data["profiles"])
     for profile_id, profile_data in enumerate(profiles):
         if bool(profile_data.get("hidden")):
             continue
@@ -225,15 +209,12 @@ def import_maxroll(request: ImportRequest) -> ImportResult | None:
     if (url := validated_url(request, PLANNER_BASE_URL, BUILD_GUIDE_BASE_URL, hint=URL_HINT)) is None:
         return None
     LOGGER.info(f"Loading {url}")
-    if BUILD_GUIDE_BASE_URL in url:
-        _, build_id, build_id_is_visible_position = extract_planner_url_and_id_from_guide(url)
-    else:
-        _, build_id, build_id_is_visible_position = extract_planner_url_and_id_from_planner(url)
     try:
-        all_data, build_data = _load_planner_data(url)
+        planner = load_planner(url)
     except ConnectionError:
         LOGGER.error("Couldn't get planner")
         return None
+    all_data, build_data, build_id = planner.all_data, planner.build_data, planner.profile_index
     guide_season = str(all_data.get("season", "") or "")
     profiles = cast("list[PlannerObject]", build_data["profiles"])
     items = cast("dict[str, PlannerObject]", build_data["items"])
@@ -259,7 +240,7 @@ def import_maxroll(request: ImportRequest) -> ImportResult | None:
             if selection is None or str(profile_id) in selection:
                 profiles_to_extract.append((profile_id, profile_data))
     else:
-        if build_id_is_visible_position:
+        if planner.profile_index_is_visible_position:
             build_id = resolve_visible_profile_index(profiles, build_id)
         profiles_to_extract.append((build_id, profiles[build_id]))
 

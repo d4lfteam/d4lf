@@ -4,12 +4,17 @@ import pytest
 
 from src.game_data import ItemType
 from src.importing import ImportSourceError
-from src.importing.maxroll.constants import PLANNER_API_BASE_URL, PLANNER_BASE_URL
+from src.importing.maxroll.constants import (
+    BUILD_GUIDE_BASE_URL,
+    BUILD_SCRIPT_PREFIX,
+    PLANNER_API_BASE_URL,
+    PLANNER_BASE_URL,
+)
 from src.importing.maxroll.planner import (
     MaxrollError,
     _normalize_item_type_str_for_import_helpers,
-    extract_planner_url_and_id_from_planner,
     find_item_type,
+    load_planner,
     resolve_visible_profile_index,
 )
 
@@ -22,20 +27,36 @@ def test_maxroll_planner_normalizes_weapon_hands() -> None:
     assert _normalize_item_type_str_for_import_helpers("TwoHandedSword") == "two handed sword"
 
 
-def test_maxroll_planner_nonnumeric_fragment_uses_active_profile(mocker) -> None:
+def test_load_planner_nonnumeric_fragment_uses_active_profile(mocker) -> None:
     response = mocker.Mock()
     response.json.return_value = {"data": json.dumps({"activeProfile": 2})}
     get = mocker.patch("src.importing.maxroll.planner.get_with_retry", return_value=response)
-    planner_url = f"{PLANNER_BASE_URL}test-profile#paperdoll=3,2,1"
 
-    assert extract_planner_url_and_id_from_planner(planner_url) == (f"{PLANNER_API_BASE_URL}test-profile", 2, False)
+    planner = load_planner(f"{PLANNER_BASE_URL}test-profile#paperdoll=3,2,1")
+
+    assert (planner.profile_index, planner.profile_index_is_visible_position) == (2, False)
     get.assert_called_once_with(url=f"{PLANNER_API_BASE_URL}test-profile")
 
 
-def test_maxroll_planner_numeric_fragment_is_visible_position(mocker) -> None:
-    planner_url = f"{PLANNER_BASE_URL}test-profile#3"
+def test_load_planner_resolves_guide_once_and_uses_numeric_fragment_as_visible_position(mocker) -> None:
+    guide = mocker.Mock(
+        text=f"<html><div id='root'><script>{BUILD_SCRIPT_PREFIX} \"{PLANNER_BASE_URL}test-profile#3\"</script></div></html>"
+    )
+    planner = mocker.Mock()
+    planner.json.return_value = {"data": json.dumps({"profiles": []})}
+    get = mocker.patch("src.importing.maxroll.planner.get_with_retry", side_effect=[guide, planner])
 
-    assert extract_planner_url_and_id_from_planner(planner_url) == (f"{PLANNER_API_BASE_URL}test-profile", 2, True)
+    result = load_planner(f"{BUILD_GUIDE_BASE_URL}example")
+
+    assert (result.build_data, result.profile_index, result.profile_index_is_visible_position) == (
+        {"profiles": []},
+        2,
+        True,
+    )
+    assert [call.kwargs["url"] for call in get.call_args_list] == [
+        f"{BUILD_GUIDE_BASE_URL}example",
+        f"{PLANNER_API_BASE_URL}test-profile",
+    ]
 
 
 @pytest.mark.parametrize(
