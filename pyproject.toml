@@ -3,7 +3,7 @@ name = "d4lf"
 requires-python = ">=3.15"
 dependencies = [
   "colorama",
-  "httpx",
+  "httpx2",
   "lxml",
   "mss",
   "natsort",

@@ -5,7 +5,7 @@ from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
-import httpx
+import httpx2
 
 from src.automation import is_self_foreground, is_window_foreground
 from src.loot import get_filter_colors
@@ -26,7 +26,7 @@ class _OverlayTimers(BossTimerContract):
     def _fetch_schedule(self) -> None:
         try:
             url = "https://helltides.com/api/schedule"
-            with httpx.Client(timeout=10) as client:
+            with httpx2.Client(timeout=10) as client:
                 response = client.get(url)
                 if response.status_code == HTTPStatus.OK:
                     data = response.json()
@@ -84,7 +84,7 @@ class _OverlayTimers(BossTimerContract):
                             self._update_timers()
 
                     self.after(0, _safe_update)
-        except (httpx.HTTPError, KeyError, RuntimeError, TypeError, ValueError, tk.TclError) as e:
+        except (httpx2.HTTPError, KeyError, RuntimeError, TypeError, ValueError, tk.TclError) as e:
             LOGGER.error(f"Failed to auto-sync from helltides.com: {e}")
 
     def _update_timers(self) -> None:

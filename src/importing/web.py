@@ -4,7 +4,7 @@ import time
 from http import HTTPStatus
 from typing import TYPE_CHECKING
 
-import httpx
+import httpx2
 from lxml.html import HTMLParser, fromstring
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
@@ -31,11 +31,11 @@ URL_LOGGER = logging.getLogger(f"{__name__}.validation")
 HEADERS = {"User-Agent": "Diablo 4 Loot Filter - Profile Importer"}
 
 
-def get_with_retry(url: str) -> httpx.Response:
+def get_with_retry(url: str) -> httpx2.Response:
     for _ in range(10):
         try:
-            response = httpx.get(url, headers=HEADERS)
-        except httpx.RequestError:
+            response = httpx2.get(url, headers=HEADERS)
+        except httpx2.RequestError:
             LOGGER.debug(f"Request {url} timed out, retrying...")
             continue
         if response.status_code != HTTPStatus.OK:

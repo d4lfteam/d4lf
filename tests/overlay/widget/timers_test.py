@@ -44,7 +44,7 @@ def test_fetch_schedule_selects_next_world_boss(monkeypatch) -> None:
     monkeypatch.setattr(BossTimerOverlay, "winfo_exists", winfo_exists)
     monkeypatch.setattr(BossTimerOverlay, "_update_timers", update_timers)
     monkeypatch.setattr(BossTimerOverlay, "after", after)
-    monkeypatch.setattr("src.overlay.widget.timers.httpx.Client", lambda **_kwargs: Client())
+    monkeypatch.setattr("src.overlay.widget.timers.httpx2.Client", lambda **_kwargs: Client())
 
     overlay = object.__new__(BossTimerOverlay)
     overlay.settings = InfoSettings()

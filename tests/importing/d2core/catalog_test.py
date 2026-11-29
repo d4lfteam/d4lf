@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING, cast
 
-import httpx
+import httpx2
 import pytest
 
 from src.importing.d2core.catalog import CatalogStore, validate_catalog
@@ -41,8 +41,8 @@ def test_catalog_schema_failure_is_not_retried() -> None:
 
 def test_catalog_requests_are_bounded_to_three_attempts_and_ten_seconds(mocker) -> None:
     get = mocker.patch(
-        "src.importing.d2core.catalog.httpx.get",
-        side_effect=httpx.ConnectError("offline", request=httpx.Request("GET", "https://example.invalid")),
+        "src.importing.d2core.catalog.httpx2.get",
+        side_effect=httpx2.ConnectError("offline", request=httpx2.Request("GET", "https://example.invalid")),
     )
     sleeps: list[float] = []
     store = CatalogStore(version="v1", sleeper=sleeps.append)
