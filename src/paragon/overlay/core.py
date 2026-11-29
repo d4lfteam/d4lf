@@ -1,5 +1,3 @@
-import base64
-import io
 import logging
 import sys
 import time
@@ -7,14 +5,12 @@ import tkinter as tk
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
-from PIL import Image, ImageDraw, ImageFont
-
 from src.automation import WindowSpec
 from src.desktop import is_alive
 from src.paragon.data import _clamp_int, _load_overlay_settings, _resolve_build_index, load_builds_from_path
 from src.paragon.overlay.contracts import BuildRow, OverlayConfig, OverlaySettings, ParagonOverlayContract
 from src.paragon.overlay.theme import TRANSPARENT_KEY
-from src.settings import get_settings, get_ui_coordinates
+from src.settings import BASE_DIR, get_settings, get_ui_coordinates
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -126,7 +122,7 @@ class OverlayCoreMixin(ParagonOverlayContract):
             self.after(100, self._poll_click_through)
 
     def _warmup_settings_assets(self) -> None:
-        """Pre-render lock icons so the settings popup opens without image lag."""
+        """Load and scale the lock icons before the settings popup opens."""
         self._warmup_after_id = None
         if not is_alive(self) or hasattr(self, "_lock_img_cache"):
             return
@@ -134,24 +130,14 @@ class OverlayCoreMixin(ParagonOverlayContract):
             self._warmup_after_id = self.after(400, self._warmup_settings_assets)
             return
 
-        sz = max(12, int(14 * self._cfg.ui_scale))
+        size = max(12, int(14 * self._cfg.ui_scale)) + 2
+        asset_dir = BASE_DIR / "assets" / "paragon"
         try:
-            # Segoe UI Emoji gives reliable lock/unlock glyphs on Windows and lets
-            # the popup use small crisp icons instead of text symbols.
-            fnt = ImageFont.truetype(r"C:\Windows\Fonts\seguiemj.ttf", sz)
-
-            def _mk(locked: bool) -> tk.PhotoImage:
-                i = Image.new("RGBA", (sz + 2, sz + 2), (0, 0, 0, 0))
-                try:
-                    ImageDraw.Draw(i).text((1, 1), "🔒" if locked else "🔓", font=fnt, embedded_color=True)
-                except TypeError:
-                    ImageDraw.Draw(i).text((1, 1), "🔒" if locked else "🔓", font=fnt)
-                b = io.BytesIO()
-                i.save(b, format="PNG")
-                return tk.PhotoImage(master=self, data=base64.b64encode(b.getvalue()))
-
-            self._lock_img_cache = {True: _mk(locked=True), False: _mk(locked=False)}
-        except OSError, ValueError, tk.TclError:
+            locked = tk.PhotoImage(master=self, file=asset_dir / "grid-locked.png")
+            unlocked = tk.PhotoImage(master=self, file=asset_dir / "grid-unlocked.png")
+            factor = max(1, round(locked.width() / size))
+            self._lock_img_cache = {True: locked.subsample(factor), False: unlocked.subsample(factor)}
+        except tk.TclError:
             self._lock_img_cache = {True: None, False: None}
 
     def _reload_profiles(self) -> None:
