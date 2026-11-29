@@ -1,30 +1,26 @@
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QSignalBlocker, Qt
-from PyQt6.QtGui import QDoubleValidator, QIntValidator
-from PyQt6.QtWidgets import QHBoxLayout, QLineEdit, QMessageBox, QWidget
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QHBoxLayout, QWidget
 
-from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import GameCatalog
 from src.profiles.editor import searchable_combo
+from src.profiles.pool_controls.threshold import ThresholdWidget
 
 if TYPE_CHECKING:
     from src.profiles import AspectUniqueFilterModel
 
-AFFIX_VALUE_MODE = "Value"
-AFFIX_PERCENT_MODE = "Min %"
 UNIQUE_ASPECTS_TITLE = "Unique Aspects"
-MAX_PERCENT = 100
 
 
-class UniqueAspectWidget(QWidget):
+class UniqueAspectWidget(ThresholdWidget):
     def __init__(
         self,
         unique_aspect: AspectUniqueFilterModel,
         allowed_aspects: list[str] | None = None,
         parent: QWidget | None = None,
     ) -> None:
-        super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
+        super().__init__(unique_aspect, parent)
         self.unique_aspect = unique_aspect
         self.allowed_aspects = allowed_aspects
         self.setup_ui()
@@ -35,10 +31,6 @@ class UniqueAspectWidget(QWidget):
         layout.setSpacing(50)
 
         self.create_aspect_name_combobox()
-        self.create_mode_combobox()
-        self.create_value_input()
-        self.mode_combo.currentTextChanged.connect(self.update_mode)
-        self.update_mode(self.mode_combo.currentText())
 
         layout.addWidget(self.name_combo)
         layout.addWidget(self.mode_combo)
@@ -60,20 +52,6 @@ class UniqueAspectWidget(QWidget):
             self.name_combo.setCurrentText(self.unique_aspect.name)
         self.name_combo.currentTextChanged.connect(self.update_name)
 
-    def create_mode_combobox(self) -> None:
-        self.mode_combo = IgnoreScrollWheelComboBox()
-        self.mode_combo.setFixedSize(100, self.mode_combo.sizeHint().height())
-        self.mode_combo.addItems([AFFIX_VALUE_MODE, AFFIX_PERCENT_MODE])
-        if self.unique_aspect.min_percent_of_aspect:
-            self.mode_combo.setCurrentText(AFFIX_PERCENT_MODE)
-        else:
-            self.mode_combo.setCurrentText(AFFIX_VALUE_MODE)
-
-    def create_value_input(self) -> None:
-        self.value_edit = QLineEdit()
-        self.value_edit.setFixedSize(100, self.value_edit.sizeHint().height())
-        self.value_edit.textChanged.connect(self.update_value)
-
     def update_name(self, current_text: str | None = None) -> None:
         aspect_name = current_text or self.name_combo.currentText()
         aspect_name = aspect_name.strip()
@@ -90,46 +68,3 @@ class UniqueAspectWidget(QWidget):
                 refresh_title()
                 break
             parent = parent.parent()
-
-    def refresh_value_input(self) -> None:
-        if self.mode_combo.currentText() == AFFIX_PERCENT_MODE:
-            self.value_edit.setPlaceholderText("Percent (0-100)")
-            self.value_edit.setValidator(QIntValidator(0, 100, self.value_edit))
-            display_value = (
-                "" if self.unique_aspect.min_percent_of_aspect == 0 else str(self.unique_aspect.min_percent_of_aspect)
-            )
-        else:
-            self.value_edit.setPlaceholderText("Value (optional)")
-            self.value_edit.setValidator(QDoubleValidator(self.value_edit))
-            display_value = "" if self.unique_aspect.value is None else str(self.unique_aspect.value)
-
-        with QSignalBlocker(self.value_edit):
-            self.value_edit.setText(display_value)
-
-    def update_mode(self, current_text: str | None = None) -> None:
-        mode = current_text or self.mode_combo.currentText()
-        if mode == AFFIX_PERCENT_MODE:
-            self.unique_aspect.value = None
-        else:
-            self.unique_aspect.min_percent_of_aspect = 0
-        self.refresh_value_input()
-
-    def update_value(self, value: str) -> None:
-        if self.mode_combo.currentText() == AFFIX_PERCENT_MODE:
-            try:
-                percent = int(value) if value else 0
-            except ValueError:
-                return
-            if not 0 <= percent <= MAX_PERCENT:
-                QMessageBox.warning(self, "Warning", "Min % must be between 0 and 100.")
-                self.refresh_value_input()
-                return
-            self.unique_aspect.min_percent_of_aspect = percent
-            self.unique_aspect.value = None
-            return
-
-        try:
-            self.unique_aspect.value = float(value) if value else None
-        except ValueError:
-            return
-        self.unique_aspect.min_percent_of_aspect = 0
