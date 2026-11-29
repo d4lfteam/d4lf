@@ -1,18 +1,10 @@
 import enum
 import logging
-from typing import Annotated
 
-import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from pydantic_numpy.helper.annotation import NpArrayPydanticAnnotation
 
 from src.settings.binding import validate_hotkey
 from src.settings.validation import check_greater_than_zero
-
-type Np1DArray = Annotated[
-    np.ndarray[tuple[int, ...], np.dtype[np.generic]],
-    NpArrayPydanticAnnotation.factory(data_type=None, dimensions=1, strict_data_typing=False),
-]
 
 MODULE_LOGGER = logging.getLogger(__name__)
 HIDE_FROM_GUI_KEY = "hide_from_gui"

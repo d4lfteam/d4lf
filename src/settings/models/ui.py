@@ -1,16 +1,19 @@
 from typing import Annotated
 
-import numpy as np
-from pydantic import field_validator, model_validator
-from pydantic_numpy.helper.annotation import NpArrayPydanticAnnotation
-from pydantic_numpy.model import NumpyModel
+from numpy import ndarray
+from pydantic import AfterValidator, BaseModel, InstanceOf, field_validator, model_validator
 
 from src.settings.models.core import _IniBaseModel
 
-type Np1DArray = Annotated[
-    np.ndarray[tuple[int, ...], np.dtype[np.generic]],
-    NpArrayPydanticAnnotation.factory(data_type=None, dimensions=1, strict_data_typing=False),
-]
+
+def _validate_one_dimension(value: ndarray) -> ndarray:
+    if value.ndim != 1:
+        msg = "Expected a one-dimensional NumPy array"
+        raise ValueError(msg)
+    return value
+
+
+type Np1DArray = Annotated[InstanceOf[ndarray], AfterValidator(_validate_one_dimension)]
 
 HSV_COMPONENT_COUNT = 3
 HUE_RANGE_LIMIT = 179
@@ -45,7 +48,7 @@ class HSVRangeModel(_IniBaseModel):
 
     @field_validator("h_s_v_min", "h_s_v_max")
     @classmethod
-    def values_in_range(cls, v: np.ndarray) -> np.ndarray:
+    def values_in_range(cls, v: Np1DArray) -> Np1DArray:
         if len(v) != HSV_COMPONENT_COUNT:
             msg = "must be h,s,v"
             raise ValueError(msg)
@@ -79,7 +82,7 @@ class UiPosModel(_IniBaseModel):
     window_dimensions: tuple[int, int]
 
 
-class UiRoiModel(NumpyModel):
+class UiRoiModel(BaseModel):
     rel_descr_search_left: Np1DArray
     rel_descr_search_right: Np1DArray
     rel_fav_flag: Np1DArray
