@@ -26,7 +26,6 @@ class ProfileEditor(QTabWidget):
         self.loaded_profile = loaded_profile
         self.profile_model = loaded_profile.profile
         self.profile_model.tributes = _to_editor_tribute_filter(self.profile_model.tributes)
-        # Create main tabs
         self.affixes_tab = AffixesTab(self.profile_model.affixes)
         self.charms_tab = CharmsTab(self.profile_model.charms)
         self.seals_tab = SealsTab(self.profile_model.seals)
@@ -47,7 +46,6 @@ class ProfileEditor(QTabWidget):
         for name, tab in self.tabs_by_name.items():
             self.addTab(tab, name)
 
-        # Configure tab widget properties
         self.setDocumentMode(True)
         self.setMovable(False)
         self.setTabPosition(QTabWidget.TabPosition.North)

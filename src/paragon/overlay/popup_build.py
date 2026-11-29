@@ -84,8 +84,6 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
                         font=("Segoe UI", int(FS_BUILDS_MENU * scale), "bold" if act else "normal"),
                     ).pack(fill="x", pady=int(2 * scale))
                 if mul:
-                    # A divider line visually separates profile groups without having
-                    # to add more nested containers or special spacing logic.
                     tk.Frame(lf, bg=MUTED, height=1).pack(fill="x", pady=int(6 * scale))
 
             with suppress(Exception):
@@ -146,7 +144,6 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
 
         tk.Frame(c, bg=MUTED, height=1).pack(fill="x", pady=int(6 * s))
 
-        # Zoom controls change the active cell size for the current mode.
         zr = tk.Frame(c, bg=CARD_BG)
         zr.pack(fill="x", pady=int(3 * s))
         btn_zm = tk_btn(

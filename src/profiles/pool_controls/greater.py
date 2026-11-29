@@ -20,8 +20,6 @@ def _count_text(count: int) -> str:
 
 
 class GreaterAffixControls(QWidget):
-    # Min Greater Affixes spin box whose Auto Sync mode follows the affixes marked as greater.
-    #
     # The auto-sync state is UI-only and stored in QSettings under ``auto_sync_ga_{settings_key}``.
 
     def __init__(

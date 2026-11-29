@@ -195,11 +195,9 @@ def test_sigil_rarity_gate_drops_unknown_rarity(mocker: MockerFixture, caplog) -
 
 
 def test_sigil_rarity_gate_empty_passes_all() -> None:
-    # Use a filter that only has blacklist, no rarity gate
     test_filter = FilterEvaluator(
         _rules(sigil_filters={filters.sigil_blacklist_only.name: filters.sigil_blacklist_only.sigils})
     )
-    # sigil_derived_rare is not blacklisted — should pass
     assert test_filter.should_keep(sigil_derived_rare).matched[0].profile == filters.sigil_blacklist_only.name
 
 
@@ -228,7 +226,6 @@ def test_sigil_rarity_or_whitelist_keeps_whitelisted_wrong_rarity() -> None:
         test_filter.should_keep(sigil_derived_legendary).matched[0].profile
         == filters.sigil_rarity_rare_with_whitelist.name
     )
-    # sigil_derived_rare has jalals_vigil (whitelisted) and is Rare.
     assert (
         test_filter.should_keep(sigil_derived_rare).matched[0].profile == filters.sigil_rarity_rare_with_whitelist.name
     )
@@ -257,7 +254,6 @@ def test_sigil_rarity_and_blacklist_keeps_rare_not_blacklisted() -> None:
             }
         )
     )
-    # sigil_derived_rare is Rare and not blacklisted — should pass
     assert (
         test_filter.should_keep(sigil_derived_rare).matched[0].profile == filters.sigil_rarity_rare_with_blacklist.name
     )
@@ -271,7 +267,6 @@ def test_sigil_rarity_gate_drops_legendary_regardless_of_blacklist_state() -> No
             }
         )
     )
-    # sigil_derived_legendary is Legendary — fails rarity gate, dropped regardless of blacklist
     assert test_filter.should_keep(sigil_derived_legendary).matched == []
 
 

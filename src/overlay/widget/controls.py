@@ -114,17 +114,14 @@ class _OverlayControls(BossTimerContract):
             f"● {label_text}" if is_selected else f"  {label_text}",
             get_filter_colors().matched if is_selected else MUTED,
             _on_click,
-            padx=20,  # Indent further for radio items
+            padx=20,
         )
 
     def _create_submenu_button(
         self, parent: tk.Misc, label_text: str, submenu_id: str, content_builder: Callable[[tk.Toplevel], None]
     ) -> tk.Button:
         return self._create_button(
-            parent,
-            f"{label_text} ▶",  # Default to collapsed
-            TEXT,
-            lambda btn: self._open_submenu(btn, submenu_id, content_builder),
+            parent, f"{label_text} ▶", TEXT, lambda btn: self._open_submenu(btn, submenu_id, content_builder)
         )
 
     def _on_popup_focus_out(self, event: tk.Event) -> None:
@@ -137,48 +134,39 @@ class _OverlayControls(BossTimerContract):
 
         focus = self.focus_get()
         if focus:
-            # Check if focus is in main popup
             if is_descendant(focus, self._settings_popup):
                 return
-            # Check if focus is in any open submenu
             for sub in self._open_submenus.values():
                 if is_descendant(focus, sub):
                     return
 
-        # Focus is truly gone, cleanup everything
         self._close_all_submenus()
         self._destroy_settings_popup()
 
     def _open_submenu(
         self, parent_btn: tk.Button, submenu_id: str, content_builder: Callable[[tk.Toplevel], None]
     ) -> None:
-        # Close any other open submenus at this level
         for key, existing_popup in list(self._open_submenus.items()):
             if key != submenu_id and existing_popup.winfo_exists() and existing_popup.master is parent_btn.master:
                 existing_popup.destroy()
                 del self._open_submenus[key]
 
         if submenu_id in self._open_submenus:
-            # Submenu is already open, close it
             self._open_submenus[submenu_id].destroy()
             del self._open_submenus[submenu_id]
             return
 
-        # Create the submenu
         submenu_popup = create_popup(parent_btn.master)
 
-        # Build content inside the submenu_popup
         content_builder(submenu_popup)
 
         # Ensure parent button's geometry is updated before querying its position
         parent_btn.update_idletasks()
         submenu_popup.update_idletasks()
 
-        # Position to the right of the parent button
-        x = parent_btn.winfo_rootx() + parent_btn.winfo_width() + 5  # 5 pixels offset to the right
+        x = parent_btn.winfo_rootx() + parent_btn.winfo_width() + 5
         y = parent_btn.winfo_rooty()
 
-        # Simple boundary check: if it goes off screen to the right, pop to the left
         screen_w = self.winfo_screenwidth()
         if x + submenu_popup.winfo_reqwidth() > screen_w:
             x = parent_btn.winfo_rootx() - submenu_popup.winfo_reqwidth() - 5
@@ -186,11 +174,9 @@ class _OverlayControls(BossTimerContract):
         submenu_popup.geometry(f"+{x}+{y}")
         submenu_popup.lift()
 
-        # Bind events
         submenu_popup.bind("<FocusOut>", self._on_popup_focus_out)
         submenu_popup.bind("<Escape>", lambda _: (self._destroy_settings_popup(), self._close_all_submenus()))
 
         self._open_submenus[submenu_id] = submenu_popup
 
-        # Give focus to the new submenu
         submenu_popup.focus_set()

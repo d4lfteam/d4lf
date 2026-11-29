@@ -130,7 +130,7 @@ def test_normalize_aspect_name_strips_the_word_aspect(name: str, expected: str) 
 def test_convert_raw_to_affixes_skips_tempered_affixes() -> None:
     # Tempered affixes (e.g. a tempered "Physical Damage" roll) are applied via the Tempering
     # system, not innate item rolls, so they must not be treated as filterable gear affixes.
-    GameCatalog()  # ensure real affix data is loaded before we assert against it
+    GameCatalog()  # Load the real affix data before checking normalization.
     raw_affixes: list[_RawAffix] = [
         {"affixId": "affix-strength", "value": 100},
         {"affixId": "affix-physical-damage-tempered", "value": 50, "tempered": True},
@@ -176,7 +176,7 @@ def test_resolve_gear_data_queries_view_endpoint_with_unique_sorted_ids(mocker: 
 
 
 def test_import_infinitybuilds_maps_gear_and_aspect_upgrades(mock_ini_loader, mocker: MockerFixture) -> None:
-    GameCatalog()  # ensure real affix/aspect data is loaded before we assert against it
+    GameCatalog()  # Load the real affix and aspect data before checking normalization.
     variants = [
         {
             "id": "v-1",

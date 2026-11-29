@@ -66,7 +66,6 @@ def check_items(
         if item_descr is None:
             continue
 
-        # Hardcoded filters
         if is_ignored_item(item_descr):
             if (
                 not stash_is_open
@@ -96,7 +95,7 @@ def check_items(
             elif len(res.matched) == 1 and res.matched[0].profile.lower() == "cosmetics":
                 LOGGER.info("Ignoring unique because it matches no filters and is a cosmetic upgrade.")
             elif any(match.aspect_match for match in res.matched) and get_settings().general.mark_as_favorite:
-                # This means it was a legitimate match, not an ignore
+                # A matched unique aspect can override the default handling of unfiltered uniques.
                 mark_as_favorite()
             elif get_settings().general.handle_uniques == UnfilteredUniquesType.favorite:
                 mark_as_favorite()

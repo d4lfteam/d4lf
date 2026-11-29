@@ -1,5 +1,3 @@
-# Pool controls shared by the affix-group and charm/seal editors.
-#
 # Depends only on profile models and ``src.profiles.editor`` so editors can import it without cycles.
 
 from src.profiles.pool_controls.affix_pools import AffixPoolSection

@@ -164,7 +164,6 @@ def _find_item_affixes(
                                 mapping_data=mapping_data, attribute_name=attribute_name, param=attr_param
                             )
 
-                # Below is handling for seal affixes tied to a set. We attach the set to the front.
                 # If this ends up not working for some reason, a second option is to take the key
                 # like "Talisman_SealAffix_Set_Barbarian_05_AncientSkillRankBonus" and convert it to
                 # "Talisman_Barbarian_05" and then find that in the mapping data. That will also give set name.

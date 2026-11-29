@@ -26,11 +26,10 @@ def _params_ini_path() -> Path:
 def _load_overlay_settings() -> OverlaySettings:
     qs = QSettings("d4lf", "ParagonOverlay")
 
-    # Migration trigger: Run if we haven't migrated yet.
     migration_done = str(qs.value("migration_done", "false")).lower() == "true"
     if not migration_done and _import_settings_from_ini(qs):
         qs.setValue("migration_done", "true")
-        qs.sync()  # Force write to registry
+        qs.sync()
 
     def parse_int(k: str) -> int | None:
         v = qs.value(k)
@@ -104,7 +103,6 @@ def _import_settings_from_ini(qs: QSettings) -> bool:
         for k in sec:
             qs.setValue(k, sec[k])
 
-        # Clean up the INI file by removing the migrated section
         p.remove_section("paragon_overlay")
         with ini.open("w", encoding="utf-8") as f:
             p.write(f)
@@ -173,8 +171,6 @@ def _resolve_build_index(
 
 
 def load_builds_from_path(preset_path: str | None = None) -> list[BuildRow]:
-    # Collect all available builds and flatten them into overlay-friendly rows.
-    #
     # Each returned entry contains the visible build name, its board list, and the
     # source profile name that is later used for grouping inside the popup.
     _ = preset_path

@@ -82,7 +82,6 @@ class AffixFilterCountModel(BaseModel):
 
     @model_validator(mode="after")
     def model_validator(self) -> AffixFilterCountModel:
-        # If minCount and maxCount are not set, we assume that the lengths of the count list is the only thing that matters.
         # To not show up in the model.dict() we need to remove them from the model_fields_set property
         if "min_count" not in self.model_fields_set and "max_count" not in self.model_fields_set:
             self.min_count = len(self.count)
@@ -105,7 +104,6 @@ class AspectUniqueFilterModel(_ThresholdFilterModel):
     @field_validator("name")
     @classmethod
     def name_must_exist(cls, name: str) -> str:
-        # Ensure name is in format we expect
         name = name.lower().replace("'", "").replace(" ", "_").replace(",", "")
 
         if name not in GameCatalog().aspect_unique_dict:

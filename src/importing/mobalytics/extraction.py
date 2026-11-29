@@ -86,8 +86,6 @@ def _humanize_mobalytics_slot(slot_type: str) -> str:
 
 
 def _get_weapon_slot_trigger(driver: WebDriver, slot_type: str) -> WebElement | None:
-    # Find the hoverable element for a weapon slot, keyed off its human-readable title.
-    #
     # Mobalytics markup uses hashed, non-semantic class names, so slots are instead located by the
     # `title` attribute mobalytics derives from the item's gameSlotSlug.
     slot_title = _humanize_mobalytics_slot(slot_type)
@@ -98,8 +96,6 @@ def _get_weapon_slot_trigger(driver: WebDriver, slot_type: str) -> WebElement | 
 
 
 def _get_weapon_type_from_slot_tooltip(driver: WebDriver, slot_type: str) -> ItemType | None:
-    # Hover a weapon's paperdoll icon to read its type from the tooltip.
-    #
     # Mobalytics only reveals a weapon's type this way for unique/mythic items; generic legendary
     # weapons (aspect only) show a tooltip with no type info, so this returns None for those.
     trigger = _get_weapon_slot_trigger(driver=driver, slot_type=slot_type)

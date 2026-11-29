@@ -44,7 +44,7 @@ def check_affixes(rules: LoadedRules, item: Item) -> FilterResult:
                 for affix in matched.matched_affixes
             ]
             LOGGER.info(f"{item.original_name} -- Matched {profile_name}.Affixes.{filter_name}: {match_details}")
-            if filter_spec.unique_aspect:  # show the matched unique aspect
+            if filter_spec.unique_aspect:
                 LOGGER.info(f"{item.original_name} -- Matched {profile_name}.Affixes.{filter_name}: Unique aspect")
             res.keep = True
             res.matched.append(matched)

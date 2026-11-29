@@ -28,8 +28,6 @@ type GeneralRow = tuple[str, QWidget | QLayout]
 
 
 class GroupEditor[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterModel](QWidget):
-    # Scrollable editor for one named filter: general form, unique aspects, affix pools, and pool buttons.
-    #
     # Item filters additionally get an inherent pool; subclasses extend the general form via ``general_rows``.
 
     def __init__(

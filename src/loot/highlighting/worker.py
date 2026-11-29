@@ -98,8 +98,6 @@ class HighlightingWorker:
 
         self._overlay.current_item = item_descr
 
-        # Kick off a thread that will evaluate the item and queue up the appropriate drawings.
-        # If one already exists we'll kill it since a new item has come in
         stop_thread_and_wait(self.evaluate_item_thread, self.evaluate_item_thread_cancel_event)
 
         cancel_event = threading.Event()
@@ -193,7 +191,6 @@ class HighlightingWorker:
             )
             self.clear_when_item_not_selected_thread.start()
 
-        # Check if the item is a match based on our filters
         if ignored_item or item_descr != self._overlay.current_item:
             return
         evaluation = classify_filter_outcome(item_descr, self._overlay.current_item, Filter().should_keep(item_descr))

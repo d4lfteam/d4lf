@@ -47,8 +47,6 @@ def _extract_build_title(raw_html_data: lxml.html.HtmlElement) -> str:
 
 
 def _extract_build_data(raw_html_data: lxml.html.HtmlElement) -> BuildData | None:
-    # InfinityBuilds ships build data inside a React Flight script chunk.
-    #
     # Each matching ``<script>`` tag looks like ``self.__next_f.push([id, "<json-string>"])``. The
     # pushed value is itself a JSON-encoded string, so ``json.loads`` on it yields the real
     # (properly unescaped) page content, inside which we bracket-match the ``"variants":[...]`` array.

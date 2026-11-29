@@ -53,7 +53,6 @@ class OverlayUIMixin(ParagonOverlayContract):
         self.left = tk.Frame(outer, bg=TRANSPARENT_KEY)
         self.left.place(x=0, y=0, width=self._cfg.panel_w, relheight=1.0)
 
-        # Title Card
         self.card_title = tk.Frame(
             self.left,
             bg=CARD_BG,
@@ -99,7 +98,6 @@ class OverlayUIMixin(ParagonOverlayContract):
         )
         self.btn_view_switch.pack(side="left", padx=(int(8 * self._cfg.ui_scale), 0))
 
-        # Buttons Card
         self.card_buttons = tk.Frame(
             self.left,
             bg=CARD_BG,
@@ -130,7 +128,6 @@ class OverlayUIMixin(ParagonOverlayContract):
         )
         self.btn_build_menu.pack(side="right", padx=int(5 * self._cfg.ui_scale))
 
-        # Boards Scroll Area
         self.boards_canvas = tk.Canvas(self.left, bg=TRANSPARENT_KEY, highlightthickness=0)
         self.boards_canvas.pack(
             fill="both", expand=True, padx=int(10 * self._cfg.ui_scale), pady=(0, int(12 * self._cfg.ui_scale))
@@ -163,7 +160,6 @@ class OverlayUIMixin(ParagonOverlayContract):
 
     def _poll_window_state(self) -> None:
         try:
-            # If we are dragging the grid or interacting with popups, consider it foreground.
             is_interacting = (
                 self._dragging_grid
                 or is_self_foreground()

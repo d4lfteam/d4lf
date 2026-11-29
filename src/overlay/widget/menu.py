@@ -49,17 +49,14 @@ class _OverlayMenu(BossTimerContract):
 
             return run
 
-        # Header
         header = tk.Label(popup, text="SETTINGS", bg=ACCENT, fg=CARD_BG, font=self._bold_font)
         header.pack(fill="x")
-        # Visibility Section
         self._create_toggle_btn(popup, "World Boss", "show_wb")
         self._create_toggle_btn(popup, "Legion", "show_legion")
         self._create_toggle_btn(popup, "Helltide", "show_ht")
 
         tk.Frame(popup, height=1, bg=ACCENT).pack(fill="x", pady=2)
 
-        # Gold Stats Submenu (Cascading)
         def build_gold_submenu_content(submenu_frame: tk.Misc) -> None:
             def update_dependent_widgets() -> None:
                 is_tracking = self.settings.capture_gold_stats
@@ -82,7 +79,6 @@ class _OverlayMenu(BossTimerContract):
 
         self._create_submenu_button(popup, "Gold Config", "gold_stats_submenu", build_gold_submenu_content)
 
-        # Exp Config Submenu (Cascading)
         def build_exp_submenu_content(submenu_frame: tk.Misc) -> None:
             def update_dependent_widgets() -> None:
                 is_tracking = self.settings.capture_exp_stats
@@ -159,7 +155,6 @@ class _OverlayMenu(BossTimerContract):
 
         self._create_submenu_button(popup, "Exp Config", "exp_stats_submenu", build_exp_submenu_content)
 
-        # Reset Stats Submenu (Cascading)
         def build_reset_submenu_content(submenu_frame: tk.Misc) -> None:
             self._create_button(submenu_frame, "Reset Gold", TEXT, lambda _btn: self._reset_gold_stats())
             self._create_button(submenu_frame, "Reset Exp", TEXT, lambda _btn: self._reset_exp_stats())
@@ -168,13 +163,11 @@ class _OverlayMenu(BossTimerContract):
 
         tk.Frame(popup, height=1, bg=ACCENT).pack(fill="x", pady=2)
 
-        # UI Adjustments
         orientation_text = f"Orientation: {self.settings.orientation.title()}"
         self._create_button(popup, orientation_text, TEXT, reopen_after(self._toggle_orientation), bold=False)
         self._create_button(popup, "Increase Size (+)", TEXT, reopen_after(lambda: self._change_size(2)), bold=False)
         self._create_button(popup, "Decrease Size (-)", TEXT, reopen_after(lambda: self._change_size(-2)), bold=False)
 
-        # Font Submenu
         def build_font_submenu_content(submenu_frame: tk.Misc) -> None:
             for font_name in FONT_CHOICES:
                 self._create_radio_button(
@@ -185,15 +178,12 @@ class _OverlayMenu(BossTimerContract):
 
         tk.Frame(popup, height=1, bg=ACCENT).pack(fill="x", pady=2)
 
-        # System Actions
         lock_fg = get_filter_colors().matched if self.settings.locked else TEXT
         self._create_button(popup, "Refresh Timers Now", TEXT, reopen_after(self._auto_sync), bold=False)
         self._create_button(popup, "Lock Position", lock_fg, reopen_after(self._toggle_lock), bold=False)
         self._create_button(popup, "Close Overlay", TEXT, lambda _btn: self._close_overlay(), bold=False)
-        # Position the popup at the mouse click
         popup.geometry(f"+{self._last_menu_pos[0]}+{self._last_menu_pos[1]}")
 
-        # Auto-close logic
-        popup.bind("<FocusOut>", self._on_popup_focus_out)  # Use the family focus out handler
-        popup.bind("<Escape>", lambda _: (popup.destroy(), self._close_all_submenus()))  # Escape still closes all
+        popup.bind("<FocusOut>", self._on_popup_focus_out)
+        popup.bind("<Escape>", lambda _: (popup.destroy(), self._close_all_submenus()))
         popup.focus_set()

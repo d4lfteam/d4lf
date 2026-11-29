@@ -44,8 +44,6 @@ def dpi_scale_for_widget(widget: tk.Misc) -> float:
 
 
 def measure_build_popup_width(popup: tk.Misc, scale: float) -> int:
-    # Return a text-driven width for the floating builds popup.
-    #
     # The first ``Toplevel`` version still relied on ``winfo_reqwidth()`` from the
     # scrollable widget tree. That is not reliable here because the canvas/embedded
     # frame can already be width-constrained before the popup geometry is finalized,

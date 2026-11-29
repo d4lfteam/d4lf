@@ -254,7 +254,6 @@ class ScriptHandler:
         self, loot_interaction_method: Callable[..., None], method_args: tuple[JsonValue, ...] = ()
     ) -> None:
         try:
-            # We will stop all scripts if they are currently running and restart them afterward if needed.
             self.did_stop_scripts = False
             if self.vision_mode.running():
                 self.vision_mode.stop()

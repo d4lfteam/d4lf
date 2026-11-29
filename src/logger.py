@@ -114,7 +114,6 @@ def setup(
         _STARTUP_BUFFER.setLevel(logging.DEBUG)
         logger.addHandler(_STARTUP_BUFFER)
 
-    # File handler: Always DEBUG level and always includes technical info
     log_timestamp = datetime.now(tz=UTC).strftime("%Y_%m_%d_%H_%M_%S")
     rotating_handler = logging.handlers.RotatingFileHandler(
         LOG_DIR / f"log_{log_timestamp}.log", mode="a", maxBytes=10 * 1024**2, backupCount=1000, encoding="utf8"
@@ -124,7 +123,6 @@ def setup(
     rotating_handler.setFormatter(create_formatter(colored=False, technical=True, timestamp=True))
     logger.addHandler(rotating_handler)
 
-    # create StreamHandler for console output (optional)
     if enable_stdout:
         stream_handler = logging.StreamHandler(stream=sys.stdout)
         stream_handler.set_name("D4LF_CONSOLE")
@@ -134,13 +132,11 @@ def setup(
         )
         logger.addHandler(stream_handler)
 
-    # Set default log level for root logger
     logger.setLevel("DEBUG")
 
     if first_setup:
         LOGGER.info(f"Running version v{__version__}")
 
-    # Clean up old log files
     clean_up_old_log_files()
 
 
@@ -155,7 +151,7 @@ def clean_up_old_log_files() -> None:
     max_to_keep = 10
 
     files = [f for f in LOG_DIR.iterdir() if f.is_file() and f.name.startswith("log_")]
-    sorted_files = sorted(files, key=lambda f: f.stat().st_mtime)  # Oldest first
+    sorted_files = sorted(files, key=lambda f: f.stat().st_mtime)
     files_to_delete = sorted_files[:-max_to_keep] if len(sorted_files) > max_to_keep else []
 
     for file in files_to_delete:

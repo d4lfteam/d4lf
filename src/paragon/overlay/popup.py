@@ -70,8 +70,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
         click_attr: str,
         click_handler: Callable[[tk.Event], None],
     ) -> None:
-        # Open or close one of the overlay popups and position it near its button.
-        #
         # This shared helper only manages in-overlay ``Frame`` popups. The builds
         # menu now uses its own ``Toplevel`` because it may need more width than the
         # overlay itself can provide.
@@ -121,8 +119,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
         pw = min(max(1, popup.winfo_reqwidth()), max(1, self.winfo_width() - int(8 * s)))
         ph = popup.winfo_reqheight()
 
-        # Start by aligning the popup below the button. If it would overflow the
-        # overlay bounds, move it left or above the button instead.
         x, y = (
             btn_widget.winfo_rootx() - self.winfo_rootx(),
             btn_widget.winfo_rooty() - self.winfo_rooty() + btn_widget.winfo_height() + int(4 * s),
@@ -139,7 +135,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
 
         def _arm() -> None:
             # The global bindings are attached only while the popup is open.
-            # Clicking outside or pressing Escape closes the current popup.
             if not getattr(self, click_attr, None):
                 setattr(self, click_attr, self.bind("<Button-1>", click_handler, add="+"))
             if not getattr(self, escape_attr, None):

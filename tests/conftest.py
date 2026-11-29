@@ -12,7 +12,6 @@ from src.settings import BrowserType, get_settings
 if typing.TYPE_CHECKING:
     from pytest_mock import MockerFixture
 
-# Skip Windows-only test modules on non-Windows platforms
 WINDOWS_ONLY_MODULES = ["info_overlay_test.py", "paragon_overlay_test.py", "test_sigils_tab.py"]
 IN_GITHUB_ACTIONS = os.getenv("GITHUB_ACTIONS") == "true"
 EXTERNAL_IMPORTER_MARKERS = ("selenium",)
@@ -37,7 +36,6 @@ INFINITYBUILDS_IMPORT_URLS = ("https://infinitybuilds.gg/en/builds/barbarian-fL8
 
 def pytest_ignore_collect(collection_path, config) -> bool:
     if sys.platform != "win32":
-        # Check if the file is in our Windows-only list
         if collection_path.name in WINDOWS_ONLY_MODULES:
             return True
     return False

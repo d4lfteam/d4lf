@@ -156,7 +156,7 @@ def test_cancellation_ends_thread_waiting_for_clear(monkeypatch, mocker: MockerF
     thread = Thread(target=worker.evaluate_item_and_queue_draw, args=(item, cancel_event), daemon=True)
     thread.start()
     thread.join(timeout=0.3)
-    assert thread.is_alive()  # stuck waiting for the clear
+    assert thread.is_alive()
 
     stopper = Thread(target=stop_thread_and_wait, args=(thread, cancel_event), daemon=True)
     stopper.start()

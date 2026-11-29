@@ -34,7 +34,6 @@ class ActivityProfileRowsMixin:
             all_files = list(profiles_dir.glob("*.yaml")) + list(profiles_dir.glob("*.yml"))
             file_map = {p.stem: p for p in all_files}
 
-            # Order: Active profiles in their saved order first, then remaining alphabetical.
             active_names = [n for n in active_list if n in file_map]
             remaining = sorted([n for n in file_map if n not in active_names], key=lambda x: x.lower())
 
@@ -107,7 +106,6 @@ class ActivityProfileRowsMixin:
         btn.setObjectName("row-action-btn")
         btn.setFlat(True)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        # Styling is handled by the shared theme.
         return btn
 
     def _toggle_row(self: ActivityLogWidget, label: QLabel, button: QPushButton) -> None:

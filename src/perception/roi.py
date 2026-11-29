@@ -20,17 +20,14 @@ def fit_roi_to_window_size(roi: Rectangle | np.ndarray, size: tuple[int, int]) -
 
     success = True
 
-    # Check if the ROI is entirely out of bounds
     if x >= ww or y >= wh:
         return False, None
 
-    # Adjust the width and height to fit within the window
     if x + w > ww:
         w = ww - x
     if y + h > wh:
         h = wh - y
 
-    # Check if ROI is valid after adjustments
     if w <= 0 or h <= 0:
         return False, None
 

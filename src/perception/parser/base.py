@@ -64,10 +64,8 @@ _CONSUMABLE_ITEM_TYPES: tuple[tuple[ItemType, tuple[str, ...]], ...] = (
 LOGGER = logging.getLogger(__name__)
 
 
-# Returns a tuple with the number of affixes.  It's in the format (inherent_num, affixes_num)
 def _get_affix_counts(tts_section: list[str], item: Item, start: int) -> tuple[int, int]:
     inherent_num = 0
-    # We assume these objects have the minimum number of affixes and then try to determine if they have more.
     affixes_num = _MIN_AFFIXES.get(item.rarity, (4, 4))[is_seal_or_charm(item.item_type)]
 
     if item.item_type == ItemType.HoradricSeal and start < len(tts_section):

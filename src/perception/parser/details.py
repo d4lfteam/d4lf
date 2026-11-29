@@ -53,8 +53,6 @@ def _get_index_of_armor_dps_or_all_resist(tts_section: list[str], indicator: str
 
 
 def _get_index_after_item_power(tts_section: list[str], fallback: int) -> int:
-    # Get index after item power.
-    #
     # Seals/charms have no unique anchor text near their affixes (unlike "armor"/"all resist"/"damage per
     # second" for other item types), so we anchor on the "Item Power" line instead. This stays correct even
     # when Diablo inserts extra lines above it, e.g. an Armory loadout banner on equipped charms/seals.
@@ -73,7 +71,6 @@ def _get_affixes_from_tts_section(tts_section: list[str], start: int, length: in
 def _get_aspect_or_set_from_tts_section(tts_section: list[str], item: Item, start: int, num_affixes: int) -> str | None:
     if item.item_type == ItemType.HoradricSeal and item.rarity == ItemRarity.Legendary:
         return None
-    # Grab the aspect/set as well in this case
     if item.rarity in [ItemRarity.Mythic, ItemRarity.Unique, ItemRarity.Legendary]:
         aspect_index = start + num_affixes
         return tts_section[aspect_index]
@@ -165,7 +162,6 @@ def _is_known_affix_text(text: str, item_type: ItemType | None) -> bool:
     )
 
 
-# For unique aspects
 def _get_aspect_from_text(text: str, name: str) -> Aspect:
     result = Aspect(text=text, name=name)
     text = _clean_value_text(text)
@@ -187,7 +183,6 @@ def _get_aspect_from_text(text: str, name: str) -> Aspect:
     return result
 
 
-# For legendary aspects
 def _get_aspect_from_name(text: str, name: str) -> Aspect | None:
     for aspect_name in GameCatalog().aspect_list:
         if aspect_name in name:

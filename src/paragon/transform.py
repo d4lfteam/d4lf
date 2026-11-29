@@ -47,8 +47,6 @@ def parse_rotation(rot_str: str) -> int:
 
 
 def transform_flat_index(loc: int, rotation: int) -> int:
-    # Transform a 0-based, row-major flat node index into the rotated Nodes[] index.
-    #
     # This follows the exact switch used in Diablo4Companion BuildsManagerMaxroll. Both Maxroll and
     # InfinityBuilds represent node positions and board rotation this same way (a flat 0-440 index
     # into the unrotated 21x21 grid, plus a 0-3 quarter-turn rotation), so this transform is shared.
@@ -81,12 +79,7 @@ def transform_flat_index(loc: int, rotation: int) -> int:
 
 
 def transform_xy(x: int, y: int, rotation_deg: int, base: str) -> int:
-    # Shared x/y to Nodes[] transform.
-    #
-    # base:
-    #   - 'd4builds' uses 1-based r/c coordinates.
-    #   - 'mobalytics' uses 1-based x/y coordinates.
-    #
+    # D4Builds uses 1-based r/c coordinates and Mobalytics uses 1-based x/y coordinates.
     # The formulas mirror Diablo4Companion's implementations for each source.
     rotation_deg = rotation_deg % 360
 
@@ -94,7 +87,6 @@ def transform_xy(x: int, y: int, rotation_deg: int, base: str) -> int:
     yt = y
 
     if base in {"d4builds", "mobalytics"}:
-        # both sources provide 1-based coords in the '0°' case and need (x-1, y-1)
         if rotation_deg in {0, 360}:
             xt -= 1
             yt -= 1

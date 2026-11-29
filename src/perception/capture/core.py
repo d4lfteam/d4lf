@@ -133,8 +133,6 @@ class Cam:
                 self.cached_img = img
                 return self.cached_img
 
-    # Conversions
-    # ============================================================================
     def monitor_to_window(self, monitor_coord: Sequence[int | float] | np.ndarray) -> np.ndarray:
         return np.asarray(monitor_coord) - np.array([self.window_roi["left"], self.window_roi["top"]])
 

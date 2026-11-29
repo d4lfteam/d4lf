@@ -31,7 +31,6 @@ class _OverlayTimers(BossTimerContract):
                     data = response.json()
                     now = datetime.now(UTC)
 
-                    # Process World Bosses
                     best_wb = None
                     for wb in data.get("world_boss", []):
                         dt_str = wb.get("startTime")
@@ -48,7 +47,6 @@ class _OverlayTimers(BossTimerContract):
                         self._save_settings()
                         LOGGER.info(f"Auto-synced World Boss: {best_wb[1]} at {best_wb[0]}")
 
-                    # Process Legions
                     best_legion = None
                     for legion in data.get("legion", []):
                         dt_str = legion.get("startTime")
@@ -60,9 +58,6 @@ class _OverlayTimers(BossTimerContract):
                         self.synced_legion = best_legion
                         LOGGER.info(f"Auto-synced Legion: {best_legion}")
 
-                    # Process Helltides
-                    # Find the helltide start time for the current or next cycle.
-                    # Current seasons have helltides starting every hour.
                     latest_start = None
                     for ht in data.get("helltide", []):
                         dt_str = ht.get("startTime")
@@ -90,7 +85,6 @@ class _OverlayTimers(BossTimerContract):
         if self._closing or not self.winfo_exists():
             return
 
-        # Toggle visibility based on window focus
         is_interacting = self._is_dragging or is_self_foreground()
         if not is_interacting:
             if self._settings_popup and self._settings_popup.winfo_exists() and self._settings_popup.winfo_viewable():
@@ -130,14 +124,10 @@ class _OverlayTimers(BossTimerContract):
                 return WARNING_ORANGE
             return base_color
 
-        # --- World Boss ---
-
-        # World Boss
         synced_wb: tuple[datetime, str] | None = self.synced_wb
         if synced_wb is not None and synced_wb[0] > now:
             next_wb = synced_wb[0]
         else:
-            # Fallback to 3.5h interval from reference
             wb_interval = timedelta(hours=3.5)
             time_since_wb = now - self.settings.wb_reference
             intervals_passed = time_since_wb // wb_interval
@@ -153,12 +143,9 @@ class _OverlayTimers(BossTimerContract):
             self.wb_timer.config(
                 text=str(wb_remaining).split(".")[0], fg=get_flash_color(wb_remaining.total_seconds(), colors.matched)
             )
-        # --- Legion ---
-        # Legion
         if self.synced_legion and self.synced_legion > now:
             legion_remaining = self.synced_legion - now
         else:
-            # Fallback to 25m interval
             legion_interval = timedelta(minutes=25)
             legion_ref = datetime(2024, 1, 1, 0, 0, 0, tzinfo=UTC)
             time_since_legion = now - legion_ref
@@ -170,35 +157,28 @@ class _OverlayTimers(BossTimerContract):
             fg=get_flash_color(legion_remaining.total_seconds(), colors.matched),
         )
 
-        # --- Helltide ---
-        # Helltide
         # Diablo 4 Helltides cycle every hour: 55 minutes active, 5 minutes break.
         ht_ref = self.synced_helltide or now.replace(minute=0, second=0, microsecond=0)
         diff = (now - ht_ref).total_seconds()
 
         if diff < 0:
-            # Synced reference is in the future
             ht_rem = ht_ref - now
             self.ht_timer.config(
                 text=str(ht_rem).split(".")[0], fg=get_flash_color(ht_rem.total_seconds(), colors.matched, 60)
             )
         else:
-            # Normalized position in the infinite 1-hour cycle
             cycle_pos = diff % 3600
             if cycle_pos < ACTIVE_PHASE_SECONDS:
-                # Active (0-55 mins)
                 rem = timedelta(seconds=int(3300 - cycle_pos))
                 self.ht_timer.config(
                     text=str(rem).split(".")[0], fg=get_flash_color(rem.total_seconds(), PROGRESS_YELLOW, 300)
                 )
             else:
-                # Break / Warning (55-60 mins)
                 rem = timedelta(seconds=int(3600 - cycle_pos))
                 self.ht_timer.config(
                     text=str(rem).split(".")[0], fg=get_flash_color(rem.total_seconds(), colors.matched, 60)
                 )
 
-        # --- Next Scan Cooldown ---
         with suppress(Exception):
             info_conf = load_info_settings()
             if not info_conf.check_exp_on_inventory_open:

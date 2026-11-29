@@ -65,7 +65,6 @@ class ActivityProfileDragMixin:
             return
         source_id = mime_data.text()
 
-        # Auto-scroll the list if dragging near the top or bottom edges.
         global_pos = self.mapToGlobal(a0.position().toPoint())
         viewport = self.profile_scroll.viewport()
         if viewport is None:

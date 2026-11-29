@@ -37,7 +37,7 @@ class TestAffixAspectFilterModel:
 
     def test_parse_invalid_type_fails(self) -> None:
         with pytest.raises(ValidationError, match="must be str or list"):
-            AffixFilterModel.model_validate(123)  # Invalid type
+            AffixFilterModel.model_validate(123)
 
 
 class TestAffixFilterModel:
@@ -56,11 +56,7 @@ class TestAffixFilterModel:
         assert model.want_greater is False
 
     def test_mixed_naming(self) -> None:
-        model = AffixFilterModel(
-            name="critical_strike_damage",
-            minPercentOfAffix=60,  # camelCase
-            want_greater=True,  # snake_case
-        )
+        model = AffixFilterModel(name="critical_strike_damage", minPercentOfAffix=60, want_greater=True)
         assert model.min_percent_of_affix == 60
         assert model.want_greater is True
 
@@ -113,12 +109,10 @@ class TestAffixFilterCountModel:
     def test_export_formats(self) -> None:
         model = AffixFilterCountModel(count=[AffixFilterModel(name="critical_strike_damage")], max_count=5, min_count=1)
 
-        # Snake case export
         snake = json.loads(model.model_dump_json(by_alias=False))
         assert "max_count" in snake
         assert "min_count" in snake
 
-        # CamelCase export
         camel = json.loads(model.model_dump_json(by_alias=True))
         assert "maxCount" in camel
         assert "minCount" in camel
@@ -134,10 +128,7 @@ class TestAspectUniqueFilterModel:
             AspectUniqueFilterModel(name="ancients_oath", value=50, minPercentOfAspect=80)
 
     def test_camelcase_input(self) -> None:
-        model = AspectUniqueFilterModel(
-            name="ancients_oath",  # valid unique aspect name
-            minPercentOfAspect=90,
-        )
+        model = AspectUniqueFilterModel(name="ancients_oath", minPercentOfAspect=90)
         assert model.min_percent_of_aspect == 90
 
     def test_snake_case_input(self) -> None:
@@ -176,12 +167,7 @@ class TestGlobalUniqueModel:
         assert model.min_power == 900
 
     def test_mixed_naming(self) -> None:
-        model = GlobalUniqueModel(
-            profileAlias="mixed",  # camelCase
-            min_greater_affix_count=1,  # snake_case
-            minPercentOfAspect=70,  # camelCase
-            min_power=800,  # snake_case
-        )
+        model = GlobalUniqueModel(profileAlias="mixed", min_greater_affix_count=1, minPercentOfAspect=70, min_power=800)
         assert model.profile_alias == "mixed"
         assert model.min_greater_affix_count == 1
         assert model.min_percent_of_aspect == 70
@@ -208,19 +194,15 @@ class TestGlobalUniqueModel:
         assert exported["minPower"] == 875
 
     def test_validators_camelcase(self) -> None:
-        # Test min_greater_affix_count > 4
         with pytest.raises(ValidationError, match="must be in \\[0, 4\\]"):
             GlobalUniqueModel(minGreaterAffixCount=5)
 
-        # Test min_percent_of_aspect > 100
         with pytest.raises(ValidationError, match="must be less than or equal to 100"):
             GlobalUniqueModel(minPercentOfAspect=150)
 
     def test_validators_snake_case(self) -> None:
-        # Test min_greater_affix_count > 4
         with pytest.raises(ValidationError, match="must be in \\[0, 4\\]"):
             GlobalUniqueModel(min_greater_affix_count=5)
 
-        # Test min_percent_of_aspect > 100
         with pytest.raises(ValidationError, match="must be less than or equal to 100"):
             GlobalUniqueModel(min_percent_of_aspect=150)

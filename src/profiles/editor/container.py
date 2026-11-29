@@ -6,56 +6,47 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QSpacerItem, QStac
 
 
 class Header(QWidget):
-    first_expansion = pyqtSignal()  # Signal emitted on first expansion  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
+    first_expansion = pyqtSignal()  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
 
     def __init__(self, name: str, content_widget: QWidget) -> None:
         super().__init__()
         self.content = content_widget
         self.name = name
-        self.expand_ico = ">"  # Use text instead of image
-        self.collapse_ico = "v"  # Use text instead of image
+        self.expand_ico = ">"
+        self.collapse_ico = "v"
         self._is_first_expansion = True
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
-        # Create a stacked layout to hold the background and widget
         stacked = QStackedLayout(self)
         stacked.setStackingMode(QStackedLayout.StackingMode.StackAll)
-        # Create a background label with a specific style sheet
         background = QLabel()
         background.setStyleSheet("QLabel{ background-color: rgb(93, 93, 93); padding-top: -20px; border-radius:2px}")
 
-        # Create a widget and a layout to hold the icon and label
         widget = QWidget()
         layout = QHBoxLayout(widget)
 
-        # Create an icon label and set its text and style sheet
         self.icon = QLabel()
         self.icon.setText(self.expand_ico)
         self.icon.setStyleSheet("QLabel { font-weight: bold; font-size: 20px; color: #ffffff }")
         layout.addWidget(self.icon)
         layout.setContentsMargins(11, 0, 11, 0)
 
-        # Create a font and a label for the header name
         font = QFont()
         font.setBold(True)
         self.label = QLabel(name)
         self.label.setStyleSheet("QLabel { margin-top: 5px; }")
         self.label.setFont(font)
 
-        # Add the label to the layout and add a spacer for expanding
         layout.addWidget(self.label)
         layout.addItem(QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding))
 
-        # Add the widget and the background to the stacked layout
         stacked.addWidget(widget)
         stacked.addWidget(background)
-        # Set the minimum height of the background based on the layout height
         background.setMinimumHeight(int(layout.sizeHint().height() * 1.5))
         self.collapse()
 
     @override
     def mousePressEvent(self, a0: QMouseEvent | None) -> None:
-        # Toggle between expand and collapse based on the visibility of the content widget
         self.expand() if not self.content.isVisible() else self.collapse()
 
     def expand(self) -> None:
@@ -63,7 +54,7 @@ class Header(QWidget):
             self.first_expansion.emit()
             self._is_first_expansion = False
         self.content.setVisible(True)
-        self.icon.setText(self.collapse_ico)  # Set text instead of pixmap
+        self.icon.setText(self.collapse_ico)
 
     def collapse(self) -> None:
         self.content.setVisible(False)
@@ -75,37 +66,32 @@ class Header(QWidget):
 
 
 class Container(QWidget):
-    first_expansion = pyqtSignal()  # Signal emitted on first expansion  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
+    first_expansion = pyqtSignal()  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
 
     def __init__(self, name: str, color_background: bool = False) -> None:
-        super().__init__()  # Call the constructor of the parent class
+        super().__init__()
 
-        layout = QVBoxLayout(self)  # Create a QVBoxLayout instance and pass the current object as the parent
-        layout.setContentsMargins(0, 0, 0, 0)  # Set the margins of the layout to 0
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
 
-        self._content_widget = (
-            QWidget()
-        )  # Create a QWidget instance and assign it to the instance variable _content_widget
+        self._content_widget = QWidget()
         if color_background:
-            # If color_background is True, set the stylesheet of _content_widget to have a lighter background color
             self._content_widget.setStyleSheet(
                 ".QWidget{background-color: rgb(73, 73, 73); "
                 "margin-left: 2px; padding-top: 20px; margin-right: 2px}"
                 ".QLabel{background-color: rgb(73, 73, 73)}"
             )
 
-        self.header = Header(
-            name, self._content_widget
-        )  # Create a Header instance and pass the name and _content_widget as arguments
-        layout.addWidget(self.header)  # Add the header to the layout
-        layout.addWidget(self._content_widget)  # Add the _content_widget to the layout
+        self.header = Header(name, self._content_widget)
+        layout.addWidget(self.header)
+        layout.addWidget(self._content_widget)
         self.header.first_expansion.connect(self._emit_first_expansion)
         self.collapse = self.header.collapse
         self.expand = self.header.expand
 
     @property
     def content_widget(self) -> QWidget:
-        return self._content_widget  # Return the _content_widget when the content_widget property is accessed
+        return self._content_widget
 
     def _emit_first_expansion(self) -> None:
-        self.first_expansion.emit()  # Notify about first expansion
+        self.first_expansion.emit()

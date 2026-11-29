@@ -38,7 +38,6 @@ class ConfigWindow(QMainWindow):
         if force_maximized or self.settings.value("maximized", defaultValue=False, type=bool):
             self.showMaximized()
 
-        # Create initial config tab
         self.config_tab = ConfigTab(theme_changed_callback=self._on_theme_changed)
         self.setCentralWidget(self.config_tab)
 
@@ -46,7 +45,6 @@ class ConfigWindow(QMainWindow):
         if self.theme_changed_callback:
             self.theme_changed_callback()
 
-        # Rebuild the tab so the settings window updates visually too
         self._rebuild_tab()
 
     def _rebuild_tab(self) -> None:

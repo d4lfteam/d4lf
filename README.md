@@ -984,7 +984,7 @@ AI usage is not banned for D4LF, but some things need to be kept in mind:
   - It is expected you will fix any bugs resulting from your work
   - You need to have an understanding of the changes you're making and why you're making them
 - PRs should change as little code as possible, only what needs to be changed for the new feature you are implementing.
-- Unless something is being deleted, existing code comments should be maintained
+- Preserve comments that explain rationale, constraints, or surprising behavior. Remove comments that restate the code.
 - There should be 1 PR per feature. Try to keep PRs small. The release notes are generated from the PR titles so if you put a lot of items into one PR we can't properly describe it in the release notes.
 - Be prepared for a lot of comments on your PR. Everything that's being done needs to be understandable by the maintainer because he has to fix it 3 months later if something goes wrong.
 

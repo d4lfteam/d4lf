@@ -68,13 +68,13 @@ def remove_text_after_first_keyword(text: str, keywords: list[str]) -> str:
 
 def clean_str(s: str) -> str:
     cleaned_str = re.sub(r"(\d)[, ]+(\d)", r"\1\2", s)  # Remove , between numbers (large number seperator)
-    cleaned_str = re.sub(r"(\+)?\d+(\.\d+)?%?", "", cleaned_str)  # Remove numbers and trailing % or preceding +
-    cleaned_str = cleaned_str.replace("[x]", "")  # Remove all [x]
+    cleaned_str = re.sub(r"(\+)?\d+(\.\d+)?%?", "", cleaned_str)
+    cleaned_str = cleaned_str.replace("[x]", "")
     cleaned_str = cleaned_str.replace("durability:", "")
-    cleaned_str = re.sub(r"[\[\]+\-:%\'#]", "", cleaned_str)  # Remove [ and ] and leftover +, -, %, :, '
+    cleaned_str = re.sub(r"[\[\]+\-:%\'#]", "", cleaned_str)
     cleaned_str = remove_text_after_first_keyword(cleaned_str, GameCatalog().filter_after_keyword)
     for s in GameCatalog().filter_words:
         cleaned_str = cleaned_str.replace(s, "")
     if "(" in cleaned_str:
         cleaned_str = cleaned_str[: cleaned_str.rfind("(")]
-    return " ".join(cleaned_str.split()).strip().lower()  # Remove extra spaces
+    return " ".join(cleaned_str.split()).strip().lower()

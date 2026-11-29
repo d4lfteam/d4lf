@@ -13,7 +13,6 @@ def crop(img: np.ndarray, roi: tuple[int, int, int, int]) -> np.ndarray:
     x, y, w, h = roi
     height, width = img.shape[:2]
 
-    # Ensure the ROI is within the dimensions of the image
     if x < 0 or y < 0 or x + w > width or y + h > height:
         LOGGER.debug(f"The region of interest {roi} is not within the dimensions of the image {img.shape[:2]}.")
         return img
@@ -69,5 +68,4 @@ def compare_histograms(image_a: np.ndarray, image_b: np.ndarray) -> float:
     hist_a = cv2.normalize(hist_a, hist_a).flatten()
     hist_b = cv2.normalize(hist_b, hist_b).flatten()
 
-    # Compute correlation between histograms
     return cv2.compareHist(hist_a, hist_b, cv2.HISTCMP_CORREL)

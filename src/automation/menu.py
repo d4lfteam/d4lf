@@ -23,7 +23,6 @@ class Menu:
         self.delay = 0
 
     def open(self) -> bool:
-        # Open parent menu if there is one to be opened
         if self.parent_menu and not self.is_open() and not self.parent_menu.open():
             LOGGER.error(f"Could not open parent menu {self.parent_menu.menu_name}")
             return False

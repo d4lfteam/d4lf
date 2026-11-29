@@ -32,7 +32,6 @@ if typing.TYPE_CHECKING:
 URLS = [
     # No frills and no uniques
     "https://mobalytics.gg/diablo-4/builds/barbarian-whirlwind-leveling-barb",
-    # Is a variant of the one above
     "https://mobalytics.gg/diablo-4/builds/barbarian-whirlwind-leveling-barb?ws-ngf5-1=activeVariantId%2C7a9c6d51-18e9-4090-a804-7b73ff00879d",
     # A standard build with uniques
     "https://mobalytics.gg/diablo-4/builds/necromancer-skeletal-warrior-minions",

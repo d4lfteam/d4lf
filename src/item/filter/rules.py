@@ -20,8 +20,6 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class LoadedRules:
-    # The complete set of profile rules loaded at one point in time.
-    #
     # The mappings contain the validated profile models.  The snapshot itself is
     # replaced as a whole when profiles are reloaded, so an evaluator never sees
     # a partially loaded collection of rules.

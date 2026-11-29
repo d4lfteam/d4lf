@@ -117,7 +117,7 @@ def match_affixes_count(
                     for expected, matched in best_matches
                     if expected.want_greater and matched.type == AffixType.greater
                 )
-                if flagged_ga_count < min_greater_affix_count:  # not enough flagged affixes are GAs
+                if flagged_ga_count < min_greater_affix_count:
                     return []
         result.extend(matched for _, matched in best_matches)
     return result
@@ -200,8 +200,6 @@ def item_type_ok(expected_item_types: list[ItemType], item_type: ItemType | None
 def match_entry(
     name: str, item: Item, spec: ItemFilterModel | SealFilterModel | CharmFilterModel, pools: AffixPools
 ) -> MatchedFilter | None:
-    # Match one filter entry; ``pools`` pairs each affix pool with the item affixes it is matched against.
-    #
     # The minimum greater affix count is checked against the affixes of the first pool.
     if spec.rarities and item.rarity not in spec.rarities:
         return None

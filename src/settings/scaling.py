@@ -38,7 +38,6 @@ class _ResTransformer:
         if is_right_side:
             new_value[0] += self._target_width - width_org
 
-        # handle black bars
         aspect_ratio = self._target_width / self._target_height
         if aspect_ratio > self._highest_ratio:
             new_width = int(self._target_height * self._highest_ratio)
@@ -53,7 +52,7 @@ class _ResTransformer:
     def _transform_templates(self, templates: dict[str, Template]) -> dict[str, Template]:
         result = {}
         for key, value in templates.items():
-            if key.endswith("_special"):  # do not transform templates that end with _special
+            if key.endswith("_special"):
                 result[key] = value
             else:
                 result[key] = Template(
