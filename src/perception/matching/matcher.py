@@ -9,7 +9,7 @@ from src.perception.matching.models import ImageMatch
 from src.perception.matching.resources import apply_color_filter
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
 
     from src.settings import Template
 
@@ -63,10 +63,9 @@ def find_image_matches(
     color_match: list[np.ndarray] | None,
     use_grayscale: bool,
     threshold: float,
-    get_result: Callable[..., tuple[np.ndarray | None, np.ndarray, list[int]]] = get_cv_result,
 ) -> list[ImageMatch]:
     """Find all non-overlapping matches for one template in image coordinates."""
-    res, template_img, resolved_roi = get_result(template, inp_img, roi, color_match, use_grayscale)
+    res, template_img, resolved_roi = get_cv_result(template, inp_img, roi, color_match, use_grayscale)
     matches: list[ImageMatch] = []
     while res is not None:
         _, max_value, _, max_position = cv2.minMaxLoc(res)

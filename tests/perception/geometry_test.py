@@ -19,9 +19,7 @@ ASPECT_BULLET_PREFIXES = ("legendary_bullet_point", "mythic_bullet_point", "uniq
 
 def _make_tm(name: str, center: tuple[int, int], score: float = 0.9) -> TemplateMatch:
     region = [center[0] - 4, center[1] - 4, 8, 8]
-    return TemplateMatch(
-        name=name, center=center, center_monitor=center, region=region, region_monitor=region.copy(), score=score
-    )
+    return TemplateMatch(name=name, center=center, region=region, score=score)
 
 
 def _available_bullet_template_refs() -> set[str]:

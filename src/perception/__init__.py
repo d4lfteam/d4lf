@@ -20,7 +20,7 @@ from .geometry import (
     locate_affix_markers_with_diagnostics,
 )
 from .image import compare_histograms, crop
-from .matching import SearchArgs, SearchResult, TemplateMatch, search
+from .matching import SearchArgs, SearchConfig, SearchResult, TemplateMatch, search
 from .parser.item import parse_item_text
 from .polling import run_until_condition
 from .roi import get_center, to_grid
@@ -89,6 +89,7 @@ __all__ = [
     "LocatorResult",
     "Publisher",
     "SearchArgs",
+    "SearchConfig",
     "SearchResult",
     "TemplateMatch",
     "TemplateMatchTrace",

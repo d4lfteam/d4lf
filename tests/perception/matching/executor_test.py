@@ -1,4 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor
 from threading import Event, Thread
 
 import numpy as np
@@ -9,7 +8,7 @@ from src.perception.matching.models import ImageMatch
 from src.settings import Template
 
 
-def test_first_parallel_result_does_not_wait_for_a_slower_worker() -> None:
+def test_first_parallel_result_does_not_wait_for_a_slower_worker(mocker) -> None:
     slow_started = Event()
     release_slow = Event()
     slow_template = Template(name="slow")
@@ -23,7 +22,7 @@ def test_first_parallel_result_does_not_wait_for_a_slower_worker() -> None:
         assert slow_started.wait(timeout=1)
         return [ImageMatch(region=(0, 0, 1, 1), score=0.9)]
 
-    executor = ThreadPoolExecutor(max_workers=2)
+    mocker.patch("src.perception.matching.executor.find_image_matches", side_effect=find_template_matches)
     result_holder: list[list[list[ImageMatch]]] = []
     finished = Event()
 
@@ -35,8 +34,6 @@ def test_first_parallel_result_does_not_wait_for_a_slower_worker() -> None:
                 SearchConfig(mode="first"),
                 None,
                 None,
-                executor,
-                find_template_matches,
             )
         )
         finished.set()
@@ -49,6 +46,5 @@ def test_first_parallel_result_does_not_wait_for_a_slower_worker() -> None:
     finally:
         release_slow.set()
         search_thread.join(timeout=1)
-        executor.shutdown(wait=True)
 
     assert result_holder == [[[], [ImageMatch(region=(0, 0, 1, 1), score=0.9)]]]

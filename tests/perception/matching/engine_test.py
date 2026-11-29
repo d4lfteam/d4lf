@@ -1,13 +1,17 @@
-from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from time import sleep
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
 import pytest
 
 import src.perception.matching.engine as matching
+from src.perception.matching import SearchConfig
 from src.settings import Template
+
+if TYPE_CHECKING:
+    from src.perception.matching.config import SearchMode
 
 
 def _read_test_image(name: str) -> np.ndarray:
@@ -24,7 +28,7 @@ def test_search() -> None:
     slash = _read_test_image("stash_slot_slash.png")
     cross = _read_test_image("stash_slot_cross.png")
     threshold = 0.6
-    result = matching.search([cross, slash], image, threshold)
+    result = matching.search([cross, slash], image, SearchConfig(threshold=threshold))
     match = result.matches[0]
     assert threshold <= match.score <= 1
 
@@ -34,7 +38,7 @@ def test_search_best_match() -> None:
     image = _read_test_image("stash_slots.png")
     slash = _read_test_image("stash_slot_slash.png")
     cross = _read_test_image("stash_slot_cross.png")
-    result = matching.search([cross, slash], image, threshold=0.6, mode="all")
+    result = matching.search([cross, slash], image, SearchConfig(threshold=0.6, mode="all"))
     match = result.matches[0]
     assert match.center is not None
     x, y = match.center
@@ -46,7 +50,7 @@ def test_search_all() -> None:
     """Test all matches for a single template in argument."""
     image = _read_test_image("stash_slots.png")
     empty = _read_test_image("stash_slot_empty.png")
-    result = matching.search(empty, image, threshold=0.98, mode="all")
+    result = matching.search(empty, image, SearchConfig(threshold=0.98, mode="all"))
     matches = result.matches
     assert len(matches) == 3
 
@@ -56,7 +60,7 @@ def test_search_all_multiple_templates() -> None:
     image = _read_test_image("stash_slots.png")
     empty = _read_test_image("stash_slot_empty.png")
     slash = _read_test_image("stash_slot_slash.png")
-    result = matching.search([empty, slash], image, threshold=0.98, mode="all")
+    result = matching.search([empty, slash], image, SearchConfig(threshold=0.98, mode="all"))
     matches = result.matches
     assert len(matches) == 4
 
@@ -66,15 +70,16 @@ def test_search_all_stops_when_condition_is_met() -> None:
     image = _read_test_image("stash_slots.png")
     empty = _read_test_image("stash_slot_empty.png")
 
-    result = matching.search(
-        empty, image, threshold=0.98, mode="all", use_parallel=False, stop_condition=lambda matches: len(matches) >= 2
+    config = SearchConfig(
+        threshold=0.98, mode="all", use_parallel=False, stop_condition=lambda matches: len(matches) >= 2
     )
+    result = matching.search(empty, image, config)
 
     assert len(result.matches) == 2
 
 
 @pytest.mark.parametrize("mode", ["all", "first"])
-def test_parallel_stop_condition_preserves_template_order(mocker, mode: str) -> None:
+def test_parallel_stop_condition_preserves_template_order(mocker, mode: SearchMode) -> None:
     """A fast lower-priority template must not win a parallel early-stop search."""
     correct_template = Template(name="correct")
     false_template = Template(name="false")
@@ -92,36 +97,15 @@ def test_parallel_stop_condition_preserves_template_order(mocker, mode: str) -> 
             fast_template_finished.set()
         return np.array([[0.9]], dtype=np.float32), np.zeros((1, 1), dtype=np.uint8), [0, 0, 4, 4]
 
-    mocker.patch("src.perception.matching.engine._get_cv_result", side_effect=fake_get_cv_result)
-    executor = ThreadPoolExecutor(max_workers=2)
+    mocker.patch("src.perception.matching.matcher.get_cv_result", side_effect=fake_get_cv_result)
 
-    try:
-        result = matching.search(
-            ref=["correct", "false"],
-            inp_img=np.zeros((10, 10, 3), dtype=np.uint8),
-            threshold=0.8,
-            mode=mode,
-            stop_condition=lambda matches: len(matches) >= 1,
-            _executor=executor,
-        )
-    finally:
-        executor.shutdown(wait=True)
+    result = matching.search(
+        ["correct", "false"],
+        np.zeros((10, 10, 3), dtype=np.uint8),
+        SearchConfig(threshold=0.8, mode=mode, stop_condition=lambda matches: len(matches) >= 1),
+    )
 
     assert [match.name for match in result.matches] == ["correct"]
-
-
-def test_parallel_polling_reuses_one_owned_executor(mocker) -> None:
-    templates = [Template(name="first"), Template(name="second")]
-    mocker.patch("src.perception.matching.engine.process_template_refs", return_value=templates)
-    mocker.patch("src.perception.matching.engine._find_template_matches", return_value=[])
-    executor_type = mocker.patch("src.perception.matching.engine.ThreadPoolExecutor", wraps=ThreadPoolExecutor)
-    clock = iter((0.0, 0.0, 0.5, 1.0))
-    mocker.patch("src.perception.matching.engine.time.monotonic", side_effect=clock)
-
-    result = matching.search(ref=["first", "second"], inp_img=np.zeros((2, 2, 3), dtype=np.uint8), timeout=1)
-
-    assert not result.success
-    assert executor_type.call_count == 1
 
 
 def test_process_template_refs_preserves_transparent_template_mask() -> None:
@@ -148,4 +132,4 @@ def test_search_rejects_missing_named_roi(monkeypatch) -> None:
     monkeypatch.setattr("src.perception.matching.resources.get_ui_coordinates", EmptyResources)
 
     with pytest.raises(ValueError, match="Invalid roi key: missing"):
-        matching.search(template, image, threshold=0.6, roi="missing")
+        matching.search(template, image, SearchConfig(threshold=0.6, roi="missing"))

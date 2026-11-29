@@ -46,29 +46,12 @@ def test_validate_replay_config_rejects_invalid_inputs(tmp_path, overrides, mess
 def test_run_replay_saves_crop_and_composes_full_annotation(tmp_path, monkeypatch, caplog) -> None:
     config = make_replay_config(tmp_path)
     top_left_match = TemplateMatch(
-        center=(180, 100),
-        center_monitor=(180, 100),
-        region=[170, 90, 20, 20],
-        region_monitor=[170, 90, 20, 20],
-        name="item_top_left_legendary",
-        score=0.93,
+        center=(180, 100), region=[170, 90, 20, 20], name="item_top_left_legendary", score=0.93
     )
     separator_match = TemplateMatch(
-        center=(200, 150),
-        center_monitor=(200, 150),
-        region=[190, 145, 20, 10],
-        region_monitor=[190, 145, 20, 10],
-        name="item_seperator_short_legendary",
-        score=0.91,
+        center=(200, 150), region=[190, 145, 20, 10], name="item_seperator_short_legendary", score=0.91
     )
-    bottom_match = TemplateMatch(
-        center=(200, 350),
-        center_monitor=(200, 350),
-        region=[190, 345, 20, 10],
-        region_monitor=[190, 345, 20, 10],
-        name="item_bottom_edge",
-        score=0.89,
-    )
+    bottom_match = TemplateMatch(center=(200, 350), region=[190, 345, 20, 10], name="item_bottom_edge", score=0.89)
     detection = DescrDetection(
         found=True,
         cropped_descr=np.zeros((200, 240, 3), dtype=np.uint8),

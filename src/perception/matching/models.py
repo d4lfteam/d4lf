@@ -21,10 +21,8 @@ class ImageMatch:
 @dataclass
 class TemplateMatch:
     center: tuple[int, int]
-    center_monitor: tuple[int, int]
     name: str
     region: list[int]
-    region_monitor: list[int]
     score: float = -1.0
 
     @override

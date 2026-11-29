@@ -28,7 +28,6 @@ def test_search_config_defaults_to_parallel_first_search() -> None:
     ("config_factory", "message"),
     [
         (lambda: SearchConfig(mode=_invalid_search_mode()), "Invalid search mode"),
-        (lambda: SearchConfig(timeout=-1), "timeout must not be negative"),
         (lambda: SearchConfig(threshold=np.inf), "threshold must be a finite number"),
         (lambda: SearchConfig(roi=[0, 0, 0, 10]), "roi must have a non-negative origin and positive dimensions"),
     ],

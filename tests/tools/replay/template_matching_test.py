@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 import pytest
 
-from src.perception import SearchResult, TemplateMatch
+from src.perception import SearchConfig, SearchResult, TemplateMatch
 from src.tools.replay.common import ReplayConfigurationError
 from src.tools.replay.template_matching import TEMPLATES, ReplayConfig, run_replay, validate_replay_config
 
@@ -47,22 +47,8 @@ def test_validate_replay_config_rejects_invalid_inputs(tmp_path, overrides, mess
 def test_run_replay_matches_all_templates_logs_confidence_and_saves_annotation(tmp_path, monkeypatch, caplog) -> None:
     config = make_replay_config(tmp_path, templates=["rerolled_bullet_point_1", "rerolled_bullet_point_2"])
     matches = [
-        TemplateMatch(
-            center=(40, 50),
-            center_monitor=(40, 50),
-            region=[30, 40, 20, 20],
-            region_monitor=[30, 40, 20, 20],
-            name="rerolled_bullet_point_1",
-            score=0.93,
-        ),
-        TemplateMatch(
-            center=(100, 120),
-            center_monitor=(100, 120),
-            region=[90, 110, 20, 20],
-            region_monitor=[90, 110, 20, 20],
-            name="rerolled_bullet_point_2",
-            score=0.87,
-        ),
+        TemplateMatch(center=(40, 50), region=[30, 40, 20, 20], name="rerolled_bullet_point_1", score=0.93),
+        TemplateMatch(center=(100, 120), region=[90, 110, 20, 20], name="rerolled_bullet_point_2", score=0.87),
     ]
     search_calls = []
 
@@ -78,13 +64,10 @@ def test_run_replay_matches_all_templates_logs_confidence_and_saves_annotation(t
     assert result.matches == matches
     assert result.output_path == tmp_path / "screen_all_template_matches.png"
     assert len(search_calls) == 1
-    args, kwargs = search_calls[0]
-    assert args == (config.templates,)
-    assert kwargs["inp_img"].shape == (200, 300, 3)
-    assert kwargs["threshold"] == pytest.approx(0.8)
-    assert kwargs["use_grayscale"] is True
-    assert kwargs["mode"] == "all"
-    assert kwargs["do_multi_process"] is False
+    (templates, image, search_config), _ = search_calls[0]
+    assert templates == config.templates
+    assert image.shape == (200, 300, 3)
+    assert search_config == SearchConfig(threshold=0.8, use_grayscale=True, mode="all", use_parallel=False)
     assert "resolution=300x200" in caplog.text
     output = _read_output(result.output_path)
     assert tuple(output[40, 30]) == (0, 255, 255)
