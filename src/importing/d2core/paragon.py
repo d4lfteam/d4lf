@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, cast
 
 from src.importing.d2core.errors import OPTIONAL_ENTRY_JOIN
 from src.importing.paragon import as_int, class_prefixed_slug
-from src.paragon import GRID, NODES_LEN, rotation_info_quarter_turn, transform_flat_index
+from src.paragon import GRID, NODES_LEN, class_slug_from_name, rotation_info_quarter_turn, transform_flat_index
 
 if TYPE_CHECKING:
     from src.importing.d2core.catalog import CatalogStore, Warn
@@ -25,6 +25,7 @@ def normalize_paragon(
     class_catalog = _class_catalog(paragon, class_name)
     boards = class_catalog.get("board", {})
     glyphs = class_catalog.get("glyph", {})
+    class_slug = class_slug_from_name(class_name)
     result: list[JsonObject] = []
     for board_key, raw_board in sorted(raw_boards.items(), key=_board_index):
         if not isinstance(raw_board, Mapping) or raw_board.get("deleted") is True:
@@ -51,10 +52,10 @@ def normalize_paragon(
             transformed = transform_flat_index(row * GRID + column, rotation % 4)
             if 0 <= transformed < NODES_LEN:
                 nodes[transformed] = True
-        glyph_id, glyph_name = _glyph(cast("Mapping[str, JsonValue]", raw_board), glyphs, _class_slug(class_name))
+        glyph_id, glyph_name = _glyph(cast("Mapping[str, JsonValue]", raw_board), glyphs, class_slug)
         result.append(
             {
-                "Name": class_prefixed_slug(str(board.get("name", board_key)), _class_slug(class_name)),
+                "Name": class_prefixed_slug(str(board.get("name", board_key)), class_slug),
                 "Glyph": glyph_name,
                 "Rotation": rotation_info_quarter_turn(rotation),
                 "Nodes": nodes,
@@ -115,7 +116,3 @@ def _board_index(item: tuple[str, JsonValue]) -> int:
         return int(cast("str | int", value))
     except TypeError, ValueError:
         return 0
-
-
-def _class_slug(class_name: str) -> str:
-    return class_name.casefold().replace(" ", "-") if class_name.casefold() != "unknown" else ""

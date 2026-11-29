@@ -6,8 +6,15 @@ import pytest
 from src.importing import ImportOptions, ImportRequest, VariantSelection
 from src.importing.d2core import D2CoreImportSource
 from src.importing.d2core.browser import BrowserSnapshot
-from src.importing.d2core.errors import SCHEMA_DRIFT, D2CoreImportError
-from src.importing.d2core.source.normalization import class_name, decode_body, resolve_variants, select_variant_name
+from src.importing.d2core.catalog import CatalogStore
+from src.importing.d2core.errors import NO_USABLE_VARIANT, SCHEMA_DRIFT, D2CoreImportError
+from src.importing.d2core.source.normalization import (
+    class_name,
+    decode_body,
+    normalize_build,
+    resolve_variants,
+    select_variant_name,
+)
 from src.importing.filters import PLAYER_CLASSES
 
 from .core_test import _snapshot, _snapshot_build
@@ -63,3 +70,21 @@ def test_multi_variant_resolution_preserves_source_order_and_warns_unknown_ids()
 
     assert [index for index, _ in selected] == [1, 3]
     assert warnings == [("D2C-W101", "", "selection", "9")]
+
+
+def test_normalize_build_rejects_empty_selection() -> None:
+    catalogs = CatalogStore(version="test", data={"affix": {}})
+
+    with pytest.raises(D2CoreImportError) as error:
+        normalize_build(
+            {},
+            [],
+            ImportRequest("https://d2core.com/d4/planner?bd=offline"),
+            catalogs,
+            source_name="d2core",
+            ensure_open=lambda: None,
+            warn=lambda *_: None,
+            set_variant=lambda _: None,
+        )
+
+    assert error.value.code == NO_USABLE_VARIANT

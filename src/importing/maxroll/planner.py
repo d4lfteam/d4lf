@@ -109,7 +109,6 @@ class PlannerBuild:
     all_data: JsonObject
     build_data: JsonObject
     profile_index: int
-    profile_index_is_visible_position: bool
 
 
 def load_planner(url: str) -> PlannerBuild:
@@ -129,7 +128,8 @@ def load_planner(url: str) -> PlannerBuild:
         raise MaxrollError(msg) from exc
     if visible_position:
         build_data = cast("JsonObject", json.loads(str(all_data["data"])))
-        return PlannerBuild(all_data, build_data, int(fragment) - 1, profile_index_is_visible_position=True)
+        profiles = cast("list[JsonObject]", build_data["profiles"])
+        return PlannerBuild(all_data, build_data, resolve_visible_profile_index(profiles, int(fragment) - 1))
     raw_data = _as_mapping(all_data).get("data")
     if not isinstance(raw_data, str):
         message = "Planner API response did not contain encoded data"
@@ -139,7 +139,7 @@ def load_planner(url: str) -> PlannerBuild:
     if not isinstance(active_profile, int) or isinstance(active_profile, bool):
         message = "Planner API response did not contain an integer active profile"
         raise MaxrollError(message)
-    return PlannerBuild(all_data, build_data, active_profile, profile_index_is_visible_position=False)
+    return PlannerBuild(all_data, build_data, active_profile)
 
 
 def _planner_link_from_guide(url: str) -> str:

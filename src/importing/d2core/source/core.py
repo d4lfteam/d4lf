@@ -2,7 +2,8 @@
 
 import copy
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from dataclasses import replace
 from threading import Lock
 from typing import TYPE_CHECKING, cast
@@ -56,7 +57,7 @@ class D2CoreImportSource:
         return self._closed
 
     def fetch_variants(self, request: ImportRequest) -> list[VariantMetadata]:
-        try:
+        with self._closing_on_error():
             _, build, _ = self._load(request)
             result = [
                 VariantMetadata(id=str(index), name=select_variant_name(value, index))
@@ -64,15 +65,10 @@ class D2CoreImportSource:
                 if isinstance(value, Mapping)
             ]
             self._ensure_open()
-        except Exception as error:
-            self._log_terminal(error)
-            self.close()
-            raise
-        else:
-            return result
+        return result
 
     def import_build(self, request: ImportRequest) -> ImportResult:
-        try:
+        with self._closing_on_error():
             planner, build, version = self._load(request)
             canonical_request = replace(request, url=planner.canonical)
             selected = resolve_variants(build.get("variants", []), planner.variant, request, self._warn)
@@ -88,18 +84,22 @@ class D2CoreImportSource:
             )
             self._ensure_open()
             result = save_build(normalized, canonical_request, planner.canonical)
-        except Exception as error:
-            self._log_terminal(error)
-            raise
-        else:
-            LOGGER.info(
-                "d2core import complete: created_profiles=%d warnings=%d",
-                len(result.saved_file_names),
-                len(self._warnings),
-            )
-            return result
-        finally:
+        LOGGER.info(
+            "d2core import complete: created_profiles=%d warnings=%d", len(result.saved_file_names), len(self._warnings)
+        )
+        self.close()
+        return result
+
+    @contextmanager
+    def _closing_on_error(self) -> Generator[None]:
+        """Log terminal d2core errors and close the session when an operation fails."""
+        try:
+            yield
+        except BaseException as error:
+            if isinstance(error, D2CoreImportError):
+                LOGGER.error("%s %s", error.code, error.detail)
             self.close()
+            raise
 
     def close(self) -> None:
         with self._lock:
@@ -165,8 +165,3 @@ class D2CoreImportSource:
         self._warnings.add(marker)
         context = " ".join(value for value in (variant, module, key) if value)
         LOGGER.warning("%s d2core import degraded%s", code, f" ({context})" if context else "")
-
-    @staticmethod
-    def _log_terminal(error: Exception) -> None:
-        if isinstance(error, D2CoreImportError):
-            LOGGER.error("%s %s", error.code, error.detail)
