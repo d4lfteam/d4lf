@@ -2,7 +2,6 @@ import logging
 import typing
 
 import pytest
-from natsort import natsorted
 
 from src.game_data import ItemRarity, ItemType
 from src.item import Affix, Item
@@ -81,12 +80,10 @@ def test_enabled_special_categories_keep_matches_and_reject_non_matches(
     assert disabled_filter.should_keep(non_matching).skipped
 
 
-@pytest.mark.parametrize(("_name", "result", "item"), natsorted(sigils), ids=[name for name, _, _ in natsorted(sigils)])
+@pytest.mark.parametrize(("_name", "result", "item"), sigils, ids=[name for name, _, _ in sigils])
 def test_sigils(_name: str, result: list[str], item: Item) -> None:
     test_filter = FilterEvaluator(_rules(sigil_filters={filters.sigil.name: filters.sigil.sigils}))
-    assert natsorted([match.profile.split(".")[0] for match in test_filter.should_keep(item).matched]) == natsorted(
-        result
-    )
+    assert sorted(match.profile.split(".")[0] for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
 def test_sigil_empty_lists() -> None:
@@ -127,15 +124,13 @@ def test_mythic_sigil_always_kept() -> None:
     assert test_filter.should_keep(sigil_mythic_fallback).matched[0].profile == "Mythic Sigil"
 
 
-@pytest.mark.parametrize(
-    ("_name", "result", "item"), natsorted(tributes), ids=[name for name, _, _ in natsorted(tributes)]
-)
+@pytest.mark.parametrize(("_name", "result", "item"), tributes, ids=[name for name, _, _ in tributes])
 def test_tributes(_name: str, result: list[str], item: Item) -> None:
     tribute_filter = filters.tributes.tributes
     if tribute_filter is None:
         pytest.fail("tribute fixture must define a filter")
     test_filter = FilterEvaluator(_rules(tribute_filters={filters.tributes.name: tribute_filter}))
-    assert natsorted([match.profile for match in test_filter.should_keep(item).matched]) == natsorted(result)
+    assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
 def test_tribute_name_only_filter_ignores_rarity() -> None:

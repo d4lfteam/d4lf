@@ -1,5 +1,4 @@
 import pytest
-from natsort import natsorted
 
 from src.game_data import ItemRarity, ItemType
 from src.item import Affix, Item
@@ -10,37 +9,29 @@ from src.profiles import AffixFilterCountModel, AffixFilterModel, ItemFilterMode
 from .conftest import _rules, affixes, filters, global_uniques, simple_mythics, uniques_with_affixes
 
 
-@pytest.mark.parametrize(
-    ("_name", "result", "item"), natsorted(affixes), ids=[name for name, _, _ in natsorted(affixes)]
-)
+@pytest.mark.parametrize(("_name", "result", "item"), affixes, ids=[name for name, _, _ in affixes])
 def test_affixes(_name: str, result: list[str], item: Item) -> None:
     test_filter = FilterEvaluator(_rules(affix_filters={filters.affix.name: filters.affix.affixes}))
-    assert natsorted([match.profile for match in test_filter.should_keep(item).matched]) == natsorted(result)
+    assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
-@pytest.mark.parametrize(
-    ("_name", "result", "item"), natsorted(global_uniques), ids=[name for name, _, _ in natsorted(global_uniques)]
-)
+@pytest.mark.parametrize(("_name", "result", "item"), global_uniques, ids=[name for name, _, _ in global_uniques])
 def test_global_uniques(_name: str, result: list[str], item: Item) -> None:
     test_filter = FilterEvaluator(
         _rules(global_unique_filters={filters.global_unique.name: filters.global_unique.global_uniques})
     )
-    assert natsorted([match.profile for match in test_filter.should_keep(item).matched]) == natsorted(result)
+    assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
 @pytest.mark.parametrize(
-    ("_name", "result", "item"),
-    natsorted(uniques_with_affixes),
-    ids=[name for name, _, _ in natsorted(uniques_with_affixes)],
+    ("_name", "result", "item"), uniques_with_affixes, ids=[name for name, _, _ in uniques_with_affixes]
 )
 def test_uniques_with_affixes(_name: str, result: list[str], item: Item) -> None:
     test_filter = FilterEvaluator(_rules(affix_filters={filters.unique_affixes.name: filters.unique_affixes.affixes}))
-    assert natsorted([match.profile for match in test_filter.should_keep(item).matched]) == natsorted(result)
+    assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
-@pytest.mark.parametrize(
-    ("_name", "result", "item"), natsorted(simple_mythics), ids=[name for name, _, _ in natsorted(simple_mythics)]
-)
+@pytest.mark.parametrize(("_name", "result", "item"), simple_mythics, ids=[name for name, _, _ in simple_mythics])
 def test_mythic_always_kept(_name: str, result: bool, item: Item) -> None:
     test_filter = FilterEvaluator(
         _rules(global_unique_filters={filters.always_keep_mythics.name: filters.always_keep_mythics.global_uniques})
