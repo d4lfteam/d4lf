@@ -22,17 +22,17 @@ from src.importing.d4builds.constants import (
     UNIQUE_TOOLTIP_SLOT_XPATH,
 )
 from src.importing.d4builds.metadata import _xpath_elements
-from src.importing.filters import create_seal_charm_filter, fix_weapon_type, match_affix_name
+from src.importing.filters import create_charm_filter, create_seal_filter, fix_weapon_type, match_affix_name
 from src.importing.web import hover_and_get_tooltip_html
 from src.item import Affix
 from src.perception import clean_str, correct_name
-from src.profiles import CharmFilterModel, SealFilterModel
 
 if TYPE_CHECKING:
     from selenium.webdriver.remote.webdriver import WebDriver
     from selenium.webdriver.remote.webelement import WebElement
 
     from src.importing.contracts import ImportRequest
+    from src.profiles import CharmFilterModel, SealFilterModel
 
 LOGGER = logging.getLogger(__name__)
 
@@ -179,7 +179,7 @@ def _create_seal_filter_from_tooltip_html(
     )
     if not affixes:
         return None
-    return create_seal_charm_filter(affixes=affixes, require_gas=require_gas, model_type=SealFilterModel)
+    return create_seal_filter(affixes=affixes, require_gas=require_gas)
 
 
 def _create_charm_filter_from_tooltip_html(
@@ -200,13 +200,7 @@ def _create_charm_filter_from_tooltip_html(
         return None, None
 
     return (
-        create_seal_charm_filter(
-            affixes=affixes,
-            require_gas=require_gas,
-            model_type=CharmFilterModel,
-            unique_name=unique_name,
-            set_name=set_name,
-        ),
+        create_charm_filter(affixes=affixes, require_gas=require_gas, unique_name=unique_name, set_name=set_name),
         set_name,
     )
 

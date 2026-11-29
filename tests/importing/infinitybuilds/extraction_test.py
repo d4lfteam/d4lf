@@ -10,7 +10,6 @@ from src.importing import ImportOptions, ImportRequest
 from src.importing.infinitybuilds import import_infinitybuilds
 from src.importing.infinitybuilds.extraction import (
     _convert_raw_to_affixes,
-    _extract_balanced,
     _extract_build_data,
     _extract_build_title,
     _normalize_aspect_name,
@@ -93,15 +92,6 @@ def _gear_piece(
     if aspect_id is not None:
         piece["aspectId"] = aspect_id
     return typing.cast("_GearPiece", piece)
-
-
-def test_extract_balanced_handles_nested_strings_with_escaped_quotes() -> None:
-    text = '{"a": [1, {"b": "he said \\"hi\\""}, 2]}'
-    start = text.index("[")
-
-    extracted = _extract_balanced(text, start, "[", "]")
-
-    assert json.loads(extracted) == [1, {"b": 'he said "hi"'}, 2]
 
 
 def test_extract_build_title_reads_page_before_pipe_separator() -> None:

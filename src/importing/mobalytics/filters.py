@@ -9,8 +9,9 @@ from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
 from src.importing.conversion import as_string_keyed_mapping_list as _as_mapping_list
 from src.importing.conversion import as_text as _as_text
 from src.importing.filters import (
+    create_charm_filter,
     create_item_affix_pool,
-    create_seal_charm_filter,
+    create_seal_filter,
     fix_offhand_type,
     fix_weapon_type,
     match_to_enum,
@@ -145,10 +146,9 @@ def build_variant(
                 LOGGER.warning(f"Skipping {item_name} because it had no supported affixes, unique aspect, or set name.")
                 continue
             if item_type == ItemType.Charm:
-                filter_model = create_seal_charm_filter(
+                filter_model = create_charm_filter(
                     affixes=affixes,
                     require_gas=request.options.require_greater_affixes,
-                    model_type=CharmFilterModel,
                     unique_name=unique_name,
                     set_name=set_name,
                 )
@@ -156,12 +156,8 @@ def build_variant(
                 if guessed_set_name is None and filter_model.set:
                     guessed_set_name = filter_model.set[0]
             else:
-                filter_model = create_seal_charm_filter(
-                    affixes=affixes,
-                    require_gas=request.options.require_greater_affixes,
-                    model_type=SealFilterModel,
-                    unique_name=unique_name,
-                    set_name=set_name,
+                filter_model = create_seal_filter(
+                    affixes=affixes, require_gas=request.options.require_greater_affixes, unique_name=unique_name
                 )
                 seal_filters.append(filter_model)
             continue

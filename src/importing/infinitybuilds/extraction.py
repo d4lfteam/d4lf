@@ -72,9 +72,8 @@ def _extract_build_data(raw_html_data: lxml.html.HtmlElement) -> BuildData | Non
             continue
         array_start = key_idx + len(variants_key) - 1
         try:
-            variants_raw = _extract_balanced(content, array_start, "[", "]")
-            variants_value = json.loads(variants_raw)
-        except ValueError, json.JSONDecodeError:
+            variants_value, _ = json.JSONDecoder().raw_decode(content, array_start)
+        except ValueError:
             continue
         if not isinstance(variants_value, list):
             continue
@@ -82,31 +81,6 @@ def _extract_build_data(raw_html_data: lxml.html.HtmlElement) -> BuildData | Non
         class_id_match = re.search(r'"classId":"([a-z]+)"', content)
         return {"classId": class_id_match.group(1) if class_id_match else "", "variants": variants}
     return None
-
-
-def _extract_balanced(text: str, start_idx: int, open_ch: str, close_ch: str) -> str:
-    depth = 0
-    in_string = False
-    escape = False
-    for i in range(start_idx, len(text)):
-        ch = text[i]
-        if in_string:
-            if escape:
-                escape = False
-            elif ch == "\\":
-                escape = True
-            elif ch == '"':
-                in_string = False
-        elif ch == '"':
-            in_string = True
-        elif ch == open_ch:
-            depth += 1
-        elif ch == close_ch:
-            depth -= 1
-            if depth == 0:
-                return text[start_idx : i + 1]
-    msg = "Unbalanced brackets while extracting InfinityBuilds data"
-    raise ValueError(msg)
 
 
 def _canonical_catalog_id(raw_id: str | None) -> str | None:

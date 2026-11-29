@@ -1,6 +1,6 @@
 import logging
 from enum import Enum
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING
 
 import rapidfuzz
 
@@ -134,44 +134,25 @@ def create_item_affix_pool(affixes: list[Affix], unique_like: bool) -> list[Affi
     ]
 
 
-@overload
-def create_seal_charm_filter(
-    affixes: list[Affix],
-    require_gas: bool,
-    model_type: type[SealFilterModel] = SealFilterModel,
-    unique_name: str | None = None,
-    set_name: str | None = None,
-) -> SealFilterModel: ...
+def create_charm_filter(
+    affixes: list[Affix], require_gas: bool, unique_name: str | None = None, set_name: str | None = None
+) -> CharmFilterModel:
+    return _fill_seal_charm_filter(
+        CharmFilterModel(set=[set_name] if set_name is not None and set_name != "" else []),
+        affixes,
+        require_gas,
+        unique_name,
+    )
 
 
-@overload
-def create_seal_charm_filter(
-    affixes: list[Affix],
-    require_gas: bool,
-    model_type: type[CharmFilterModel],
-    unique_name: str | None = None,
-    set_name: str | None = None,
-) -> CharmFilterModel: ...
+def create_seal_filter(affixes: list[Affix], require_gas: bool, unique_name: str | None = None) -> SealFilterModel:
+    return _fill_seal_charm_filter(SealFilterModel(), affixes, require_gas, unique_name)
 
 
-@overload
-def create_seal_charm_filter(
-    affixes: list[Affix],
-    require_gas: bool,
-    model_type: type[SealFilterModel | CharmFilterModel],
-    unique_name: str | None = None,
-    set_name: str | None = None,
-) -> SealFilterModel | CharmFilterModel: ...
-
-
-def create_seal_charm_filter(
-    affixes: list[Affix],
-    require_gas: bool,
-    model_type: type[SealFilterModel | CharmFilterModel] = SealFilterModel,
-    unique_name: str | None = None,
-    set_name: str | None = None,
-) -> SealFilterModel | CharmFilterModel:
-    affix_pool = (
+def _fill_seal_charm_filter[FilterModelT: (CharmFilterModel, SealFilterModel)](
+    result: FilterModelT, affixes: list[Affix], require_gas: bool, unique_name: str | None
+) -> FilterModelT:
+    result.affix_pool = (
         [
             AffixFilterCountModel(
                 count=[AffixFilterModel(name=a.name, want_greater=a.type == AffixType.greater) for a in affixes],
@@ -181,12 +162,6 @@ def create_seal_charm_filter(
         if affixes
         else []
     )
-    result = (
-        CharmFilterModel(set=[set_name] if set_name is not None and set_name != "" else [])
-        if model_type is CharmFilterModel
-        else SealFilterModel()
-    )
-    result.affix_pool = affix_pool
     result.unique_aspect = (
         [AspectUniqueFilterModel(name=unique_name)] if unique_name is not None and unique_name != "" else []
     )
