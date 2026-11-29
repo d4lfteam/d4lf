@@ -27,7 +27,7 @@ def _first_dungeon_key() -> str:
 def _loaded_tab(name: str) -> SigilsTab:
     model = SigilFilterModel(blacklist=[SigilConditionModel(name=name, condition=[])])
     tab = SigilsTab(model)
-    tab.load()  # regression: used to raise KeyError for a top-level affix name
+    tab.load()
     return tab
 
 

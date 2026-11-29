@@ -208,7 +208,6 @@ def test_sigil_rarity_and_blacklist_drops_blacklisted() -> None:
             }
         )
     )
-    # sigil_rare_blacklisted is Rare (passes rarity gate) but has reduce_cooldowns_on_kill (blacklisted)
     assert test_filter.should_keep(sigil_rare_blacklisted).matched == []
 
 
@@ -220,7 +219,6 @@ def test_sigil_rarity_or_whitelist_keeps_whitelisted_wrong_rarity() -> None:
             }
         )
     )
-    # sigil_derived_legendary has jalals_vigil (whitelisted) but is Legendary.
     assert (
         test_filter.should_keep(sigil_derived_legendary).matched[0].profile
         == filters.sigil_rarity_rare_with_whitelist.name

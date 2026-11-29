@@ -179,7 +179,6 @@ def test_draw_text_positions_background_and_next_label_from_rendered_bounds(monk
     canvas = mocker.Mock()
     canvas.create_text.return_value = "text"
     canvas.create_rectangle.return_value = "background"
-    # Word wrapping rendered three lines where a character-count estimate would reserve two
     canvas.bbox.return_value = (10, 400, 420, 451)
 
     next_text_y = draw_text(

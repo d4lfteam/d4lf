@@ -33,11 +33,8 @@ URLS = [
     "https://mobalytics.gg/diablo-4/builds/barbarian-whirlwind-leveling-barb",
     "https://mobalytics.gg/diablo-4/builds/barbarian-whirlwind-leveling-barb?ws-ngf5-1=activeVariantId%2C7a9c6d51-18e9-4090-a804-7b73ff00879d",
     "https://mobalytics.gg/diablo-4/builds/necromancer-skeletal-warrior-minions",
-    # This build has no variants.
     "https://mobalytics.gg/diablo-4/profile/screamheart/builds/15x-thrash-out-of-date",
-    # This one has an item type for the weapon
     "https://mobalytics.gg/diablo-4/builds/druid-zaior-pulverize-druid",
-    # This has two rogue offhand weapons
     "https://mobalytics.gg/diablo-4/builds/rogue-efficientrogue-dance-of-knives?ws-ngf5-1=activeVariantId%2Ca2977139-f3e2-4b13-aa64-82ba69972528",
 ]
 

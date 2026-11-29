@@ -66,7 +66,6 @@ class _InfinityBuildsImportDriver:
 
 
 def _push_chunk(payload: Mapping[str, str | Sequence[VariantFixture]]) -> str:
-    # Real React Flight payloads omit spaces around separators, which the classId regex requires.
     inner = json.dumps(payload, separators=(",", ":"))
     return f"self.__next_f.push([1,{json.dumps(inner)}])"
 
@@ -125,8 +124,7 @@ def test_normalize_aspect_name_strips_the_word_aspect(name: str, expected: str) 
 
 
 def test_convert_raw_to_affixes_skips_tempered_affixes() -> None:
-    # Tempered affixes are added after the drop and are excluded from gear filters.
-    GameCatalog()  # Load the real affix data before checking normalization.
+    GameCatalog()
     raw_affixes: list[_RawAffix] = [
         {"affixId": "affix-strength", "value": 100},
         {"affixId": "affix-physical-damage-tempered", "value": 50, "tempered": True},
@@ -172,7 +170,7 @@ def test_resolve_gear_data_queries_view_endpoint_with_unique_sorted_ids(mocker: 
 
 
 def test_import_infinitybuilds_maps_gear_and_aspect_upgrades(mock_ini_loader, mocker: MockerFixture) -> None:
-    GameCatalog()  # Load the real affix and aspect data before checking normalization.
+    GameCatalog()
     variants = [
         {
             "id": "v-1",

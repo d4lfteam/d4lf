@@ -34,7 +34,6 @@ def _create_mock_seal_model(name: str) -> DynamicSealFilterModel:
 
 
 def test_charms_tab_close_tab_safely(qapp, mock_ini_loader) -> None:
-    # A multi-key model represents a grouped YAML entry.
     default_affix = AffixFilterModel(name="movement_speed", value=None)
     default_pool = AffixFilterCountModel(count=[default_affix], min_count=1, max_count=3)
     config1 = CharmFilterModel(affix_pool=[default_pool])

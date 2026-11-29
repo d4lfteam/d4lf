@@ -45,7 +45,6 @@ def test_affix_widget_clears_on_empty_filter(qapp, mock_ini_loader) -> None:
 
     assert widget.affix.name == "adept_action_damage_reduction_while_moving"
 
-    # Set filtered_affixes to empty to simulate a set change filtering out all options
     widget.filtered_affixes = {}
     widget.name_combo.clear()
 

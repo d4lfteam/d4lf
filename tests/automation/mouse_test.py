@@ -26,8 +26,6 @@ def test_human_curve_samples_distorted_points_with_ease_out(mocker: MockerFixtur
 
     points = human_curve((0, 0), (9, 9), 2, 5)
 
-    # The knots give a straight diagonal. Distortion adds 2 to y at odd indices.
-    # Ease-out samples indices 0, 3, 6, 7, and 8 of the nine points.
     expected = [(0.0, 0.0), (3.375, 5.375), (6.75, 6.75), (7.875, 9.875), (9.0, 9.0)]
     for point, expected_point in zip(points, expected, strict=True):
         assert point == pytest.approx(expected_point)
