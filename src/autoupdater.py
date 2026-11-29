@@ -21,8 +21,15 @@ _RELEASES_URL = f"{_REPO_API_URL}/releases?per_page=100"
 _SEPARATOR = "=" * 50
 _CHECK_COOLDOWN_SECONDS = 4 * 3600
 
-ReleaseAsset = TypedDict("ReleaseAsset", {"name": str, "browser_download_url": str})  # ruff: ignore[UP013]
-ReleaseData = TypedDict("ReleaseData", {"tag_name": str, "assets": list[ReleaseAsset]}, total=False)  # ruff: ignore[UP013]
+
+class ReleaseAsset(TypedDict):
+    name: str
+    browser_download_url: str
+
+
+class ReleaseData(TypedDict, total=False):
+    tag_name: str
+    assets: list[ReleaseAsset]
 
 
 def normalize_version(version: str) -> str:

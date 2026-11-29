@@ -105,12 +105,7 @@ def move_window_to_foreground(window_spec: WindowSpec) -> None:
 
 def is_window_foreground(window_spec: WindowSpec) -> bool:
     hwnd = get_window_spec_id(window_spec)
-    if hwnd is not None:
-        active_window_handle = ctypes.windll.user32.GetForegroundWindow()
-        if not isinstance(active_window_handle, int):
-            return False
-        return active_window_handle == hwnd
-    return False
+    return hwnd is not None and bool(ctypes.windll.user32.GetForegroundWindow() == hwnd)
 
 
 def is_self_foreground() -> bool:

@@ -92,11 +92,10 @@ def human_curve(from_point: Point, to_point: Point, offset_boundary: int, target
 
     count = int(max(abs(from_point[0] - to_point[0]), abs(from_point[1] - to_point[1]), 2))
     points = bezier_points(count, [from_point, *knots, to_point])
-    distorted = [
+    points[1:-1] = [
         (x, y + rng.normal(_DISTORTION_MEAN, _DISTORTION_STDEV)) if rng.random() < _DISTORTION_FREQUENCY else (x, y)
         for x, y in points[1:-1]
     ]
-    points = [points[0], *distorted, points[-1]]
     return [points[int(ease_out_quad(i / (target_points - 1)) * (len(points) - 1))] for i in range(target_points)]
 
 
