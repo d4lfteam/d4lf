@@ -8,7 +8,6 @@ dependencies = [
   "mss",
   "numpy",
   "opencv-python",
-  "pillow",
   "psutil",
   "pydantic",
   "pynput",
