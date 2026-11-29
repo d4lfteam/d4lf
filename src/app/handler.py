@@ -84,39 +84,15 @@ class ScriptHandler:
         """Apply relevant settings after a config change event."""
         with self._runtime_config_lock:
             if has_any_changed(changed_keys, HOTKEY_SETTING_KEYS):
-                self._refresh_hotkeys(self._config)
+                self._clear_key_binds()
+                self.setup_key_binds()
+                LOGGER.info("Reloaded hotkeys from updated settings")
             if has_any_changed(changed_keys, LANGUAGE_SETTING_KEYS):
                 self._refresh_language_assets(self._config)
             if VISION_MODE_TYPE_SETTING_KEY in changed_keys:
                 self._notify_manual_restart_required("vision mode changes")
             elif has_any_changed(changed_keys, MANUAL_RESTART_SETTING_KEYS):
                 self._notify_manual_restart_required("settings changes")
-
-    def _hotkey_signature(self, config: IniConfigLoaderType) -> tuple[str | bool, ...]:
-        advanced_options = config.advanced_options
-        return (
-            advanced_options.run_vision_mode,
-            advanced_options.exit_key,
-            advanced_options.info_overlay,
-            advanced_options.toggle_paragon_overlay,
-            advanced_options.vision_mode_only,
-            advanced_options.run_filter,
-            advanced_options.run_filter_drop,
-            advanced_options.run_filter_force_refresh,
-            advanced_options.force_refresh_only,
-            advanced_options.move_to_inv,
-            advanced_options.move_to_chest,
-            config.char.inventory,
-        )
-
-    def _refresh_hotkeys(self, config: IniConfigLoaderType) -> None:
-        current_signature = self._hotkey_signature(config)
-        if getattr(self, "_current_hotkey_signature", None) == current_signature:
-            return
-
-        self._clear_key_binds()
-        self.setup_key_binds()
-        LOGGER.info("Reloaded hotkeys from updated settings")
 
     def _refresh_language_assets(self, config: IniConfigLoaderType) -> None:
         if config.general.language == self._language:
@@ -234,8 +210,6 @@ class ScriptHandler:
             )
             self._register_hotkey(advanced_options.move_to_inv, self.move_items_to_inventory)
             self._register_hotkey(advanced_options.move_to_chest, self.move_items_to_stash)
-
-        self._current_hotkey_signature = self._hotkey_signature(config)
 
     def filter_items(
         self, force_refresh: ItemRefreshType = ItemRefreshType.no_refresh, no_match_action: str = "junk"

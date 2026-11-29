@@ -24,3 +24,26 @@ def test_loot_interaction_stops_and_restarts_running_vision_mode(mocker: MockerF
     vision_mode.stop.assert_called_once_with()
     handler.run_vision_mode.assert_called_once_with()
     assert handler.loot_interaction_thread is None
+
+
+def test_inventory_hotkey_change_reregisters_hotkeys(mocker: MockerFixture) -> None:
+    handler = object.__new__(ScriptHandler)
+    handler._runtime_config_lock = threading.RLock()
+    handler._clear_key_binds = mocker.Mock()
+    handler.setup_key_binds = mocker.Mock()
+
+    handler._on_config_changed(frozenset({"char.inventory"}))
+
+    handler._clear_key_binds.assert_called_once_with()
+    handler.setup_key_binds.assert_called_once_with()
+
+
+def test_unrelated_setting_change_keeps_hotkeys(mocker: MockerFixture) -> None:
+    handler = object.__new__(ScriptHandler)
+    handler._runtime_config_lock = threading.RLock()
+    handler._clear_key_binds = mocker.Mock()
+    handler.setup_key_binds = mocker.Mock()
+
+    handler._on_config_changed(frozenset({"general.browser"}))
+
+    handler.setup_key_binds.assert_not_called()
