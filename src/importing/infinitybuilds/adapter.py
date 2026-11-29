@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from lxml import etree
     from selenium.webdriver.remote.webdriver import WebDriver
 
-    from src.importing.infinitybuilds.models import BuildData, _GearPiece, _ResolvedGearData
+    from src.importing.infinitybuilds.models import BuildData, _GearPiece, _ResolvedGearData, _VariantData
 LOGGER = logging.getLogger(__name__)
 LOGGER.propagate = True
 BUILD_GUIDE_BASE_URL = "https://infinitybuilds.gg/"
@@ -72,13 +72,16 @@ def fetch_variants_infinitybuilds(request: ImportRequest, driver: WebDriver) -> 
         _raw_html_data, build_data = _load_build_page(url, driver)
     except InfinityBuildsError:
         return []
-    variants_data = build_data.get("variants") or []
-    variants = []
-    for variant in variants_data:
-        if variant.get("gear", []):
-            variant_id = str(variant.get("id") or len(variants))
-            variants.append(VariantMetadata(id=variant_id, name=variant.get("name") or f"Variant {variant_id}"))
-    return variants
+    return [
+        VariantMetadata(id=variant_id, name=variant.get("name") or f"Variant {variant_id}")
+        for variant_id, variant in _gear_variants(build_data)
+    ]
+
+
+def _gear_variants(build_data: BuildData) -> list[tuple[str, _VariantData]]:
+    """Variants that list gear, keyed by their id (or their position among them when the id is missing)."""
+    variants = [variant for variant in build_data.get("variants") or [] if variant.get("gear", [])]
+    return [(str(variant.get("id") or index), variant) for index, variant in enumerate(variants)]
 
 
 @retry_browser_importer
@@ -94,18 +97,11 @@ def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportRe
     if not class_name:
         LOGGER.error(msg := "No class name found")
         raise InfinityBuildsError(msg)
-    variants = build_data.get("variants") or []
-    variants = [v for v in variants if v.get("gear", [])]
-    if not variants:
+    if not (gear_variants := _gear_variants(build_data)):
         LOGGER.error(msg := "No gear found for this build")
         raise InfinityBuildsError(msg)
-    if request.options.multi_build and request.variant_selection is not None:
-        # Filter variants by selected IDs if provided (fallback to index string if ID missing)
-        variants = [
-            variant
-            for index, variant in enumerate(variants)
-            if str(variant.get("id") or index) in request.variant_selection
-        ]
+    selection = request.variant_selection if request.options.multi_build else None
+    variants = [variant for variant_id, variant in gear_variants if selection is None or variant_id in selection]
     # Resolve all variants' gear in a single API call to avoid redundant round trips.
     variant_gear = [variant["gear"] + variant.get("talisman", []) for variant in variants]
     resolved = _resolve_gear_data(class_name, [piece for gear in variant_gear for piece in gear])
@@ -128,11 +124,7 @@ def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportRe
         extracted_variant.paragon_build_name = build_header or extracted_variant.name
         extracted_variants.append(extracted_variant)
     return save_build(
-        build=ExtractedBuild(
-            source_name="infinitybuilds", class_name=class_name, build_header=build_header, variants=extracted_variants
-        ),
-        request=request,
-        source_url=url,
+        ExtractedBuild("infinitybuilds", class_name, build_header, variants=extracted_variants), request, url
     )
 
 

@@ -165,16 +165,9 @@ def import_mobalytics(request: ImportRequest, driver: WebDriver) -> ImportResult
 
     if not extracted_variants:
         raise MobalyticsError(msg := "No variants could be extracted")
+    season_number = _extract_mobalytics_season_number(_as_mapping(state))
     return save_build(
-        build=ExtractedBuild(
-            source_name="mobalytics",
-            class_name=class_name,
-            build_header=build_header,
-            season_number=_extract_mobalytics_season_number(_as_mapping(state)),
-            variants=extracted_variants,
-        ),
-        request=request,
-        source_url=url,
+        ExtractedBuild("mobalytics", class_name, build_header, season_number, extracted_variants), request, url
     )
 
 
