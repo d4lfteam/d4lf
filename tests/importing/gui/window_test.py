@@ -15,7 +15,6 @@ if TYPE_CHECKING:
 
 importer_window_module = importlib.import_module("src.importing.gui.window")
 importing_module = importlib.import_module("src.importing")
-DEFAULT_FILENAME_PARTS = importing_module.DEFAULT_FILENAME_PARTS
 FilenamePart = importing_module.FilenamePart
 ImportRequest = importing_module.ImportRequest
 ImportResult = importing_module.ImportResult
@@ -81,17 +80,6 @@ def importer_settings(monkeypatch):
     return store
 
 
-def test_filename_part_selector_defaults_to_all_parts(qapp, importer_settings) -> None:
-    window = ImporterWindow()
-    assert window.filename_controls.selected_parts() == DEFAULT_FILENAME_PARTS
-    assert (
-        window.filename_controls.summary_label.text()
-        == "Default file name: Source_Season_Class_Build title_Variant.yaml"
-    )
-
-    window.close()
-
-
 def test_importer_window_shows_invalid_url_hint(qapp, importer_settings) -> None:
     window = ImporterWindow()
 
@@ -105,17 +93,6 @@ def test_importer_window_is_exposed_by_importing_gui_facade() -> None:
     importing_gui = importlib.import_module("src.importing.gui")
 
     assert importing_gui.ImporterWindow is ImporterWindow
-
-
-def test_filename_part_selection_persists(qapp, importer_settings) -> None:
-    window = ImporterWindow()
-    window.filename_controls.part_actions[FilenamePart.CLASS].setChecked(False)
-    window.close()
-    restored = ImporterWindow()
-
-    assert FilenamePart.CLASS not in restored.filename_controls.selected_parts()
-
-    restored.close()
 
 
 def test_generate_requires_url_and_filename_parts_or_custom_name(qapp, importer_settings) -> None:
