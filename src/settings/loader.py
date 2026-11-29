@@ -4,18 +4,16 @@ import pathlib
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from src.settings.constants import PARAMS_INI
 from src.settings.errors import ConfigLoadErrorListener, SettingsLoadError, log_load_error, make_cleanup_record
-from src.settings.models import GeneralModel
-from src.settings.models.core import AdvancedOptionsModel, CharModel
+from src.settings.models import SECTION_MODELS, AdvancedOptionsModel, CharModel, GeneralModel, SectionModel
 from src.singleton import singleton
 
 if TYPE_CHECKING:
     from src.settings.types import SettingValue
 
-type SectionModel = AdvancedOptionsModel | CharModel | GeneralModel
 type StateSnapshot = dict[str, SettingValue]
 LOGGER = logging.getLogger(__name__)
 MANUAL_RESTART_SETTING_KEYS = {"general.vision_mode_type"}
@@ -52,9 +50,7 @@ def _notify_all[T](listeners: list[Callable[[T], None]], value: T, failure_messa
 
 class _IniConfigLoader:
     def __init__(self) -> None:
-        self._advanced_options = AdvancedOptionsModel()
-        self._char = CharModel()
-        self._general = GeneralModel()
+        self._models: dict[str, SectionModel] = {section: model() for section, model in SECTION_MODELS.items()}
         self._parser: configparser.ConfigParser | None = None
         self._user_dir = pathlib.Path.home() / ".d4lf"
         self._user_dir.mkdir(parents=True, exist_ok=True)
@@ -77,13 +73,10 @@ class _IniConfigLoader:
         stat_result = path.stat()
         return stat_result.st_mtime_ns, stat_result.st_size
 
-    def _section_models(self) -> dict[str, SectionModel]:
-        return {"advanced_options": self._advanced_options, "char": self._char, "general": self._general}
-
     def _capture_state_snapshot(self) -> StateSnapshot:
         return {
             f"{section_name}.{key}": value
-            for section_name, model in self._section_models().items()
+            for section_name, model in self._models.items()
             for key, value in model.model_dump(mode="python").items()
         }
 
@@ -96,7 +89,7 @@ class _IniConfigLoader:
 
     def _remove_defunct_entries(self, parser: configparser.ConfigParser) -> bool:
         cleaned = False
-        for section, model in self._section_models().items():
+        for section, model in self._models.items():
             if section not in parser:
                 continue
             for key in list(parser[section]):
@@ -164,18 +157,16 @@ class _IniConfigLoader:
                 with config_path.open(encoding="utf-8") as config_file:
                     parser.read_file(config_file)
                 cleanup_needed = self._remove_defunct_entries(parser)
-                advanced_options = AdvancedOptionsModel(**_section_values(parser, "advanced_options"))
-                char = CharModel(**_section_values(parser, "char"))
-                general = GeneralModel(**_section_values(parser, "general"))
+                models = {
+                    section: model(**_section_values(parser, section)) for section, model in SECTION_MODELS.items()
+                }
             except Exception as error:
                 wrapped = SettingsLoadError(config_path, error)
                 log_load_error(wrapped)
                 _notify_all(self._load_error_listeners, wrapped, "Failed to notify settings load error listener")
                 raise wrapped from error
             self._parser = parser
-            self._advanced_options = advanced_options
-            self._char = char
-            self._general = general
+            self._models = models
             if cleanup_needed:
                 self._write_parser()
             self._last_config_signature = self._get_config_signature()
@@ -200,17 +191,22 @@ class _IniConfigLoader:
     @property
     def advanced_options(self) -> AdvancedOptionsModel:
         self.reload_if_changed()
-        return self._advanced_options
+        return cast("AdvancedOptionsModel", self._models["advanced_options"])
 
     @property
     def char(self) -> CharModel:
         self.reload_if_changed()
-        return self._char
+        return cast("CharModel", self._models["char"])
 
     @property
     def general(self) -> GeneralModel:
         self.reload_if_changed()
-        return self._general
+        return cast("GeneralModel", self._models["general"])
+
+    @property
+    def section_models(self) -> dict[str, SectionModel]:
+        self.reload_if_changed()
+        return self._models
 
     @property
     def user_dir(self) -> Path:
@@ -225,7 +221,7 @@ class _IniConfigLoader:
                 msg = "Config parser could not be initialized"
                 raise RuntimeError(msg)
             previous_snapshot = self._state_snapshot.copy()
-            if (model := self._section_models().get(section)) is not None:
+            if (model := self._models.get(section)) is not None:
                 setattr(model, key, value)
             if section not in parser.sections():
                 parser.add_section(section)

@@ -108,10 +108,9 @@ class ConfigTab(QWidget):
         self.setLayout(layout)
 
     def _build_sections(self) -> None:
-        models = self._settings_store.models_with_sections()
         # 1. Bucket settings by category using model metadata
         categories_map = {}
-        for model, section in models:
+        for section, model in self._settings_store.section_models().items():
             meta_all = model.model_json_schema()["properties"]
             for key, val in model:
                 if key == "profiles":
@@ -243,7 +242,7 @@ class ConfigTab(QWidget):
             gb.setVisible(any(not row.label.isHidden() for row in self.rows.values() if row.group is gb))
 
     def show_tab(self) -> None:
-        for model, section in self._settings_store.models_with_sections():
+        for section, model in self._settings_store.section_models().items():
             self._reset_section(model, section)
 
     def reset_button_click(self) -> None:
@@ -281,13 +280,13 @@ class ConfigTab(QWidget):
     def _reset_current_category(self, category_name: str) -> None:
         group = self._group_boxes.get(category_name)
         settings = [
-            (self._settings_store.model_for_section(row.section), row.section, row.key)
+            (self._settings_store.section_models()[row.section], row.section, row.key)
             for row in self.rows.values()
             if row.group is group
         ]
         changes = self._settings_store.reset_category(settings)
         for section in {section for section, _, _ in changes}:
-            self._reset_section(self._settings_store.model_for_section(section), section)
+            self._reset_section(self._settings_store.section_models()[section], section)
 
     def _reset_section(self, model: BaseModel, section: str) -> None:
         for key, value in model:

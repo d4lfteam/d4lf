@@ -78,7 +78,7 @@ def test_search_hides_non_matching_rows_and_restores_them(tab: ConfigTab) -> Non
 def test_reset_category_restores_defaults_of_that_category_only(tab: ConfigTab, isolated_ini_loader) -> None:
     hotkey_row = next(row for row in tab.rows.values() if row.group is tab._group_boxes[SettingsCategory.HOTKEYS])
     other_row = tab.rows["general", "mark_as_favorite"]
-    model = tab._settings_store.model_for_section(hotkey_row.section)
+    model = tab._settings_store.section_models()[hotkey_row.section]
     default = getattr(model, hotkey_row.key)
     tab.save(model, hotkey_row.section, hotkey_row.key, "f3")
     tab.save(isolated_ini_loader.general, "general", "mark_as_favorite", "False")

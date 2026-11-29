@@ -20,9 +20,7 @@ def isolated_ini_loader(tmp_path: Path):
     original = {
         "user_dir": loader._user_dir,
         "parser": loader._parser,
-        "general": loader._general,
-        "char": loader._char,
-        "advanced_options": loader._advanced_options,
+        "models": loader._models,
         "signature": loader._last_config_signature,
         "listeners": list(loader._change_listeners),
         "logs": list(loader._deferred_cleanup_log_records),
@@ -38,9 +36,7 @@ def isolated_ini_loader(tmp_path: Path):
     finally:
         loader._user_dir = original["user_dir"]
         loader._parser = original["parser"]
-        loader._general = original["general"]
-        loader._char = original["char"]
-        loader._advanced_options = original["advanced_options"]
+        loader._models = original["models"]
         loader._last_config_signature = original["signature"]
         loader._change_listeners = original["listeners"]
         loader._deferred_cleanup_log_records = original["logs"]
