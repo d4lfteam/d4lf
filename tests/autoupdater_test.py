@@ -1,13 +1,13 @@
 import zipfile
 from typing import ClassVar
 
-from src.autoupdater import D4LFUpdater
+from src.autoupdater import download_file, extract_release, get_latest_release, normalize_version
 
 
-def test_normalize_version_adds_prefix_and_preserves_missing_values() -> None:
-    assert D4LFUpdater.normalize_version(" 1.2.3") == "v1.2.3"
-    assert D4LFUpdater.normalize_version("v1.2.3") == "v1.2.3"
-    assert D4LFUpdater.normalize_version(None) is None
+def test_normalize_version_adds_prefix_and_preserves_empty_values() -> None:
+    assert normalize_version(" 1.2.3") == "v1.2.3"
+    assert normalize_version("v1.2.3") == "v1.2.3"
+    assert not normalize_version("")
 
 
 def test_get_latest_release_includes_prereleases_for_beta_versions(monkeypatch) -> None:
@@ -22,7 +22,7 @@ def test_get_latest_release_includes_prereleases_for_beta_versions(monkeypatch) 
     monkeypatch.setattr("src.autoupdater.__version__", "10.0.0-beta6")
     monkeypatch.setattr("src.autoupdater.requests.get", lambda url, **_kwargs: requests.append(url) or Response())
 
-    release = D4LFUpdater().get_latest_release()
+    release = get_latest_release()
 
     assert release is not None
     assert release["tag_name"] == "v10.0.0-beta7"
@@ -40,7 +40,7 @@ def test_get_latest_release_allows_beta_versions_to_update_to_final_release(monk
     monkeypatch.setattr("src.autoupdater.__version__", "10.0.0-beta6")
     monkeypatch.setattr("src.autoupdater.requests.get", lambda *_args, **_kwargs: Response())
 
-    release = D4LFUpdater().get_latest_release()
+    release = get_latest_release()
     assert release is not None
     assert release["tag_name"] == "v10.0.0"
 
@@ -57,7 +57,7 @@ def test_get_latest_release_uses_stable_endpoint_for_release_versions(monkeypatc
     monkeypatch.setattr("src.autoupdater.__version__", "9.9.9")
     monkeypatch.setattr("src.autoupdater.requests.get", lambda url, **_kwargs: requests.append(url) or Response())
 
-    release = D4LFUpdater().get_latest_release()
+    release = get_latest_release()
     assert release is not None
     assert release["tag_name"] == "v10.0.0"
     assert requests == ["https://api.github.com/repos/d4lfteam/d4lf/releases/latest"]
@@ -67,13 +67,11 @@ def test_extract_release_writes_version_and_files(tmp_path) -> None:
     archive = tmp_path / "release.zip"
     with zipfile.ZipFile(archive, "w") as release:
         release.writestr("d4lf/readme.txt", "ready")
-    updater = D4LFUpdater()
-    updater.temp_dir = tmp_path / "temp_update"
-    updater.version_file = updater.temp_dir / "version"
+    target_dir = tmp_path / "temp_update"
 
-    assert updater.extract_release(archive, "v4.5.6")
-    assert (updater.temp_dir / "d4lf/readme.txt").read_text() == "ready"
-    assert updater.version_file.read_text() == "v4.5.6"
+    assert extract_release(archive, target_dir, "v4.5.6")
+    assert (target_dir / "d4lf/readme.txt").read_text() == "ready"
+    assert (target_dir / "version").read_text() == "v4.5.6"
 
 
 def test_download_file_writes_streamed_content_without_network(monkeypatch, tmp_path) -> None:
@@ -90,5 +88,5 @@ def test_download_file_writes_streamed_content_without_network(monkeypatch, tmp_
     monkeypatch.setattr("src.autoupdater.requests.get", lambda *_args, **_kwargs: Response())
     target = tmp_path / "download.zip"
 
-    assert D4LFUpdater.download_file("https://example.invalid/release.zip", target)
+    assert download_file("https://example.invalid/release.zip", target)
     assert target.read_bytes() == b"hello"
