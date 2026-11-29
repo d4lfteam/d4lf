@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, cast, override
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -9,9 +9,7 @@ from src.game_data import GameCatalog
 from src.importing import ImportOptions, ImportRequest, VariantSelection
 from src.importing.d2core import D2CoreImportSource
 from src.importing.d2core.browser import BrowserSnapshot
-from src.importing.d2core.catalog import CatalogTransport
 from src.importing.d2core.errors import PRIVATE_ACCESS, D2CoreImportError
-from src.importing.d2core.source import PlannerSnapshot
 
 if TYPE_CHECKING:
     from src.type_aliases import JsonValue
@@ -19,26 +17,22 @@ if TYPE_CHECKING:
 FIXTURE_ROOT = Path(__file__).parent.parent / "data"
 
 
-class CatalogFixture(CatalogTransport):
+class CatalogFixture:
     def __init__(self, affix_key: str, affix_name: str) -> None:
         self.responses = {"affix": {"affix": [{"key": affix_key, "name": affix_name, "desc": affix_name}]}}
         self.urls: list[str] = []
 
-    @override
-    def get(self, url: str, *, timeout: float) -> JsonValue:
-        del timeout
+    def __call__(self, url: str) -> JsonValue:
         self.urls.append(url)
         return cast("JsonValue", self.responses[url.rsplit("/", maxsplit=1)[-1].split("_", maxsplit=1)[0]])
 
 
-class FixtureCatalog(CatalogTransport):
+class FixtureCatalog:
     def __init__(self) -> None:
         self.responses = json.loads((FIXTURE_ROOT / "catalogs.json").read_text())
         self.urls: list[str] = []
 
-    @override
-    def get(self, url: str, *, timeout: float) -> JsonValue:
-        del timeout
+    def __call__(self, url: str) -> JsonValue:
         self.urls.append(url)
         kind = url.rsplit("/", maxsplit=1)[-1].split("_", maxsplit=1)[0]
         return cast("JsonValue", self.responses[kind])
@@ -55,10 +49,10 @@ def _import_fixture(mocker, name: str, request: ImportRequest):
     store.save_new.side_effect = lambda *, file_name, **_: SimpleNamespace(file_name=file_name)
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=store)
     source = D2CoreImportSource(
-        snapshot=PlannerSnapshot(
-            build=build, catalog_url="https://cloudstorage.d2core.com/data/d4/fixture/affix_enUS.json"
+        snapshot=BrowserSnapshot(
+            response_body=build, catalog_url="https://cloudstorage.d2core.com/data/d4/fixture/affix_enUS.json"
         ),
-        catalog_transport=catalog,
+        catalog_fetcher=catalog,
     )
     return source.import_build(request), catalog, source, store
 
@@ -98,7 +92,7 @@ def _replace_snapshot_build(snapshot: BrowserSnapshot, build: dict[str, JsonValu
 
 def test_source_discovers_all_variants_and_imports_selected_snapshot_once(mocker) -> None:
     snapshot, catalog = _snapshot()
-    source = D2CoreImportSource(snapshot=snapshot, catalog_transport=catalog)
+    source = D2CoreImportSource(snapshot=snapshot, catalog_fetcher=catalog)
     request = ImportRequest("https://www.d2core.com/d4/planner?bd=offline&lang=zhCN")
     assert [(item.id, item.name) for item in source.fetch_variants(request)] == [
         ("1", "Duplicate"),
@@ -120,7 +114,6 @@ def test_source_discovers_all_variants_and_imports_selected_snapshot_once(mocker
     assert result.saved_file_names == ("offline_1", "offline_2")
     assert store.save_new.call_count == 2
     assert source.closed
-    assert source.snapshot is None
     assert len(catalog.urls) == 1
 
 
@@ -130,7 +123,7 @@ def test_source_single_variant_uses_url_position_and_falls_back_to_first(mocker)
     store.save_new.side_effect = lambda *, file_name, **_: SimpleNamespace(file_name=file_name)
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=store)
 
-    selected = D2CoreImportSource(snapshot=snapshot, catalog_transport=catalog).import_build(
+    selected = D2CoreImportSource(snapshot=snapshot, catalog_fetcher=catalog).import_build(
         ImportRequest(
             "https://d2core.com/d4/planner?bd=offline&var=3", options=ImportOptions(custom_file_name="chosen")
         )
@@ -146,7 +139,7 @@ def test_source_decodes_string_response_body(mocker) -> None:
     store.save_new.side_effect = lambda *, file_name, **_: SimpleNamespace(file_name=file_name)
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=store)
 
-    result = D2CoreImportSource(snapshot=string_snapshot, catalog_transport=catalog).import_build(
+    result = D2CoreImportSource(snapshot=string_snapshot, catalog_fetcher=catalog).import_build(
         ImportRequest("https://d2core.com/d4/planner?bd=offline", options=ImportOptions(custom_file_name="chosen"))
     )
     assert result.source_name == "d2core"
@@ -154,8 +147,8 @@ def test_source_decodes_string_response_body(mocker) -> None:
 
 def test_source_validates_direct_snapshots_and_cleans_them_after_failure() -> None:
     source = D2CoreImportSource(
-        snapshot=PlannerSnapshot(
-            build={"_id": "offline", "is_public": False, "deleted": False, "variants": []},
+        snapshot=BrowserSnapshot(
+            response_body={"_id": "offline", "is_public": False, "deleted": False, "variants": []},
             catalog_url="https://cloudstorage.d2core.com/data/d4/v1/affix_enUS.json",
         )
     )
@@ -164,7 +157,6 @@ def test_source_validates_direct_snapshots_and_cleans_them_after_failure() -> No
         source.fetch_variants(ImportRequest("https://d2core.com/d4/planner?bd=offline"))
     assert error.value.code == PRIVATE_ACCESS
     assert source.closed
-    assert source.snapshot is None
 
 
 def test_source_fetches_optional_catalogs_only_for_enabled_supported_data(mocker, caplog) -> None:
@@ -183,7 +175,7 @@ def test_source_fetches_optional_catalogs_only_for_enabled_supported_data(mocker
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=store)
     caplog.set_level("INFO")
 
-    source = D2CoreImportSource(snapshot=snapshot, catalog_transport=catalog)
+    source = D2CoreImportSource(snapshot=snapshot, catalog_fetcher=catalog)
     source.import_build(
         ImportRequest(
             "https://d2core.com/d4/planner?bd=offline",
@@ -216,7 +208,7 @@ def test_source_ignores_inherently_unsupported_talisman_entries(mocker, caplog) 
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=store)
     caplog.set_level("WARNING")
 
-    source = D2CoreImportSource(snapshot=snapshot, catalog_transport=catalog)
+    source = D2CoreImportSource(snapshot=snapshot, catalog_fetcher=catalog)
     source.import_build(ImportRequest("https://d2core.com/d4/planner?bd=offline", options=ImportOptions()))
 
     assert [url.split("?", maxsplit=1)[0].rsplit("/", maxsplit=1)[-1] for url in catalog.urls] == ["affix_enUS.json"]
@@ -229,8 +221,8 @@ def test_source_ignores_inherently_unsupported_talisman_entries(mocker, caplog) 
 def test_sanitized_planner_fixtures_discover_offline(fixture_name: str, variant_count: int) -> None:
     build = _fixture(fixture_name)
     source = D2CoreImportSource(
-        snapshot=PlannerSnapshot(
-            build=build, catalog_url="https://cloudstorage.d2core.com/data/d4/fixture/affix_enUS.json"
+        snapshot=BrowserSnapshot(
+            response_body=build, catalog_url="https://cloudstorage.d2core.com/data/d4/fixture/affix_enUS.json"
         )
     )
     variants = source.fetch_variants(ImportRequest(f"https://d2core.com/d4/planner?bd={build['_id']}"))
@@ -251,7 +243,6 @@ def test_compact_sanitized_fixture_completes_offline_import(mocker) -> None:
     assert result.profile.affixes
     assert [url.split("?", maxsplit=1)[0].rsplit("/", maxsplit=1)[-1] for url in catalog.urls] == ["affix_enUS.json"]
     assert source.closed
-    assert source.snapshot is None
 
 
 def test_discovery_boundary_fixture_imports_usable_variants_and_skips_narrative(mocker, caplog) -> None:

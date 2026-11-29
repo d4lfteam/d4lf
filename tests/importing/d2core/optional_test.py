@@ -1,5 +1,5 @@
 from src.game_data import GameCatalog
-from src.importing.d2core.catalog import CatalogStore, CatalogTransport
+from src.importing.d2core.catalog import CatalogStore
 from src.importing.d2core.optional import normalize_talismans
 
 
@@ -7,7 +7,6 @@ def test_disabled_talisman_category_is_silent() -> None:
     affix_key = next(iter(GameCatalog().charm_affix_dict))
     catalogs = CatalogStore(
         version="v1",
-        transport=CatalogTransport(),
         data={
             "talisman": {
                 "charm": {"charm-key": {"key": "charm-key", "name": "Charm"}},
@@ -49,7 +48,6 @@ def test_disabled_talisman_category_is_silent() -> None:
 def test_charm_set_and_unique_claim_is_rejected_even_when_set_join_is_missing() -> None:
     catalogs = CatalogStore(
         version="v1",
-        transport=CatalogTransport(),
         data={
             "talisman": {
                 "charm": {"charm-key": {"key": "charm-key", "name": "Charm", "set": "missing-set"}},

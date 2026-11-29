@@ -184,16 +184,19 @@ def resolve_variants(
         for index, value in enumerate(variants, start=1)
         if isinstance(value, Mapping)
     ]
-    if request.options.multi_build:
-        wanted = None if request.variant_selection is None else tuple(request.variant_selection.ids)
-        if wanted is None:
-            return available
-        wanted_set = set(wanted)
-        for value in wanted_set - {str(index) for index, _ in available}:
+    if request.options.multi_build and request.variant_selection is not None:
+        wanted = set(request.variant_selection.ids)
+        for value in wanted - {str(index) for index, _ in available}:
             warn(UNKNOWN_SELECTION, "", "selection", value)
-        return [(index, value) for index, value in available if str(index) in wanted_set]
-    selected_index = planner_variant if planner_variant in {index for index, _ in available} else 1
-    return [(index, value) for index, value in available if index == selected_index]
+        selected = [(index, value) for index, value in available if str(index) in wanted]
+    elif request.options.multi_build:
+        selected = available
+    else:
+        selected_index = planner_variant if planner_variant in {index for index, _ in available} else 1
+        selected = [(index, value) for index, value in available if index == selected_index]
+    if not selected:
+        raise D2CoreImportError(NO_USABLE_VARIANT, "No selected d2core Variant could be resolved")
+    return selected
 
 
 def load_optional_catalog(

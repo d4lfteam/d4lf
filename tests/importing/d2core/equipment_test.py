@@ -1,5 +1,5 @@
 from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
-from src.importing.d2core.catalog import CatalogStore, CatalogTransport
+from src.importing.d2core.catalog import CatalogStore
 from src.importing.d2core.equipment import _canonical_aspect_name, _item_type, normalize_variant
 
 
@@ -20,7 +20,6 @@ def test_unique_equipment_type_comes_from_joined_catalog_not_payload_label() -> 
     unique_name, unique_label = next(iter(GameCatalog().aspect_unique_dict.items()))
     catalogs = CatalogStore(
         version="v1",
-        transport=CatalogTransport(),
         data={
             "affix": {"affix": {}},
             "uniqueItem": {
@@ -46,7 +45,6 @@ def test_unique_equipment_type_comes_from_joined_catalog_not_payload_label() -> 
 def test_current_d2core_catalog_schema_preserves_english_helm_stats() -> None:
     catalogs = CatalogStore(
         version="v1",
-        transport=CatalogTransport(),
         data={
             "affix": {
                 "affix": {
@@ -113,7 +111,7 @@ def test_current_d2core_catalog_schema_preserves_english_helm_stats() -> None:
 
 
 def test_non_unique_item_keeps_safe_type_when_all_affix_joins_fail() -> None:
-    catalogs = CatalogStore(version="v1", transport=CatalogTransport(), data={"affix": {"affix": {}}})
+    catalogs = CatalogStore(version="v1", data={"affix": {"affix": {}}})
     variant = normalize_variant(
         {"gear": {"0": {"type": "rare", "itemType": "Helm", "mods": [{"name": "unknown-affix"}]}}},
         variant_name="Variant 1",
@@ -130,9 +128,7 @@ def test_non_unique_item_keeps_safe_type_when_all_affix_joins_fail() -> None:
 
 
 def test_missing_aspect_join_uses_optional_warning_code() -> None:
-    catalogs = CatalogStore(
-        version="v1", transport=CatalogTransport(), data={"affix": {"affix": {}}, "aspect": {"aspect": {}}}
-    )
+    catalogs = CatalogStore(version="v1", data={"affix": {"affix": {}}, "aspect": {"aspect": {}}})
     warnings: list[tuple[str, str, str, str]] = []
 
     variant = normalize_variant(

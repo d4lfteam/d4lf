@@ -16,7 +16,7 @@ from src.importing.d2core.browser import (
     create_browser,
     is_catalog_url,
 )
-from src.importing.d2core.catalog import CatalogStore, HttpCatalogTransport, observed_catalog_version
+from src.importing.d2core.catalog import CatalogStore, observed_catalog_version
 from src.importing.d2core.envelope import decode_build_envelope
 from src.importing.d2core.errors import BROWSER_CAPABILITY, INITIALIZATION_TIMEOUT, D2CoreBrowserError
 from src.importing.d2core.url import parse_d2core_url
@@ -77,7 +77,7 @@ def test_live_d2core_acquisition_contract() -> None:
     planner = parse_d2core_url("https://www.d2core.com/d4/planner?bd=2268")
     snapshot = acquire_snapshot(planner)
     build = decode_build_envelope(snapshot.response_body, planner.build_id)
-    catalogs = CatalogStore(version=observed_catalog_version(snapshot.catalog_url), transport=HttpCatalogTransport())
+    catalogs = CatalogStore(version=observed_catalog_version(snapshot.catalog_url))
 
     assert build["_id"] == "2268"
     variants = build["variants"]

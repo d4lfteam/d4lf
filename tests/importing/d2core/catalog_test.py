@@ -1,9 +1,9 @@
-from typing import TYPE_CHECKING, ClassVar, cast, override
+from typing import TYPE_CHECKING, cast
 
 import httpx
 import pytest
 
-from src.importing.d2core.catalog import CatalogStore, CatalogTransport, validate_catalog
+from src.importing.d2core.catalog import CatalogStore, validate_catalog
 from src.importing.d2core.errors import D2CoreCatalogError
 
 if TYPE_CHECKING:
@@ -27,44 +27,30 @@ def test_talisman_catalog_indexes_nested_affixes() -> None:
 
 
 def test_catalog_schema_failure_is_not_retried() -> None:
-    class Transport(CatalogTransport):
-        calls = 0
+    calls: list[str] = []
 
-        @override
-        def get(self, url: str, *, timeout: float) -> JsonValue:
-            del url, timeout
-            self.calls += 1
-            return {"not": "an affix catalog"}
+    def fetch(url: str) -> JsonValue:
+        calls.append(url)
+        return {"not": "an affix catalog"}
 
-    transport = Transport()
-    store = CatalogStore(version="v1", transport=transport, sleeper=lambda _: None)
+    store = CatalogStore(version="v1", fetch=fetch, sleeper=lambda _: None)
     with pytest.raises(D2CoreCatalogError):
         store.load("affix")
-    assert transport.calls == 1
+    assert calls == ["https://cloudstorage.d2core.com/data/d4/v1/affix_enUS.json?env=prod&v=8"]
 
 
-def test_catalog_requests_are_bounded_to_three_attempts_and_ten_seconds() -> None:
-    class Transport(CatalogTransport):
-        calls = 0
-        timeouts: ClassVar[list[float]] = []
-
-        @override
-        def get(self, url: str, *, timeout: float) -> JsonValue:
-            del url
-            self.calls += 1
-            self.timeouts.append(timeout)
-            message = "offline"
-            raise httpx.ConnectError(message, request=httpx.Request("GET", "https://example.invalid"))
-
-    transport = Transport()
+def test_catalog_requests_are_bounded_to_three_attempts_and_ten_seconds(mocker) -> None:
+    get = mocker.patch(
+        "src.importing.d2core.catalog.httpx.get",
+        side_effect=httpx.ConnectError("offline", request=httpx.Request("GET", "https://example.invalid")),
+    )
     sleeps: list[float] = []
-    store = CatalogStore(version="v1", transport=transport, sleeper=sleeps.append, attempts=99, timeout=99)
+    store = CatalogStore(version="v1", sleeper=sleeps.append)
 
     with pytest.raises(D2CoreCatalogError):
         store.load("affix")
 
-    assert transport.calls == 3
-    assert transport.timeouts == [10.0, 10.0, 10.0]
+    assert [call.kwargs["timeout"] for call in get.call_args_list] == [10.0, 10.0, 10.0]
     assert sleeps == [0.05, 0.1]
 
 
