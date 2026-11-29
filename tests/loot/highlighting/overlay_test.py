@@ -119,7 +119,7 @@ def test_command_for_stale_item_is_skipped(monkeypatch, mocker: MockerFixture) -
     root, canvas = mocker.Mock(), mocker.Mock()
     overlay = _overlay(root, canvas, Item(name="boots"))
 
-    overlay.draw(RenderCommand(ITEM, (0, 0, 10, 10), FilterEvaluation(FilterOutcome.NO_MATCH, None)))
+    overlay.draw(RenderCommand(ITEM, (0, 0, 10, 10), FilterEvaluation(FilterOutcome.NO_MATCH, FilterResult(False, []))))
 
     reset_canvas.assert_not_called()
     canvas.create_rectangle.assert_not_called()
