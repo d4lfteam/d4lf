@@ -25,7 +25,7 @@ from src.importing.infinitybuilds.paragon import (
     fetch_infinitybuilds_paragon_catalog,
 )
 from src.importing.pipeline import ExtractedBuild, ImportPipeline, Variant
-from src.importing.web import load_page, retry_importer, validated_url
+from src.importing.web import load_page, retry_browser_importer, validated_url
 from src.profiles import AspectUniqueFilterModel, CharmFilterModel, ItemFilterModel, SealFilterModel
 
 if TYPE_CHECKING:
@@ -62,7 +62,7 @@ def _load_build_page(url: str, driver: WebDriver) -> tuple[etree._Element, Build
     return raw_html_data, build_data
 
 
-@retry_importer(inject_webdriver=True)
+@retry_browser_importer
 def fetch_variants_infinitybuilds(request: ImportRequest, driver: WebDriver) -> list[VariantMetadata]:
     if (url := validated_url(request, BUILD_GUIDE_BASE_URL, hint=URL_HINT)) is None:
         return []
@@ -80,7 +80,7 @@ def fetch_variants_infinitybuilds(request: ImportRequest, driver: WebDriver) -> 
     return variants
 
 
-@retry_importer(inject_webdriver=True)
+@retry_browser_importer
 def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportResult | None:
     if (url := validated_url(request, BUILD_GUIDE_BASE_URL, hint=URL_HINT)) is None:
         return None

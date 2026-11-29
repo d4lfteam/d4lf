@@ -21,7 +21,6 @@ if typing.TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from pytest_mock import MockerFixture
-    from selenium.webdriver.remote.webdriver import WebDriver
     from selenium.webdriver.remote.webelement import WebElement
 
     from src.importing.infinitybuilds.models import _CatalogAffix, _GearPiece, _RawAffix
@@ -247,16 +246,16 @@ def test_import_infinitybuilds_maps_gear_and_aspect_upgrades(mock_ini_loader, mo
     profile_store.save_new.side_effect = fake_save_new
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
     import_infinitybuilds(
-        request=_request(
+        _request(
             url="https://infinitybuilds.gg/en/builds/barbarian-fL8P6vVSqI",
             import_aspect_upgrades=True,
             import_greater_affixes=True,
             require_greater_affixes=False,
             add_to_profiles=False,
             custom_file_name="test",
-        ),
-        driver=typing.cast("WebDriver", driver),
+        )
     )
 
     profile = captured_profile["profile"]

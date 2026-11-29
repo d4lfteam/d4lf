@@ -17,7 +17,7 @@ from src.importing.mobalytics.extraction import (
 )
 from src.importing.mobalytics.filters import build_variant
 from src.importing.pipeline import ExtractedBuild, ImportPipeline
-from src.importing.web import load_page, retry_importer, validated_url
+from src.importing.web import load_page, retry_browser_importer, validated_url
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -51,7 +51,7 @@ def _load_build_page(url: str, driver: WebDriver) -> tuple[str, str, JsonValue |
     return normalized_url, page_source, state, len(scripts)
 
 
-@retry_importer(inject_webdriver=True)
+@retry_browser_importer
 def fetch_variants_mobalytics(request: ImportRequest, driver: WebDriver) -> list[VariantMetadata]:
     if (url := validated_url(request, BUILD_GUIDE_BASE_URL, hint=URL_HINT)) is None:
         return []
@@ -82,7 +82,7 @@ def fetch_variants_mobalytics(request: ImportRequest, driver: WebDriver) -> list
     return variants
 
 
-@retry_importer(inject_webdriver=True)
+@retry_browser_importer
 def import_mobalytics(request: ImportRequest, driver: WebDriver) -> ImportResult | None:
     if (url := validated_url(request, BUILD_GUIDE_BASE_URL, hint=URL_HINT)) is None:
         return None

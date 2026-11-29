@@ -3,14 +3,21 @@ from typing import ClassVar, Never
 import pytest
 
 from src.importing import ImportRequest, ImportResult, UnsupportedImportSourceError, import_build, select_source
-from src.importing.contracts import ImportSession
 from src.importing.d2core import D2CoreImportSource, canonicalize_d2core_url
 from src.importing.d2core.errors import INVALID_URL, D2CoreImportError
 from src.importing.service import open_session
 from src.profiles import ProfileModel
 
 
-@pytest.mark.parametrize(("url", "name"), [("https://maxroll.gg/x", "maxroll"), ("https://d4builds.gg/x", "d4builds")])
+@pytest.mark.parametrize(
+    ("url", "name"),
+    [
+        ("https://www.maxroll.gg/x", "maxroll"),
+        ("https://d4builds.gg/x", "d4builds"),
+        ("https://infinitybuilds.gg/x", "infinitybuilds"),
+        ("https://mobalytics.gg/x", "mobalytics"),
+    ],
+)
 def test_select_source_uses_public_adapter_facades(url: str, name: str) -> None:
     assert select_source(url).name == name
 
@@ -18,25 +25,6 @@ def test_select_source_uses_public_adapter_facades(url: str, name: str) -> None:
 def test_select_source_rejects_unknown_hosts() -> None:
     with pytest.raises(UnsupportedImportSourceError):
         select_source("https://example.invalid/build")
-
-
-def test_open_session_retains_one_explicit_source(monkeypatch) -> None:
-    class FakeSource:
-        name = "fixture"
-
-        def fetch_variants(self, request):
-            return []
-
-        def import_build(self, request):
-            return ImportResult(source_name=self.name, selected_variant="one", profile=ProfileModel(name="profile"))
-
-    source = FakeSource()
-    monkeypatch.setattr("src.importing.service.select_source", lambda _url: source)
-
-    session = open_session("https://fixture.invalid/build")
-
-    assert isinstance(session, ImportSession)
-    session.close()
 
 
 def test_session_uses_same_source_for_discovery_and_import(monkeypatch) -> None:

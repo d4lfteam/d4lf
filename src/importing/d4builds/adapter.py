@@ -10,7 +10,7 @@ from src.importing.d4builds.constants import BASE_URL, BUILD_OVERVIEW_XPATH, PAP
 from src.importing.d4builds.metadata import D4BuildsError, _extract_build_metadata
 from src.importing.d4builds.variants import extract_variant
 from src.importing.pipeline import ExtractedBuild, ImportPipeline
-from src.importing.web import load_page, retry_importer, validated_url
+from src.importing.web import load_page, retry_browser_importer, validated_url
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -71,7 +71,7 @@ def _iter_variant_pages(
         yield variant_index, loaded_page
 
 
-@retry_importer(inject_webdriver=True)
+@retry_browser_importer
 def fetch_variants_d4builds(request: ImportRequest, driver: WebDriver) -> list[VariantMetadata]:
     if (url := validated_url(request, BASE_URL, hint="a d4builds url")) is None:
         return []
@@ -87,7 +87,7 @@ def fetch_variants_d4builds(request: ImportRequest, driver: WebDriver) -> list[V
     return variants
 
 
-@retry_importer(inject_webdriver=True)
+@retry_browser_importer
 def import_d4builds(request: ImportRequest, driver: WebDriver) -> ImportResult | None:
     if (url := validated_url(request, BASE_URL, hint="a d4builds url")) is None:
         return None

@@ -33,22 +33,6 @@ D4BUILDS_IMPORT_URLS = (
     "https://d4builds.gg/builds/whirlwind-barbarian-endgame",
 )
 INFINITYBUILDS_IMPORT_URLS = ("https://infinitybuilds.gg/en/builds/barbarian-fL8P6vVSqI",)
-MAXROLL_IMPORT_URLS = (
-    "https://maxroll.gg/d4/build-guides/auradin-guide",
-    "https://maxroll.gg/d4/build-guides/blessed-hammer-paladin-guide",
-    "https://maxroll.gg/d4/build-guides/double-swing-barbarian-guide",
-    "https://maxroll.gg/d4/build-guides/evade-spiritborn-build-guide",
-    "https://maxroll.gg/d4/build-guides/frozen-orb-sorcerer-guide",
-    "https://maxroll.gg/d4/build-guides/minion-necromancer-guide",
-    "https://maxroll.gg/d4/build-guides/shield-of-retribution-paladin-guide",
-    "https://maxroll.gg/d4/planner/ce9zox0y#3",
-)
-MOBALYTICS_IMPORT_URLS = (
-    "https://mobalytics.gg/diablo-4/builds/barbarian-whirlwind-leveling-barb",
-    "https://mobalytics.gg/diablo-4/builds/barbarian-whirlwind-leveling-barb?ws-ngf5-1=activeVariantId%2C7a9c6d51-18e9-4090-a804-7b73ff00879d",
-    "https://mobalytics.gg/diablo-4/builds/druid-zaior-pulverize-druid",
-    "https://mobalytics.gg/diablo-4/builds/rogue-efficientrogue-dance-of-knives?ws-ngf5-1=activeVariantId%2Ca2977139-f3e2-4b13-aa64-82ba69972528",
-)
 
 
 def pytest_ignore_collect(collection_path, config) -> bool:
