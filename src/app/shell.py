@@ -26,13 +26,8 @@ from src.desktop.activity import ANSIConsoleWidget, QtLogHandler
 from src.desktop.themes import DARK_THEME_TEMPLATE, LIGHT_THEME_TEMPLATE
 from src.desktop.widgets import set_accent_color
 from src.importing import create_importer_window
-from src.logger import (
-    apply_log_level,
-    consume_startup_log_records,
-    create_formatter,
-    is_configured,
-    remove_transient_gui_handlers,
-)
+from src.logger import apply_settings as apply_logging_settings
+from src.logger import consume_startup_log_records, is_configured, remove_transient_gui_handlers
 from src.logger import setup as setup_logging
 from src.loot import get_filter_colors
 from src.profiles.ui import ProfileEditorWindow
@@ -90,12 +85,8 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         remove_transient_gui_handlers(root_logger)
         self.console_handler = QtLogHandler()
         self.console_handler.name = "QT_CONSOLE"
-        self.console_handler.setFormatter(
-            create_formatter(colored=True, technical=adv.technical_log_info, timestamp=adv.log_timestamp)
-        )
-        self.console_handler.setLevel(adv.log_lvl.value.upper())
         root_logger.addHandler(self.console_handler)
-        root_logger.setLevel(logging.DEBUG)
+        apply_logging_settings(adv)
         self._config.register_change_listener(self._on_config_changed_log_level)
         self._config.register_load_error_listener(self._queue_settings_load_error)
 
@@ -116,11 +107,12 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         if not has_any_changed(changed_keys, LOG_LEVEL_SETTING_KEYS):
             return
         adv = self._config.advanced_options
-        new_level = adv.log_lvl.value.upper()
-        formatter = create_formatter(colored=True, technical=adv.technical_log_info, timestamp=adv.log_timestamp)
-        apply_log_level(new_level, skip_handler_names={"D4LF_FILE"}, formatter=formatter)
+        apply_logging_settings(adv)
         LOGGER.info(
-            "Updated log settings (Level: %s, Tech: %s, TS: %s)", new_level, adv.technical_log_info, adv.log_timestamp
+            "Updated log settings (Level: %s, Tech: %s, TS: %s)",
+            adv.log_lvl.value.upper(),
+            adv.technical_log_info,
+            adv.log_timestamp,
         )
 
     def _setup_ui(self) -> None:

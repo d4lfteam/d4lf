@@ -2,9 +2,8 @@ import logging
 import logging.handlers
 import sys
 import threading
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, ClassVar, Literal, override
+from typing import TYPE_CHECKING, ClassVar, override
 
 import colorama
 
@@ -12,53 +11,21 @@ from src import __version__
 from src.settings import BASE_DIR
 
 if TYPE_CHECKING:
-    from collections.abc import Container
+    from src.settings import AdvancedOptionsModel
 
-    from src.type_aliases import JsonObject
-
-logging.getLogger("httpcore").setLevel(logging.WARNING)
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("selenium").setLevel(logging.WARNING)
-logging.getLogger("urllib3").setLevel(logging.WARNING)
+for _library in ("httpcore", "httpx", "selenium", "urllib3"):
+    logging.getLogger(_library).setLevel(logging.WARNING)
 
 LOGGER = logging.getLogger(__name__)
 
 LOG_DIR = BASE_DIR / "logs"
 PERSISTENT_GUI_HANDLER_NAMES = frozenset({"D4LF_FILE", "D4LF_CONSOLE"})
-
-
-class _StartupBufferHandler(logging.Handler):
-    def __init__(self) -> None:
-        super().__init__()
-        self.records: list[logging.LogRecord] = []
-
-    @override
-    def emit(self, record: logging.LogRecord) -> None:
-        self.records.append(record)
-
-
-@dataclass
-class _LoggerState:
-    setup_called: bool = False
-    startup_buffer: _StartupBufferHandler | None = None
-
-
-_STATE = _LoggerState()
+# Holds records logged before the GUI console exists; detached and drained by consume_startup_log_records.
+_STARTUP_BUFFER = logging.handlers.BufferingHandler(capacity=sys.maxsize)
+_STARTUP_BUFFER.set_name("D4LF_STARTUP_BUFFER")
 
 
 class ColoredFormatter(logging.Formatter):
-    def __init__(
-        self,
-        fmt: str | None = None,
-        datefmt: str | None = None,
-        style: Literal["%", "{", "$"] = "%",
-        validate: bool = True,
-        *,
-        defaults: JsonObject | None = None,
-    ) -> None:
-        colorama.just_fix_windows_console()
-        super().__init__(fmt=fmt, datefmt=datefmt, style=style, validate=validate, defaults=defaults)
-
     COLORS: ClassVar[dict[str, str | int]] = {
         "DEBUG": colorama.Fore.LIGHTCYAN_EX,
         "INFO": colorama.Fore.GREEN,
@@ -82,41 +49,33 @@ def create_formatter(colored: bool = False, technical: bool = False, timestamp: 
 
     fmt = " | ".join(parts) + " | %(message)s" if parts else "%(message)s"
     if colored:
+        colorama.just_fix_windows_console()
         return ColoredFormatter(fmt)
     return logging.Formatter(fmt)
 
 
-def apply_log_level(
-    log_level: str, *, skip_handler_names: Container[str] = (), formatter: logging.Formatter | None = None
-) -> None:
-    """Apply a new log level to the root logger and its handlers at runtime.
-
-    Args:
-        log_level: The new level name (case-insensitive), e.g. "DEBUG" or "INFO".
-        skip_handler_names: Names of handlers to leave untouched.
-        formatter: Formatter to apply to changed handlers.
-    """
-    level = log_level.upper()
+def apply_settings(advanced_options: AdvancedOptionsModel) -> None:
+    """Apply the configured level and format to every root handler except the log file."""
+    formatter = create_formatter(
+        colored=True, technical=advanced_options.technical_log_info, timestamp=advanced_options.log_timestamp
+    )
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.DEBUG)
     for handler in root_logger.handlers:
-        if getattr(handler, "name", "") in skip_handler_names:
-            continue
-        handler.setLevel(level)
-        if formatter is not None:
+        if handler.name != "D4LF_FILE":
+            handler.setLevel(advanced_options.log_lvl.value.upper())
             handler.setFormatter(formatter)
 
 
 def is_configured() -> bool:
     """Return whether persistent file logging is active."""
-    return any(getattr(handler, "name", "") == "D4LF_FILE" for handler in logging.getLogger().handlers)
+    return any(handler.name == "D4LF_FILE" for handler in logging.getLogger().handlers)
 
 
 def remove_transient_gui_handlers(logger: logging.Logger) -> None:
     for handler in list(logger.handlers):
-        if getattr(handler, "name", "") in PERSISTENT_GUI_HANDLER_NAMES:
-            continue
-        logger.removeHandler(handler)
+        if handler.name not in PERSISTENT_GUI_HANDLER_NAMES:
+            logger.removeHandler(handler)
 
 
 def setup(
@@ -129,10 +88,12 @@ def setup(
 ) -> None:
     LOG_DIR.mkdir(exist_ok=True)
 
+    first_setup = not is_configured()
     logger = logging.getLogger()
     threading.excepthook = _log_unhandled_exceptions
-    if buffer_startup:
-        _enable_startup_buffer(logger)
+    if buffer_startup and _STARTUP_BUFFER not in logger.handlers:
+        _STARTUP_BUFFER.setLevel(logging.DEBUG)
+        logger.addHandler(_STARTUP_BUFFER)
 
     # File handler: Always DEBUG level and always includes technical info
     log_timestamp = datetime.now(tz=UTC).strftime("%Y_%m_%d_%H_%M_%S")
@@ -155,31 +116,18 @@ def setup(
     # Set default log level for root logger
     logger.setLevel("DEBUG")
 
-    if not _STATE.setup_called:
+    if first_setup:
         LOGGER.info(f"Running version v{__version__}")
-        _STATE.setup_called = True
 
     # Clean up old log files
     clean_up_old_log_files()
 
 
-def _enable_startup_buffer(logger: logging.Logger) -> None:
-    if _STATE.startup_buffer is not None:
-        return
-    handler = _StartupBufferHandler()
-    handler.set_name("D4LF_STARTUP_BUFFER")
-    handler.setLevel(logging.DEBUG)
-    _STATE.startup_buffer = handler
-    logger.addHandler(handler)
-
-
 def consume_startup_log_records() -> list[logging.LogRecord]:
-    handler = _STATE.startup_buffer
-    if handler is None:
-        return []
-    logging.getLogger().removeHandler(handler)
-    _STATE.startup_buffer = None
-    return handler.records.copy()
+    logging.getLogger().removeHandler(_STARTUP_BUFFER)
+    records = _STARTUP_BUFFER.buffer.copy()
+    _STARTUP_BUFFER.buffer.clear()
+    return records
 
 
 def clean_up_old_log_files() -> None:
