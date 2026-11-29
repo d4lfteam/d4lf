@@ -16,7 +16,6 @@ dependencies = [
   "pynput",
   "pyqt6",
   "python-jsonpath",
-  "pytweening",
   "pywin32; sys_platform == 'win32'",
   "pyyaml",
   "rapidfuzz",
