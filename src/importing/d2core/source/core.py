@@ -2,16 +2,16 @@
 
 import copy
 import logging
-from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from threading import Lock
 from typing import TYPE_CHECKING, cast
 
 from src.importing.contracts import ImportRequest, ImportResult, VariantMetadata
 from src.importing.d2core.browser import BrowserSnapshot, acquire_snapshot
-from src.importing.d2core.catalog import CatalogStore, CatalogTransport, HttpCatalogTransport, observed_catalog_version
+from src.importing.d2core.catalog import CatalogStore, fetch_catalog, observed_catalog_version
 from src.importing.d2core.envelope import decode_build_envelope
-from src.importing.d2core.errors import NO_USABLE_VARIANT, SCHEMA_DRIFT, D2CoreImportError
+from src.importing.d2core.errors import SCHEMA_DRIFT, D2CoreImportError
 from src.importing.d2core.source.normalization import (
     decode_body,
     normalize_build,
@@ -19,46 +19,35 @@ from src.importing.d2core.source.normalization import (
     select_variant_name,
 )
 from src.importing.d2core.url import D2CoreUrl, parse_d2core_url
-from src.importing.pipeline import ExtractedBuild, save_build
+from src.importing.pipeline import save_build
 
 if TYPE_CHECKING:
-    from src.type_aliases import JsonValue
+    from src.type_aliases import JsonObject, JsonValue
 
 LOGGER = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, slots=True)
-class PlannerSnapshot:
-    """Immutable source payload plus its browser-observed catalog deployment."""
-
-    build: Mapping[str, JsonValue]
-    catalog_url: str
-
-    @property
-    def catalog_version(self) -> str:
-        try:
-            return observed_catalog_version(self.catalog_url)
-        except ValueError as error:
-            raise D2CoreImportError(SCHEMA_DRIFT, "The d2core catalog URL was invalid") from error
-
-
 class D2CoreImportSource:
-    """Acquire one public planner snapshot and use it for all later operations."""
+    """Acquire one public planner snapshot and use it for all later operations.
+
+    One lock guards the session state because the importer window may close the session while a worker
+    thread still runs; every stage re-checks that the session is open before continuing.
+    """
 
     name = "d2core"
 
     def __init__(
-        self,
-        *,
-        catalog_transport: CatalogTransport | None = None,
-        snapshot: BrowserSnapshot | PlannerSnapshot | None = None,
+        self, *, catalog_fetcher: Callable[[str], JsonValue] = fetch_catalog, snapshot: BrowserSnapshot | None = None
     ) -> None:
-        self._catalog_transport = catalog_transport or HttpCatalogTransport()
-        self._snapshot = self._as_snapshot(snapshot)
+        self._fetch_catalog = catalog_fetcher
+        self._snapshot = (
+            None if snapshot is None else replace(snapshot, response_body=copy.deepcopy(snapshot.response_body))
+        )
+        self._build: JsonObject | None = None
         self._catalogs: CatalogStore | None = None
         self._planner: D2CoreUrl | None = None
         self._closed = False
-        self._state_lock = Lock()
+        self._lock = Lock()
         self._warnings: set[tuple[str, str, str, str]] = set()
         self._warning_variant = ""
 
@@ -66,19 +55,12 @@ class D2CoreImportSource:
     def closed(self) -> bool:
         return self._closed
 
-    @property
-    def snapshot(self) -> PlannerSnapshot | None:
-        return self._snapshot
-
     def fetch_variants(self, request: ImportRequest) -> list[VariantMetadata]:
         try:
-            _, snapshot = self._ensure_snapshot(request)
-            self._ensure_open()
-            variants = snapshot.build.get("variants", [])
-            variant_list = cast("list[JsonValue]", variants)
+            _, build, _ = self._load(request)
             result = [
                 VariantMetadata(id=str(index), name=select_variant_name(value, index))
-                for index, value in enumerate(variant_list, start=1)
+                for index, value in enumerate(cast("list[JsonValue]", build.get("variants", [])), start=1)
                 if isinstance(value, Mapping)
             ]
             self._ensure_open()
@@ -91,17 +73,21 @@ class D2CoreImportSource:
 
     def import_build(self, request: ImportRequest) -> ImportResult:
         try:
-            planner, snapshot = self._ensure_snapshot(request)
-            self._ensure_open()
+            planner, build, version = self._load(request)
             canonical_request = replace(request, url=planner.canonical)
-            variants = snapshot.build.get("variants", [])
-            selected = resolve_variants(variants, planner.variant, request, self._warn)
+            selected = resolve_variants(build.get("variants", []), planner.variant, request, self._warn)
+            normalized = normalize_build(
+                build,
+                selected,
+                canonical_request,
+                self._catalog_store(version),
+                source_name=self.name,
+                ensure_open=self._ensure_open,
+                warn=self._warn,
+                set_variant=self._set_warning_variant,
+            )
             self._ensure_open()
-            if not selected:
-                _raise_no_selection()
-            build = self._build_normalized(snapshot.build, snapshot.catalog_version, selected, canonical_request)
-            self._ensure_open()
-            result = save_build(build, canonical_request, planner.canonical)
+            result = save_build(normalized, canonical_request, planner.canonical)
         except Exception as error:
             self._log_terminal(error)
             raise
@@ -116,7 +102,7 @@ class D2CoreImportSource:
             self.close()
 
     def close(self) -> None:
-        with self._state_lock:
+        with self._lock:
             if self._closed:
                 return
             self._closed = True
@@ -124,73 +110,48 @@ class D2CoreImportSource:
                 self._catalogs.clear()
             self._catalogs = None
             self._snapshot = None
+            self._build = None
             self._planner = None
             self._warnings.clear()
             self._warning_variant = ""
 
     def _ensure_open(self) -> None:
-        with self._state_lock:
-            if self._closed:
-                raise D2CoreImportError(SCHEMA_DRIFT, "The d2core import session is closed")
+        with self._lock:
+            self._raise_if_closed()
 
-    def _ensure_snapshot(self, request: ImportRequest) -> tuple[D2CoreUrl, PlannerSnapshot]:
-        self._ensure_open()
-        planner = parse_d2core_url(request.url)
-        with self._state_lock:
-            if self._closed:
-                raise D2CoreImportError(SCHEMA_DRIFT, "The d2core import session is closed")
+    def _raise_if_closed(self) -> None:
+        if self._closed:
+            raise D2CoreImportError(SCHEMA_DRIFT, "The d2core import session is closed")
+
+    def _load(self, request: ImportRequest) -> tuple[D2CoreUrl, JsonObject, str]:
+        """Acquire and decode the planner snapshot once, returning its build and catalog version."""
+        with self._lock:
+            self._raise_if_closed()
+            planner = parse_d2core_url(request.url)
             if self._planner is not None and self._planner.canonical != planner.canonical:
                 raise D2CoreImportError(SCHEMA_DRIFT, "A d2core session cannot change planner URLs")
             self._planner = planner
-            snapshot = self._snapshot
-        if snapshot is None:
-            acquired = acquire_snapshot(planner)
-            candidate = self._as_snapshot(acquired)
-            with self._state_lock:
-                if self._closed:
-                    raise D2CoreImportError(SCHEMA_DRIFT, "The d2core import session is closed")
-                self._snapshot = candidate
-                snapshot = candidate
-        if snapshot is None:
-            raise D2CoreImportError(SCHEMA_DRIFT, "The d2core planner snapshot was missing")
-        self._ensure_open()
-        build = decode_build_envelope(decode_body(snapshot.build), planner.build_id)
-        self._ensure_open()
-        assert snapshot.catalog_version
-        if build is not snapshot.build:
-            replacement = PlannerSnapshot(build=copy.deepcopy(build), catalog_url=snapshot.catalog_url)
-            with self._state_lock:
-                if self._closed:
-                    raise D2CoreImportError(SCHEMA_DRIFT, "The d2core import session is closed")
-                self._snapshot = replacement
-                snapshot = replacement
-        return planner, snapshot
-
-    def _build_normalized(
-        self,
-        raw_build: Mapping[str, JsonValue],
-        version: str,
-        selected: list[tuple[int, Mapping[str, JsonValue]]],
-        request: ImportRequest,
-    ) -> ExtractedBuild:
-        catalogs = self._catalog_store(version)
-        return normalize_build(
-            raw_build,
-            selected,
-            request,
-            catalogs,
-            source_name=self.name,
-            ensure_open=self._ensure_open,
-            warn=self._warn,
-            set_variant=self._set_warning_variant,
-        )
+            snapshot, build = self._snapshot, self._build
+        snapshot = snapshot or acquire_snapshot(planner)
+        with self._lock:
+            self._raise_if_closed()
+            self._snapshot = snapshot
+        if build is None:
+            build = decode_build_envelope(decode_body(snapshot.response_body), planner.build_id)
+        try:
+            version = observed_catalog_version(snapshot.catalog_url)
+        except ValueError as error:
+            raise D2CoreImportError(SCHEMA_DRIFT, "The d2core catalog URL was invalid") from error
+        with self._lock:
+            self._raise_if_closed()
+            self._build = build
+        return planner, build, version
 
     def _catalog_store(self, version: str) -> CatalogStore:
-        with self._state_lock:
-            if self._closed:
-                raise D2CoreImportError(SCHEMA_DRIFT, "The d2core import session is closed")
+        with self._lock:
+            self._raise_if_closed()
             if self._catalogs is None:
-                self._catalogs = CatalogStore(version=version, transport=self._catalog_transport)
+                self._catalogs = CatalogStore(version=version, fetch=self._fetch_catalog)
             return self._catalogs
 
     def _set_warning_variant(self, variant: str) -> None:
@@ -206,21 +167,6 @@ class D2CoreImportSource:
         LOGGER.warning("%s d2core import degraded%s", code, f" ({context})" if context else "")
 
     @staticmethod
-    def _as_snapshot(snapshot: BrowserSnapshot | PlannerSnapshot | None) -> PlannerSnapshot | None:
-        if snapshot is None:
-            return None
-        if isinstance(snapshot, PlannerSnapshot):
-            return PlannerSnapshot(build=copy.deepcopy(snapshot.build), catalog_url=snapshot.catalog_url)
-        return PlannerSnapshot(
-            build=cast("Mapping[str, JsonValue]", copy.deepcopy(snapshot.response_body)),
-            catalog_url=snapshot.catalog_url,
-        )
-
-    @staticmethod
     def _log_terminal(error: Exception) -> None:
         if isinstance(error, D2CoreImportError):
             LOGGER.error("%s %s", error.code, error.detail)
-
-
-def _raise_no_selection() -> None:
-    raise D2CoreImportError(NO_USABLE_VARIANT, "No selected d2core Variant could be resolved")

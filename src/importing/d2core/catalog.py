@@ -1,11 +1,11 @@
-"""Versioned English catalog transport and shape validation."""
+"""Versioned English catalog fetching and shape validation."""
 
 import logging
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from http import HTTPStatus
-from typing import TYPE_CHECKING, cast, override
+from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -21,49 +21,28 @@ LOGGER = logging.getLogger(__name__)
 Warn = Callable[[str, str, str, str], None]
 CATALOG_HOST = "cloudstorage.d2core.com"
 CATALOG_PATH_SEGMENT_COUNT = 5
-COLLECTIONS = {
-    "affix": ("affix",),
-    "uniqueItem": (),
-    "aspect": (),
-    "talisman": ("charm", "seal", "itemSets", "affixes"),
-    "paragon": (),
-}
-AFFIX_COLLECTION_MISSING = "affix collection missing"
-TALISMAN_COLLECTIONS_MISSING = "talisman collections missing"
-TALISMAN_AFFIX_COLLECTIONS_MISSING = "talisman affix collections missing"
-PARAGON_COLLECTIONS_MISSING = "paragon collections missing"
-UNSUPPORTED_CATALOG = "unsupported catalog"
+CATALOG_KINDS = frozenset({"affix", "uniqueItem", "aspect", "talisman", "paragon"})
+CATALOG_ATTEMPTS = 3
+CATALOG_TIMEOUT = 10.0
+TALISMAN_COLLECTIONS = ("charm", "seal", "itemSets", "affixes")
 CATALOG_COLLECTION_MISSING = "catalog collection must be a list or object"
 CATALOG_RECORD_MISSING_KEY = "catalog record missing stable key"
 CATALOG_URL_INVALID = "catalog URL is not a versioned English d2core catalog"
 CATALOG_VERSION_MISSING = "catalog version missing"
 
 
-class CatalogTransport:
-    def get(self, url: str, *, timeout: float) -> JsonValue:  # pragma: no cover - protocol-shaped base
-        raise NotImplementedError
-
-
-class HttpCatalogTransport(CatalogTransport):
-    @override
-    def get(self, url: str, *, timeout: float) -> JsonValue:
-        response = httpx.get(url, timeout=timeout)
-        response.raise_for_status()
-        return cast("JsonValue", response.json())
+def fetch_catalog(url: str) -> JsonValue:
+    response = httpx.get(url, timeout=CATALOG_TIMEOUT)
+    response.raise_for_status()
+    return cast("JsonValue", response.json())
 
 
 @dataclass(slots=True)
 class CatalogStore:
     version: str
-    transport: CatalogTransport
+    fetch: Callable[[str], JsonValue] = fetch_catalog
     sleeper: Callable[[float], None] = time.sleep
-    attempts: int = 3
-    timeout: float = 10.0
     data: dict[str, JsonObject] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        self.attempts = min(max(self.attempts, 1), 3)
-        self.timeout = min(max(self.timeout, 0.01), 10.0)
 
     def clear(self) -> None:
         self.data.clear()
@@ -71,28 +50,24 @@ class CatalogStore:
     def load(self, kind: str) -> JsonObject:
         if kind in self.data:
             return self.data[kind]
-        if kind not in COLLECTIONS:
+        if kind not in CATALOG_KINDS:
             raise D2CoreCatalogError(EQUIPMENT_CATALOG, "Unknown d2core catalog kind")
         url = catalog_url(self.version, kind)
         last_error: Exception | None = None
-        for attempt in range(self.attempts):
+        for attempt in range(CATALOG_ATTEMPTS):
             try:
-                raw = self._get(url)
-                checked = validate_catalog(kind, raw)
+                checked = validate_catalog(kind, self.fetch(url))
             except (httpx.HTTPError, OSError, TimeoutError, ValueError) as error:
                 last_error = error
-                if attempt + 1 < self.attempts and _retryable(error):
-                    self.sleeper(0.05 * (2**attempt))
-                elif not _retryable(error):
+                if not _retryable(error):
                     break
+                if attempt + 1 < CATALOG_ATTEMPTS:
+                    self.sleeper(0.05 * (2**attempt))
             else:
                 self.data[kind] = checked
                 return checked
         detail = f"Unable to fetch the d2core {kind} catalog"
         raise D2CoreCatalogError(EQUIPMENT_CATALOG, detail, context={"catalog": kind}) from last_error
-
-    def _get(self, url: str) -> JsonValue:
-        return self.transport.get(url, timeout=self.timeout)
 
 
 def catalog_url(version: str, kind: str) -> str:
@@ -100,34 +75,25 @@ def catalog_url(version: str, kind: str) -> str:
 
 
 def validate_catalog(kind: str, value: JsonValue) -> JsonObject:
-    if kind == "affix":
-        if not isinstance(value, Mapping) or not isinstance(value.get("affix"), list):
-            raise ValueError(AFFIX_COLLECTION_MISSING)
-        source = cast("Mapping[str, JsonValue]", value)
-        return {kind: _index_records(source["affix"])}
-    if kind == "talisman":
-        if not isinstance(value, Mapping) or any(
-            not isinstance(value.get(key), (dict, list)) for key in COLLECTIONS[kind]
-        ):
-            raise ValueError(TALISMAN_COLLECTIONS_MISSING)
-        source = cast("Mapping[str, JsonValue]", value)
-        indexed: JsonObject = {key: _index_records(source[key]) for key in COLLECTIONS[kind] if key != "affixes"}
-        affixes = source["affixes"]
-        if not isinstance(affixes, Mapping):
-            raise ValueError(TALISMAN_AFFIX_COLLECTIONS_MISSING)
-        indexed["affixes"] = {str(category): _index_records(records) for category, records in affixes.items()}
-        return indexed
-    if kind in {"uniqueItem", "aspect"}:
-        if not isinstance(value, (Mapping, list)):
-            message = f"{kind} collection missing"
-            raise ValueError(message)
-        return {kind: _index_records(value)}
-    if kind == "paragon":
-        if not isinstance(value, Mapping) or not any(_valid_paragon_class(item) for item in value.values()):
-            raise ValueError(PARAGON_COLLECTIONS_MISSING)
-        source = cast("Mapping[str, JsonValue]", value)
-        return {str(key): item for key, item in source.items()}
-    raise ValueError(UNSUPPORTED_CATALOG)
+    """Index one catalog kind by stable record key after checking the collections it must contain."""
+    source = cast("Mapping[str, JsonValue]", value) if isinstance(value, Mapping) else {}
+    match kind:
+        case "affix" if isinstance(source.get("affix"), list):
+            return {kind: _index_records(source["affix"])}
+        case "uniqueItem" | "aspect":
+            return {kind: _index_records(value)}
+        case "talisman" if all(isinstance(source.get(key), (dict, list)) for key in TALISMAN_COLLECTIONS):
+            affixes = source["affixes"]
+            if not isinstance(affixes, Mapping):
+                message = "talisman affix collections missing"
+                raise ValueError(message)
+            indexed: JsonObject = {key: _index_records(source[key]) for key in TALISMAN_COLLECTIONS[:-1]}
+            indexed["affixes"] = {str(category): _index_records(records) for category, records in affixes.items()}
+            return indexed
+        case "paragon" if any(_valid_paragon_class(item) for item in source.values()):
+            return {str(key): item for key, item in source.items()}
+    message = f"{kind} collections missing"
+    raise ValueError(message)
 
 
 def _index_records(records: JsonValue) -> JsonObject:

@@ -5,8 +5,8 @@ import pytest
 
 from src.importing import ImportOptions, ImportRequest, VariantSelection
 from src.importing.d2core import D2CoreImportSource
+from src.importing.d2core.browser import BrowserSnapshot
 from src.importing.d2core.errors import SCHEMA_DRIFT, D2CoreImportError
-from src.importing.d2core.source import PlannerSnapshot
 from src.importing.d2core.source.normalization import class_name, decode_body, resolve_variants, select_variant_name
 from src.importing.filters import PLAYER_CLASSES
 
@@ -25,7 +25,7 @@ def test_public_import_metadata_covers_known_and_unknown_classes(mocker, source_
     store.save_new.side_effect = lambda *, file_name, **_: SimpleNamespace(file_name=file_name)
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=store)
     result = D2CoreImportSource(
-        snapshot=PlannerSnapshot(build=build, catalog_url=snapshot.catalog_url), catalog_transport=catalog
+        snapshot=BrowserSnapshot(build, snapshot.catalog_url), catalog_fetcher=catalog
     ).import_build(ImportRequest("https://d2core.com/d4/planner?bd=offline"))
     expected = "unknown" if source_class == "unfamiliar class" else source_class
     assert result.saved_file_name is not None

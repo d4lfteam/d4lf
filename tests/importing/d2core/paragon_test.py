@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from src.importing.d2core.catalog import CatalogStore, CatalogTransport
+from src.importing.d2core.catalog import CatalogStore
 from src.importing.d2core.paragon import normalize_paragon
 
 if TYPE_CHECKING:
@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
 
 def _normalize_single_board(rotate: JsonValue) -> JsonObject:
-    catalogs = CatalogStore(version="test", transport=CatalogTransport())
+    catalogs = CatalogStore(version="test")
     catalogs.data["paragon"] = {"Barbarian": {"board": {"b": {"name": "Start", "data": ["n,x"]}}, "glyph": {}}}
     raw_variant: JsonObject = {"paragon": {"b": {"data": ["0_0_n"], "rotate": rotate}}}
     [[board]] = normalize_paragon(
