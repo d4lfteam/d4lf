@@ -1,4 +1,3 @@
-import enum
 import logging
 import queue
 import re
@@ -25,12 +24,8 @@ LOGGER = logging.getLogger(__name__)
 MIN_UPPERCASE_LETTER_COUNT = 3
 
 
-class ItemIdentifiers(enum.Enum):
-    COMPASS = "Compass"
-    ESCALATION_SIGIL = "Escalation Sigil"
-    NIGHTMARE_SIGIL = "Nightmare Sigil"
-    TRIBUTE = "TRIBUTE OF"
-    WHISPERING_KEY = "WHISPERING KEY"
+# TTS line prefixes that start an item whose name is not upper case
+ITEM_START_PREFIXES = ("Compass", "Escalation Sigil", "Nightmare Sigil", "TRIBUTE OF", "WHISPERING KEY")
 
 
 def find_item_start(data: list[str]) -> int | None:
@@ -38,7 +33,7 @@ def find_item_start(data: list[str]) -> int | None:
     for index, item in reversed(list(enumerate(data))):
         if any(ignored in item for ignored in ignored_words):
             continue
-        if any(item.startswith(identifier.value) for identifier in ItemIdentifiers):
+        if item.startswith(ITEM_START_PREFIXES):
             return index
         if len(re.sub(r"[^A-Za-z]", "", item)) >= MIN_UPPERCASE_LETTER_COUNT and item.isupper():
             return index
