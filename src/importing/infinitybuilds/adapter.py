@@ -4,8 +4,9 @@ from typing import TYPE_CHECKING
 from src.game_data import GameCatalog, ItemRarity, ItemType
 from src.importing.contracts import ImportRequest, ImportResult, ImportSourceError, VariantMetadata
 from src.importing.filters import (
+    create_charm_filter,
     create_item_affix_pool,
-    create_seal_charm_filter,
+    create_seal_filter,
     is_unique_like_rarity,
     match_to_enum,
     update_mingreateraffixcount,
@@ -182,10 +183,9 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
                     f"Skipping {item_name} because it had no supported affixes, unique aspect, set, or rarity."
                 )
                 continue
-            charm_filter = create_seal_charm_filter(
+            charm_filter = create_charm_filter(
                 affixes=affixes,
                 require_gas=request.options.require_greater_affixes,
-                model_type=CharmFilterModel,
                 unique_name=unique_name,
                 set_name=set_name,
             )
@@ -198,11 +198,8 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
             if not affixes and unique_name is None and seal_rarity is None:
                 LOGGER.warning(f"Skipping {item_name} because it had no supported affixes, unique aspect, or rarity.")
                 continue
-            seal_filter = create_seal_charm_filter(
-                affixes=affixes,
-                require_gas=request.options.require_greater_affixes,
-                model_type=SealFilterModel,
-                unique_name=unique_name,
+            seal_filter = create_seal_filter(
+                affixes=affixes, require_gas=request.options.require_greater_affixes, unique_name=unique_name
             )
             seal_filter.rarities = [seal_rarity] if seal_rarity else []
             seal_filters.append(seal_filter)

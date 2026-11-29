@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, cast
 
 from src.importing.d2core.errors import OPTIONAL_ENTRY_JOIN
 from src.importing.paragon import as_int, class_prefixed_slug
-from src.paragon import NODES_LEN, rotation_info_quarter_turn
+from src.paragon import GRID, NODES_LEN, rotation_info_quarter_turn, transform_flat_index
 
 if TYPE_CHECKING:
     from src.importing.d2core.catalog import CatalogStore, Warn
@@ -48,7 +48,7 @@ def normalize_paragon(
             ):
                 warn(OPTIONAL_ENTRY_JOIN, variant_name, "paragon", str(node_key or entry))
                 continue
-            transformed = _rotate_index(row, column, rotation)
+            transformed = transform_flat_index(row * GRID + column, rotation % 4)
             if 0 <= transformed < NODES_LEN:
                 nodes[transformed] = True
         glyph_id, glyph_name = _glyph(cast("Mapping[str, JsonValue]", raw_board), glyphs, _class_slug(class_name))
@@ -107,12 +107,6 @@ def _node_entry(entry: JsonValue) -> tuple[int | None, int | None, str | None]:
 def _quarter_turns(value: JsonValue) -> int:
     """d2core stores whole quarter turns; anything non-integral (e.g. 1.5) is treated as unrotated."""
     return 0 if isinstance(value, float) else as_int(value)
-
-
-def _rotate_index(row: int, column: int, rotation: int) -> int:
-    for _ in range(rotation % 4):
-        row, column = column, 20 - row
-    return row * 21 + column
 
 
 def _board_index(item: tuple[str, JsonValue]) -> int:

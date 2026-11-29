@@ -3,17 +3,10 @@ from typing import TYPE_CHECKING
 import pytest
 
 from src.importing.d2core.catalog import CatalogStore, CatalogTransport
-from src.importing.d2core.paragon import _rotate_index, normalize_paragon
+from src.importing.d2core.paragon import normalize_paragon
 
 if TYPE_CHECKING:
     from src.type_aliases import JsonObject, JsonValue
-
-
-def test_paragon_rotation_is_clockwise_on_a_21_by_21_grid() -> None:
-    assert _rotate_index(0, 0, 0) == 0
-    assert _rotate_index(0, 0, 1) == 20
-    assert _rotate_index(0, 0, 2) == 440
-    assert _rotate_index(0, 0, 3) == 420
 
 
 def _normalize_single_board(rotate: JsonValue) -> JsonObject:

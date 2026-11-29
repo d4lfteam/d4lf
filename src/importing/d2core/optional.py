@@ -6,13 +6,13 @@ from typing import TYPE_CHECKING, cast
 from src.game_data import GameCatalog, ItemRarity
 from src.importing.d2core.catalog import build_mod_affix, canonical_catalog_name
 from src.importing.d2core.errors import OPTIONAL_ENTRY_JOIN, OPTIONAL_NO_OUTPUT
-from src.importing.filters import create_seal_charm_filter
+from src.importing.filters import create_charm_filter, create_seal_filter
 from src.perception import correct_name
-from src.profiles import CharmFilterModel, SealFilterModel
 
 if TYPE_CHECKING:
     from src.importing.d2core.catalog import CatalogStore, Warn
     from src.item import Affix
+    from src.profiles import CharmFilterModel, SealFilterModel
     from src.type_aliases import JsonValue
 
 
@@ -138,20 +138,10 @@ def _normalize_talisman(
     if not affixes and unique_name is None and set_name is None:
         return None
     if category == "seal":
-        result = create_seal_charm_filter(
-            affixes=affixes,
-            require_gas=require_greater_affixes,
-            model_type=SealFilterModel,
-            unique_name=unique_name,
-            set_name=set_name,
-        )
+        result = create_seal_filter(affixes=affixes, require_gas=require_greater_affixes, unique_name=unique_name)
     else:
-        result = create_seal_charm_filter(
-            affixes=affixes,
-            require_gas=require_greater_affixes,
-            model_type=CharmFilterModel,
-            unique_name=unique_name,
-            set_name=set_name,
+        result = create_charm_filter(
+            affixes=affixes, require_gas=require_greater_affixes, unique_name=unique_name, set_name=set_name
         )
     rarity = _rarity(quality)
     if rarity is not None:

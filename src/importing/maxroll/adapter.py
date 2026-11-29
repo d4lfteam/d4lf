@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING, cast
 from src.game_data import GameCatalog, ItemRarity, ItemType
 from src.importing.contracts import ImportRequest, ImportResult, VariantMetadata
 from src.importing.filters import (
+    create_charm_filter,
     create_item_affix_pool,
-    create_seal_charm_filter,
+    create_seal_filter,
     is_unique_like_rarity,
     update_mingreateraffixcount,
 )
@@ -148,22 +149,19 @@ def _extract_profile_variant(
                 continue
             if item_type == ItemType.Charm:
                 charm_filters.append(
-                    create_seal_charm_filter(
+                    create_charm_filter(
                         affixes=seal_charm_affixes,
                         require_gas=request.options.require_greater_affixes,
-                        model_type=CharmFilterModel,
                         unique_name=charm_or_seal_unique_aspect,
                         set_name=charm_set_name,
                     )
                 )
             else:
                 seal_filters.append(
-                    create_seal_charm_filter(
+                    create_seal_filter(
                         affixes=seal_charm_affixes,
                         require_gas=request.options.require_greater_affixes,
-                        model_type=SealFilterModel,
                         unique_name=charm_or_seal_unique_aspect,
-                        set_name=charm_set_name,
                     )
                 )
             continue
