@@ -21,8 +21,6 @@ from src.profiles.editor.container import Container
 if TYPE_CHECKING:
     from src.profiles import SigilConditionModel
 
-SIGILS_TABNAME = "Sigils"
-
 
 class ConditionWidget(QWidget):
     condition_changed = pyqtSignal(str, str)  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912

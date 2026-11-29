@@ -7,9 +7,6 @@ from src.profiles.editor import SelectToDeleteDialog
 from src.profiles.editor.dialogs import MinGreaterDialog, MinPercentDialog, MinPowerDialog
 
 AFFIXES_TABNAME = "Affixes"
-AFFIX_VALUE_MODE = "Value"
-AFFIX_PERCENT_MODE = "Min %"
-UNIQUE_ASPECTS_TITLE = "Unique Aspects"
 
 
 class AffixesTab(QWidget):

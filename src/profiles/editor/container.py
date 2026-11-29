@@ -33,10 +33,6 @@ class Header(QWidget):
         self.icon.setText(self.expand_ico)
         self.icon.setStyleSheet("QLabel { font-weight: bold; font-size: 20px; color: #ffffff }")
         layout.addWidget(self.icon)
-
-        # Add the icon and the label to the layout and set margins
-        layout.addWidget(self.icon)
-        layout.addWidget(self.icon)
         layout.setContentsMargins(11, 0, 11, 0)
 
         # Create a font and a label for the header name
@@ -106,17 +102,9 @@ class Container(QWidget):
         )  # Create a Header instance and pass the name and _content_widget as arguments
         layout.addWidget(self.header)  # Add the header to the layout
         layout.addWidget(self._content_widget)  # Add the _content_widget to the layout
-
-        self._content_initialized = False  # Track initialization state
         self.header.first_expansion.connect(self._emit_first_expansion)
-        # assign header methods to instance attributes so they can be called outside of this class
-        self.collapse = (
-            self.header.collapse
-        )  # Assign the collapse method of the header to the instance attribute collapse
-        self.expand = self.header.expand  # Assign the expand method of the header to the instance attribute expand
-        self.toggle = (
-            self.header.mousePressEvent
-        )  # Assign the mousePressEvent method of the header to the instance attribute toggle
+        self.collapse = self.header.collapse
+        self.expand = self.header.expand
 
     @property
     def content_widget(self) -> QWidget:

@@ -1,17 +1,18 @@
-from typing import cast
-
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QStyle, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
 from src.profiles import AffixFilterCountModel, AffixFilterModel
 from src.profiles.editor.dialogs import IgnoreScrollWheelSpinBox
+from src.profiles.editor.helpers import refresh_widget_style
 from src.profiles.pool_controls.affix_widget import AffixWidget
 from src.profiles.pool_controls.helpers import affix_dict_for_widget
 
-AFFIXES_TABNAME = "Affixes"
-AFFIX_VALUE_MODE = "Value"
-AFFIX_PERCENT_MODE = "Min %"
-UNIQUE_ASPECTS_TITLE = "Unique Aspects"
+
+def _header_label(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setProperty("affixHeaderLabel", True)  # ruff:ignore[FBT003]
+    refresh_widget_style(label)
+    return label
 
 
 class AffixPoolWidget(QWidget):
@@ -27,10 +28,8 @@ class AffixPoolWidget(QWidget):
         config_layout = QHBoxLayout()
         config_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
-        min_count_label = QLabel("Min Count:")
+        min_count_label = _header_label("Min Count:")
         min_count_label.setMaximumWidth(100)
-        min_count_label.setProperty("affixHeaderLabel", True)  # ruff:ignore[FBT003]
-        self._refresh_widget_style(min_count_label)
         config_layout.addWidget(min_count_label)
 
         self.min_count = IgnoreScrollWheelSpinBox()
@@ -40,10 +39,8 @@ class AffixPoolWidget(QWidget):
         config_layout.addWidget(self.min_count)
         config_layout.addSpacing(150)
 
-        max_count_label = QLabel("Max Count:")
+        max_count_label = _header_label("Max Count:")
         max_count_label.setMaximumWidth(100)
-        max_count_label.setProperty("affixHeaderLabel", True)  # ruff:ignore[FBT003]
-        self._refresh_widget_style(max_count_label)
         config_layout.addWidget(max_count_label)
 
         self.max_count = IgnoreScrollWheelSpinBox()
@@ -56,31 +53,9 @@ class AffixPoolWidget(QWidget):
 
         title_layout = QHBoxLayout()
         title_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
-
-        affix_label = QLabel("Affixes")
-        affix_label.setProperty("affixHeaderLabel", True)  # ruff:ignore[FBT003]
-        self._refresh_widget_style(affix_label)
-
-        greater_label = QLabel("Greater")
-        greater_label.setProperty("affixHeaderLabel", True)  # ruff:ignore[FBT003]
-        self._refresh_widget_style(greater_label)
-
-        mode_label = QLabel("Mode")
-        mode_label.setProperty("affixHeaderLabel", True)  # ruff:ignore[FBT003]
-        self._refresh_widget_style(mode_label)
-
-        value_label = QLabel("Threshold")
-        value_label.setProperty("affixHeaderLabel", True)  # ruff:ignore[FBT003]
-        self._refresh_widget_style(value_label)
-
-        title_layout.addSpacing(250)
-        title_layout.addWidget(affix_label)
-        title_layout.addSpacing(400)
-        title_layout.addWidget(greater_label)
-        title_layout.addSpacing(70)
-        title_layout.addWidget(mode_label)
-        title_layout.addSpacing(85)
-        title_layout.addWidget(value_label)
+        for spacing, title in ((250, "Affixes"), (400, "Greater"), (70, "Mode"), (85, "Threshold")):
+            title_layout.addSpacing(spacing)
+            title_layout.addWidget(_header_label(title))
 
         self.affix_list = QListWidget()
         self.affix_list.setMinimumHeight(200)
@@ -102,11 +77,6 @@ class AffixPoolWidget(QWidget):
         layout.addWidget(self.affix_list)
 
         self.setLayout(layout)
-
-    def _refresh_widget_style(self, widget: QWidget) -> None:
-        style = cast("QStyle", widget.style())
-        style.unpolish(widget)
-        style.polish(widget)
 
     def add_affix_item(self, affix: AffixFilterModel) -> None:
         item = QListWidgetItem()
