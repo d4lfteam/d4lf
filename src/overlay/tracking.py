@@ -1,6 +1,7 @@
 import threading
 import time
 from dataclasses import dataclass
+from functools import cache
 from typing import TYPE_CHECKING
 
 from src.automation import move_pointer
@@ -9,7 +10,6 @@ from src.overlay.statistics import SessionStats
 from src.overlay.widget.shared import BOSS_TIMER_SLOT
 from src.perception import abs_window_to_monitor, game_window_roi, window_to_monitor
 from src.settings import get_settings
-from src.singleton import singleton
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -45,7 +45,7 @@ def _hover_experience_balance(config: dict[str, InfoSettingValue]) -> None:
         move_pointer(*window_to_monitor((roi["width"] // 2, roi["height"] - 10)))
 
 
-@singleton
+@cache
 class InventoryExpTracker:
     def __init__(self) -> None:
         self.last_hover_time = 0.0

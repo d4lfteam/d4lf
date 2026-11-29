@@ -3,6 +3,7 @@ import logging
 import pathlib
 import threading
 from collections.abc import Callable
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -10,7 +11,6 @@ from src.settings.constants import PARAMS_INI
 from src.settings.errors import ConfigLoadErrorListener, SettingsLoadError, log_load_error, make_cleanup_record
 from src.settings.models import GeneralModel
 from src.settings.models.core import AdvancedOptionsModel, CharModel
-from src.singleton import singleton
 
 if TYPE_CHECKING:
     from src.settings.types import SettingValue
@@ -240,5 +240,5 @@ class _IniConfigLoader:
         self._publish_changes(changed_keys)
 
 
-IniConfigLoader = singleton(_IniConfigLoader)
+IniConfigLoader = cache(_IniConfigLoader)
 type IniConfigLoaderType = _IniConfigLoader

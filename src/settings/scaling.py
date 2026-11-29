@@ -1,11 +1,11 @@
 import logging
+from functools import cache
 
 import cv2
 import numpy as np
 
 from src.settings.coordinates import COLORS, POSITIONS, Template, load_templates
 from src.settings.models.ui import ColorsModel, UiOffsetsModel, UiPosModel, UiRoiModel
-from src.singleton import singleton
 
 LOGGER = logging.getLogger("d4lf")
 
@@ -139,5 +139,5 @@ class _ResManager:
         self._offsets, self._pos, self._roi, self._templates = _ResTransformer(resolution=res).from_uhd()
 
 
-ResManager = singleton(_ResManager)
+ResManager = cache(_ResManager)
 type ResManagerType = _ResManager

@@ -4,10 +4,10 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
 
 from src.overlay.settings import load_settings, save_settings, setting_bool
 from src.perception import Publisher
-from src.singleton import singleton
 
 LOGGER = logging.getLogger(__name__)
 StatsListener = Callable[["StatsSnapshot"], None]
@@ -162,4 +162,4 @@ class _SessionStats:
         _notify(StatsSnapshot(eph=eph, total_exp=self.total_exp, t2l=t2l))
 
 
-SessionStats = singleton(_SessionStats)
+SessionStats = cache(_SessionStats)
