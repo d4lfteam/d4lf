@@ -1,15 +1,17 @@
 import logging
+import threading
 
 import pytest
 
-import src.logger as logger_module
 from src.logger import (
-    apply_log_level,
+    apply_settings,
     consume_startup_log_records,
     create_formatter,
     is_configured,
     remove_transient_gui_handlers,
+    setup,
 )
+from src.settings import AdvancedOptionsModel, LogLevels
 
 
 @pytest.fixture
@@ -32,17 +34,21 @@ def _make_handler(name: str, level: int) -> logging.Handler:
     return handler
 
 
-def test_apply_log_level_updates_root_and_handlers(isolated_root_logger) -> None:
-    file_handler = _make_handler("D4LF_FILE", logging.INFO)
-    console_handler = _make_handler("QT_CONSOLE", logging.INFO)
+def test_apply_settings_updates_root_and_all_but_file_handler(isolated_root_logger) -> None:
+    file_handler = _make_handler("D4LF_FILE", logging.DEBUG)
+    console_handler = _make_handler("QT_CONSOLE", logging.DEBUG)
     isolated_root_logger.addHandler(file_handler)
     isolated_root_logger.addHandler(console_handler)
+    isolated_root_logger.setLevel(logging.ERROR)
 
-    apply_log_level("debug")
+    apply_settings(AdvancedOptionsModel(log_lvl=LogLevels.warning, technical_log_info=True))
 
     assert isolated_root_logger.level == logging.DEBUG
     assert file_handler.level == logging.DEBUG
-    assert console_handler.level == logging.DEBUG
+    assert file_handler.formatter is None
+    assert console_handler.level == logging.WARNING
+    assert console_handler.formatter is not None
+    assert " | INFO | src.item.filter.engine:1 | item marked junk" in console_handler.formatter.format(_record())
 
 
 def test_is_configured_requires_file_handler(isolated_root_logger) -> None:
@@ -51,27 +57,6 @@ def test_is_configured_requires_file_handler(isolated_root_logger) -> None:
 
     isolated_root_logger.addHandler(_make_handler("D4LF_FILE", logging.DEBUG))
     assert is_configured() is True
-
-
-def test_apply_log_level_skips_named_handlers(isolated_root_logger) -> None:
-    console_handler = _make_handler("QT_CONSOLE", logging.DEBUG)
-    activity_handler = _make_handler("QT_ACTIVITY", logging.INFO)
-    isolated_root_logger.addHandler(console_handler)
-    isolated_root_logger.addHandler(activity_handler)
-
-    apply_log_level("ERROR", skip_handler_names={"QT_ACTIVITY"})
-
-    assert console_handler.level == logging.ERROR
-    assert activity_handler.level == logging.INFO
-
-
-def test_apply_log_level_is_case_insensitive(isolated_root_logger) -> None:
-    handler = _make_handler("D4LF_FILE", logging.ERROR)
-    isolated_root_logger.addHandler(handler)
-
-    apply_log_level("info")
-
-    assert handler.level == logging.INFO
 
 
 def test_remove_transient_gui_handlers_keeps_file_and_console_output(isolated_root_logger) -> None:
@@ -118,15 +103,16 @@ def test_timestamp_gui_log_formatter_restores_timestamp() -> None:
     assert formatted != "item marked junk"
 
 
-def test_startup_log_buffer_captures_and_consumes_records(isolated_root_logger) -> None:
-    logger_module._STATE.startup_buffer = None
-    logger_module._enable_startup_buffer(isolated_root_logger)
-
+def test_startup_log_buffer_captures_and_consumes_records(isolated_root_logger, monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("src.logger.LOG_DIR", tmp_path)
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
+    setup(enable_stdout=False, buffer_startup=True)
     logging.getLogger("d4lf.test").warning("startup warning")
+    messages = [record.getMessage() for record in consume_startup_log_records()]
+    for handler in isolated_root_logger.handlers:
+        handler.close()
 
-    records = consume_startup_log_records()
-
-    assert [record.getMessage() for record in records] == ["startup warning"]
-    assert logger_module._STATE.startup_buffer is None
-    assert all(getattr(handler, "name", "") != "D4LF_STARTUP_BUFFER" for handler in isolated_root_logger.handlers)
+    assert messages[0].startswith("Running version v")
+    assert messages[-1] == "startup warning"
+    assert all(handler.name != "D4LF_STARTUP_BUFFER" for handler in isolated_root_logger.handlers)
     assert consume_startup_log_records() == []

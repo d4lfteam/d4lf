@@ -99,17 +99,8 @@ def _configure_logging(*, stdout: bool, buffer_startup: bool = False) -> IniConf
     if not src.logger.is_configured():
         src.logger.setup(log_level="DEBUG", enable_stdout=stdout, buffer_startup=buffer_startup)
     settings = get_settings()
-    _apply_configured_logging(settings)
+    src.logger.apply_settings(settings.advanced_options)
     return settings
-
-
-def _apply_configured_logging(settings: IniConfigLoaderType) -> None:
-    """Apply validated settings to handlers created during early startup."""
-    advanced_options = settings.advanced_options
-    formatter = src.logger.create_formatter(
-        colored=True, technical=advanced_options.technical_log_info, timestamp=advanced_options.log_timestamp
-    )
-    src.logger.apply_log_level(advanced_options.log_lvl.value, skip_handler_names={"D4LF_FILE"}, formatter=formatter)
 
 
 def run() -> int:
