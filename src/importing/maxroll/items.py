@@ -42,7 +42,6 @@ def _attribute_description_corrections(input_str: str) -> str:
 
 
 def _find_item_rarity(resolved_item_id: str, mapping_data: Mapping[str, JsonValue]) -> ItemRarity:
-    # magic/rare = 0, legendary = 1, unique = 2, set = 3, mythic = 4
     items = _as_mapping(mapping_data.get("items"))
     item = _as_mapping(items.get(resolved_item_id))
     if item:
@@ -148,7 +147,7 @@ def _find_item_affixes(
                             f"Unable to map {attr_name} from MaxRoll data to an affix, skipping affix and please report a bug."
                         )
                         continue
-                else:  # must be + to talent or skill
+                else:
                     attr_param = attribute["param"]
                     for raw_skill in skills.values():
                         skill_data = _as_mapping(raw_skill)
@@ -164,9 +163,6 @@ def _find_item_affixes(
                                 mapping_data=mapping_data, attribute_name=attribute_name, param=attr_param
                             )
 
-                # If this ends up not working for some reason, a second option is to take the key
-                # like "Talisman_SealAffix_Set_Barbarian_05_AncientSkillRankBonus" and convert it to
-                # "Talisman_Barbarian_05" and then find that in the mapping data. That will also give set name.
                 if "Talisman" in affix_key and "Set" in affix_key:
                     pattern = r"\{c_set\}([^{}]+)\{/c\}"
                     match = re.search(pattern, _as_text(affix.get("desc"))) if "desc" in affix else None

@@ -17,7 +17,6 @@ def class_slug_from_name(class_name: str) -> str:
     class_name = (class_name or "").strip().lower()
     if not class_name or class_name == "unknown":
         return ""
-    # Normalize planner-provided labels so all exporters use the same class prefix.
     return re.sub(r"[^a-z0-9\-]", "", re.sub(r"[\s_]+", "-", class_name))
 
 
@@ -47,9 +46,7 @@ def parse_rotation(rot_str: str) -> int:
 
 
 def transform_flat_index(loc: int, rotation: int) -> int:
-    # This follows the exact switch used in Diablo4Companion BuildsManagerMaxroll. Both Maxroll and
-    # InfinityBuilds represent node positions and board rotation this same way (a flat 0-440 index
-    # into the unrotated 21x21 grid, plus a 0-3 quarter-turn rotation), so this transform is shared.
+    # Maxroll and InfinityBuilds use the same zero-based 21x21 grid and quarter-turn rotation as Diablo4Companion.
     x = loc % GRID
     y = loc // GRID
     xt = x
@@ -80,7 +77,6 @@ def transform_flat_index(loc: int, rotation: int) -> int:
 
 def transform_xy(x: int, y: int, rotation_deg: int, base: str) -> int:
     # D4Builds uses 1-based r/c coordinates and Mobalytics uses 1-based x/y coordinates.
-    # The formulas mirror Diablo4Companion's implementations for each source.
     rotation_deg = rotation_deg % 360
 
     xt = x

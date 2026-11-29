@@ -1,7 +1,3 @@
-# These helpers translate the live-reload metadata declared on settings models into
-# the flat ``section.field`` keys emitted by config change events, so multiple parts of
-# the app (the script handler, the main window) can react to the same setting changes.
-
 from typing import TYPE_CHECKING, cast
 
 from src.settings.models import IS_HOTKEY_KEY, LIVE_RELOAD_GROUP_KEY, SECTION_MODELS, AdvancedOptionsModel, GeneralModel

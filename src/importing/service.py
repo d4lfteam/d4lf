@@ -1,9 +1,3 @@
-# Application-facing source selection for build-guide imports.
-#
-# Source modules remain extraction adapters.  This module owns the small amount of
-# composition needed to select one and translate the normalized request into the
-# adapter's internal options, including its retry and browser behavior.
-
 from collections.abc import Callable
 from urllib.parse import urlparse
 

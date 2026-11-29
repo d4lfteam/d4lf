@@ -52,8 +52,7 @@ class TabGroupWidget[ModelT](QWidget):
 
     def prepare_models(self) -> str | None:
         # Called once, before tabs are built, to normalize/validate self.models in place.
-        #
-        # Returning a message locks the editor: no tabs are built, the message is shown, and the controls are disabled.
+        # Returning a message skips tab creation and disables the editor controls.
         return None
 
     def toolbar_name(self) -> str:
@@ -91,7 +90,6 @@ class TabGroupWidget[ModelT](QWidget):
         return [add_button, remove_button]
 
     def after_models_changed(self) -> None:
-        # Called after a tab/model is added or removed. No-op by default.
         pass
 
     def add_item(self) -> None:

@@ -67,7 +67,7 @@ def remove_text_after_first_keyword(text: str, keywords: list[str]) -> str:
 
 
 def clean_str(s: str) -> str:
-    cleaned_str = re.sub(r"(\d)[, ]+(\d)", r"\1\2", s)  # Remove , between numbers (large number seperator)
+    cleaned_str = re.sub(r"(\d)[, ]+(\d)", r"\1\2", s)
     cleaned_str = re.sub(r"(\+)?\d+(\.\d+)?%?", "", cleaned_str)
     cleaned_str = cleaned_str.replace("[x]", "")
     cleaned_str = cleaned_str.replace("durability:", "")

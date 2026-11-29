@@ -58,7 +58,7 @@ class ConfigTab(QWidget):
         self.theme_changed_callback = theme_changed_callback
         self._settings_store = SettingsStore()
         self.rows: dict[tuple[str, str], SettingRow] = {}
-        self._group_boxes: dict[str, QGroupBox] = {}  # moved into the search page while searching
+        self._group_boxes: dict[str, QGroupBox] = {}
         self._pages: dict[str, QVBoxLayout] = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 10, 0, 0)
@@ -114,7 +114,6 @@ class ConfigTab(QWidget):
                     continue
                 cat = meta.get(CATEGORY_KEY)
                 if not cat:
-                    # Compatibility/Fallback for hotkeys and advanced options that might not have a category set
                     if meta.get(IS_HOTKEY_KEY) == "True":
                         cat = SettingsCategory.HOTKEYS
                     elif section == "advanced_options":

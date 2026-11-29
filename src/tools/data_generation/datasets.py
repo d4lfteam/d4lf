@@ -29,7 +29,7 @@ def _run_stage(name: str, function: Callable[..., int], *args: JsonValue | Path,
 
 
 def main(d4data_dir: Path) -> None:
-    lang_arr = ["enUS"]  # "deDE", "frFR", "esES", "esMX", "itIT", "jaJP", "koKR", "plPL", "ptBR", "ruFR"
+    lang_arr = ["enUS"]
 
     for lang in lang_arr:
         for name in (

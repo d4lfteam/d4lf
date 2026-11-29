@@ -53,9 +53,7 @@ def _get_index_of_armor_dps_or_all_resist(tts_section: list[str], indicator: str
 
 
 def _get_index_after_item_power(tts_section: list[str], fallback: int) -> int:
-    # Seals/charms have no unique anchor text near their affixes (unlike "armor"/"all resist"/"damage per
-    # second" for other item types), so we anchor on the "Item Power" line instead. This stays correct even
-    # when Diablo inserts extra lines above it, e.g. an Armory loadout banner on equipped charms/seals.
+    # Seals and charms lack an affix anchor, so use Item Power even when an Armory banner shifts the lines.
     for i, line in enumerate(tts_section):
         if "item power" in line.lower():
             return i + 1
@@ -97,7 +95,7 @@ def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
 
     text = _clean_value_text(text)
 
-    # A semi-hacky way to handle "for X Seconds", which will get read as a GA if we do nothing
+    # A duration like "for X Seconds" can otherwise be mistaken for a Greater Affix.
     for_seconds_matches = _FOR_SECONDS_RE.findall(text)
     for for_seconds_match in for_seconds_matches:
         for x in [f"for {for_seconds_match} Seconds", f"[{for_seconds_match}]"]:
@@ -109,7 +107,6 @@ def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
     if not groups and _has_numbers(text):
         msg = f"Could not match affix text: {text}"
         raise Exception(msg)
-    # The regex alternatives are exclusive, so each value comes from at most one of its groups
     result.min_value = _first_float(groups, "minvalue1", "minvalue2", "onlyvalue")
     result.max_value = _first_float(groups, "maxvalue1", "maxvalue2", "onlyvalue")
     result.value = _first_float(groups, "affixvalue1", "affixvalue2", "affixvalue3", "affixvalue4", "greateraffix2")
@@ -167,7 +164,7 @@ def _get_aspect_from_text(text: str, name: str) -> Aspect:
     text = _clean_value_text(text)
 
     match = _ASPECT_RE.search(text)
-    if match:  # No match means the aspect is text only, there are no values to filter on
+    if match:
         matched_groups = {name: value for name, value in match.groupdict().items() if value is not None}
         if not matched_groups:
             msg = f"Could not match aspect text: {text}"

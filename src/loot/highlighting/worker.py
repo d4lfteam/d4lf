@@ -91,9 +91,7 @@ class HighlightingWorker:
             LOGGER.exception(f"Error in TTS read_descr. {src.perception.latest_item_lines()=}")
 
         if item_descr is None:
-            # Diablo can emit a transient second TTS event for the same tooltip. The
-            # screen watcher is responsible for clearing an overlay when the tooltip
-            # actually disappears, so an unparseable event must not erase valid markers.
+            # A transient second TTS event can be unparseable while the same tooltip remains visible.
             return
 
         self._overlay.current_item = item_descr
@@ -108,16 +106,14 @@ class HighlightingWorker:
         self.evaluate_item_thread.start()
 
     def evaluate_item_and_queue_draw(self, item_descr: Item, cancel_event: Event) -> None:
-        # Always queue a clear: the queue is FIFO, so once it is processed any draw left pending
-        # by a previous thread has been drawn and removed again.
+        # The FIFO queue may contain draws from the previous worker, so clear after those draws run.
         clear_done = self._overlay.clear()
         stop_thread_and_wait(
             self.clear_when_item_not_selected_thread, self.clear_when_item_not_selected_thread_cancel_event
         )
         self.clear_when_item_not_selected_thread = None
 
-        # Each item must be detected twice and the image must match, this is to avoid
-        # getting in item while the fade-in animation and failing to read it properly
+        # Wait for two matching captures to avoid reading the tooltip during its fade-in.
         try:
             for _ in range(_MAX_CONFIRMATION_ATTEMPTS):
                 check_for_thread_cancellation(cancel_event)
@@ -129,7 +125,6 @@ class HighlightingWorker:
                 ).center
 
                 check_for_thread_cancellation(cancel_event)
-                # Before we get the cropped_descr we need to ensure there is no previous overlay on screen
                 while not clear_done.wait(0.10):
                     check_for_thread_cancellation(cancel_event)
                 detection = find_descr_with_diagnostics(capture(), item_center)
@@ -175,14 +170,10 @@ class HighlightingWorker:
     ) -> None:
         check_for_thread_cancellation(cancel_event)
         ignored_item = is_ignored_item(item_descr)
-        # Make the canvas blue for ignored items. Other items wait for the final result.
         if ignored_item:
             self._overlay.submit(RenderCommand(item_descr, item_roi))
 
         check_for_thread_cancellation(cancel_event)
-        # Since we've now drawn something we kick off a thread to remove the drawing
-        # if the item is unselected. It is also automatically removed if a different
-        # TTS item comes in.
         if not self.clear_when_item_not_selected_thread:
             clear_cancel_event = threading.Event()
             self.clear_when_item_not_selected_thread_cancel_event = clear_cancel_event

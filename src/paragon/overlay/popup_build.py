@@ -29,8 +29,6 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
         c.pack(fill="both", expand=True)
         max_h = int(360 * scale)
 
-        # Canvas + inner frame is the standard Tk pattern for a scrollable list.
-        # The canvas handles scrolling, while the inner frame holds the real widgets.
         cv = tk.Canvas(c, bg=CARD_BG, highlightthickness=0, bd=0, height=max_h)
         cv.pack(side="left", fill="both", expand=True)
         sb = tk.Scrollbar(c, orient="vertical", command=cv.yview)
@@ -43,15 +41,10 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
             self._select_build(idx)
             self._close_build_dropdown()
 
-        # Keep the canvas scroll region and embedded frame width synchronized with
-        # the real content size.
         lf.bind("<Configure>", lambda *_: cv.configure(scrollregion=cv.bbox("all")))
         cv.bind("<Configure>", lambda e: cv.itemconfigure(wid, width=int(e.width)))
 
         def _ref() -> None:
-            # Rebuild the visible list from scratch. This is simple and reliable for
-            # the current popup size and allows highlighting/grouping to stay in sync
-            # with the current overlay state.
             for w in lf.winfo_children():
                 w.destroy()
             grps: dict[str, list[tuple[int, BuildRow]]] = {}
@@ -88,12 +81,10 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
 
             with suppress(Exception):
                 host.update_idletasks()
-                # Limit popup height so long build lists stay scrollable instead of
-                # growing beyond the overlay window.
                 cv.configure(height=min(max_h, max(int(120 * scale), lf.winfo_reqheight())))
                 cv.yview_moveto(0.0)
 
-        return _ref  # Initial fill is triggered by the shared popup helper.
+        return _ref
 
     def _build_settings_popup(self, host: tk.Frame) -> Callable[[], None]:
         s = self._cfg.ui_scale
@@ -172,7 +163,6 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
 
         tk.Frame(c, bg=MUTED, height=1).pack(fill="x", pady=int(4 * s))
 
-        # D-pad buttons provide pixel-precise movement without dragging.
         dp = tk.Frame(c, bg=CARD_BG)
         dp.pack(anchor="w", pady=(int(2 * s), int(2 * s)))
         dc = tk.Frame(dp, bg=CARD_BG)

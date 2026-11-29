@@ -33,8 +33,6 @@ def run_paragon_overlay(preset_path: str | None = None, *, parent: tk.Misc | Non
         return None
 
     if parent is not None:
-        # Embedding mode is used when another Tk application already owns the
-        # event loop and can host the overlay directly.
         overlay = ParagonOverlay(parent, builds, on_close=None)
         PARAGON_SLOT.set(overlay)
         return overlay
@@ -42,7 +40,6 @@ def run_paragon_overlay(preset_path: str | None = None, *, parent: tk.Misc | Non
     closed = threading.Event()
 
     def _open_overlay() -> None:
-        # NOTE: This runs on the shared Tk UI thread.
         try:
             overlay = ParagonOverlay(get_root(), builds, on_close=closed.set)
         except Exception:
@@ -53,8 +50,7 @@ def run_paragon_overlay(preset_path: str | None = None, *, parent: tk.Misc | Non
         PARAGON_SLOT.set(overlay)
 
     call_on_ui_thread(_open_overlay)
-    # The caller owns a worker thread per overlay session and expects that thread
-    # to stay alive until the overlay closes, so block here on the close signal.
+    # The caller uses the worker's lifetime to tell whether the overlay session is open.
     closed.wait()
     return None
 

@@ -72,7 +72,7 @@ def _get_item_slots(data: etree._Element) -> dict[str, tuple[str, ItemRarity] | 
     for item in items:
         if slot_nodes := _xpath_elements(item, PAPERDOLL_ITEM_SLOT_XPATH):
             slot = slot_nodes[0].text or ""
-            if slot == "2H Weapon":  # This happens when a build has a weapon and no offhand
+            if slot == "2H Weapon":
                 slot = "Weapon"
             unique_name_elem = _xpath_elements(item, PAPERDOLL_ITEM_UNIQUE_NAME_XPATH)
             if unique_name_elem:
@@ -87,7 +87,6 @@ def _get_item_slots(data: etree._Element) -> dict[str, tuple[str, ItemRarity] | 
 def _get_legendary_aspects(data: etree._Element) -> list[str]:
     result = []
     if not (paperdoll := _xpath_elements(data, PAPERDOLL_XPATH)):
-        # Shouldn't happen, earlier code would have thrown an exception
         return result
 
     aspects = _xpath_elements(paperdoll[0], PAPERDOLL_LEGENDARY_ASPECT_XPATH)

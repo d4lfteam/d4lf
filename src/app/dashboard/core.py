@@ -49,7 +49,6 @@ class ActivityLogWidget(ActivityProfileRowsMixin, ActivityProfileDragMixin, Acti
         profile_hdr.setStyleSheet("font-weight: bold; color: #888; letter-spacing: 1px;")
         profile_section.addWidget(profile_hdr)
 
-        # Inline help text instead of a tooltip for better discovery and clarity
         profile_help = QLabel(
             "Toggle profiles to enable them. Drag <b>⠿</b> to set priority; "
             "the top profile determines affix highlighting."
@@ -126,7 +125,6 @@ class ActivityLogWidget(ActivityProfileRowsMixin, ActivityProfileDragMixin, Acti
 
         self.main_layout.addWidget(self.splitter, stretch=1)
 
-        # Hidden button that appears when the log viewer is fully collapsed
         self.show_log_btn = QPushButton("Show Activity Log")
         self.show_log_btn.setObjectName("secondary")
         self.show_log_btn.setVisible(False)

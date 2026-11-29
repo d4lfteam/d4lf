@@ -72,13 +72,11 @@ def _get_affix_counts(tts_section: list[str], item: Item, start: int) -> tuple[i
         inherent_num = int(_is_charm_slot_unlock(tts_section[start]))
 
     if item.rarity in [ItemRarity.Unique, ItemRarity.Mythic] and item.name is not None:
-        # Uniques can have variable amounts of inherents.
         unique_data = GameCatalog().aspect_unique_dict.get(item.name)
         if isinstance(unique_data, dict) and isinstance(inherent_value := unique_data.get("num_inherents"), int):
             inherent_num = inherent_value
 
-    # Rares have either 3 or 4 affixes so we have to do special handling to figure out where exactly the affixes end.
-    # This will also grab up slotted gems but we really don't have much choice
+    # A rare can have a fourth affix. A socketed gem can look like that extra affix.
     next_line_index = start + inherent_num + affixes_num
     if (
         item.rarity in [ItemRarity.Magic, ItemRarity.Rare]
@@ -229,7 +227,7 @@ def _create_base_item_from_tts(tts_item: list[str]) -> Item | None:
         item.seasonal_attribute = SeasonalAttribute.bloodied
     item.is_ancestral = "ancestral" in metadata.lower()
 
-    # Check lines 3-6 instead of just line 4 (handles variable name lengths and gives us flexibility to search for the sanctified marker)
+    # Variable item names shift the sanctified marker across several lines.
     if any("sanctified" in tts_item[i].lower() for i in range(3, min(7, len(tts_item)))):
         item.seasonal_attribute = SeasonalAttribute.sanctified
 

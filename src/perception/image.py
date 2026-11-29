@@ -30,7 +30,6 @@ def color_filter(
     img: np.ndarray, color_range: list[np.ndarray], calc_filtered_img: bool = True
 ) -> tuple[np.ndarray, np.ndarray | None]:
     color_ranges = []
-    # ex: [array([ -9, 201,  25]), array([ 9, 237,  61])]
     if color_range[0][0] < 0:
         lower_range = deepcopy(color_range)
         lower_range[0][0] = 0
@@ -39,7 +38,6 @@ def color_filter(
         upper_range[0][0] = OPENCV_HUE_WRAP_POINT + color_range[0][0]
         upper_range[1][0] = OPENCV_HUE_WRAP_POINT
         color_ranges.append(upper_range)
-    # ex: [array([ 170, 201,  25]), array([ 188, 237,  61])]
     elif color_range[1][0] > OPENCV_HUE_WRAP_POINT:
         upper_range = deepcopy(color_range)
         upper_range[1][0] = OPENCV_HUE_WRAP_POINT

@@ -26,7 +26,6 @@ Item flow:
 - This is a standalone tool, not a library. Do not care about any backwards compatibility, do changes as necessary.
 - Runtime target is Windows. Some tests are skipped outside Windows.
 - Don't investigate super edge cases, especially during testing. Bring up the concern during planning stages and let the user decide.
-- Keep comments that explain rationale, constraints, or surprising behavior. Delete comments that restate the code and preserve tool directives.
 
 ## Tech
 
@@ -35,6 +34,8 @@ Item flow:
 - Don't use from __future__ imports.
 - Remember deferred annotation evaluation for type annotation.
 - Python docstrings and other standalone string literals are prohibited.
+- Keep comments only when they explain a non-obvious decision, constraint, or behavior. Preserve tool directives.
+- Review Python comments by file and line with `prek run --stage manual show-comments -a`.
 
 ### Taste
 

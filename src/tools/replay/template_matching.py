@@ -44,15 +44,12 @@ class ReplayResult:
         return bool(self.matches)
 
 
-# BEGIN EDITABLE REPLAY CONFIGURATION
-# Replace the screenshot path, template names, and minimum confidence as needed.
 REPLAY_CONFIG = ReplayConfig(
     image_path=Path(r"/Users/chris/Downloads/asd.png"),
     templates=TEMPLATES.copy(),
     threshold=0.8,
     game_resolution="3840x2160",
 )
-# END EDITABLE REPLAY CONFIGURATION
 
 
 def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:

@@ -129,7 +129,6 @@ class ScriptHandler:
                     overlay_dir,
                 )
 
-            # Disable vision mode while the overlay is active; restore it when the overlay closes.
             self._vision_mode_was_running_before_overlay = self.vision_mode.running()
             if self._vision_mode_was_running_before_overlay:
                 self.vision_mode.stop()

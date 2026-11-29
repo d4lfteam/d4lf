@@ -22,7 +22,6 @@ class TestSigilConditionModel:
         assert model.condition == []
 
     def test_parse_list(self) -> None:
-        # Conditions must be valid sigil affixes/dungeons
         model = SigilConditionModel.model_validate(["monster_cold_resist", "monster_fire_resist"])
         assert model.name == "monster_cold_resist"
         assert len(model.condition) > 0

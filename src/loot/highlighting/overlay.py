@@ -137,7 +137,6 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
         colors = get_filter_colors()
         self._draw_signal_rect(w, colors.matched)
 
-        # show all info strings of the profiles, drawn bottom-up
         text_y = h
         for match in reversed(result.matched):
             if missing_affixes := visible_missing_affixes(match.missing_affixes):
@@ -164,7 +163,6 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
         if len(result.matched) == 1 and result.matched[0].profile == ASPECT_UPGRADES_LABEL:
             draw_text(self.canvas, "Codex Upgrade", color, h, w // 2)
             return
-        # This matched an Aspects section in a profile, write the profiles
         text_y = h
         for match in reversed(result.matched):
             text_y = draw_text(self.canvas, match.profile, color, text_y, w // 2)

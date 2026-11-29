@@ -46,8 +46,6 @@ class OverlayUIMixin(ParagonOverlayContract):
         accent = self._accent_frame_color()
         outer = tk.Frame(self, bg=TRANSPARENT_KEY)
         outer.pack(fill="both", expand=True)
-        # The canvas owns all grid drawing. The left panel is a separate Frame
-        # placed on top of the same transparent outer container.
         self.canvas = tk.Canvas(outer, highlightthickness=0, bg=TRANSPARENT_KEY)
         self.canvas.pack(fill="both", expand=True)
         self.left = tk.Frame(outer, bg=TRANSPARENT_KEY)

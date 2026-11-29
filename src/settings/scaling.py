@@ -32,7 +32,6 @@ class _ResTransformer:
         if scale_only:
             return new_value.astype(int)
 
-        # handle widescreen stretching
         width_org = int(self._scale_y * POSITIONS[0][0])
         is_right_side = new_value[0] > width_org / 2
         if is_right_side:

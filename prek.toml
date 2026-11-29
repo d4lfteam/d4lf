@@ -21,6 +21,16 @@ hooks = [
     priority = 4294967295,
   },
   {
+    id = "show-comments",
+    name = "show Python comments",
+    entry = "uv run --no-project hooks/show_comments.py",
+    language = "system",
+    require_serial = true,
+    stages = ["manual"],
+    types_or = ["python", "pyi"],
+    verbose = true,
+  },
+  {
     id = "ty",
     name = "ty check",
     entry = "uv run --frozen --all-extras --all-groups ty check .",

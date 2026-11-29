@@ -73,7 +73,7 @@ def remove_content_in_braces(input_string: str) -> str:
     result = re.sub(r"\|.*?:", "|:", result)
     result = result.replace("|", "")
     result = result.replace(";", "")
-    result = re.sub(r"(\d)[, ]+(\d)", r"\1\2", result)  # Remove , between numbers (large number seperator)
+    result = re.sub(r"(\d)[, ]+(\d)", r"\1\2", result)
     result = re.sub(r"(\+)?\d+(\.\d+)?%?", "", result)
     result = re.sub(r"[\[\]+\-:%\'\#]", "", result)
     result = " ".join(result.split())

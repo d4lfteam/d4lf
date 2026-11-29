@@ -213,9 +213,6 @@ def generate_affixes(d4data_dir: Path, language: str, output_file: Path | None =
 
 
 def merge_custom_data[DataT](data: list[DataT] | dict[str, DataT], name: str, language: str) -> None:
-    # Reads the *name* section from a single ``src/tools/data/custom_<language>.json``
-    # file.  The file groups all custom overrides by target (e.g. ``"affixes"``,
-    # ``"sigils"``, ``"aspects"``).
     custom_file = D4LF_BASE_DIR / f"src/tools/data/custom_{language}.json"
     if not custom_file.exists():
         return

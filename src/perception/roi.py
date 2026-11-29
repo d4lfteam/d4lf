@@ -112,5 +112,5 @@ def to_grid(roi: Rectangle, rows: int, columns: int) -> list[Rectangle]:
             cell_y_min = y_min + sum(base_cell_height + (1 if k < extra_height else 0) for k in range(i))
             rectangles.append((cell_x_min, cell_y_min, cell_width, cell_height))
 
-    rectangles.sort(key=operator.itemgetter(1, 0))  # sort row major
+    rectangles.sort(key=operator.itemgetter(1, 0))
     return rectangles

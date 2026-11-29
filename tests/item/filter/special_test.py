@@ -170,7 +170,6 @@ def test_tribute_empty_filter_keeps_nothing() -> None:
     assert not test_filter.should_keep(
         Item(name="tribute_of_harmony", rarity=ItemRarity.Legendary, item_type=ItemType.Tribute)
     ).keep
-    # mythic fallback still applies
     assert test_filter.should_keep(
         Item(name="tribute_of_harmony", rarity=ItemRarity.Mythic, item_type=ItemType.Tribute)
     ).keep

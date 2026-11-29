@@ -72,7 +72,6 @@ class _OverlayTimers(BossTimerContract):
                         self.synced_helltide = latest_start
                         LOGGER.info(f"Auto-synced Helltide: {latest_start}")
 
-                    # Schedule the update on the UI thread to avoid cross-thread GUI errors
                     def _safe_update() -> None:
                         if self.winfo_exists():
                             self._update_timers()
@@ -100,7 +99,7 @@ class _OverlayTimers(BossTimerContract):
         if is_fgrnd:
             self._last_focus_time = now
 
-        # Hysteresis: Stay visible for 750ms after focus is lost to prevent flashing on release
+        # Keep the overlay visible briefly after focus loss to prevent a flash when releasing it.
         should_be_visible = is_fgrnd or (now - self._last_focus_time < FOCUS_HYSTERESIS_SECONDS)
 
         if should_be_visible and self.state() == "withdrawn":

@@ -19,7 +19,6 @@ def create_highlighting_vision_mode() -> HighlightingVisionMode:
     occ_inv, empty_inv = inv.get_item_slots(img)
     occ_stash, empty_stash = stash.get_item_slots(img)
     occ_vendor, empty_vendor = vendor.get_item_slots(img)
-    # inventory and equipped item centers are possible everywhere
     possible_centers = [slot.center for slot in occ_inv + empty_inv]
     possible_centers += get_ui_coordinates().pos.possible_centers
     possible_vendor_centers = possible_centers + [slot.center for slot in occ_vendor + empty_vendor]

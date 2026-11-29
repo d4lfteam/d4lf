@@ -107,7 +107,7 @@ class _OverlayControls(BossTimerContract):
             self._save_settings()
             # Rebuild the entire popup to update all radio buttons in the group
             self._destroy_settings_popup()
-            self._show_context_menu(event=None)  # Re-open at last position
+            self._show_context_menu(event=None)
 
         return self._create_button(
             parent,

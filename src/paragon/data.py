@@ -171,8 +171,6 @@ def _resolve_build_index(
 
 
 def load_builds_from_path(preset_path: str | None = None) -> list[BuildRow]:
-    # Each returned entry contains the visible build name, its board list, and the
-    # source profile name that is later used for grouping inside the popup.
     _ = preset_path
     paragon_filters = Filter().get_paragon_filters()
 
@@ -180,8 +178,6 @@ def load_builds_from_path(preset_path: str | None = None) -> list[BuildRow]:
     for pname, payload in paragon_filters.items():
         steps = payload.paragon_boards_list
         bname = payload.name or "Unknown Build"
-        # Newest step first keeps the build selector aligned with the latest
-        # imported planner state while still exposing earlier progression steps.
         for idx in range(len(steps) - 1, -1, -1):
             sname = f"{bname} - Step {idx + 1}" if len(steps) > 1 else bname
             builds.append({"name": sname, "boards": steps[idx], "profile": pname})

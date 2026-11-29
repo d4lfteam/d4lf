@@ -47,7 +47,7 @@ def unique_aspects_match(item: Item, unique_aspects: list[AspectUniqueFilterMode
             break
     if unique_aspects and not matched_unique_aspect:
         return False
-    if item.rarity in [ItemRarity.Unique, ItemRarity.Mythic] and not matched_unique_aspect:  # don't check affixes
+    if item.rarity in [ItemRarity.Unique, ItemRarity.Mythic] and not matched_unique_aspect:
         return False
     if matched_unique_aspect is None:
         return True
@@ -107,7 +107,7 @@ def match_affixes_count(
         want_greater_affixes = [a for a in count_group.count if getattr(a, "want_greater", False)]
         want_greater_count = len(want_greater_affixes)
         if want_greater_count > 0 and min_greater_affix_count > 0:
-            if min_greater_affix_count > want_greater_count:  # all flagged affixes must be GAs
+            if min_greater_affix_count > want_greater_count:
                 for expected, matched_item_affix in best_matches:
                     if expected.want_greater and matched_item_affix.type != AffixType.greater:
                         return []
@@ -200,7 +200,7 @@ def item_type_ok(expected_item_types: list[ItemType], item_type: ItemType | None
 def match_entry(
     name: str, item: Item, spec: ItemFilterModel | SealFilterModel | CharmFilterModel, pools: AffixPools
 ) -> MatchedFilter | None:
-    # The minimum greater affix count is checked against the affixes of the first pool.
+    # Callers put the explicit affixes first so inherents cannot satisfy the Greater Affix minimum.
     if spec.rarities and item.rarity not in spec.rarities:
         return None
     if not greater_affix_count_ok(spec.min_greater_affix_count, pools[0][1]):
