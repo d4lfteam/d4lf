@@ -5,7 +5,7 @@ import numpy as np
 if typing.TYPE_CHECKING:
     from pytest_mock import MockerFixture, MockType
 
-from src.item import Affix, FilterResult, Item, MatchedFilter, SeasonalAttribute
+from src.item import ASPECT_UPGRADES_LABEL, Affix, FilterResult, Item, MatchedFilter, SeasonalAttribute
 from src.loot.highlighting.overlay import HighlightingVisionMode, draw_text
 from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
 from src.perception import LocatedMarker, LocatorResult
@@ -86,6 +86,31 @@ def test_ignored_sanctified_item_is_outlined_with_unsupported_note(monkeypatch, 
     _overlay(mocker.Mock(), mocker.Mock(), item).draw(RenderCommand(item, (0, 0, 10, 10)))
 
     assert drawn == ["Sanctified (Not Supported)"]
+
+
+def test_no_match_command_draws_no_match_border(mocker: MockerFixture) -> None:
+    mocker.patch.object(get_settings().general, "colorblind_mode", False)
+    canvas = mocker.Mock()
+    overlay = _overlay(mocker.Mock(), canvas)
+    evaluation = FilterEvaluation(FilterOutcome.NO_MATCH, FilterResult(keep=False, matched=[]))
+
+    overlay.draw(RenderCommand(ITEM, (10, 20, 100, 200), evaluation))
+
+    canvas.create_rectangle.assert_any_call(0, 0, 120, 8, outline="", fill="#fc2323")
+
+
+def test_codex_upgrade_command_draws_upgrade_border_and_label(mocker: MockerFixture) -> None:
+    mocker.patch.object(get_settings().general, "colorblind_mode", False)
+    render_text = mocker.patch("src.loot.highlighting.overlay.draw_text")
+    canvas = mocker.Mock()
+    overlay = _overlay(mocker.Mock(), canvas)
+    result = FilterResult(keep=True, matched=[MatchedFilter(ASPECT_UPGRADES_LABEL, aspect_match=True)])
+    evaluation = FilterEvaluation(FilterOutcome.CODEX_UPGRADE, result)
+
+    overlay.draw(RenderCommand(ITEM, (10, 20, 100, 200), evaluation))
+
+    canvas.create_rectangle.assert_any_call(0, 0, 120, 8, outline="", fill="#fca503")
+    render_text.assert_called_once_with(canvas, "Codex Upgrade", "#fca503", 250, 60)
 
 
 def test_command_for_stale_item_is_skipped(monkeypatch, mocker: MockerFixture) -> None:
