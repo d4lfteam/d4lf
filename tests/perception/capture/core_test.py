@@ -2,11 +2,14 @@ import numpy as np
 import pytest
 
 from src.perception.capture.core import Cam
+from src.perception.capture.worker import CaptureWorker
 
 
 @pytest.fixture
-def camera():
+def camera(monkeypatch):
     cam = Cam()
+    worker = CaptureWorker()
+    monkeypatch.setattr(Cam, "_capture_worker", worker)
     cam.window_offset_set = False
     cam.window_roi = {"top": 0, "left": 0, "width": 0, "height": 0}
     cam.monitor_x_range = None
@@ -16,6 +19,7 @@ def camera():
     cam.last_grab = None
     cam.cached_img = None
     yield cam
+    worker.close()
     cam.reset_window_position()
 
 
@@ -33,7 +37,7 @@ def test_grab_discards_frame_captured_before_window_restart(camera, mocker) -> N
 
     screen_capture = mocker.Mock()
     screen_capture.grab.side_effect = grab
-    mss_factory = mocker.patch("src.perception.capture.core.mss.mss")
+    mss_factory = mocker.patch("src.perception.capture.worker.MSS")
     mss_factory.return_value.__enter__.return_value = screen_capture
 
     image = camera.grab()
