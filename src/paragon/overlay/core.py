@@ -63,14 +63,10 @@ class OverlayCoreMixin(ParagonOverlayContract):
         self._cfg.cell_size_collapsed = _clamp_int(
             self._settings.get("cell_size_collapsed"), 8, 50, self._cfg.cell_size_collapsed
         )
-        for key, attr in (
-            ("is_collapsed", "is_collapsed"),
-            ("grid_locked", "grid_locked"),
-            ("gold_frames", "gold_frames"),
-        ):
+        for key in ("is_collapsed", "grid_locked", "gold_frames"):
             val = self._settings.get(key)
             if isinstance(val, bool):
-                setattr(self._cfg, attr, val)
+                setattr(self._cfg, key, val)
 
         self._config_loader = get_settings()
         self._config_listener: Callable[[set[str] | frozenset[str]], None] = self._on_config_changed
@@ -91,14 +87,13 @@ class OverlayCoreMixin(ParagonOverlayContract):
         self.boards: list[ParagonBoardModel] = self.builds[self.current_build_idx]["boards"] if self.builds else []
         self.selected_board_idx = _clamp_int(self._settings.get("board_idx"), 0, max(0, len(self.boards) - 1), 0)
 
-        gx_val = self._settings.get("grid_x")
-        gy_val = self._settings.get("grid_y")
-        gxc_val = self._settings.get("grid_x_collapsed")
-        gyc_val = self._settings.get("grid_y_collapsed")
-        self.grid_x = gx_val if isinstance(gx_val, int) else (self._cfg.panel_w + 24)
-        self.grid_y = gy_val if isinstance(gy_val, int) else 24
-        self.grid_x_collapsed = gxc_val if isinstance(gxc_val, int) else self._cfg.grid_x_collapsed_default
-        self.grid_y_collapsed = gyc_val if isinstance(gyc_val, int) else self._cfg.grid_y_collapsed_default
+        def saved_int(key: str, default: int) -> int:
+            return val if isinstance(val := self._settings.get(key), int) else default
+
+        self.grid_x = saved_int("grid_x", self._cfg.panel_w + 24)
+        self.grid_y = saved_int("grid_y", 24)
+        self.grid_x_collapsed = saved_int("grid_x_collapsed", self._cfg.grid_x_collapsed_default)
+        self.grid_y_collapsed = saved_int("grid_y_collapsed", self._cfg.grid_y_collapsed_default)
 
         self._last_focus_time = time.time()
         (self._last_roi, self._last_res, self._border_rect, self._dragging_grid, self._border_grab) = (
