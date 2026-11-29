@@ -1,7 +1,18 @@
 from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QSpinBox, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
 
 from src.game_data import MAX_POWER
 
@@ -28,6 +39,45 @@ def ok_cancel_buttons(dialog: QDialog) -> QDialogButtonBox:
     button_box.accepted.connect(dialog.accept)
     button_box.rejected.connect(dialog.reject)
     return button_box
+
+
+class NameDialog[InputT: QLineEdit | QComboBox](QDialog):
+    """Fixed-size OK/Cancel dialog around a single labelled name input."""
+
+    def __init__(self, title: str, label: str, name_input: InputT, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setFixedSize(300, 150)
+        self.name_input = name_input
+        form = QFormLayout()
+        form.addRow(QLabel(label), name_input)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(ok_cancel_buttons(self))
+
+
+class NewNameDialog(NameDialog[QLineEdit]):
+    """Name dialog that rejects empty names and names already in use."""
+
+    def __init__(
+        self,
+        title: str,
+        label: str,
+        existing_names: list[str],
+        messages: tuple[str, str],
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(title, label, QLineEdit(), parent)
+        self.existing_names = existing_names
+        self.empty_message, self.duplicate_message = messages
+
+    @override
+    def accept(self) -> None:
+        name = self.name_input.text()
+        if not name or name in self.existing_names:
+            QMessageBox.warning(self, "Warning", self.duplicate_message if name else self.empty_message)
+            return
+        super().accept()
 
 
 class _SpinDialog(QDialog):

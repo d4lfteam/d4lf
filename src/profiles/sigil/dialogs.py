@@ -1,10 +1,11 @@
 from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import QSettings, QSize
-from PyQt6.QtWidgets import QComboBox, QCompleter, QDialog, QFormLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QDialog, QFormLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import SIGIL_RULE_TARGET_TYPES, SigilRules, SigilRuleTargetType
+from src.profiles.editor import searchable_combo
 from src.profiles.editor.dialogs import ok_cancel_buttons
 
 if TYPE_CHECKING:
@@ -42,21 +43,10 @@ class CreateSigil(QDialog):
         self.kind_input.currentTextChanged.connect(self._populate_names)
 
         self.name_label = QLabel("Name:")
-        self.name_input = IgnoreScrollWheelComboBox()
-        self.name_input.setEditable(True)
-        self.name_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        name_completer = self.name_input.completer()
-        if name_completer is not None:
-            name_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.name_input = searchable_combo()
         self._populate_names()
         self.type_label = QLabel("Type: ")
-        self.type_input = IgnoreScrollWheelComboBox()
-        self.type_input.setEditable(True)
-        self.type_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        type_completer = self.type_input.completer()
-        if type_completer is not None:
-            type_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-        self.type_input.addItems(["whitelist", "blacklist"])
+        self.type_input = searchable_combo(["whitelist", "blacklist"])
         self.form_layout.addRow(self.kind_label, self.kind_input)
         self.form_layout.addRow(self.name_label, self.name_input)
         self.form_layout.addRow(self.type_label, self.type_input)

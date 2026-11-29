@@ -2,10 +2,11 @@ from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QSignalBlocker, Qt
 from PyQt6.QtGui import QDoubleValidator, QIntValidator
-from PyQt6.QtWidgets import QComboBox, QCompleter, QHBoxLayout, QLineEdit, QMessageBox, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLineEdit, QMessageBox, QWidget
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import GameCatalog
+from src.profiles.editor import searchable_combo
 
 if TYPE_CHECKING:
     from src.profiles import AspectUniqueFilterModel
@@ -47,13 +48,7 @@ class UniqueAspectWidget(QWidget):
         self.setLayout(layout)
 
     def create_aspect_name_combobox(self) -> None:
-        self.name_combo = IgnoreScrollWheelComboBox()
-        self.name_combo.setEditable(True)
-        self.name_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        name_completer = self.name_combo.completer()
-        if name_completer is not None:
-            name_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-            name_completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        self.name_combo = searchable_combo(match_contains=True)
         aspects = (
             self.allowed_aspects
             if self.allowed_aspects is not None

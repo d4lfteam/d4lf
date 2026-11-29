@@ -2,12 +2,12 @@ from typing import Protocol, runtime_checkable
 
 from PyQt6.QtCore import QSignalBlocker, Qt
 from PyQt6.QtGui import QDoubleValidator, QIntValidator
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QCompleter, QHBoxLayout, QLineEdit, QMessageBox, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QMessageBox, QWidget
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import GameCatalog
 from src.profiles import AffixFilterModel, SealFilterModel
-from src.profiles.editor.helpers import refresh_widget_style
+from src.profiles.editor import refresh_widget_style, searchable_combo
 from src.profiles.pool_controls.helpers import affix_dict_for_widget, get_affixes_for_set, get_set_and_base_for_key
 
 AFFIX_VALUE_MODE = "Value"
@@ -114,13 +114,7 @@ class AffixWidget(QWidget):
                 self.name_combo.setCurrentText(affix_dict[self.affix.name])
 
     def create_affix_name_combobox(self) -> None:
-        self.name_combo = IgnoreScrollWheelComboBox()
-        self.name_combo.setEditable(True)
-        self.name_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        name_completer = self.name_combo.completer()
-        if name_completer is not None:
-            name_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-            name_completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        self.name_combo = searchable_combo(match_contains=True)
         self.name_combo.setMaximumWidth(600)
         self.populate_affix_combo()
         # currentIndexChanged misses some editable-combobox keyboard flows.

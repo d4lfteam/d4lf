@@ -1,13 +1,23 @@
-from collections.abc import Callable, Hashable
-from typing import TypeVar
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QDialogButtonBox,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 
 from src.game_data import ItemRarity
 from src.profiles.editor.dialogs import ok_cancel_buttons
 
-OptionT = TypeVar("OptionT", bound=Hashable)
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def rarity_summary(rarities: list[ItemRarity]) -> str:
@@ -17,55 +27,57 @@ def rarity_summary(rarities: list[ItemRarity]) -> str:
 
 
 class CheckboxListDialog[OptionT](QDialog):
-    """Generic multi-select checkbox dialog with an Ok/Cancel/Clear button row.
+    """Generic multi-select checkbox dialog with one scrollable group box per option group.
 
-    Subclasses (or callers) supply the option list, current selection, and labels;
+    Subclasses (or callers) supply the option groups, current selection, and labels;
     this base handles checkbox creation, layout, clearing, and selection retrieval.
     """
 
     def __init__(
         self,
-        parent: QWidget,
+        parent: QWidget | None,
         window_title: str,
-        group_title: str,
-        options: list[OptionT],
+        groups: dict[str, list[OptionT]],
         selected: list[OptionT],
-        note_text: str,
-        option_text: Callable[[OptionT], str] | None = None,
+        note_text: str = "",
+        option_text: Callable[[OptionT], str] = str,
+        prompt: str = "",
+        clearable: bool = True,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(window_title)
         self.checkboxes: dict[OptionT, QCheckBox] = {}
-
         selected_set = set(selected)
 
+        groups_layout = QHBoxLayout()
+        for group_title, options in groups.items():
+            group_box = QGroupBox(group_title)
+            group_layout = QVBoxLayout(group_box)
+            if prompt:
+                group_layout.addWidget(QLabel(prompt))
+            scroll_area = QScrollArea()
+            scroll_area.setWidgetResizable(True)
+            content_widget = QWidget()
+            content_layout = QVBoxLayout(content_widget)
+            content_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+            for option in options:
+                checkbox = QCheckBox(option_text(option))
+                checkbox.setChecked(option in selected_set)
+                self.checkboxes[option] = checkbox
+                content_layout.addWidget(checkbox)
+            scroll_area.setWidget(content_widget)
+            group_layout.addWidget(scroll_area)
+            groups_layout.addWidget(group_box)
+
         layout = QVBoxLayout(self)
-
-        group_box = QGroupBox(group_title)
-        group_layout = QVBoxLayout(group_box)
-
-        scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        content_widget = QWidget()
-        content_layout = QVBoxLayout(content_widget)
-        content_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-
-        for option in options:
-            checkbox = QCheckBox(option_text(option) if option_text is not None else str(option))
-            checkbox.setChecked(option in selected_set)
-            self.checkboxes[option] = checkbox
-            content_layout.addWidget(checkbox)
-
-        scroll_area.setWidget(content_widget)
-        group_layout.addWidget(scroll_area)
-        layout.addWidget(group_box)
-
-        note_label = QLabel(note_text)
-        note_label.setWordWrap(True)
-        layout.addWidget(note_label)
+        layout.addLayout(groups_layout)
+        if note_text:
+            note_label = QLabel(note_text)
+            note_label.setWordWrap(True)
+            layout.addWidget(note_label)
 
         button_box = ok_cancel_buttons(self)
-        clear_button = button_box.addButton("Clear", QDialogButtonBox.ButtonRole.ResetRole)
+        clear_button = button_box.addButton("Clear", QDialogButtonBox.ButtonRole.ResetRole) if clearable else None
         if clear_button is not None:
             clear_button.clicked.connect(self.clear_selection)
         layout.addWidget(button_box)
@@ -83,8 +95,7 @@ class RarityPicker(CheckboxListDialog[ItemRarity]):
         super().__init__(
             parent,
             window_title="Select Rarities",
-            group_title="Rarities",
-            options=list(ItemRarity),
+            groups={"Rarities": list(ItemRarity)},
             selected=selected_rarities,
             note_text="If no rarities are selected, all rarities will be kept for this filter.",
             option_text=lambda rarity: rarity.value,
@@ -94,7 +105,7 @@ class RarityPicker(CheckboxListDialog[ItemRarity]):
         return self.get_selected()
 
 
-class SelectToDeleteDialog[ValueT](QDialog):
+class SelectToDeleteDialog[ValueT](CheckboxListDialog[ValueT]):
     """Checkbox list with OK/Cancel that returns the values of the checked entries."""
 
     def __init__(
@@ -105,28 +116,17 @@ class SelectToDeleteDialog[ValueT](QDialog):
         entries: list[tuple[str, ValueT]],
         parent: QWidget | None = None,
     ) -> None:
-        super().__init__(parent)
-        self.setWindowTitle(title)
+        labels = {value: label for label, value in entries}
+        super().__init__(
+            parent,
+            title,
+            {group_title: list(labels)},
+            [],
+            option_text=labels.__getitem__,
+            prompt=prompt,
+            clearable=False,
+        )
         self.setFixedSize(300, 300)
-        group_box = QGroupBox(group_title)
-        group_layout = QVBoxLayout(group_box)
-        group_layout.addWidget(QLabel(prompt))
-        scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        content_widget = QWidget()
-        content_layout = QVBoxLayout(content_widget)
-        content_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.checkboxes: list[tuple[QCheckBox, ValueT]] = []
-        for label, value in entries:
-            checkbox = QCheckBox(label)
-            content_layout.addWidget(checkbox)
-            self.checkboxes.append((checkbox, value))
-        scroll_area.setWidget(content_widget)
-        group_layout.addWidget(scroll_area)
-        button_box = ok_cancel_buttons(self)
-        layout = QVBoxLayout(self)
-        layout.addWidget(group_box)
-        layout.addWidget(button_box)
 
     def get_value(self) -> list[ValueT]:
-        return [value for checkbox, value in self.checkboxes if checkbox.isChecked()]
+        return self.get_selected()
