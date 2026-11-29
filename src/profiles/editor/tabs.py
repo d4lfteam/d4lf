@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QDialog, QPushButton, QTabWidget, QToolBar, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QDialog, QLabel, QPushButton, QTabWidget, QToolBar, QVBoxLayout, QWidget
 
 from src.profiles.editor.pickers import SelectToDeleteDialog
 
@@ -15,6 +15,7 @@ class TabGroupWidget[ModelT](QWidget):
         super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
         self.models = models
         self.loaded = False
+        self.warning_label: QLabel | None = None
 
     def load(self) -> None:
         if not self.loaded:
@@ -22,7 +23,7 @@ class TabGroupWidget[ModelT](QWidget):
             self.loaded = True
 
     def setup_ui(self) -> None:
-        self.prepare_models()
+        lock_message = self.prepare_models()
 
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setContentsMargins(0, 20, 0, 20)
@@ -31,8 +32,13 @@ class TabGroupWidget[ModelT](QWidget):
         self.tab_widget.setTabsClosable(True)
         self.tab_widget.tabCloseRequested.connect(self.close_tab)
 
-        for index, model in enumerate(self.models):
-            self.tab_widget.addTab(self.create_editor(model), self.tab_label(model, index))
+        if lock_message is not None:
+            self.warning_label = QLabel(lock_message)
+            self.warning_label.setWordWrap(True)
+            self.main_layout.addWidget(self.warning_label)
+        else:
+            for index, model in enumerate(self.models):
+                self.tab_widget.addTab(self.create_editor(model), self.tab_label(model, index))
 
         corner = self.corner_widget()
         if corner is not None:
@@ -44,14 +50,21 @@ class TabGroupWidget[ModelT](QWidget):
         self.toolbar.setMovable(False)
         for button in self.toolbar_buttons():
             self.toolbar.addWidget(button)
+        if lock_message is not None:
+            self.tab_widget.setEnabled(False)
+            self.toolbar.setEnabled(False)
 
         self.main_layout.addWidget(self.toolbar)
         self.main_layout.addWidget(self.tab_widget)
 
     # --- Hooks for subclasses ---
 
-    def prepare_models(self) -> None:
-        """Called once, before tabs are built, to normalize/validate self.models in place."""
+    def prepare_models(self) -> str | None:
+        """Called once, before tabs are built, to normalize/validate self.models in place.
+
+        Returning a message locks the editor: no tabs are built, the message is shown, and the controls are disabled.
+        """
+        return None
 
     def toolbar_name(self) -> str:
         return "TabGroupToolbar"
@@ -71,6 +84,9 @@ class TabGroupWidget[ModelT](QWidget):
         """Return a new model to add, or None if the user cancelled the creation flow."""
         msg = "Subclasses must implement create_model()."
         raise NotImplementedError(msg)
+
+    def tab_names(self) -> list[str]:
+        return [self.tab_widget.tabText(i) for i in range(self.tab_widget.count())]
 
     def add_button_text(self) -> str:
         return "Add"
@@ -105,7 +121,7 @@ class TabGroupWidget[ModelT](QWidget):
         self.after_models_changed()
 
     def remove_item(self) -> None:
-        entries = [(self.tab_widget.tabText(i), i) for i in range(self.tab_widget.count())]
+        entries = [(name, i) for i, name in enumerate(self.tab_names())]
         dialog = SelectToDeleteDialog("Delete Items", "Items", "Select items to delete:", entries, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             for index in reversed(dialog.get_value()):

@@ -119,9 +119,9 @@ def test_charms_ui_edit_rarities(qapp, mock_ini_loader, mocker) -> None:
     charm_editor = CharmGroupEditor(charm_model)
 
     # Mock RarityPicker dialog execution
-    mock_exec = mocker.patch("src.profiles.charm_seal.group.RarityPicker.exec", return_value=1)
+    mock_exec = mocker.patch("src.profiles.pool_controls.group_editor.RarityPicker.exec", return_value=1)
     mock_get_selected_rarities = mocker.patch(
-        "src.profiles.charm_seal.group.RarityPicker.get_selected_rarities",
+        "src.profiles.pool_controls.group_editor.RarityPicker.get_selected_rarities",
         return_value=[ItemRarity.Rare, ItemRarity.Legendary],
     )
 

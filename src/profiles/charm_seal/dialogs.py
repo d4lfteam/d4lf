@@ -1,14 +1,7 @@
 from typing import TYPE_CHECKING
 
 from src.game_data import GameCatalog
-from src.profiles import (
-    AffixFilterCountModel,
-    AffixFilterModel,
-    CharmFilterModel,
-    DynamicCharmFilterModel,
-    DynamicSealFilterModel,
-    SealFilterModel,
-)
+from src.profiles import AffixFilterCountModel, AffixFilterModel
 from src.profiles.editor.dialogs import NewNameDialog
 from src.profiles.editor.pickers import CheckboxListDialog
 
@@ -26,14 +19,10 @@ class CreateCharmOrSeal(NewNameDialog):
         )
         self.is_charm = is_charm
 
-    def get_value(self) -> DynamicCharmFilterModel | DynamicSealFilterModel:
-        item_name = self.name_input.text()
+    def default_pool(self) -> AffixFilterCountModel:
         affix_dict = GameCatalog().charm_affix_dict if self.is_charm else GameCatalog().seal_affix_dict
         default_affix = AffixFilterModel(name=next(iter(affix_dict.keys()), ""))
-        default_pool = AffixFilterCountModel(count=[default_affix], min_count=1, max_count=3)
-        if self.is_charm:
-            return DynamicCharmFilterModel(root={item_name: CharmFilterModel(affix_pool=[default_pool])})
-        return DynamicSealFilterModel(root={item_name: SealFilterModel(affix_pool=[default_pool])})
+        return AffixFilterCountModel(count=[default_affix], min_count=1, max_count=3)
 
 
 class SetPicker(CheckboxListDialog[str]):
