@@ -10,12 +10,6 @@ OPENCV_HUE_WRAP_POINT = 180
 
 
 def crop(img: np.ndarray, roi: tuple[int, int, int, int]) -> np.ndarray:
-    """Cuts an image according to a region of interest.
-
-    :param img: Source image.
-    :param roi: Region of interest in the format (x, y, w, h).
-    :return: Cropped image.
-    """
     x, y, w, h = roi
     height, width = img.shape[:2]
 
@@ -27,11 +21,6 @@ def crop(img: np.ndarray, roi: tuple[int, int, int, int]) -> np.ndarray:
 
 
 def alpha_to_mask(img: np.ndarray) -> np.ndarray | None:
-    """Creates a mask from an image where alpha == 0.
-
-    :param img: Source image.
-    :return: Mask, or None if the image has no alpha channel or the minimum alpha value is not 0.
-    """
     if img.shape[2] == BGRA_CHANNEL_COUNT and np.min(img[:, :, 3]) == 0:
         _, mask = cv2.threshold(img[:, :, 3], 1, 255, cv2.THRESH_BINARY)
         return mask

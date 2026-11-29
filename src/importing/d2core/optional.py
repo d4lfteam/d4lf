@@ -1,5 +1,3 @@
-"""Best-effort d2core Charm and Seal normalization."""
-
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, cast
 

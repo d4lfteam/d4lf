@@ -1,5 +1,3 @@
-"""Public item values, rules, and keep/junk decisions."""
-
 from src.item.data.affix import Affix, AffixType
 from src.item.data.aspect import Aspect
 from src.item.data.seasonal_attribute import SeasonalAttribute

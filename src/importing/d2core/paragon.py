@@ -1,5 +1,3 @@
-"""d2core final Paragon snapshot transformation."""
-
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, cast
 
@@ -106,7 +104,6 @@ def _node_entry(entry: JsonValue) -> tuple[int | None, int | None, str | None]:
 
 
 def _quarter_turns(value: JsonValue) -> int:
-    """d2core stores whole quarter turns; anything non-integral (e.g. 1.5) is treated as unrotated."""
     return 0 if isinstance(value, float) else as_int(value)
 
 

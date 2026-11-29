@@ -1,5 +1,3 @@
-"""Stable d2core importer errors and diagnostic codes."""
-
 from dataclasses import dataclass, field
 from typing import override
 
@@ -26,8 +24,6 @@ OPTIONAL_NO_OUTPUT = "D2C-W122"
 
 @dataclass
 class D2CoreImportError(ImportSourceError):
-    """Expected, redacted source failure carrying a stable user-facing code."""
-
     code: str
     detail: str
     retryable: bool = False
@@ -42,8 +38,8 @@ class D2CoreImportError(ImportSourceError):
 
 
 class D2CoreCatalogError(D2CoreImportError):
-    """Catalog transport or schema failure."""
+    pass
 
 
 class D2CoreBrowserError(D2CoreImportError):
-    """Browser acquisition failure."""
+    pass

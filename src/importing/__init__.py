@@ -1,5 +1,3 @@
-"""Public contracts and shared behavior for build-guide importing."""
-
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import Qt
@@ -29,7 +27,6 @@ from src.importing.service import UnsupportedImportSourceError, import_build, op
 def create_importer_window(
     parent: QWidget | None = None, on_import_completed: Callable[[], None] | None = None
 ) -> ImporterWindow:
-    """Create the importing capability's standalone window, optionally notifying when an import completes."""
     window = ImporterWindow(parent=parent)
     if on_import_completed is not None:
         window.import_completed.connect(on_import_completed, Qt.ConnectionType.UniqueConnection)

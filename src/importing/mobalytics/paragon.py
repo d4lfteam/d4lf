@@ -20,7 +20,6 @@ def _fix_starting_board_slug(board_slug: str) -> str:
 
 
 def extract_mobalytics_paragon_steps(paragon_data: Mapping[str, JsonValue]) -> list[list[JsonObject]]:
-    """Extract paragon boards from Mobalytics preloaded-state build data."""
     boards_data = as_list((paragon_data or {}).get("boards"))
     nodes_data = as_list((paragon_data or {}).get("nodes"))
     boards_out: list[JsonObject] = []

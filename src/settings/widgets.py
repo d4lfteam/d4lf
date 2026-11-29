@@ -21,8 +21,6 @@ type SaveSetting = Callable[[BaseModel, str, str, SettingValue], bool]
 
 
 class SegmentedControl(QWidget):
-    """Toggle buttons mapping labels to values; `multi` allows several and reports them comma-joined."""
-
     def __init__(
         self,
         options: Mapping[str, SettingValue],

@@ -1,5 +1,3 @@
-"""Pure parsing and validation for the persisted hotkey vocabulary."""
-
 _VALID_KEY_NAMES = frozenset(
     {
         "alt",

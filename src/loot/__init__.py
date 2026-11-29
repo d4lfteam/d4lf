@@ -1,5 +1,3 @@
-"""Public loot filtering and vision-mode capability facade."""
-
 from .colors import FilterColors, get_filter_colors
 from .fast import FastVisionMode, create_fast_vision_mode
 from .highlighting import HighlightingVisionMode, create_highlighting_vision_mode

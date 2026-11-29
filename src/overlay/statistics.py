@@ -18,8 +18,6 @@ LARGE_GOLD_THRESHOLD = 10_000_000
 
 @dataclass(frozen=True, slots=True)
 class StatsSnapshot:
-    """A UI-neutral partial update produced by session-statistics processing."""
-
     gph: int | None = None
     total_gained: int | None = None
     eph: int | None = None
@@ -32,14 +30,12 @@ _LISTENERS: list[StatsListener] = []
 
 
 def subscribe_stats(listener: StatsListener) -> None:
-    """Subscribe to statistics snapshots emitted by the session tracker."""
     with _LISTENER_LOCK:
         if listener not in _LISTENERS:
             _LISTENERS.append(listener)
 
 
 def unsubscribe_stats(listener: StatsListener) -> None:
-    """Stop delivering statistics snapshots to ``listener``."""
     with _LISTENER_LOCK:
         if listener in _LISTENERS:
             _LISTENERS.remove(listener)

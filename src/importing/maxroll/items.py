@@ -221,7 +221,6 @@ def _find_class_resource(mapping_data: Mapping[str, JsonValue], class_name: str)
 def _select_affix_attribute(
     attributes_list: Sequence[Mapping[str, JsonValue]], attributes: Mapping[str, JsonValue], class_resource: JsonValue
 ) -> Mapping[str, JsonValue] | None:
-    """Pick the attribute to map; per-resource regen affixes list every resource, so use the class's own."""
     first = attributes_list[0]
     if len(attributes_list) == 1 or _attribute_name(first, attributes) != "Resource_Regen_Per_Second":
         return first

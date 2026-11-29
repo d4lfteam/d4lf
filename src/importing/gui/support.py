@@ -16,8 +16,6 @@ LOGGER = logging.getLogger(__name__)
 
 
 class ImportWorker(QRunnable):
-    """Run one import step on the thread pool and always signal completion."""
-
     def __init__(
         self, task: Callable[[WorkerSignals], None], finished: Callable[[], None], *, thread_name: str, label: str
     ) -> None:

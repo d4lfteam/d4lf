@@ -37,8 +37,6 @@ class AffixAspectFilterModel(BaseModel):
 
 
 class _ThresholdFilterModel(AffixAspectFilterModel):
-    """Filter whose explicit value and minimum-percent threshold are mutually exclusive."""
-
     model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
     percent_field: ClassVar[str]
 

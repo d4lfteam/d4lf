@@ -17,8 +17,6 @@ INFINITYBUILDS_DATASETS_BASE_URL = "https://tools.infinitybuilds.gg/datasets/dia
 
 @dataclasses.dataclass
 class InfinityBuildsParagonCatalog:
-    """Board/glyph id to display label, resolved from InfinityBuilds datasets."""
-
     board_labels: dict[str, str]
     glyph_labels: dict[str, str]
 
@@ -37,7 +35,6 @@ def fetch_infinitybuilds_paragon_catalog() -> InfinityBuildsParagonCatalog:
 def extract_infinitybuilds_paragon_steps(
     paragon_data: JsonObject, catalog: InfinityBuildsParagonCatalog, class_name: str
 ) -> list[list[JsonObject]]:
-    """Extract paragon boards from an InfinityBuilds build variant."""
     class_slug = _class_slug_from_name(class_name)
     raw_active_nodes = paragon_data.get("activeNodes")
     active_nodes = (

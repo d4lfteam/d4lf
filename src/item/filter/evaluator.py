@@ -1,5 +1,3 @@
-"""Pure item-rule evaluation over loaded rules and immutable settings."""
-
 import logging
 from typing import TYPE_CHECKING
 
@@ -17,8 +15,6 @@ LOGGER = logging.getLogger(__name__)
 
 
 class FilterEvaluator:
-    """Evaluate one item against a complete rules and settings snapshot."""
-
     def __init__(self, rules: LoadedRules | None = None, evaluation_settings: EvaluationSettings | None = None) -> None:
         self._rules = rules or LoadedRules.empty()
         self.evaluation_settings = evaluation_settings or EvaluationSettings()
@@ -42,7 +38,6 @@ class FilterEvaluator:
         return not settings.filter_equipment
 
     def should_keep(self, item: Item) -> FilterResult:
-        """Return the keep decision without reading mutable application state."""
         if self._skipped_by_filter_override(item):
             LOGGER.debug("%s -- Skipped by loot filter override", item.original_name)
             return FilterResult(keep=False, matched=[], skipped=True)

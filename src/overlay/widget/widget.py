@@ -7,4 +7,4 @@ from src.overlay.widget.ui import _OverlayUI
 
 
 class BossTimerOverlay(_OverlayCore, _OverlayUI, _OverlayControls, _OverlayMenu, _OverlayActions, _OverlayTimers):
-    """The original Windows Tk boss-timer implementation, split by cohesive behavior."""
+    pass

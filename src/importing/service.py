@@ -1,9 +1,8 @@
-"""Application-facing source selection for build-guide imports.
-
-Source modules remain extraction adapters.  This module owns the small amount of
-composition needed to select one and translate the normalized request into the
-adapter's internal options, including its retry and browser behavior.
-"""
+# Application-facing source selection for build-guide imports.
+#
+# Source modules remain extraction adapters.  This module owns the small amount of
+# composition needed to select one and translate the normalized request into the
+# adapter's internal options, including its retry and browser behavior.
 
 from collections.abc import Callable
 from urllib.parse import urlparse
@@ -20,7 +19,7 @@ VariantFetcher = Callable[[ImportRequest], list[VariantMetadata]]
 
 
 class UnsupportedImportSourceError(ValueError):
-    """Raised when a URL does not belong to a supported build-guide source."""
+    pass
 
 
 class _SelectedSource:
@@ -41,12 +40,10 @@ class _SelectedSource:
 
 
 def open_session(url: str) -> ImportSession:
-    """Open one explicit source session for discovery and import."""
     return ImportSession(select_source(url))
 
 
 def select_source(url: str) -> ImportSource:
-    """Select the source adapter for a normalized build-guide URL."""
     host = (urlparse(url.strip()).hostname or "").casefold()
     if host in {"d2core.com", "www.d2core.com"}:
         parse_d2core_url(url)
@@ -64,7 +61,6 @@ def select_source(url: str) -> ImportSource:
 
 
 def import_build(request: ImportRequest, *, session: ImportSession | None = None) -> ImportResult:
-    """Import a build through one source-independent request/result seam."""
     active_session = session or open_session(request.url)
     owns_session = session is None
     try:

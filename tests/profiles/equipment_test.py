@@ -1,14 +1,3 @@
-"""Comprehensive tests for pydantic models including dual naming support.
-
-This file contains:
-1. Integration tests for ProfileModel (sigils, uniques, general profiles)
-2. Comprehensive unit tests for dual naming support (camelCase and snake_case)
-   - Both naming conventions work for input
-   - Export works correctly with by_alias parameter
-   - Mixed naming in same input works
-   - All validators work with both naming styles
-"""
-
 import json
 
 import pytest
@@ -28,22 +17,17 @@ from src.profiles import (
 
 
 class TestItemFilterModel:
-    """Test ItemFilterModel with both naming conventions."""
-
     def test_min_greater_affix_in_range(self) -> None:
-        """Test min_greater_affix validation for GlobalUniqueModel."""
         # Valid values 0-4
         for value in [0, 1, 2, 3, 4]:
             model = GlobalUniqueModel(min_greater_affix_count=value)
             assert model.min_greater_affix_count == value
 
     def test_min_greater_affix_out_of_range_fails(self) -> None:
-        """Test that min_greater_affix outside [0,4] fails."""
         with pytest.raises(ValidationError, match="must be in \\[0, 4\\]"):
             GlobalUniqueModel(min_greater_affix_count=5)
 
     def test_item_type_parse_string(self) -> None:
-        """Test item_type parsing from string."""
         model = ItemFilterModel(
             item_type="chest armor",
             affix_pool=[AffixFilterCountModel(count=[AffixFilterModel(name="critical_strike_damage")])],
@@ -62,7 +46,6 @@ class TestItemFilterModel:
         assert model.item_type == [ItemType.Helm]
 
     def test_item_type_parse_list(self) -> None:
-        """Test item_type parsing from list (line 188, 17-19)."""
         # Test list input (line 19: return data)
         model = ItemFilterModel(
             item_type=["chest armor", "helm"],
@@ -71,12 +54,10 @@ class TestItemFilterModel:
         assert len(model.item_type) == 2
 
     def test_min_greater_affix_negative_fails(self) -> None:
-        """Test that negative min_greater_affix fails (line 180-183) for GlobalUniqueModel."""
         with pytest.raises(ValidationError, match="must be in \\[0, 4\\]"):
             GlobalUniqueModel(min_greater_affix_count=-1)
 
     def test_camelcase_input(self) -> None:
-        """Test loading with camelCase."""
         model = ItemFilterModel(
             affixPool=[], inherentPool=[], itemType=["helm"], minGreaterAffixCount=2, minPower=800, uniqueAspect=[]
         )
@@ -88,7 +69,6 @@ class TestItemFilterModel:
         assert model.unique_aspect == []
 
     def test_snake_case_input(self) -> None:
-        """Test loading with snake_case."""
         model = ItemFilterModel(
             affix_pool=[],
             inherent_pool=[],
@@ -105,7 +85,6 @@ class TestItemFilterModel:
         assert model.unique_aspect == []
 
     def test_mixed_naming(self) -> None:
-        """Test mixing both naming conventions."""
         model = ItemFilterModel(
             affixPool=[],  # camelCase
             inherent_pool=[],  # snake_case
@@ -118,7 +97,6 @@ class TestItemFilterModel:
         assert model.min_power == 850
 
     def test_export_formats(self) -> None:
-        """Test both export formats."""
         model = ItemFilterModel(item_type=["boots"], min_power=825)
 
         snake = json.loads(model.model_dump_json(by_alias=False))
@@ -138,7 +116,6 @@ class TestItemFilterModel:
         assert "uniqueAspect" in camel
 
     def test_unique_aspect_names_must_be_unique(self) -> None:
-        """Test that duplicate unique aspect names fail."""
         with pytest.raises(ValidationError, match="uniqueAspect names must be unique"):
             ItemFilterModel(
                 unique_aspect=[
@@ -148,14 +125,12 @@ class TestItemFilterModel:
             )
 
     def test_unique_aspect_parse_from_dict(self) -> None:
-        """Test parsing unique_aspect from dict."""
         model = ItemFilterModel(unique_aspect={"name": "ancients_oath", "min_percent_of_aspect": 80})
         assert len(model.unique_aspect) == 1
         assert model.unique_aspect[0].name == "ancients_oath"
         assert model.unique_aspect[0].min_percent_of_aspect == 80
 
     def test_unique_aspect_parse_empty(self) -> None:
-        """Test parsing empty unique_aspect."""
         model = ItemFilterModel.model_validate({"unique_aspect": None})
         assert model.unique_aspect == []
 

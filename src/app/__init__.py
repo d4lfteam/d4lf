@@ -1,5 +1,3 @@
-"""Application composition and desktop-runtime lifecycle."""
-
 from src.app.backend import run_backend
 from src.app.startup import (
     SETUP_INSTRUCTIONS_URL,

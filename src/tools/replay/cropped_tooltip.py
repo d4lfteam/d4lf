@@ -59,7 +59,6 @@ REPLAY_CONFIG = ReplayConfig(
 
 
 def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:
-    """Validate replay inputs and return the normalized image path and decoded image."""
     image_path, image = load_replay_image(config.image_path, label="Tooltip image")
 
     _parse_resolution(config.game_resolution)
@@ -84,7 +83,6 @@ def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:
 
 
 def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
-    """Run production matching against a cropped tooltip and save its explanation."""
     image_path, image = validate_replay_config(config)
     output_path = image_path.with_name(f"{image_path.stem}_template_matches.png")
     rows = config.item.inherent + config.item.affixes

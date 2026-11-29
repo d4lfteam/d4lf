@@ -20,12 +20,10 @@ if TYPE_CHECKING:
 
 
 def _params_ini_path() -> Path:
-    """Return the user-specific params.ini path."""
     return get_settings().user_dir / "params.ini"
 
 
 def _load_overlay_settings() -> OverlaySettings:
-    """Load persisted overlay state from QSettings."""
     qs = QSettings("d4lf", "ParagonOverlay")
 
     # Migration trigger: Run if we haven't migrated yet.
@@ -79,7 +77,6 @@ def _load_overlay_settings() -> OverlaySettings:
 
 
 def _save_overlay_settings(values: OverlaySettings) -> None:
-    """Persist the current overlay state to QSettings."""
     qs = QSettings("d4lf", "ParagonOverlay")
     for k, v in values.items():
         if v is not None:
@@ -88,7 +85,6 @@ def _save_overlay_settings(values: OverlaySettings) -> None:
 
 
 def _import_settings_from_ini(qs: QSettings) -> bool:
-    """Read legacy settings from params.ini and migrate them to QSettings."""
     ini = _params_ini_path()
     if not ini.exists():
         LOGGER.debug("Legacy paragon migration: params.ini not found at %s", ini)
@@ -122,7 +118,6 @@ def _import_settings_from_ini(qs: QSettings) -> bool:
 
 
 def _clamp_int(v: int | None, lo: int, hi: int, default: int) -> int:
-    """Clamp an optional integer into a safe range, with a fallback default."""
     try:
         return max(lo, min(hi, int(v))) if v is not None else default
     except TypeError, ValueError:
@@ -130,7 +125,6 @@ def _clamp_int(v: int | None, lo: int, hi: int, default: int) -> int:
 
 
 def _format_build_display_name(raw_name: str | None) -> str:
-    """Convert stored build/profile names into a cleaner title-card label."""
     text = str(raw_name or "").strip()
     if not text:
         return ""
@@ -162,7 +156,6 @@ def _resolve_build_index(
     build_name: str | None = None,
     fallback_idx: int | None = None,
 ) -> int:
-    """Resolve the selected build from persisted identifiers with index fallback."""
     if build_name not in (None, ""):
         for idx, build in enumerate(builds):
             if build.get("name") != build_name:
@@ -180,11 +173,10 @@ def _resolve_build_index(
 
 
 def load_builds_from_path(preset_path: str | None = None) -> list[BuildRow]:
-    """Collect all available builds and flatten them into overlay-friendly rows.
-
-    Each returned entry contains the visible build name, its board list, and the
-    source profile name that is later used for grouping inside the popup.
-    """
+    # Collect all available builds and flatten them into overlay-friendly rows.
+    #
+    # Each returned entry contains the visible build name, its board list, and the
+    # source profile name that is later used for grouping inside the popup.
     _ = preset_path
     paragon_filters = Filter().get_paragon_filters()
 
@@ -201,7 +193,6 @@ def load_builds_from_path(preset_path: str | None = None) -> list[BuildRow]:
 
 
 def format_board_display_text(board: ParagonBoardModel) -> str:
-    """Build the readable label shown for a Paragon board card."""
     raw_name = str(board.name or "?")
     name_parts = raw_name.split("-", 1)
     class_slug = (name_parts[0] if name_parts else raw_name).strip().lower()

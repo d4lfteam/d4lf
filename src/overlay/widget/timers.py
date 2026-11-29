@@ -20,7 +20,6 @@ ACTIVE_PHASE_SECONDS = 3300
 
 class _OverlayTimers(BossTimerContract):
     def _auto_sync(self) -> None:
-        """Fetch schedule from helltides.com and sync the timer."""
         threading.Thread(target=self._fetch_schedule, daemon=True).start()
 
     def _fetch_schedule(self) -> None:
@@ -222,8 +221,6 @@ class _OverlayTimers(BossTimerContract):
         self._after_ids.append(aid)
 
     def update_stats(self, snapshot: StatsSnapshot) -> None:
-        """Update the gold and experience statistics display."""
-
         def _do_update() -> None:
             if self._closing or not self.winfo_exists():
                 return

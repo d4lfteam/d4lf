@@ -1,5 +1,3 @@
-"""Everything is this file is based on UHD resolution (3840x2160)."""
-
 import logging
 from functools import lru_cache
 from pathlib import Path
@@ -100,7 +98,6 @@ def load_templates() -> dict[str, Template]:
 
 
 def _alpha_to_mask(image: np.ndarray) -> np.ndarray | None:
-    """Build the template mask without depending on Perception."""
     if image.shape[2] == BGRA_CHANNEL_COUNT and np.min(image[:, :, 3]) == 0:
         _, mask = cv2.threshold(image[:, :, 3], 1, 255, cv2.THRESH_BINARY)
         return mask

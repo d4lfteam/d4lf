@@ -1,5 +1,3 @@
-"""Convert one Mobalytics variant's slots to normalized profile filters."""
-
 import re
 from typing import TYPE_CHECKING
 

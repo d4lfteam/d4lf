@@ -14,7 +14,10 @@ _SOURCE_MODULES_WITHOUT_MIRRORED_TESTS = {
     Path("src/settings/constants.py"),
     Path("src/tools/data_generation/constants.py"),
 }
-_UNIT_TESTS_WITHOUT_SOURCE_MODULE = {Path("tests/hooks/check_lines_test.py")}
+_UNIT_TESTS_WITHOUT_SOURCE_MODULE = {
+    Path("tests/hooks/check_docstrings_test.py"),
+    Path("tests/hooks/check_lines_test.py"),
+}
 
 
 def _relative_python_files(root: Path, directory: str) -> set[Path]:

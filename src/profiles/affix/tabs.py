@@ -17,7 +17,6 @@ class AffixesTab(FilterTabGroup[ItemFilterModel]):
 
     @override
     def prepare_models(self) -> str | None:
-        """Lock the editor instead of dropping data when an item name appears more than once."""
         names = [item_name for group in self.models for item_name in group.root]
         duplicate_names = sorted({name for name in names if names.count(name) > 1})
         if not duplicate_names:

@@ -164,7 +164,6 @@ class ActivityLogWidget(ActivityProfileRowsMixin, ActivityProfileDragMixin, Acti
         self.refresh_profiles()
 
     def _setup_hotkey_grid(self) -> None:
-        """Build the hotkey grid dynamically from AdvancedOptionsModel metadata."""
         while self.hotkey_grid.count():
             item = self.hotkey_grid.takeAt(0)
             if item is None:

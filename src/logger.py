@@ -72,7 +72,6 @@ def create_formatter(colored: bool = False, technical: bool = False, timestamp: 
 
 
 def apply_settings(advanced_options: AdvancedOptionsModel) -> None:
-    """Apply the configured level and format to every root handler except the log file."""
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.DEBUG)
     for handler in root_logger.handlers:
@@ -89,7 +88,6 @@ def apply_settings(advanced_options: AdvancedOptionsModel) -> None:
 
 
 def is_configured() -> bool:
-    """Return whether persistent file logging is active."""
     return any(handler.name == "D4LF_FILE" for handler in logging.getLogger().handlers)
 
 

@@ -1,5 +1,3 @@
-"""Application-owned Qt window lifecycle behavior."""
-
 import logging
 from contextlib import suppress
 from typing import TYPE_CHECKING, override
@@ -22,7 +20,6 @@ class UnifiedWindowLifecycle(QMainWindow):
     tabs: QTabWidget
 
     def _setup_tray(self) -> None:
-        """Initialize the system tray icon and its context menu."""
         self.tray_icon = QSystemTrayIcon(self)
         if ICON_PATH.exists():
             self.tray_icon.setIcon(QIcon(str(ICON_PATH)))

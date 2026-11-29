@@ -1,5 +1,3 @@
-"""Validation of the nested CloudBase planner response."""
-
 import json
 from collections.abc import Mapping
 from typing import cast
@@ -33,7 +31,6 @@ type _Envelope = tuple[JsonObject, _EnvelopeLevel, _EnvelopeLevel, str | None, E
 
 
 def decode_build_envelope(body: str | Mapping[str, JsonValue], build_id: str) -> JsonObject:
-    """Decode and validate the redacted shape needed by the importer."""
     outer, response, build, terminal, response_error = _parse_envelope(body)
     if not outer:
         raise D2CoreImportError(SCHEMA_DRIFT, "The d2core response envelope was not an object")
@@ -52,7 +49,6 @@ def decode_build_envelope(body: str | Mapping[str, JsonValue], build_id: str) ->
 
 
 def validate_build(value: JsonValue, build_id: str) -> JsonObject:
-    """Validate a decoded planner build, including offline source snapshots."""
     build = _as_mapping(value)
     if not build:
         raise D2CoreImportError(SCHEMA_DRIFT, "The d2core build payload was missing")
@@ -81,7 +77,6 @@ def _valid_variant(value: JsonValue) -> bool:
 
 
 def _terminal_code(value: JsonValue) -> str | None:
-    """Classify one CloudBase response object without traversing arbitrary payloads."""
     parsed = _as_mapping(value)
     if not parsed:
         return None
@@ -97,12 +92,10 @@ def _terminal_code(value: JsonValue) -> str | None:
 
 
 def terminal_envelope_code(value: JsonValue) -> str | None:
-    """Return a terminal planner error in the CloudBase response wrapper."""
     return _parse_envelope(value)[3]
 
 
 def _parse_envelope(value: JsonValue) -> _Envelope:
-    """Parse and classify only the observed outer/data/response_data/build levels."""
     parsed: JsonValue = value
     if isinstance(parsed, str):
         try:

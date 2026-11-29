@@ -62,11 +62,10 @@ def _weapon_type_from_unique_tooltip_html(tooltip_html: str) -> ItemType | None:
 
 
 def _get_weapon_paperdoll_icons(driver: WebDriver) -> dict[str, WebElement]:
-    """Map weapon slot name to its paperdoll gear icon element, without hovering anything.
-
-    Hovering (to read the tooltip) is comparatively slow, so callers should only hover the icon for a
-    slot once they've confirmed the affix bullets alone couldn't resolve that slot's item_type.
-    """
+    # Map weapon slot name to its paperdoll gear icon element, without hovering anything.
+    #
+    # Hovering (to read the tooltip) is comparatively slow, so callers should only hover the icon for a
+    # slot once they've confirmed the affix bullets alone couldn't resolve that slot's item_type.
     result = {}
     for item in driver.find_elements(By.CSS_SELECTOR, PAPERDOLL_WEAPON_ITEM_CSS):
         slot_elements = item.find_elements(By.CSS_SELECTOR, PAPERDOLL_ITEM_SLOT_CSS)
@@ -81,11 +80,10 @@ def _get_weapon_paperdoll_icons(driver: WebDriver) -> dict[str, WebElement]:
 
 
 def _get_weapon_type_from_paperdoll_tooltip(driver: WebDriver, icon: WebElement) -> ItemType | None:
-    """Hover a unique/mythic weapon paperdoll icon to read its type from the tooltip.
-
-    D4Builds only reveals a weapon's type this way for unique/mythic items; generic legendary weapons
-    (aspect only) show an aspect tooltip with no type info, so this returns None for those.
-    """
+    # Hover a unique/mythic weapon paperdoll icon to read its type from the tooltip.
+    #
+    # D4Builds only reveals a weapon's type this way for unique/mythic items; generic legendary weapons
+    # (aspect only) show an aspect tooltip with no type info, so this returns None for those.
     tooltip_html = hover_and_get_tooltip_html(
         driver=driver, element=icon, tooltip_css=UNIQUE_TOOLTIP_CSS, warn_on_timeout=False
     )

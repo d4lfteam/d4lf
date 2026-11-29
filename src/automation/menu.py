@@ -23,10 +23,6 @@ class Menu:
         self.delay = 0
 
     def open(self) -> bool:
-        """Opens the menu by clicking the open button.
-
-        :return: True if the menu is successfully opened, False otherwise.
-        """
         # Open parent menu if there is one to be opened
         if self.parent_menu and not self.is_open() and not self.parent_menu.open():
             LOGGER.error(f"Could not open parent menu {self.parent_menu.menu_name}")
@@ -39,10 +35,6 @@ class Menu:
         return is_open or self.wait_until_open()
 
     def is_open(self, img: np.ndarray | None = None) -> bool:
-        """Checks if the menu is open.
-
-        :return: True if the menu is open, False otherwise.
-        """
         search_args = self.is_open_search_args
         if search_args is None:
             message = f"{self.menu_name} has no open search configuration"
@@ -50,11 +42,6 @@ class Menu:
         return search_args.detect(img).success
 
     def wait_until_open(self, timeout: float = 10) -> bool:
-        """Waits until the menu is open.
-
-        :param timeout: The number of seconds to wait before timing out.
-        :return: True if the menu is open, False otherwise.
-        """
         _, success = run_until_condition(self.is_open, lambda res: res, timeout)
         if not success:
             LOGGER.warning(f"Could not find {self.menu_name} after {timeout} seconds")

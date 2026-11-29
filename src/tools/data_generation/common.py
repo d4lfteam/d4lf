@@ -1,5 +1,3 @@
-"""Shared data-generation parsing helpers."""
-
 import json
 import re
 from pathlib import Path

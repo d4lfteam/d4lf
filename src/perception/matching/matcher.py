@@ -1,5 +1,3 @@
-"""Pure OpenCV template matching operations."""
-
 from typing import TYPE_CHECKING
 
 import cv2
@@ -24,11 +22,10 @@ def get_cv_result(
     color_match: list[np.ndarray] | None = None,
     use_grayscale: bool = False,
 ) -> tuple[np.ndarray | None, np.ndarray, list[int]]:
-    """Prepare an image and return OpenCV's correlation matrix.
-
-    This function only reads its inputs and performs image operations. In particular, it does
-    not capture a frame, access monitor coordinates, or write debug screenshots.
-    """
+    # Prepare an image and return OpenCV's correlation matrix.
+    #
+    # This function only reads its inputs and performs image operations. In particular, it does
+    # not capture a frame, access monitor coordinates, or write debug screenshots.
     template_bgr = template.img_bgr
     if not isinstance(template_bgr, np.ndarray):
         raise RuntimeError(_MISSING_BGR_IMAGE)
@@ -64,7 +61,6 @@ def find_image_matches(
     use_grayscale: bool,
     threshold: float,
 ) -> list[ImageMatch]:
-    """Find all non-overlapping matches for one template in image coordinates."""
     res, template_img, resolved_roi = get_cv_result(template, inp_img, roi, color_match, use_grayscale)
     matches: list[ImageMatch] = []
     while res is not None:

@@ -1,5 +1,3 @@
-"""Colors, dimensions, and labels shared by the Paragon overlay widgets."""
-
 TRANSPARENT_KEY = "#ff00ff"
 CARD_BG = "#151515"
 TEXT = "#ffffff"

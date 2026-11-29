@@ -20,10 +20,9 @@ def _count_text(count: int) -> str:
 
 
 class GreaterAffixControls(QWidget):
-    """Min Greater Affixes spin box whose Auto Sync mode follows the affixes marked as greater.
-
-    The auto-sync state is UI-only and stored in QSettings under ``auto_sync_ga_{settings_key}``.
-    """
+    # Min Greater Affixes spin box whose Auto Sync mode follows the affixes marked as greater.
+    #
+    # The auto-sync state is UI-only and stored in QSettings under ``auto_sync_ga_{settings_key}``.
 
     def __init__(
         self,
@@ -64,14 +63,12 @@ class GreaterAffixControls(QWidget):
         self._apply_auto_sync_style()
 
     def refresh(self) -> None:
-        """Update the marked-greater count and, in Auto Sync mode, the min greater value."""
         count = self._count_greater()
         self.count_label.setText(_count_text(count))
         if self.auto_sync_checkbox.isChecked():
             self.min_greater.setValue(count)
 
     def set_min_greater(self, value: int) -> None:
-        """Set the min greater value unless Auto Sync controls it."""
         if not self.auto_sync_checkbox.isChecked():
             self.min_greater.setValue(value)
 

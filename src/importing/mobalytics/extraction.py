@@ -82,16 +82,14 @@ def _extract_mobalytics_season_number(tags: Sequence[Mapping[str, JsonValue]]) -
 
 
 def _humanize_mobalytics_slot(slot_type: str) -> str:
-    """Turn a gameSlotSlug into the human-readable label mobalytics itself shows (e.g. "dual-wield-weapon-1" -> "Dual wield weapon 1")."""
     return slot_type.replace("-", " ").capitalize()
 
 
 def _get_weapon_slot_trigger(driver: WebDriver, slot_type: str) -> WebElement | None:
-    """Find the hoverable element for a weapon slot, keyed off its human-readable title.
-
-    Mobalytics markup uses hashed, non-semantic class names, so slots are instead located by the
-    `title` attribute mobalytics derives from the item's gameSlotSlug.
-    """
+    # Find the hoverable element for a weapon slot, keyed off its human-readable title.
+    #
+    # Mobalytics markup uses hashed, non-semantic class names, so slots are instead located by the
+    # `title` attribute mobalytics derives from the item's gameSlotSlug.
     slot_title = _humanize_mobalytics_slot(slot_type)
     try:
         return driver.find_element(By.XPATH, f"//span[@title='{slot_title}']/ancestor::div[@data-tippy-delegate-id][1]")
@@ -100,11 +98,10 @@ def _get_weapon_slot_trigger(driver: WebDriver, slot_type: str) -> WebElement | 
 
 
 def _get_weapon_type_from_slot_tooltip(driver: WebDriver, slot_type: str) -> ItemType | None:
-    """Hover a weapon's paperdoll icon to read its type from the tooltip.
-
-    Mobalytics only reveals a weapon's type this way for unique/mythic items; generic legendary
-    weapons (aspect only) show a tooltip with no type info, so this returns None for those.
-    """
+    # Hover a weapon's paperdoll icon to read its type from the tooltip.
+    #
+    # Mobalytics only reveals a weapon's type this way for unique/mythic items; generic legendary
+    # weapons (aspect only) show a tooltip with no type info, so this returns None for those.
     trigger = _get_weapon_slot_trigger(driver=driver, slot_type=slot_type)
     if trigger is None:
         return None

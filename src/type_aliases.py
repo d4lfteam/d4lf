@@ -1,5 +1,3 @@
-"""Shared structural types for external data and numeric geometry."""
-
 from collections.abc import Mapping, Sequence
 
 type JsonScalar = bool | int | float | str | None

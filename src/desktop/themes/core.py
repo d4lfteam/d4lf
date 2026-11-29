@@ -1,5 +1,3 @@
-"""Shared Qt theme templates used by the application and capability windows."""
-
 _DARK = {
     "window": "#1a1a1a",
     "text": "#e0e0e0",

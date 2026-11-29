@@ -24,7 +24,6 @@ class SigilsTab(QWidget):
             self.loaded = True
 
     def setup_ui(self) -> None:
-        """Populate the grid layout with existing groups."""
         self.main_layout = QVBoxLayout(self)
         self.main_layout.setContentsMargins(0, 20, 0, 20)
         self.main_layout.setAlignment(Qt.AlignmentFlag.AlignTop)

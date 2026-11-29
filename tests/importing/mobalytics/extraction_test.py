@@ -270,7 +270,6 @@ def test_get_weapon_type_from_slot_tooltip_reads_mythic_unique_type(mocker: Mock
 
 
 def test_get_weapon_type_from_slot_tooltip_returns_none_for_legendary_aspect_tooltip(mocker: MockerFixture) -> None:
-    """Generic legendary weapons (aspect only, no unique) show a tooltip with no type info."""
     mocker.patch.object(mobalytics_module, "_get_weapon_slot_trigger", return_value=object())
     mocker.patch.object(
         mobalytics_module,

@@ -1,5 +1,3 @@
-"""Settings load failure values and reporting helpers."""
-
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -12,8 +10,6 @@ LOGGER = logging.getLogger("src.settings.loader")
 
 
 class SettingsLoadError(RuntimeError):
-    """A settings document could not be parsed or validated."""
-
     def __init__(self, config_path: Path, error: Exception, *, log_path: Path | None = None) -> None:
         self.config_path = config_path
         self.log_path = log_path or Path(__file__).parents[2] / "logs"

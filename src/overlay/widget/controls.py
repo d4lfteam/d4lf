@@ -28,7 +28,6 @@ class _OverlayControls(BossTimerContract):
         padx: int = 10,
         bold: bool = True,
     ) -> tk.Button:
-        """Creates and packs a menu button whose click handler receives the button itself."""
         btn = tk.Button(
             parent,
             text=text,
@@ -55,7 +54,6 @@ class _OverlayControls(BossTimerContract):
         callback: Callable[[], None] | None,
         active_bg: str,
     ) -> tk.Button:
-        """Creates a toggle button that flips state via the getter/setter pair and recolors immediately."""
         colors = get_filter_colors()
 
         def _on_click(btn: tk.Button) -> None:
@@ -73,7 +71,6 @@ class _OverlayControls(BossTimerContract):
     def _create_toggle_btn(
         self, parent: tk.Misc, label_text: str, attr_name: str, callback: Callable[[], None] | None = None
     ) -> tk.Button:
-        """Creates a toggle button backed by an overlay attribute."""
         return self._create_toggle(
             parent,
             label_text,
@@ -84,8 +81,6 @@ class _OverlayControls(BossTimerContract):
         )
 
     def _create_config_toggle_btn(self, parent: tk.Misc, label_text: str, config_key: str) -> tk.Button:
-        """Creates a toggle button for settings stored in QSettings."""
-
         def _set(value: bool) -> None:
             setattr(self.settings, config_key, value)
             save_info_settings(self.settings, config_key)
@@ -101,7 +96,6 @@ class _OverlayControls(BossTimerContract):
         on_select_callback: Callable[[V], None],
         config_key: str | None = None,
     ) -> tk.Button:
-        """Creates a radio-style button that visually indicates selection."""
         is_selected = current_value == target_value
 
         def _on_click(_btn: tk.Button) -> None:
@@ -126,7 +120,6 @@ class _OverlayControls(BossTimerContract):
     def _create_submenu_button(
         self, parent: tk.Misc, label_text: str, submenu_id: str, content_builder: Callable[[tk.Toplevel], None]
     ) -> tk.Button:
-        """Creates a button that opens a cascading Toplevel submenu to its side."""
         return self._create_button(
             parent,
             f"{label_text} ▶",  # Default to collapsed
@@ -135,12 +128,10 @@ class _OverlayControls(BossTimerContract):
         )
 
     def _on_popup_focus_out(self, event: tk.Event) -> None:
-        """Delayed check to see if focus left the entire settings UI family."""
         # Tiny delay to allow the new focus widget to be determined by the system
         self.after(100, self._check_popup_focus)
 
     def _check_popup_focus(self) -> None:
-        """Destroy popups only if focus has moved entirely out of the settings window family."""
         if not self._settings_popup or not self._settings_popup.winfo_exists():
             return
 
@@ -161,7 +152,6 @@ class _OverlayControls(BossTimerContract):
     def _open_submenu(
         self, parent_btn: tk.Button, submenu_id: str, content_builder: Callable[[tk.Toplevel], None]
     ) -> None:
-        """Opens a cascading Toplevel submenu to the side of the parent button."""
         # Close any other open submenus at this level
         for key, existing_popup in list(self._open_submenus.items()):
             if key != submenu_id and existing_popup.winfo_exists() and existing_popup.master is parent_btn.master:

@@ -1,5 +1,3 @@
-"""Tooltip evaluation and cancellation for highlighting mode."""
-
 import logging
 import threading
 import time
@@ -47,7 +45,7 @@ _MAX_CONFIRMATION_ATTEMPTS = 5
 
 
 class CancellationRequestedError(Exception):
-    """Exception raised when a cancellation is requested."""
+    pass
 
 
 def check_for_thread_cancellation(cancel_event: Event) -> None:
@@ -63,8 +61,6 @@ def stop_thread_and_wait(thread: Thread | None, cancel_event: Event | None) -> N
 
 
 class HighlightingWorker:
-    """Evaluates hovered items in background threads and submits the drawings to the overlay."""
-
     def __init__(
         self, overlay: HighlightingVisionMode, possible_centers: np.ndarray, possible_vendor_centers: np.ndarray
     ) -> None:
@@ -77,7 +73,6 @@ class HighlightingWorker:
         self.clear_when_item_not_selected_thread_cancel_event: Event | None = None
 
     def stop(self) -> None:
-        """Cancel and join all running evaluation threads."""
         stop_thread_and_wait(self.evaluate_item_thread, self.evaluate_item_thread_cancel_event)
         self.evaluate_item_thread = None
         stop_thread_and_wait(

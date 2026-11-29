@@ -38,7 +38,7 @@ URL_HINT = "a mobalytics build guide"
 
 
 class MobalyticsError(ImportSourceError):
-    """Raised when Mobalytics page data cannot be extracted."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -89,7 +89,6 @@ def _read_build_state(state: JsonValue) -> _BuildState:
 
 
 def _load_build_page(url: str, driver: WebDriver) -> tuple[str, str, JsonValue | None, int]:
-    """Load the preloaded state shared by variant discovery and import."""
     normalized_url = _fix_input_url(url=url)
     raw_html_data = load_page(driver, normalized_url, wait_xpaths=(SCRIPT_XPATH,))
     page_source = str(tostring(raw_html_data, encoding="unicode"))

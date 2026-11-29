@@ -20,11 +20,10 @@ LOGGER = logging.getLogger(__name__)
 class ParagonOverlay(
     OverlayCoreMixin, OverlayUIMixin, OverlayPopupMixin, OverlayPopupBuildMixin, OverlayGridMixin, OverlayLifecycleMixin
 ):
-    """Tkinter Paragon overlay assembled from private behavior mixins."""
+    pass
 
 
 def run_paragon_overlay(preset_path: str | None = None, *, parent: tk.Misc | None = None) -> ParagonOverlay | None:
-    """Open the overlay either on an existing Tk parent or on the shared UI thread."""
     try:
         if not (builds := load_builds_from_path(preset_path or (sys.argv[1] if len(sys.argv) > 1 else None))):
             LOGGER.warning("No Paragon data found in loaded profiles.")
@@ -61,7 +60,6 @@ def run_paragon_overlay(preset_path: str | None = None, *, parent: tk.Misc | Non
 
 
 def request_close(overlay: ParagonOverlay | None = None) -> None:
-    """Request that the current overlay closes, even from another thread."""
     if not (t := overlay or PARAGON_SLOT.get()):
         return
     PARAGON_SLOT.request_close()

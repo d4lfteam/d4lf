@@ -93,7 +93,6 @@ def _rules(
 
 @pytest.fixture
 def fresh_filter(monkeypatch: pytest.MonkeyPatch) -> Filter:
-    """A newly constructed ``Filter`` facade that has not loaded any profiles yet."""
     monkeypatch.setattr(Filter, "_instance", None)
     return Filter()
 

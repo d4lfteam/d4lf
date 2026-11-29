@@ -1,5 +1,3 @@
-"""Small Qt widgets shared by capability-owned desktop interfaces."""
-
 from typing import ClassVar, override
 
 from PyQt6.QtCore import Qt
@@ -10,13 +8,10 @@ _DEFAULT_ACCENT = "#23fc5d"
 
 
 def set_accent_color(color: str) -> None:
-    """Set the accent used by subsequently painted shared checkboxes."""
     CheckmarkCheckBox.accent_color = color
 
 
 class CheckmarkCheckBox(QCheckBox):
-    """A checkbox that draws the configured accent-colored checkmark."""
-
     accent_color: ClassVar[str] = _DEFAULT_ACCENT
 
     @override
@@ -60,8 +55,6 @@ class CheckmarkCheckBox(QCheckBox):
 
 
 class IgnoreScrollWheelComboBox(QComboBox):
-    """A combo box that only reacts to the scroll wheel while it has focus."""
-
     def __init__(self) -> None:
         super().__init__()
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)

@@ -1,5 +1,3 @@
-"""Windows backend composition used by the desktop shell."""
-
 import logging
 import sys
 import time
@@ -30,13 +28,10 @@ LOGGER = logging.getLogger(__name__)
 
 
 def get_perception_module() -> ModuleType | None:
-    """Return the active perception adapter, or ``None`` in GUI-only mode."""
     return _perception
 
 
 class BackendWorker(QObject):
-    """Own the game-facing runtime and expose its lifecycle to the Qt shell."""
-
     finished = pyqtSignal()  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
     script_handler = None
 
@@ -66,6 +61,5 @@ class BackendWorker(QObject):
 
 
 def run_backend() -> None:
-    """Run the game backend synchronously for the console-only entry point."""
     worker = BackendWorker()
     worker.run()

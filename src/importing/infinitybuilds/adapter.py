@@ -79,7 +79,6 @@ def fetch_variants_infinitybuilds(request: ImportRequest, driver: WebDriver) -> 
 
 
 def _gear_variants(build_data: BuildData) -> list[tuple[str, _VariantData]]:
-    """Variants that list gear, keyed by their id (or their position among them when the id is missing)."""
     variants = [variant for variant in build_data.get("variants") or [] if variant.get("gear", [])]
     return [(str(variant.get("id") or index), variant) for index, variant in enumerate(variants)]
 

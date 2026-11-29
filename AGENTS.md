@@ -33,6 +33,7 @@ Item flow:
 
 - Don't use from __future__ imports.
 - Remember deferred annotation evaluation for type annotation.
+- Use `#` comments for explanations. Python docstrings and other standalone string literals are prohibited.
 
 ### Taste
 

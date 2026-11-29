@@ -27,8 +27,6 @@ CENTERS = np.array([[0, 0]])
 
 
 class _RecordingOverlay(HighlightingVisionMode):
-    """Overlay without Tk that records what it would draw."""
-
     def __init__(self, item: Item | None, mocker: MockerFixture) -> None:
         super().__init__(mocker.Mock(), mocker.Mock(), 4, (0, 0), CENTERS, CENTERS)
         self.current_item = item
@@ -45,8 +43,6 @@ class _RecordingOverlay(HighlightingVisionMode):
             self.draw_from_queue()
 
     def drain_later(self, delay_seconds: float) -> None:
-        """Stand-in for Tk that starts processing the queue after a delay."""
-
         def drain() -> None:
             time.sleep(delay_seconds)
             for _ in range(100):

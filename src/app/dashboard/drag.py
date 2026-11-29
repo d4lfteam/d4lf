@@ -1,5 +1,3 @@
-"""Profile-dashboard drag-and-drop behavior."""
-
 from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import QMimeData, Qt
@@ -119,7 +117,6 @@ class ActivityProfileDragMixin:
             a0.acceptProposedAction()
 
     def _update_zebra_striping(self: ActivityLogWidget) -> None:
-        """Update alternating background colors for currently visible rows."""
         visible_count = 0
         for i in range(self.profile_layout.count()):
             item = self.profile_layout.itemAt(i)

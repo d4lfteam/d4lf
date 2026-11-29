@@ -47,12 +47,11 @@ def _extract_build_title(raw_html_data: lxml.html.HtmlElement) -> str:
 
 
 def _extract_build_data(raw_html_data: lxml.html.HtmlElement) -> BuildData | None:
-    """InfinityBuilds ships build data inside a React Flight script chunk.
-
-    Each matching ``<script>`` tag looks like ``self.__next_f.push([id, "<json-string>"])``. The
-    pushed value is itself a JSON-encoded string, so ``json.loads`` on it yields the real
-    (properly unescaped) page content, inside which we bracket-match the ``"variants":[...]`` array.
-    """
+    # InfinityBuilds ships build data inside a React Flight script chunk.
+    #
+    # Each matching ``<script>`` tag looks like ``self.__next_f.push([id, "<json-string>"])``. The
+    # pushed value is itself a JSON-encoded string, so ``json.loads`` on it yields the real
+    # (properly unescaped) page content, inside which we bracket-match the ``"variants":[...]`` array.
     for script in raw_html_data.xpath(SCRIPT_XPATH):
         if not script.text or "self.__next_f.push" not in script.text or "classId" not in script.text:
             continue
@@ -84,7 +83,6 @@ def _extract_build_data(raw_html_data: lxml.html.HtmlElement) -> BuildData | Non
 
 
 def _canonical_catalog_id(raw_id: str | None) -> str | None:
-    """Strip the numeric instance value absent from catalog item and aspect IDs."""
     return None if raw_id is None else CATALOG_ID_INSTANCE_PREFIX.sub(r"\1-", raw_id)
 
 

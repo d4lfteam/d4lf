@@ -48,8 +48,6 @@ indent-width = 4
 line-length = 120
 
 [tool.ruff.format]
-docstring-code-format = true
-docstring-code-line-length = "dynamic"
 indent-style = "space"
 line-ending = "auto"
 quote-style = "double"
@@ -84,14 +82,8 @@ ignore = [
   "PLR0911",  # too-many-return-statements, fix more in the future
   "PLR0915",  # too-many-statements, fix more in the future
   "TRY004",  # type-check-without-type-error, fix more in the future
-  "D105",  # undocumented-magic-method
-  "D101",  # undocumented-public-class
-  "D103",  # undocumented-public-function
-  "D107",  # undocumented-public-init
-  "D102",  # undocumented-public-method
-  "D100",  # undocumented-public-module
-  "D106",  # undocumented-public-nested-class
-  "D104",  # undocumented-public-package
+  "D",  # docstrings are prohibited by check_docstrings
+  "DOC",  # docstrings are prohibited by check_docstrings
   "ARG001",  # unused-function-argument, fix more in the future
   "ARG002",  # unused-method-argument, fix more in the future
 ]
@@ -130,9 +122,6 @@ split-on-trailing-comma = false
   "F405",  # undefined-local-with-import-star-usage
 ]
 "src/paragon/_shared.py" = ["ANN401", "F401"]  # any-type, unused-import
-
-[tool.ruff.lint.pydocstyle]
-convention = "google"
 
 [tool.ty.analysis]
 respect-type-ignore-comments = false

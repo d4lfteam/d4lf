@@ -1,5 +1,3 @@
-"""Loot interaction orchestration shared by the application handler."""
-
 import logging
 import time
 

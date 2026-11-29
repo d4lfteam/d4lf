@@ -24,7 +24,6 @@ if TYPE_CHECKING:
 
 class OverlayPopupBuildMixin(ParagonOverlayContract):
     def _build_build_popup(self, host: tk.Misc) -> Callable[[], None]:
-        """Create the scrollable builds popup and return its refresh callback."""
         scale = self._cfg.ui_scale
         c = tk.Frame(host, bg=CARD_BG, padx=int(12 * scale), pady=int(10 * scale))
         c.pack(fill="both", expand=True)
@@ -99,7 +98,6 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
         return _ref  # Initial fill is triggered by the shared popup helper.
 
     def _build_settings_popup(self, host: tk.Frame) -> Callable[[], None]:
-        """Create the settings popup and return its refresh callback."""
         s = self._cfg.ui_scale
         c = tk.Frame(host, bg=CARD_BG, padx=int(14 * s), pady=int(10 * s))
         c.pack(fill="both", expand=True)
@@ -108,7 +106,6 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
         def _row(
             txt: str, img: tk.PhotoImage | None, lbl_txt: str, cmd: Callable[[], None]
         ) -> tuple[tk.Button, tk.Label]:
-            """Create one icon/text setting row with a button and description."""
             r = tk.Frame(c, bg=CARD_BG)
             r.pack(fill="x", pady=int(3 * s))
             b = (
@@ -247,7 +244,6 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
         ).pack(fill="x")
 
         def _ref() -> None:
-            """Refresh labels, icons, and enabled states after a setting changes."""
             lk, gd = self._cfg.grid_locked, getattr(self._cfg, "gold_frames", False)
             lock_image = imgs.get(lk)
             if lock_image is not None:

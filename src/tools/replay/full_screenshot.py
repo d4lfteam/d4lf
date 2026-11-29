@@ -56,7 +56,6 @@ REPLAY_CONFIG = ReplayConfig(
 
 
 def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:
-    """Validate replay inputs and return the normalized full-screenshot path and decoded image."""
     image_path, image = load_replay_image(config.image_path, label="Full screenshot image")
 
     _parse_resolution(config.game_resolution)
@@ -176,7 +175,6 @@ def _has_valid_crop(image: np.ndarray, detection: DescrDetection) -> bool:
 
 
 def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
-    """Detect an item tooltip in a full screenshot and save the resulting crop."""
     image_path, image = validate_replay_config(config)
     output_path = image_path.with_name(f"{image_path.stem}_full_template_matches.png")
     crop_path = image_path.with_name(f"{image_path.stem}_cropped.png")

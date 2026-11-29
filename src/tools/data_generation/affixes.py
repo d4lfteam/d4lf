@@ -1,5 +1,3 @@
-"""Affix data generation."""
-
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -216,19 +214,18 @@ def generate_affixes(d4data_dir: Path, language: str, output_file: Path | None =
 
 
 def merge_custom_data[DataT](data: list[DataT] | dict[str, DataT], name: str, language: str) -> None:
-    """Merge entries from a custom override file into the generated data.
-
-    Reads the *name* section from a single ``src/tools/data/custom_<language>.json``
-    file.  The file groups all custom overrides by target (e.g. ``"affixes"``,
-    ``"sigils"``, ``"aspects"``).
-
-    Supports three data shapes:
-    - **list**: custom entries are appended (duplicates skipped with a warning).
-    - **flat dict**: custom key/value pairs are merged (conflicts logged).
-    - **nested dict** (dict of dicts): merges one level deep (e.g. sigils).
-
-    If the file does not exist or the section is missing, the call is a no-op.
-    """
+    # Merge entries from a custom override file into the generated data.
+    #
+    # Reads the *name* section from a single ``src/tools/data/custom_<language>.json``
+    # file.  The file groups all custom overrides by target (e.g. ``"affixes"``,
+    # ``"sigils"``, ``"aspects"``).
+    #
+    # Supports three data shapes:
+    # - **list**: custom entries are appended (duplicates skipped with a warning).
+    # - **flat dict**: custom key/value pairs are merged (conflicts logged).
+    # - **nested dict** (dict of dicts): merges one level deep (e.g. sigils).
+    #
+    # If the file does not exist or the section is missing, the call is a no-op.
     custom_file = D4LF_BASE_DIR / f"src/tools/data/custom_{language}.json"
     if not custom_file.exists():
         return

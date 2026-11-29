@@ -29,7 +29,6 @@ class OverlayCoreMixin(ParagonOverlayContract):
         cfg: OverlayConfig | None = None,
         on_close: Callable[[], None] | None = None,
     ) -> None:
-        """Initialize the overlay window, restore settings, and build the UI."""
         super().__init__(parent)
         self._settings: OverlaySettings = _load_overlay_settings()
         self._cfg: OverlayConfig = cfg or OverlayConfig()
@@ -122,7 +121,6 @@ class OverlayCoreMixin(ParagonOverlayContract):
             self.after(100, self._poll_click_through)
 
     def _warmup_settings_assets(self) -> None:
-        """Load and scale the lock icons before the settings popup opens."""
         self._warmup_after_id = None
         if not is_alive(self) or hasattr(self, "_lock_img_cache"):
             return
@@ -141,7 +139,6 @@ class OverlayCoreMixin(ParagonOverlayContract):
             self._lock_img_cache = {True: None, False: None}
 
     def _reload_profiles(self) -> None:
-        """Reload build data from disk and keep the current selection if possible."""
         try:
             if not (new_builds := load_builds_from_path()):
                 return

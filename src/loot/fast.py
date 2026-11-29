@@ -23,8 +23,6 @@ type FastVisionTask = tuple[Literal["clear"]] | tuple[Literal["text"], list[Colo
 
 
 class FastVisionMode(VisionMode[FastVisionTask]):
-    """Shows a text box with the filter result next to the hovered item."""
-
     def __init__(self, root: tk.Toplevel, canvas: tk.Canvas) -> None:
         super().__init__(root, canvas)
         self.textbox: tk.Text | None = None
@@ -155,7 +153,6 @@ def create_match_text(matches: Iterable[MatchedFilter], color: str, missing_colo
 
 
 def fast_feedback(item_descr: Item, filter_result: FilterResult) -> list[ColoredLine] | None:
-    """Return the immediate tooltip feedback for a parsed item and its result."""
     colors = get_filter_colors()
     if filter_result.skipped or not filter_result.keep:
         return None

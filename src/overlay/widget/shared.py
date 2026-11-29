@@ -25,7 +25,6 @@ BOSS_TIMER_SLOT: OverlaySlot[BossTimerOverlay] = OverlaySlot()
 
 
 def create_popup(master: tk.Misc) -> tk.Toplevel:
-    """Create a borderless, topmost settings popup with the accent outline."""
     popup = tk.Toplevel(master)
     popup.overrideredirect(boolean=True)
     popup.attributes("-topmost", 1)
@@ -34,8 +33,6 @@ def create_popup(master: tk.Misc) -> tk.Toplevel:
 
 
 class BossTimerContract(OverlayContract):
-    """Dynamic-attribute contract for the boss timer overlay mixins."""
-
     _gold_initialized: bool
     _exp_initialized: bool
     settings: InfoSettings

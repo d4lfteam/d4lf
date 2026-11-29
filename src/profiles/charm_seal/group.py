@@ -22,8 +22,6 @@ def _set_summary(sets: list[str]) -> str:
 
 
 class BaseGroupEditor[ConfigT: CharmFilterModel | SealFilterModel](GroupEditor[ConfigT]):
-    """Shared base editor class for single-named filters (Charms and Seals)."""
-
     def __init__(
         self, dynamic_filter: RootModel[dict[str, ConfigT]], is_charm: bool, parent: QWidget | None = None
     ) -> None:
@@ -35,8 +33,6 @@ class BaseGroupEditor[ConfigT: CharmFilterModel | SealFilterModel](GroupEditor[C
 
 
 class CharmGroupEditor(BaseGroupEditor[CharmFilterModel]):
-    """Editor widget for a single named charm filter."""
-
     def __init__(self, dynamic_filter: DynamicCharmFilterModel, parent: QWidget | None = None) -> None:
         super().__init__(dynamic_filter, is_charm=True, parent=parent)
 
@@ -61,7 +57,5 @@ class CharmGroupEditor(BaseGroupEditor[CharmFilterModel]):
 
 
 class SealGroupEditor(BaseGroupEditor[SealFilterModel]):
-    """Editor widget for a single named seal filter."""
-
     def __init__(self, dynamic_filter: DynamicSealFilterModel, parent: QWidget | None = None) -> None:
         super().__init__(dynamic_filter, is_charm=False, parent=parent)

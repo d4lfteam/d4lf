@@ -8,7 +8,6 @@ from src.perception import monitor_to_window
 
 class _OverlayActions(BossTimerContract):
     def _close_overlay(self) -> None:
-        """Close the overlay from its own UI without importing lifecycle code."""
         self._destroy_settings_popup()
         self._close_all_submenus()
         self.destroy()
@@ -47,7 +46,6 @@ class _OverlayActions(BossTimerContract):
         self._repack()
 
     def _pick_exp_bar_pos(self) -> None:
-        """Show a fullscreen overlay to capture the experience bar position via drag."""
         picker = tk.Toplevel(self)
         picker.attributes("-fullscreen", 1)
         picker.attributes("-alpha", 0.5)
@@ -95,7 +93,6 @@ class _OverlayActions(BossTimerContract):
         picker.bind("<Escape>", lambda _: picker.destroy())
 
     def _reset_exp_bar_pos(self) -> None:
-        """Reset the custom experience bar position to default."""
         self.settings.exp_bar_pos = None
         save_info_settings(self.settings, "exp_bar_pos")
         LOGGER.info("Experience bar position reset to default calculation")
@@ -110,7 +107,6 @@ class _OverlayActions(BossTimerContract):
         self._recursive_bind_drag(self)
 
     def _recursive_bind_drag(self, widget: tk.Misc) -> None:
-        """Bind drag events to a widget and all its children recursively."""
         widget.bind("<Button-1>", self._start_drag, add="+")
         widget.bind("<B1-Motion>", self._do_drag, add="+")
         widget.bind("<ButtonRelease-1>", self._stop_drag, add="+")

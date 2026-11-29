@@ -21,8 +21,6 @@ def _header_label(text: str) -> QLabel:
 
 
 class UniqueAspectSection(Container):
-    """Collapsible list editing ``config.unique_aspect``, limited to aspects starting with ``aspect_prefix``."""
-
     def __init__(self, config: ItemFilterModel | CharmFilterModel | SealFilterModel, aspect_prefix: str = "") -> None:
         super().__init__(_title(config))
         self._config = config
@@ -84,7 +82,6 @@ class UniqueAspectSection(Container):
         self.refresh_unique_aspects_title()
 
     def refresh_unique_aspects_title(self) -> None:
-        """Called by child ``UniqueAspectWidget``s when an aspect is renamed."""
         self.header.set_name(_title(self._config))
 
     def _load_aspects(self) -> None:

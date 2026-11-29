@@ -7,7 +7,8 @@ from src.profiles import ParagonPayloadModel, ProfileModel, normalize_profile_fi
 
 
 class ImportSourceError(Exception):
-    """Expected failure raised while reading a supported import source."""
+    # Expected failure raised while reading a supported import source.
+    pass
 
 
 class FilenamePart(StrEnum):
@@ -29,8 +30,6 @@ DEFAULT_FILENAME_PARTS = (
 
 @dataclass(frozen=True, slots=True)
 class ImportOptions:
-    """Options that affect conversion and persistence, independent of a URL."""
-
     import_aspect_upgrades: bool = True
     import_charms: bool = True
     import_seals: bool = True
@@ -50,8 +49,6 @@ class ImportOptions:
 
 @dataclass(frozen=True, slots=True)
 class VariantSelection:
-    """Immutable provider selection carried by an import request."""
-
     ids: tuple[str, ...]
 
     @classmethod
@@ -89,8 +86,6 @@ class ImportRequest:
 
 @dataclass(frozen=True, slots=True)
 class ImportResult:
-    """Normalized output of one source import."""
-
     source_name: str
     selected_variant: str
     profile: ProfileModel
@@ -116,18 +111,15 @@ class ImportSource(Protocol):
 
 @runtime_checkable
 class ClosableImportSource(Protocol):
-    """Optional lifecycle capability implemented by stateful sources."""
-
     def close(self) -> None: ...
 
 
 class ImportSession:
-    """Own one source instance for a complete discovery/import lifecycle.
-
-    Source adapters that do not own resources need no special support: their
-    session cleanup is a no-op. Stateful adapters can expose ``close`` and are
-    guaranteed one idempotent call when the session ends.
-    """
+    # Own one source instance for a complete discovery/import lifecycle.
+    #
+    # Source adapters that do not own resources need no special support: their
+    # session cleanup is a no-op. Stateful adapters can expose ``close`` and are
+    # guaranteed one idempotent call when the session ends.
 
     __slots__ = ("_closed", "_source")
 
@@ -146,7 +138,6 @@ class ImportSession:
         return self._source.import_build(request)
 
     def close(self) -> None:
-        """Release source-owned state exactly once."""
         if self._closed:
             return
         self._closed = True
@@ -163,7 +154,6 @@ def assemble_profile_file_name(
     variant_name: str = "",
     filename_parts: tuple[FilenamePart | str, ...] = DEFAULT_FILENAME_PARTS,
 ) -> str:
-    """Build the stable profile filename used by all importing sources."""
     selected = {FilenamePart(part) for part in filename_parts}
     source = _normalize_name_part(source_name) or "imported"
     title = _clean_build_header(source, build_header, season_number)

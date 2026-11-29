@@ -10,8 +10,6 @@ if TYPE_CHECKING:
 
 
 class CreateCharmOrSeal(NewNameDialog):
-    """Dialog for creating a new named charm or seal filter."""
-
     def __init__(self, item_list: list[str], is_charm: bool = True, parent: QWidget | None = None) -> None:
         label = "Charm" if is_charm else "Seal"
         super().__init__(
@@ -26,8 +24,6 @@ class CreateCharmOrSeal(NewNameDialog):
 
 
 class SetPicker(CheckboxListDialog[str]):
-    """Multi-select dialog for charm set names."""
-
     def __init__(self, parent: QWidget, selected_sets: list[str]) -> None:
         super().__init__(
             parent,

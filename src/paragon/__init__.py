@@ -1,5 +1,3 @@
-"""Public Paragon capability facade."""
-
 from src.paragon.transform import (
     GRID,
     NODES_LEN,

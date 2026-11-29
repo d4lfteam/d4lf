@@ -1,5 +1,3 @@
-"""Executable entry point for D4LF."""
-
 import ctypes
 import logging
 import os
@@ -47,7 +45,6 @@ if sys.platform == "win32":
 
 
 def main() -> None:
-    """Prepare application state and run the configured backend."""
     if sys.platform != "win32":
         LOGGER.info("Running in GUI-only mode on non-Windows. Runtime backend (TTS/automation) is disabled.")
         return
@@ -86,7 +83,6 @@ def main() -> None:
 
 
 def hide_console() -> None:
-    """Hide the console window (Windows only)."""
     if sys.platform == "win32":
         ctypes.windll.user32.ShowWindow(ctypes.windll.kernel32.GetConsoleWindow(), 0)
 
@@ -100,7 +96,6 @@ def _configure_logging(*, stdout: bool, buffer_startup: bool = False) -> IniConf
 
 
 def run() -> int:
-    """Dispatch CLI update modes and start the Qt shell."""
     cli_actions: dict[str, Callable[[], None]] = {
         "--autoupdate": start_auto_update,
         "--autoupdatepost": partial(start_auto_update, postprocess=True),

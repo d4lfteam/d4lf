@@ -55,12 +55,10 @@ class Header(QWidget):
 
     @override
     def mousePressEvent(self, a0: QMouseEvent | None) -> None:
-        """Handle mouse events, call the function to toggle groups."""
         # Toggle between expand and collapse based on the visibility of the content widget
         self.expand() if not self.content.isVisible() else self.collapse()
 
     def expand(self) -> None:
-        """Expand the collapsible group."""
         if self._is_first_expansion:
             self.first_expansion.emit()
             self._is_first_expansion = False
@@ -68,7 +66,6 @@ class Header(QWidget):
         self.icon.setText(self.collapse_ico)  # Set text instead of pixmap
 
     def collapse(self) -> None:
-        """Collapse the collapsible group."""
         self.content.setVisible(False)
         self.icon.setText(self.expand_ico)
 
@@ -108,12 +105,7 @@ class Container(QWidget):
 
     @property
     def content_widget(self) -> QWidget:
-        """Getter for the content widget.
-
-        Returns: Content widget
-        """
         return self._content_widget  # Return the _content_widget when the content_widget property is accessed
 
     def _emit_first_expansion(self) -> None:
-        """Handle first expansion event."""
         self.first_expansion.emit()  # Notify about first expansion

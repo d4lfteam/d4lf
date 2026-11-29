@@ -36,7 +36,6 @@ INFINITYBUILDS_IMPORT_URLS = ("https://infinitybuilds.gg/en/builds/barbarian-fL8
 
 
 def pytest_ignore_collect(collection_path, config) -> bool:
-    """Ignore Windows-only test files on non-Windows platforms during collection."""
     if sys.platform != "win32":
         # Check if the file is in our Windows-only list
         if collection_path.name in WINDOWS_ONLY_MODULES:
@@ -45,7 +44,6 @@ def pytest_ignore_collect(collection_path, config) -> bool:
 
 
 def pytest_collection_modifyitems(config, items) -> None:
-    """Mark and skip external importer tests outside GitHub Actions."""
     skip_external_importer = pytest.mark.skip(reason="Importer tests are skipped if not run from Github Actions")
     for item in items:
         for nodeid_prefix, markers in EXTERNAL_IMPORTER_NODE_MARKERS.items():

@@ -1,5 +1,3 @@
-"""Reusable Qt activity-log widgets and thread-safe logging handlers."""
-
 import logging
 import re
 from html import escape
@@ -11,8 +9,6 @@ from PyQt6.QtWidgets import QTextEdit
 
 
 class ANSIConsoleWidget(QTextEdit):
-    """Read-only text widget that renders the ANSI colors used by D4LF logs."""
-
     ANSI_PATTERN = re.compile(r"\x1b\[(\d+)(;\d+)*m")
     ANSI_COLORS: ClassVar[dict[str, str]] = {
         "30": "#000000",
@@ -71,8 +67,6 @@ class ANSIConsoleWidget(QTextEdit):
 
 
 class QtLogHandler(logging.Handler, QObject):
-    """Forward log records to Qt through a queued signal-safe boundary."""
-
     # Keep logging.shutdown from resolving this attribute through QObject after
     # Qt has already torn down the C++ wrapper.
     flushOnClose = True  # ruff:ignore[N815]

@@ -1,5 +1,3 @@
-"""Application facade for profile loading and item filtering."""
-
 from typing import TYPE_CHECKING, ClassVar, Self, cast, override
 
 from src.item.filter.evaluator import FilterEvaluator
@@ -18,8 +16,6 @@ if TYPE_CHECKING:
 
 
 class Filter(FilterEvaluator):
-    """Singleton facade retaining the historic load-and-evaluate interface."""
-
     _instance: ClassVar[Self | None] = None
 
     def __new__(cls) -> Self:
@@ -51,14 +47,12 @@ class Filter(FilterEvaluator):
         self._rules = self._repository.rules
 
     def get_paragon_filters(self) -> dict[str, ParagonPayloadModel]:
-        """Return the loaded Paragon payloads, reloading profiles when needed."""
         if not self.files_loaded or self._repository.did_files_change():
             self.load_files()
         return cast("dict[str, ParagonPayloadModel]", self.rules.paragon_filters)
 
     @override
     def should_keep(self, item: Item) -> FilterResult:
-        """Load changed profiles and evaluate an item with one settings snapshot."""
         if not self.files_loaded or self._repository.did_files_change():
             self.load_files()
         self.evaluation_settings = EvaluationSettings.from_settings(self._current_settings())

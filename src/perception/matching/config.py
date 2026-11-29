@@ -1,5 +1,3 @@
-"""Validated configuration for one template search."""
-
 from dataclasses import dataclass
 from math import isfinite
 from typing import TYPE_CHECKING, Literal
@@ -18,8 +16,6 @@ ROI_VALUE_COUNT = 4
 
 @dataclass(frozen=True, slots=True)
 class SearchConfig:
-    """Options that control matching, independent of templates and input images."""
-
     threshold: float = 0.7
     roi: Sequence[int | float | str] | str | None = None
     use_grayscale: bool = False

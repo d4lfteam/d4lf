@@ -24,7 +24,6 @@ PARAGON_NAV_LINK_MIN_COUNT = 3
 
 
 def _parse_d4builds_paragon_boards(driver: WebDriver, class_slug: str) -> list[list[JsonObject]]:
-    """Parse D4Builds paragon boards from the currently loaded page."""
     boards_out: list[JsonObject] = []
     try:
         board_elements = driver.find_elements(By.CLASS_NAME, "paragon__board")
@@ -116,7 +115,6 @@ def _parse_d4builds_paragon_boards(driver: WebDriver, class_slug: str) -> list[l
 def extract_d4builds_paragon_steps(
     driver: WebDriver, class_name: str = "", *, wait: WebDriverWait[WebDriver] | None = None
 ) -> list[list[JsonObject]]:
-    """Extract paragon boards from D4Builds using Selenium."""
     class_slug = _class_slug_from_name(class_name)
     wait = wait or WebDriverWait(driver, 10)
     try:

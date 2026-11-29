@@ -15,8 +15,6 @@ LOGGER = logging.getLogger(__name__)
 
 
 class ConfigWindow(QMainWindow):
-    """Standalone window for Config/Settings."""
-
     def __init__(
         self,
         parent: QMainWindow | None = None,
@@ -62,7 +60,6 @@ class ConfigWindow(QMainWindow):
 
     @override
     def closeEvent(self, a0: QCloseEvent | None) -> None:
-        """Save window size/position."""
         if not self.isMaximized():
             self.settings.setValue("size", self.size())
             self.settings.setValue("pos", self.pos())

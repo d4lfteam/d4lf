@@ -1,5 +1,3 @@
-"""Game-window detection and foreground-control interface."""
-
 from .core import WindowSpec, platform_backend
 
 detect_window = platform_backend.detect_window

@@ -1,5 +1,3 @@
-"""Bounded Selenium BiDi acquisition of one d2core planner response and its catalog URL."""
-
 import json
 import logging
 import time
@@ -34,8 +32,6 @@ RESPONSE_STARTED = "response_started"
 
 @dataclass(frozen=True, slots=True)
 class BrowserSnapshot:
-    """One captured body and the catalog URL observed in the same page session."""
-
     response_body: str | JsonObject
     catalog_url: str
 
@@ -70,7 +66,6 @@ def body_matches_build(body: str, build_id: str) -> bool:
 
 
 def create_browser() -> WebDriver:
-    """Create the configured headless Chrome, Edge, or Firefox driver."""
     try:
         return setup_webdriver()
     except ValueError as error:
@@ -85,7 +80,6 @@ def acquire_snapshot(
     clock: Callable[[], float] = time.monotonic,
     attempt_timeout: float = 30.0,
 ) -> BrowserSnapshot:
-    """Run at most two bounded attempts, always with fresh driver cleanup."""
     observer = observer or SeleniumNetworkObserver()
 
     def remaining(deadline: float) -> float:
@@ -132,8 +126,6 @@ def acquire_snapshot(
 
 
 class SeleniumNetworkObserver:
-    """Observe response bodies through Selenium's cross-browser BiDi network API."""
-
     def __init__(
         self, *, clock: Callable[[], float] = time.monotonic, sleeper: Callable[[float], None] = time.sleep
     ) -> None:

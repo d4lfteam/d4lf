@@ -1,5 +1,3 @@
-"""Pure stages used by the highlighting worker."""
-
 from src.loot.highlighting.pipeline.pipeline import (
     FilterEvaluation,
     FilterOutcome,

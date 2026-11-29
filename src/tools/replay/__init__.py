@@ -1,5 +1,3 @@
-"""Public interfaces for screenshot replay capabilities."""
-
 from src.tools.replay.cropped_tooltip import ReplayConfig as CroppedTooltipConfig
 from src.tools.replay.cropped_tooltip import ReplayResult as CroppedTooltipResult
 from src.tools.replay.cropped_tooltip import run_replay as run_cropped_tooltip_replay

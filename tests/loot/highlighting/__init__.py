@@ -1,1 +1,0 @@
-"""Tests for loot highlighting."""

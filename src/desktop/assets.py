@@ -1,11 +1,8 @@
-"""Application-owned packaged assets."""
-
 import sys
 from pathlib import Path
 
 
 def get_asset_path(filename: str) -> Path:
-    """Find a packaged asset, including the lowercase names used by releases."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent / "assets" / filename
     for parent_level in (2, 3):

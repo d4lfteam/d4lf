@@ -130,7 +130,6 @@ def test_weapon_type_from_unique_tooltip_html_reads_one_handed_dagger() -> None:
 
 
 def test_weapon_type_from_unique_tooltip_html_returns_none_for_aspect_tooltip() -> None:
-    """Generic legendary weapons (aspect only, no unique) show a codex tooltip with no type info."""
     tooltip_html = """
         <div class="codex__tooltip">
             <div class="codex__tooltip__header">

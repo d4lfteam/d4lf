@@ -13,7 +13,6 @@ if TYPE_CHECKING:
 
 class OverlayLifecycleMixin(ParagonOverlayContract):
     def close(self) -> None:
-        """Persist state, destroy the window, and clear the global overlay handle."""
         try:
             with suppress(Exception):
                 self._config_loader.unregister_change_listener(self._config_listener)
@@ -27,7 +26,6 @@ class OverlayLifecycleMixin(ParagonOverlayContract):
             PARAGON_SLOT.clear(cast("ParagonOverlay", self))
 
     def _persist_state(self) -> None:
-        """Write the overlay's current user-facing state back to params.ini."""
         try:
             _save_overlay_settings(
                 {

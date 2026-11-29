@@ -1,5 +1,3 @@
-"""Profile-dashboard controls that coordinate settings and log visibility."""
-
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -49,16 +47,13 @@ class ActivityLogControlsMixin:
             self.settings_btn.clicked.connect(self._main_window.open_settings_dialog)
 
     def _on_config_changed(self: ActivityLogWidget, changed_keys: Collection[str]) -> None:
-        """Refresh the hotkey grid if any relevant settings changed."""
         if any(k.startswith("advanced_options") for k in changed_keys):
             self._setup_hotkey_grid()
 
     def _on_splitter_moved(self: ActivityLogWidget, pos: int, index: int) -> None:
-        """Show the 'Show Logs' button if the log viewer height becomes zero."""
         self.show_log_btn.setVisible(self.splitter.sizes()[1] == 0)
 
     def _on_show_log_clicked(self: ActivityLogWidget) -> None:
-        """Expand the log viewer back to a visible size."""
         total_height = sum(self.splitter.sizes())
         self.splitter.setSizes([total_height - 100, 100])
         self.show_log_btn.hide()

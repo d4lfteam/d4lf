@@ -23,7 +23,6 @@ def _read_test_image(name: str) -> np.ndarray:
 
 
 def test_search() -> None:
-    """Test default search behavior (first match)."""
     image = _read_test_image("stash_slots.png")
     slash = _read_test_image("stash_slot_slash.png")
     cross = _read_test_image("stash_slot_cross.png")
@@ -34,7 +33,6 @@ def test_search() -> None:
 
 
 def test_search_best_match() -> None:
-    """Test search "best_match" behavior."""
     image = _read_test_image("stash_slots.png")
     slash = _read_test_image("stash_slot_slash.png")
     cross = _read_test_image("stash_slot_cross.png")
@@ -47,7 +45,6 @@ def test_search_best_match() -> None:
 
 
 def test_search_all() -> None:
-    """Test all matches for a single template in argument."""
     image = _read_test_image("stash_slots.png")
     empty = _read_test_image("stash_slot_empty.png")
     result = matching.search(empty, image, SearchConfig(threshold=0.98, mode="all"))
@@ -56,7 +53,6 @@ def test_search_all() -> None:
 
 
 def test_search_all_multiple_templates() -> None:
-    """Test all matches with multiple templates in argument."""
     image = _read_test_image("stash_slots.png")
     empty = _read_test_image("stash_slot_empty.png")
     slash = _read_test_image("stash_slot_slash.png")
@@ -66,7 +62,6 @@ def test_search_all_multiple_templates() -> None:
 
 
 def test_search_all_stops_when_condition_is_met() -> None:
-    """Test all matches can stop early once callers have enough matches."""
     image = _read_test_image("stash_slots.png")
     empty = _read_test_image("stash_slot_empty.png")
 
@@ -80,7 +75,6 @@ def test_search_all_stops_when_condition_is_met() -> None:
 
 @pytest.mark.parametrize("mode", ["all", "first"])
 def test_parallel_stop_condition_preserves_template_order(mocker, mode: SearchMode) -> None:
-    """A fast lower-priority template must not win a parallel early-stop search."""
     correct_template = Template(name="correct")
     false_template = Template(name="false")
     fast_template_finished = Event()

@@ -1,5 +1,3 @@
-"""Platform-neutral game automation interface."""
-
 from src.automation.character import CharInventory
 from src.automation.contracts import Inventory, StashInventory
 from src.automation.inventory import ItemSlot

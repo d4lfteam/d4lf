@@ -1,5 +1,3 @@
-"""Shared profile-editor dialog interface."""
-
 from .basic import (
     IgnoreScrollWheelSpinBox,
     MinGreaterDialog,

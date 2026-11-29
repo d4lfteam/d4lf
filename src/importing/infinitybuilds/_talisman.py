@@ -1,5 +1,3 @@
-"""Convert Infinity Builds talisman payloads into ordinary catalog gear inputs."""
-
 from typing import TYPE_CHECKING, cast
 
 from src.game_data import GameCatalog

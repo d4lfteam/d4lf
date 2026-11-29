@@ -56,7 +56,6 @@ REPLAY_CONFIG = ReplayConfig(
 
 
 def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:
-    """Validate replay inputs and return the normalized image path and decoded image."""
     image_path, image = load_replay_image(config.image_path, label="Screen image")
 
     if not isinstance(config.templates, list) or not config.templates:
@@ -119,7 +118,6 @@ def _annotate(image: np.ndarray, matches: list[TemplateMatch], template_count: i
 
 
 def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
-    """Match every configured template against a screen and save an annotated copy."""
     image_path, image = validate_replay_config(config)
     templates = [template for template in config.templates if isinstance(template, str)]
     LOGGER.info(
