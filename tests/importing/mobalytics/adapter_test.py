@@ -12,7 +12,6 @@ if typing.TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from pytest_mock import MockerFixture
-    from selenium.webdriver.remote.webdriver import WebDriver
     from selenium.webdriver.remote.webelement import WebElement
 
     from src.type_aliases import JsonValue
@@ -131,8 +130,9 @@ def test_import_mobalytics_names_unresolved_weapon_filter_by_slot(mock_ini_loade
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
     result = import_mobalytics(
-        request=_request(
+        _request(
             url="https://mobalytics.gg/diablo-4/builds/druid-zaior-pulverize-druid",
             import_aspect_upgrades=False,
             import_greater_affixes=False,
@@ -140,8 +140,7 @@ def test_import_mobalytics_names_unresolved_weapon_filter_by_slot(mock_ini_loade
             add_to_profiles=False,
             custom_file_name=None,
             export_paragon=True,
-        ),
-        driver=typing.cast("WebDriver", driver),
+        )
     )
     assert result is not None
     assert result.source_name == "mobalytics"
@@ -177,16 +176,16 @@ def test_import_mobalytics_imports_set_charm_and_deduplicates_identical_rings(
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
     result = import_mobalytics(
-        request=_request(
+        _request(
             url="https://mobalytics.gg/diablo-4/builds/druid-zaior-pulverize-druid",
             import_aspect_upgrades=False,
             import_greater_affixes=False,
             require_greater_affixes=False,
             add_to_profiles=False,
             custom_file_name=None,
-        ),
-        driver=typing.cast("WebDriver", driver),
+        )
     )
     assert result is not None
     assert result.saved_file_names == ("mobalytics_druid",)
@@ -208,16 +207,16 @@ def test_import_mobalytics_imports_seal_identity_with_or_without_affixes(
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
     result = import_mobalytics(
-        request=_request(
+        _request(
             url="https://mobalytics.gg/diablo-4/builds/druid-zaior-pulverize-druid",
             import_aspect_upgrades=False,
             import_greater_affixes=False,
             require_greater_affixes=False,
             add_to_profiles=False,
             custom_file_name=None,
-        ),
-        driver=typing.cast("WebDriver", driver),
+        )
     )
     assert result is not None
     assert result.paragon is None
@@ -243,32 +242,30 @@ def test_import_mobalytics_allows_missing_paragon_and_stale_variant_without_expo
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
     result = import_mobalytics(
-        request=_request(
+        _request(
             url="https://mobalytics.gg/diablo-4/builds/druid-zaior-pulverize-druid?ws-ngf5-1=activeVariantId%2Cstale-variant",
             import_aspect_upgrades=False,
             import_greater_affixes=False,
             require_greater_affixes=False,
             add_to_profiles=False,
             custom_file_name=None,
-        ),
-        driver=typing.cast("WebDriver", driver),
+        )
     )
 
     assert result is not None
     assert result.paragon is None
 
 
-def test_import_mobalytics_returns_none_for_archived_build(mock_ini_loader) -> None:
+def test_import_mobalytics_returns_none_for_archived_build(mock_ini_loader, mocker) -> None:
     state = {"userGeneratedDocumentBySlug": {"data": {}}}
     driver = _MobalyticsImportDriver(
         page_source=f"<html><body>The page you are looking for is archived</body><script>window.__PRELOADED_STATE__={json.dumps(state)};</script></html>"
     )
 
-    result = import_mobalytics(
-        request=_request(url="https://mobalytics.gg/diablo-4/builds/archived-build"),
-        driver=typing.cast("WebDriver", driver),
-    )
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+    result = import_mobalytics(_request(url="https://mobalytics.gg/diablo-4/builds/archived-build"))
 
     assert result is None
     assert driver.page_source_reads == 1
@@ -279,7 +276,7 @@ def test_import_mobalytics(url: str, mock_ini_loader: MockerFixture, mocker: Moc
     GameCatalog()
     mocker.patch("builtins.open", new=mocker.mock_open())
     import_mobalytics(
-        request=_request(
+        _request(
             url=url,
             import_aspect_upgrades=True,
             add_to_profiles=False,

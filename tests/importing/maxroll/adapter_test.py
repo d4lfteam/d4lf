@@ -40,7 +40,7 @@ def test_import_maxroll(url: str, mock_ini_loader: MockerFixture, mocker: Mocker
             require_greater_affixes=True,
         ),
     )
-    import_maxroll(request=request)
+    import_maxroll(request)
 
 
 def test_import_maxroll_keeps_mythic_item_without_affixes(mock_ini_loader, mocker: MockerFixture) -> None:
@@ -86,7 +86,7 @@ def test_import_maxroll_keeps_mythic_item_without_affixes(mock_ini_loader, mocke
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     result = import_maxroll(
-        request=ImportRequest(
+        ImportRequest(
             url="https://maxroll.gg/d4/planner/test-profile#1",
             options=ImportOptions(
                 import_aspect_upgrades=False,
@@ -177,7 +177,7 @@ def test_import_maxroll_extracts_the_selected_profile(mock_ini_loader, mocker: M
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     result = import_maxroll(
-        request=ImportRequest(
+        ImportRequest(
             url="https://maxroll.gg/d4/planner/test-profile#1",
             options=ImportOptions(multi_build=True, custom_file_name="test"),
             variant_selection=VariantSelection(("1",)),

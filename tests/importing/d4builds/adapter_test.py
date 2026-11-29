@@ -26,7 +26,7 @@ def test_import_d4builds(url: str, mock_ini_loader: MockerFixture, mocker: Mocke
             require_greater_affixes=True,
         ),
     )
-    result = d4builds_module.import_d4builds(request=request)
+    result = d4builds_module.import_d4builds(request)
 
     assert result is not None
     assert result.source_name == "d4builds"
@@ -83,7 +83,8 @@ def test_fetch_variant_discovery_is_bounded(mocker: MockerFixture) -> None:
     loader = mocker.patch("src.importing.d4builds.adapter._load_variant_page", side_effect=load_page)
     request = ImportRequest("https://d4builds.gg/builds/example-build")
 
-    variants = d4builds_module.fetch_variants_d4builds(request, driver=mocker.Mock())
+    mocker.patch("src.importing.web.setup_webdriver")
+    variants = d4builds_module.fetch_variants_d4builds(request)
 
     assert len(variants) == d4builds_module.MAX_VARIANTS
     assert loader.call_count == d4builds_module.MAX_VARIANTS
@@ -117,9 +118,8 @@ def test_fetch_variant_discovery_keeps_distinct_unnamed_pages(mocker: MockerFixt
     )
     loader = mocker.patch("src.importing.d4builds.adapter._load_variant_page", side_effect=pages)
 
-    variants = d4builds_module.fetch_variants_d4builds(
-        ImportRequest("https://d4builds.gg/builds/example-build"), driver=mocker.Mock()
-    )
+    mocker.patch("src.importing.web.setup_webdriver")
+    variants = d4builds_module.fetch_variants_d4builds(ImportRequest("https://d4builds.gg/builds/example-build"))
 
     assert [variant.name for variant in variants] == ["Variant 1", "Variant 2"]
     assert loader.call_count == 3

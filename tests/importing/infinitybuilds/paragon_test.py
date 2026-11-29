@@ -132,7 +132,7 @@ def test_import_infinitybuilds(url: str, mock_ini_loader: MockerFixture, mocker:
     GameCatalog()
     mocker.patch("builtins.open", new=mocker.mock_open())
     import_infinitybuilds(
-        request=_request(
+        _request(
             url=url,
             import_aspect_upgrades=True,
             add_to_profiles=False,

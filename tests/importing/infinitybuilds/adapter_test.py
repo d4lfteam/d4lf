@@ -14,7 +14,6 @@ if typing.TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from pytest_mock import MockerFixture
-    from selenium.webdriver.remote.webdriver import WebDriver
     from selenium.webdriver.remote.webelement import WebElement
 
     from src.type_aliases import JsonValue
@@ -31,6 +30,9 @@ class _ImportDriver:
 
     def find_element(self, *_args, **_kwargs) -> WebElement:
         return typing.cast("WebElement", object())
+
+    def quit(self) -> None:
+        return None
 
 
 def _request(
@@ -75,7 +77,7 @@ def _page_source(class_id: str, variants: Sequence[Mapping[str, JsonValue]]) -> 
     return f"<html><script>{chunk}</script></html>"
 
 
-def test_fetch_variants_assigns_fallback_ids_after_skipping_empty_variants() -> None:
+def test_fetch_variants_assigns_fallback_ids_after_skipping_empty_variants(mocker) -> None:
     driver = _ImportDriver(
         _page_source(
             "barbarian",
@@ -83,10 +85,8 @@ def test_fetch_variants_assigns_fallback_ids_after_skipping_empty_variants() -> 
         )
     )
 
-    variants = fetch_variants_infinitybuilds(
-        request=ImportRequest("https://infinitybuilds.gg/en/builds/barbarian-example"),
-        driver=typing.cast("WebDriver", driver),
-    )
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+    variants = fetch_variants_infinitybuilds(ImportRequest("https://infinitybuilds.gg/en/builds/barbarian-example"))
 
     assert [(variant.id, variant.name) for variant in variants] == [("0", "Unnamed")]
 
@@ -126,9 +126,9 @@ def test_import_infinitybuilds_saves_one_profile_per_variant_and_resolves_gear_o
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
     result = import_infinitybuilds(
-        request=_request(url="https://infinitybuilds.gg/en/builds/barbarian-example", export_paragon=True),
-        driver=typing.cast("WebDriver", driver),
+        _request(url="https://infinitybuilds.gg/en/builds/barbarian-example", export_paragon=True)
     )
     assert result is not None
     assert result.source_name == "infinitybuilds"
@@ -174,9 +174,9 @@ def test_import_infinitybuilds_skips_runeword_unique_aspect_but_keeps_supported_
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     with caplog.at_level("WARNING", logger="src.importing.infinitybuilds.adapter"):
+        mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
         result = import_infinitybuilds(
-            request=_request(url="https://infinitybuilds.gg/en/builds/virgories-rain-of-arrows-s15-rogue-LnwzHMu4qg"),
-            driver=typing.cast("WebDriver", driver),
+            _request(url="https://infinitybuilds.gg/en/builds/virgories-rain-of-arrows-s15-rogue-LnwzHMu4qg")
         )
 
     assert result is not None
@@ -246,10 +246,8 @@ def test_import_infinitybuilds_imports_talisman_charms_and_seal(mock_ini_loader,
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
-    result = import_infinitybuilds(
-        request=_request(url="https://infinitybuilds.gg/en/builds/barbarian-example"),
-        driver=typing.cast("WebDriver", driver),
-    )
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+    result = import_infinitybuilds(_request(url="https://infinitybuilds.gg/en/builds/barbarian-example"))
 
     assert result is not None
     profile = result.profile

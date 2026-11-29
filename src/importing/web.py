@@ -1,10 +1,8 @@
-import annotationlib
 import functools
-import inspect
 import logging
 import time
 from http import HTTPStatus
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING
 
 import httpx
 from lxml.html import HTMLParser, fromstring
@@ -13,24 +11,24 @@ from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.chromium.options import ChromiumOptions
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
-from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support import expected_conditions as ec
 from selenium.webdriver.support.wait import WebDriverWait
 
-from src.importing.contracts import ImportRequest
 from src.settings import BrowserType, get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from lxml import etree
+    from selenium.webdriver.remote.webdriver import WebDriver
     from selenium.webdriver.remote.webelement import WebElement
+
+    from src.importing.contracts import ImportRequest
 
 LOGGER = logging.getLogger(__name__)
 # Own child logger so the importer window can show URL hints without the retry noise of LOGGER.
 URL_LOGGER = logging.getLogger(f"{__name__}.validation")
 HEADERS = {"User-Agent": "Diablo 4 Loot Filter - Profile Importer"}
-type ImporterArgument = ImportRequest | WebDriver | str | bool | None
 
 
 def get_with_retry(url: str) -> httpx.Response:
@@ -96,62 +94,40 @@ def hover_and_get_tooltip_html(
     return str(tooltip.get_attribute("outerHTML") or "")
 
 
-@overload
-def retry_importer[R](func: Callable[..., R], inject_webdriver: bool = False) -> Callable[..., R]: ...
+def _retry_twice[R](call: Callable[[], R]) -> R:
+    try:
+        return call()
+    except Exception:
+        LOGGER.exception("An error occurred while importing. Retrying...")
+    try:
+        return call()
+    except Exception:
+        LOGGER.exception("An error occurred while importing. Retrying...")
+        raise
 
 
-@overload
-def retry_importer[R](
-    func: None = None, inject_webdriver: bool = False
-) -> Callable[[Callable[..., R]], Callable[..., R]]: ...
+def retry_importer[R](func: Callable[[ImportRequest], R]) -> Callable[[ImportRequest], R]:
+    """Run an importer, retrying it once after a failure."""
+
+    @functools.wraps(func)
+    def wrapper(request: ImportRequest) -> R:
+        return _retry_twice(lambda: func(request))
+
+    return wrapper
 
 
-def retry_importer[R](
-    func: Callable[..., R] | None = None, inject_webdriver: bool = False
-) -> Callable[[Callable[..., R]], Callable[..., R]] | Callable[..., R]:
-    def decorator(wrap_function: Callable[..., R]) -> Callable[..., R]:
-        signature = inspect.signature(wrap_function, annotation_format=annotationlib.Format.STRING)
+def retry_browser_importer[R](func: Callable[[ImportRequest, WebDriver], R]) -> Callable[[ImportRequest], R]:
+    """Run an importer with an owned browser, retrying it once and always quitting the browser."""
 
-        @functools.wraps(wrap_function)
-        def wrapper(*args: ImporterArgument, **kwargs: ImporterArgument) -> R:
-            bound = signature.bind_partial(*args, **kwargs)
-            explicit_driver = bound.arguments.get("driver") is not None
-            if not explicit_driver:
-                for parameter_name, parameter in signature.parameters.items():
-                    if (
-                        parameter.kind is inspect.Parameter.VAR_KEYWORD
-                        and bound.arguments.get(parameter_name, {}).get("driver") is not None
-                    ):
-                        explicit_driver = True
-                        break
-            owns_driver = inject_webdriver and not explicit_driver
-            owned_driver = None
-            call_args = args
-            call_kwargs = kwargs
-            if owns_driver:
-                owned_driver = setup_webdriver()
-                if "driver" in signature.parameters:
-                    bound.arguments["driver"] = owned_driver
-                    call_args, call_kwargs = bound.args, bound.kwargs
-                else:
-                    call_kwargs = {**kwargs, "driver": owned_driver}
-            try:
-                for attempt in range(2):
-                    try:
-                        return wrap_function(*call_args, **call_kwargs)
-                    except Exception:
-                        LOGGER.exception("An error occurred while importing. Retrying...")
-                        if attempt == 1:
-                            raise
-            finally:
-                if owned_driver is not None:
-                    owned_driver.quit()
-            msg = "Importer retry loop exited unexpectedly"
-            raise RuntimeError(msg)
+    @functools.wraps(func)
+    def wrapper(request: ImportRequest) -> R:
+        driver = setup_webdriver()
+        try:
+            return _retry_twice(lambda: func(request, driver))
+        finally:
+            driver.quit()
 
-        return wrapper
-
-    return decorator if func is None else decorator(func)
+    return wrapper
 
 
 def _chromium_options[O: ChromiumOptions](options: O) -> O:
