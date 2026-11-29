@@ -106,6 +106,7 @@ class ScriptHandler:
             advanced_options.force_refresh_only,
             advanced_options.move_to_inv,
             advanced_options.move_to_chest,
+            config.char.inventory,
         )
 
     def _refresh_hotkeys(self, config: IniConfigLoaderType) -> None:
