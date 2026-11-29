@@ -3,11 +3,11 @@ import threading
 import time
 from typing import TYPE_CHECKING, ClassVar, Self, TypedDict
 
-import mss
-import mss.windows
 import numpy as np
 
 from src.settings import get_ui_coordinates
+
+from .worker import CaptureWorker
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -15,8 +15,6 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 CACHED_FRAME_MAX_AGE_SECONDS = 0.04
 
-# The mss Windows module consumes this Win32 flag at runtime, but its stubs omit it.
-mss.windows.__dict__["CAPTUREBLT"] = 0
 cached_img_lock = threading.Lock()
 
 
@@ -39,6 +37,7 @@ class Cam:
 
     _initialized: bool = False
     _instance: ClassVar[Self | None] = None
+    _capture_worker: ClassVar[CaptureWorker] = CaptureWorker()
 
     def __new__(cls) -> Self:
         if cls._instance is None:
@@ -113,7 +112,7 @@ class Cam:
                 ):
                     return self.cached_img
                 window_ready = self.window_offset_set
-                window_roi = dict(self.window_roi)
+                window_roi = self.window_roi.copy()
                 generation = self._window_generation
 
             if not window_ready:
@@ -126,13 +125,12 @@ class Cam:
                 LOGGER.debug("Found window, continue grabbing")
                 waiting_for_window = False
 
-            with mss.mss() as sct:
-                img = np.array(sct.grab(window_roi))
+            img = self._capture_worker.grab(window_roi)
             with cached_img_lock:
                 if not self.window_offset_set or self._window_generation != generation:
                     continue
                 self.last_grab = time.perf_counter()
-                self.cached_img = img[:, :, :3]
+                self.cached_img = img
                 return self.cached_img
 
     # Conversions
