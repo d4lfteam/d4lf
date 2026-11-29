@@ -4,7 +4,7 @@ requires-python = ">=3.15"
 dependencies = [
   "colorama",
   "httpx2",
-  "lxml",
+  "lxml==6.2.0",  # Unpin when newer CPython 3.15 Windows wheels are available (issue #965).
   "mss",
   "natsort",
   "numpy",
