@@ -16,7 +16,7 @@ from src.importing.mobalytics.extraction import (
     _log_mobalytics_page_diagnostics,
 )
 from src.importing.mobalytics.filters import build_variant
-from src.importing.pipeline import ExtractedBuild, ImportPipeline
+from src.importing.pipeline import ExtractedBuild, save_build
 from src.importing.web import load_page, retry_browser_importer, validated_url
 
 if TYPE_CHECKING:
@@ -165,7 +165,7 @@ def import_mobalytics(request: ImportRequest, driver: WebDriver) -> ImportResult
 
     if not extracted_variants:
         raise MobalyticsError(msg := "No variants could be extracted")
-    return ImportPipeline.run_result(
+    return save_build(
         build=ExtractedBuild(
             source_name="mobalytics",
             class_name=class_name,

@@ -2,14 +2,15 @@ import logging
 from typing import override
 
 from PyQt6.QtCore import QPoint, QSettings, QSize, Qt, QThreadPool, pyqtSignal
-from PyQt6.QtGui import QAction, QCloseEvent, QIcon
+from PyQt6.QtGui import QCloseEvent, QIcon
 from PyQt6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMainWindow,
-    QMenu,
     QPushButton,
     QTextEdit,
     QVBoxLayout,
@@ -20,8 +21,6 @@ from src.desktop import ICON_PATH
 from src.desktop.activity import QtLogHandler
 from src.desktop.widgets import CheckmarkCheckBox
 from src.importing.contracts import (
-    DEFAULT_FILENAME_PARTS,
-    FilenamePart,
     ImportOptions,
     ImportRequest,
     ImportSession,
@@ -31,20 +30,41 @@ from src.importing.contracts import (
 )
 from src.importing.gui.constants import (
     _CHECKBOX_CONFIGS,
-    FILENAME_PART_LABELS,
     GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP,
     IMPORTER_WINDOW_LOGGERS,
     INSTRUCTIONS_TEXT,
 )
-from src.importing.gui.filename_parts import build_filename_row
+from src.importing.gui.filename import FilenameControls
 from src.importing.gui.support import LOGGER as SUPPORT_LOGGER
 from src.importing.gui.support import fetch_variants_worker, import_worker
-from src.importing.gui.variant_dialog import select_variants_dialog
 from src.importing.service import UnsupportedImportSourceError, open_session
 from src.settings import get_settings
 
 LOGGER = logging.getLogger(__name__)
 THREADPOOL = QThreadPool()
+
+
+def select_variants_dialog(parent: QWidget, variants: list[VariantMetadata], source_name: str) -> list[str] | None:
+    dialog = QDialog(parent)
+    dialog.setWindowTitle("Select variants to import")
+    dialog.setMinimumWidth(300)
+    layout = QVBoxLayout(dialog)
+    layout.addWidget(
+        QLabel(f"Found {len(variants)} variants in {source_name.title()}.\nSelect which variants to keep:")
+    )
+    checkboxes = [
+        (variant.id, CheckmarkCheckBox(variant.name or f"Variant {i + 1}")) for i, variant in enumerate(variants)
+    ]
+    for _variant_id, cb in checkboxes:
+        cb.setChecked(True)
+        layout.addWidget(cb)
+    button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    button_box.accepted.connect(dialog.accept)
+    button_box.rejected.connect(dialog.reject)
+    layout.addWidget(button_box)
+    if dialog.exec() == QDialog.DialogCode.Accepted:
+        return [variant_id for variant_id, cb in checkboxes if cb.isChecked()]
+    return None
 
 
 class ImporterWindow(QMainWindow):
@@ -60,11 +80,6 @@ class ImporterWindow(QMainWindow):
     require_all_gas_checkbox: CheckmarkCheckBox
     export_paragon_checkbox: CheckmarkCheckBox
     multi_build_checkbox: CheckmarkCheckBox
-    filename_input_box: QLineEdit
-    filename_parts_button: QPushButton
-    filename_parts_menu: QMenu
-    filename_part_actions: dict[FilenamePart, QAction]
-    filename_parts_summary_label: QLabel
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -93,7 +108,8 @@ class ImporterWindow(QMainWindow):
         self.setCentralWidget(main_widget)
         layout = QVBoxLayout(main_widget)
         self._build_url_row(layout)
-        build_filename_row(self, layout)
+        self.filename_controls = FilenameControls(layout, self.settings, self._update_generate_button_state)
+        self._update_generate_button_state()
         self._build_options(layout)
         layout.addWidget(QLabel("Log:"))
         self.log_output = QTextEdit()
@@ -118,28 +134,6 @@ class ImporterWindow(QMainWindow):
         self.generate_button.clicked.connect(self._generate_button_click)
         row.addWidget(self.generate_button)
         layout.addLayout(row)
-
-    def _filename_part_setting(self, part: FilenamePart) -> bool:
-        value = self.settings.value(self._filename_part_setting_key(part), "true")
-        return value is True or str(value).strip().casefold() == "true"
-
-    def _handle_filename_part_toggled(self, part: FilenamePart, checked: bool) -> None:
-        self.settings.setValue(self._filename_part_setting_key(part), checked)
-        self._update_filename_parts_summary()
-        self._update_generate_button_state()
-
-    def _selected_filename_parts(self) -> tuple[FilenamePart, ...]:
-        return tuple(part for part in DEFAULT_FILENAME_PARTS if self.filename_part_actions[part].isChecked())
-
-    def _update_filename_parts_summary(self) -> None:
-        labels = [FILENAME_PART_LABELS[part] for part in self._selected_filename_parts()]
-        self.filename_parts_summary_label.setText(
-            f"Default file name: {'_'.join(labels) + '.yaml' if labels else 'none'}"
-        )
-
-    @staticmethod
-    def _filename_part_setting_key(part: FilenamePart) -> str:
-        return f"filename_part_{part.value}"
 
     def _build_options(self, layout: QVBoxLayout) -> None:
         for config in _CHECKBOX_CONFIGS:
@@ -185,7 +179,9 @@ class ImporterWindow(QMainWindow):
             self.generate_button.setEnabled(False)
             return
         url_ready = bool(self.input_box.text().strip())
-        filename_ready = bool(self.filename_input_box.text().strip()) or bool(self._selected_filename_parts())
+        filename_ready = bool(self.filename_controls.input_box.text().strip()) or bool(
+            self.filename_controls.selected_parts()
+        )
         self.generate_button.setEnabled(url_ready and filename_ready)
         if url_ready and not filename_ready:
             self.generate_button.setToolTip(GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP)
@@ -198,7 +194,7 @@ class ImporterWindow(QMainWindow):
         if not self.generate_button.isEnabled():
             return
         self.log_output.clear()
-        custom_filename = self.filename_input_box.text().split(".", 1)[0].strip() or None
+        custom_filename = self.filename_controls.input_box.text().split(".", 1)[0].strip() or None
         request = ImportRequest(
             url=self.input_box.text().strip(),
             options=ImportOptions(
@@ -211,12 +207,11 @@ class ImporterWindow(QMainWindow):
                 export_paragon=self.export_paragon_checkbox.isChecked(),
                 multi_build=self.multi_build_checkbox.isChecked(),
                 custom_file_name=custom_filename,
-                filename_parts=self._selected_filename_parts(),
+                filename_parts=self.filename_controls.selected_parts(),
             ),
         )
         self._current_request = request
-        session = self._open_import_session(request.url, request.options.multi_build)
-        if session is None:
+        if (session := self._open_import_session(request.url, request.options.multi_build)) is None:
             return
         self._active_import_session = session
         if request.options.multi_build:
@@ -241,14 +236,12 @@ class ImporterWindow(QMainWindow):
         return None
 
     def _on_worker_finished(self) -> None:
-        if self._closing:
-            return
-        if getattr(self, "_waiting_for_user_selection", False):
+        if self._closing or getattr(self, "_waiting_for_user_selection", False):
             return
         self._release_import_session()
         self.is_generating = False
         self.generate_button.setText("Generate")
-        self.filename_input_box.clear()
+        self.filename_controls.input_box.clear()
         self._update_generate_button_state()
         self.import_completed.emit()
 

@@ -17,14 +17,16 @@ from src.importing.d2core.browser import (
     SeleniumNetworkObserver,
 )
 from src.importing.d2core.catalog import CatalogStore, CatalogTransport, HttpCatalogTransport, observed_catalog_version
-from src.importing.d2core.diagnostics import D2CoreWarningSink
 from src.importing.d2core.envelope import decode_build_envelope
 from src.importing.d2core.errors import NO_USABLE_VARIANT, SCHEMA_DRIFT, D2CoreImportError
-from src.importing.d2core.source.helpers import decode_body, select_variant_name
-from src.importing.d2core.source.normalization import normalize_build
-from src.importing.d2core.source.workflow import resolve_variants
+from src.importing.d2core.source.normalization import (
+    decode_body,
+    normalize_build,
+    resolve_variants,
+    select_variant_name,
+)
 from src.importing.d2core.url import D2CoreUrl, parse_d2core_url
-from src.importing.pipeline import ExtractedBuild, ImportPipeline
+from src.importing.pipeline import ExtractedBuild, save_build
 
 if TYPE_CHECKING:
     from src.type_aliases import JsonValue
@@ -68,7 +70,8 @@ class D2CoreImportSource:
         self._planner: D2CoreUrl | None = None
         self._closed = False
         self._state_lock = Lock()
-        self._diagnostics = D2CoreWarningSink()
+        self._warnings: set[tuple[str, str, str, str]] = set()
+        self._warning_variant = ""
 
     @property
     def closed(self) -> bool:
@@ -109,7 +112,7 @@ class D2CoreImportSource:
                 _raise_no_selection()
             build = self._build_normalized(snapshot.build, snapshot.catalog_version, selected, canonical_request)
             self._ensure_open()
-            result = ImportPipeline.run_result(build, canonical_request, planner.canonical)
+            result = save_build(build, canonical_request, planner.canonical)
         except Exception as error:
             self._log_terminal(error)
             raise
@@ -117,7 +120,7 @@ class D2CoreImportSource:
             LOGGER.info(
                 "d2core import complete: created_profiles=%d warnings=%d",
                 len(result.saved_file_names),
-                self._diagnostics.count,
+                len(self._warnings),
             )
             return result
         finally:
@@ -133,7 +136,8 @@ class D2CoreImportSource:
             self._catalogs = None
             self._snapshot = None
             self._planner = None
-            self._diagnostics.clear()
+            self._warnings.clear()
+            self._warning_variant = ""
 
     def _ensure_open(self) -> None:
         with self._state_lock:
@@ -189,7 +193,7 @@ class D2CoreImportSource:
             source_name=self.name,
             ensure_open=self._ensure_open,
             warn=self._warn,
-            set_variant=self._diagnostics.set_variant,
+            set_variant=self._set_warning_variant,
         )
 
     def _catalog_store(self, version: str) -> CatalogStore:
@@ -200,8 +204,17 @@ class D2CoreImportSource:
                 self._catalogs = CatalogStore(version=version, transport=self._catalog_transport)
             return self._catalogs
 
+    def _set_warning_variant(self, variant: str) -> None:
+        self._warning_variant = variant
+
     def _warn(self, code: str, variant: str, module: str, key: str) -> None:
-        self._diagnostics.warn(code, variant, module, key)
+        """Log one recoverable degradation per code/current Variant/module/stable-key tuple."""
+        marker = (code, self._warning_variant or variant, module, key)
+        if marker in self._warnings:
+            return
+        self._warnings.add(marker)
+        context = " ".join(value for value in (variant, module, key) if value)
+        LOGGER.warning("%s d2core import degraded%s", code, f" ({context})" if context else "")
 
     @staticmethod
     def _as_snapshot(snapshot: BrowserSnapshot | PlannerSnapshot | None) -> PlannerSnapshot | None:
