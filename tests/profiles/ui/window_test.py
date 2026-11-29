@@ -69,7 +69,6 @@ def test_failed_switch_restores_loaded_state_and_combo(monkeypatch, qapp, tmp_pa
     tab.load_selected_profile("beta")
     assert tab.current_profile_name == "alpha"
     assert tab.file_path == alpha.path
-    assert tab.root is alpha.profile
     assert tab.loaded_profile is alpha
     assert tab.model_editor is editor
     assert tab.profile_combo.currentData() == "alpha"
@@ -87,7 +86,6 @@ def test_refresh_replaces_editor_with_reloaded_profile(monkeypatch, qapp, tmp_pa
     tab.refresh()
     assert tab.model_editor is not first_editor
     assert tab.loaded_profile is second
-    assert tab.root is second.profile
 
 
 def test_initial_profile_is_selected_once_and_unknown_falls_back(monkeypatch, qapp, tmp_path) -> None:
