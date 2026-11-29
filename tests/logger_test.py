@@ -1,5 +1,8 @@
 import logging
+import sys
 import threading
+from io import StringIO
+from typing import override
 
 import pytest
 
@@ -12,6 +15,16 @@ from src.logger import (
     setup,
 )
 from src.settings import AdvancedOptionsModel, LogLevels
+
+if sys.platform == "win32":
+    from pywintypes import error as win32_error
+    from win32console import ENABLE_PROCESSED_OUTPUT, ENABLE_WRAP_AT_EOL_OUTPUT, STD_OUTPUT_HANDLE
+
+
+class _Terminal(StringIO):
+    @override
+    def isatty(self) -> bool:
+        return True
 
 
 @pytest.fixture
@@ -48,7 +61,54 @@ def test_apply_settings_updates_root_and_all_but_file_handler(isolated_root_logg
     assert file_handler.formatter is None
     assert console_handler.level == logging.WARNING
     assert console_handler.formatter is not None
-    assert " | INFO | src.item.filter.engine:1 | item marked junk" in console_handler.formatter.format(_record())
+    formatted = console_handler.formatter.format(_record())
+    assert formatted.startswith("\x1b[32m")
+    assert formatted.endswith(" | INFO | src.item.filter.engine:1 | item marked junk\x1b[0m")
+
+
+def test_redirected_console_remains_plain_after_applying_settings(isolated_root_logger, monkeypatch, tmp_path) -> None:
+    output = StringIO()
+    monkeypatch.setattr(sys, "stdout", output)
+    monkeypatch.setattr("src.logger.LOG_DIR", tmp_path)
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
+    setup()
+    try:
+        apply_settings(AdvancedOptionsModel(log_lvl=LogLevels.warning))
+        logging.getLogger("d4lf.test").warning("redirected warning")
+        assert output.getvalue().splitlines()[-1] == "redirected warning"
+        assert "\x1b[" not in output.getvalue()
+    finally:
+        for handler in isolated_root_logger.handlers:
+            handler.close()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows console API")
+@pytest.mark.parametrize("mode_fails", [False, True])
+def test_windows_console_sets_virtual_terminal_mode_or_falls_back_to_plain_text(
+    mode_fails: bool, isolated_root_logger, monkeypatch, mocker, tmp_path
+) -> None:
+    output = _Terminal()
+    monkeypatch.setattr(sys, "stdout", output)
+    monkeypatch.setattr("src.logger.LOG_DIR", tmp_path)
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
+    get_handle = mocker.patch("src.logger.GetStdHandle")
+    console = get_handle.return_value
+    console.GetConsoleMode.return_value = ENABLE_WRAP_AT_EOL_OUTPUT
+    if mode_fails:
+        console.SetConsoleMode.side_effect = win32_error(87, "SetConsoleMode", "Invalid parameter")
+
+    setup()
+    try:
+        apply_settings(AdvancedOptionsModel(log_lvl=LogLevels.warning))
+        logging.getLogger("d4lf.test").warning("console warning")
+        expected = "console warning" if mode_fails else "\x1b[33mconsole warning\x1b[0m"
+        assert output.getvalue().splitlines()[-1] == expected
+        get_handle.assert_called_once_with(STD_OUTPUT_HANDLE)
+        console.GetConsoleMode.assert_called_once_with()
+        console.SetConsoleMode.assert_called_once_with(ENABLE_WRAP_AT_EOL_OUTPUT | ENABLE_PROCESSED_OUTPUT | 0x0004)
+    finally:
+        for handler in isolated_root_logger.handlers:
+            handler.close()
 
 
 def test_is_configured_requires_file_handler(isolated_root_logger) -> None:
