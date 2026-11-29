@@ -7,7 +7,6 @@ import sys
 from functools import partial
 from typing import TYPE_CHECKING
 
-from beautifultable import BeautifulTable, Style
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
@@ -58,9 +57,8 @@ def main() -> None:
     adv = settings.advanced_options
     LOGGER.info("============ D4 Loot Filter %s ============", __version__)
 
-    table = BeautifulTable()
-    table.set_style(Style.STYLE_BOX_ROUNDED)
     rows = [
+        ("hotkey", "action"),
         (adv.run_vision_mode, "Run/Stop Vision Mode"),
         (adv.info_overlay, "Info Panel Overlay"),
         (adv.toggle_paragon_overlay, "Toggle Paragon Overlay"),
@@ -77,11 +75,9 @@ def main() -> None:
             ]
         )
     rows.append((adv.exit_key, "Exit"))
-    for row in rows:
-        table.rows.append(row)
-    table.columns.header = ["hotkey", "action"]
-    for line in str(table).splitlines():
-        LOGGER.info(line)
+    width = max(len(hotkey) for hotkey, _ in rows)
+    for hotkey, action in rows:
+        LOGGER.info("%s | %s", hotkey.ljust(width), action)
 
     if adv.vision_mode_only:
         LOGGER.info("Vision mode only is enabled. All functionality that clicks the screen is disabled.")
