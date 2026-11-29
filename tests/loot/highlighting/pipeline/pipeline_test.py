@@ -3,17 +3,12 @@ import pytest
 
 from src.item import FilterResult, Item, MatchedFilter
 from src.loot.highlighting.pipeline import (
-    CodexUpgradeCommand,
-    EmptyOutlineCommand,
     FilterOutcome,
-    MatchCommand,
-    NoMatchCommand,
     TooltipConfirmationStatus,
     as_item_roi,
     classify_filter_outcome,
     confirm_stable_tooltip,
     locate_markers_with_retry,
-    select_rendering_command,
     select_target_center,
 )
 from src.perception import DescrDetection, LocatorResult
@@ -95,60 +90,6 @@ def test_classify_filter_outcome_distinguishes_rendering_paths(filter_result, ex
     item = Item(name="helm")
 
     assert classify_filter_outcome(item, item, filter_result).outcome is expected_outcome
-
-
-def test_select_rendering_command_builds_ignored_sanctified_command() -> None:
-    item = Item(name="helm")
-
-    command = select_rendering_command(
-        item, (1, 2, 3, 4), ignored_item=True, ignored_color="blue", sanctified=True, filter_evaluation=None
-    )
-
-    assert command == EmptyOutlineCommand(item, (1, 2, 3, 4), "blue", "Sanctified (Not Supported)")
-
-
-def test_select_rendering_command_builds_each_filter_command() -> None:
-    item = Item(name="helm")
-    roi = (1, 2, 3, 4)
-    locator = LocatorResult(markers=[], reliable=True)
-    cases = [
-        (FilterResult(True, [MatchedFilter("profile")]), MatchCommand),
-        (FilterResult(False, [MatchedFilter("profile")]), NoMatchCommand),
-        (FilterResult(True, [MatchedFilter("profile.AspectUpgrades")]), CodexUpgradeCommand),
-    ]
-
-    for filter_result, command_type in cases:
-        evaluation = classify_filter_outcome(item, item, filter_result)
-        command = select_rendering_command(
-            item,
-            roi,
-            ignored_item=False,
-            ignored_color="blue",
-            sanctified=False,
-            filter_evaluation=evaluation,
-            locator_result=locator,
-        )
-        assert isinstance(command, command_type)
-
-
-def test_select_rendering_command_does_not_render_skipped_or_stale_items() -> None:
-    item = Item(name="helm")
-    for filter_result, current_item in [
-        (FilterResult(False, [], skipped=True), item),
-        (FilterResult(True, [MatchedFilter("profile")]), Item(name="different")),
-    ]:
-        evaluation = classify_filter_outcome(item, current_item, filter_result)
-        assert (
-            select_rendering_command(
-                item,
-                (1, 2, 3, 4),
-                ignored_item=False,
-                ignored_color="blue",
-                sanctified=False,
-                filter_evaluation=evaluation,
-            )
-            is None
-        )
 
 
 def test_locate_markers_with_retry_replaces_unreliable_result_and_roi() -> None:

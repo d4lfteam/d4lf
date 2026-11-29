@@ -15,7 +15,7 @@ import src.perception
 from src.game_data import ItemRarity, ItemType
 from src.item import FilterResult, Item, MatchedFilter
 from src.loot.highlighting.overlay import ClearCommand, HighlightingVisionMode, OverlayCommand
-from src.loot.highlighting.pipeline import MatchCommand
+from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
 from src.loot.highlighting.worker import (
     CancellationRequestedError,
     HighlightingWorker,
@@ -116,7 +116,7 @@ def test_filter_result_submits_only_normal_highlighting_results(
     HighlightingWorker(overlay, CENTERS, CENTERS).evaluate_item_and_queue_draw(item, Event())
     overlay.drain()
 
-    assert [type(command) for command in overlay.drawn] == ([MatchCommand] if should_queue_match else [])
+    assert [type(command) for command in overlay.drawn] == ([RenderCommand] if should_queue_match else [])
 
 
 def _stop_at_detection(monkeypatch, overlay: _RecordingOverlay) -> list[list[str]]:
@@ -137,7 +137,7 @@ def test_detection_waits_for_own_clear_behind_pending_match_draw(monkeypatch, mo
     item = Item(name="helm")
     overlay = _RecordingOverlay(item, mocker)
     # Draw submitted by the previous thread that Tk has not consumed yet.
-    overlay.submit(MatchCommand(item, (0, 0, 10, 10), FilterResult(True, []), None))
+    overlay.submit(RenderCommand(item, (0, 0, 10, 10), FilterEvaluation(FilterOutcome.MATCH, FilterResult(True, []))))
     drawn_at_detection = _stop_at_detection(monkeypatch, overlay)
     worker = HighlightingWorker(overlay, CENTERS, CENTERS)
 
@@ -147,7 +147,7 @@ def test_detection_waits_for_own_clear_behind_pending_match_draw(monkeypatch, mo
     thread.join(timeout=2)
 
     assert not thread.is_alive()
-    assert drawn_at_detection == [["MatchCommand", "ClearCommand"]]
+    assert drawn_at_detection == [["RenderCommand", "ClearCommand"]]
 
 
 def test_cancellation_ends_thread_waiting_for_clear(monkeypatch, mocker: MockerFixture) -> None:
