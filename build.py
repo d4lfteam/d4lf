@@ -31,6 +31,19 @@ def build(release_dir: Path) -> None:
         ],
         check=True,
     )
+    prune_unused_runtime_binaries(release_dir)
+
+
+def prune_unused_runtime_binaries(release_dir: Path) -> None:
+    bundled = release_dir / "_internal"
+    # OpenCV loads this plugin for video input/output. D4LF processes still images.
+    for plugin in (bundled / "cv2").glob("opencv_videoio_ffmpeg*.dll"):
+        plugin.unlink()
+
+    # The Selenium hook collects all platform binaries and their shared notices.
+    manager_dir = bundled / "selenium" / "webdriver" / "common"
+    for platform in ("linux-arm64", "linux-x86_64", "macos"):
+        (manager_dir / platform / "selenium-manager").unlink(missing_ok=True)
 
 
 def clean_up() -> None:
