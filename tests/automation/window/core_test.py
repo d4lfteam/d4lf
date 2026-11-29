@@ -1,41 +1,21 @@
 import sys
-import typing
 
-import pytest
-
-if typing.TYPE_CHECKING:
-    from pytest_mock import MockerFixture
-
-from src import automation
-from src.automation.window import core as _window
+from src.automation.window import core as _core
 
 
 def test_window_spec_matches_process_and_window_name(monkeypatch) -> None:
-    monkeypatch.setattr(_window._platform_backend, "get_window_name_from_id", lambda _: "Diablo IV")
-    monkeypatch.setattr(_window._platform_backend, "get_process_from_window_name", lambda _: "diablo iv.exe")
-    assert _window.WindowSpec("Diablo IV.exe").match(1)
-    assert _window._platform_backend is _window.window_backend_noop if sys.platform != "win32" else True
+    monkeypatch.setattr(_core.platform_backend, "get_window_name_from_id", lambda _: "Diablo IV")
+    monkeypatch.setattr(_core.platform_backend, "get_process_from_window_name", lambda _: "diablo iv.exe")
+    assert _core.WindowSpec("Diablo IV.exe").match(1)
 
 
-def test_non_windows_window_backend_is_safe_for_the_public_interface() -> None:
-    if sys.platform == "win32":
-        pytest.skip("No-op backend behavior is non-Windows only")
-    window = automation.WindowSpec("Diablo IV.exe")
-
-    assert automation.get_window_spec_id(window) is None
-    assert not automation.is_window_foreground(window)
-    assert not automation.is_self_foreground()
+def test_window_spec_requires_diablo_window_name_unless_disabled(monkeypatch) -> None:
+    monkeypatch.setattr(_core.platform_backend, "get_window_name_from_id", lambda _: "Other")
+    monkeypatch.setattr(_core.platform_backend, "get_process_from_window_name", lambda _: "diablo iv.exe")
+    assert not _core.WindowSpec("Diablo IV.exe").match(1)
+    assert _core.WindowSpec("Diablo IV.exe").match(1, check_window_name=False)
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows backend selection")
-def test_windows_window_selects_windows_backend() -> None:
-    assert _window._platform_backend.__name__.endswith("backend_windows")
-
-
-def test_public_window_interface_uses_the_selected_backend(monkeypatch, mocker: MockerFixture) -> None:
-    get_id = mocker.Mock(return_value=42)
-    monkeypatch.setattr(_window._platform_backend, "get_window_spec_id", get_id)
-    window = automation.WindowSpec("Diablo IV.exe")
-
-    assert automation.get_window_spec_id(window) == 42
-    get_id.assert_called_once_with(window)
+def test_platform_backend_matches_current_platform() -> None:
+    expected = "backend_windows" if sys.platform == "win32" else "backend_noop"
+    assert _core.platform_backend.__name__.endswith(expected)

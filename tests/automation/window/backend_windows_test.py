@@ -4,6 +4,9 @@ import types
 
 import pytest
 
+from src.automation.window import core as _core
+from src.automation.window.core import WindowSpec
+
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows WinAPI backend")
 def test_windows_backend_lists_windows() -> None:
@@ -13,7 +16,7 @@ def test_windows_backend_lists_windows() -> None:
 
 
 @pytest.fixture
-def window_module(monkeypatch):
+def backend(monkeypatch):
     win32gui = types.ModuleType("win32gui")
     win32gui.__dict__["ClientToScreen"] = lambda *_: (0, 0)
     win32gui.__dict__["EnumWindows"] = lambda *_: None
@@ -29,19 +32,15 @@ def window_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "win32gui", win32gui)
     monkeypatch.setitem(sys.modules, "win32process", win32process)
     monkeypatch.setitem(sys.modules, "pywintypes", pywintypes)
-    monkeypatch.delitem(sys.modules, "src.automation.window.core", raising=False)
     monkeypatch.delitem(sys.modules, "src.automation.window.backend_windows", raising=False)
 
-    window = importlib.import_module("src.automation.window.core")
-    backend = importlib.import_module("src.automation.window.backend_windows")
-    monkeypatch.setattr(window, "_platform_backend", backend)
-    yield window
-    monkeypatch.delitem(sys.modules, "src.automation.window.core", raising=False)
+    windows_backend = importlib.import_module("src.automation.window.backend_windows")
+    monkeypatch.setattr(_core, "platform_backend", windows_backend)
+    yield windows_backend
     monkeypatch.delitem(sys.modules, "src.automation.window.backend_windows", raising=False)
 
 
-def test_skips_window_with_invalid_pid_when_finding_process(window_module, mocker) -> None:
-    backend = window_module._platform_backend
+def test_skips_window_with_invalid_pid_when_finding_process(backend, mocker) -> None:
     mocker.patch.object(backend, "list_active_window_ids", return_value=[1, 2])
     mocker.patch.object(backend, "GetWindowThreadProcessId", side_effect=[(0, -12865840), (0, 42)])
     process = mocker.patch.object(backend.psutil, "Process")
@@ -49,35 +48,27 @@ def test_skips_window_with_invalid_pid_when_finding_process(window_module, mocke
     diablo_process.name.return_value = "Diablo IV.exe"
     process.side_effect = [ValueError("pid must be a positive integer"), diablo_process]
 
-    hwnd = window_module.get_window_spec_id(window_module.WindowSpec("Diablo IV.exe"))
+    hwnd = backend.get_window_spec_id(WindowSpec("Diablo IV.exe"))
 
     assert hwnd == 2
 
 
-def test_resets_window_position_when_diablo_window_closes(window_module, mocker) -> None:
-    backend = window_module._platform_backend
+def test_resets_window_position_when_diablo_window_closes(backend, mocker) -> None:
     reset = mocker.patch.object(backend, "reset_window_position")
     mocker.patch.object(backend, "get_window_spec_id", return_value=None)
     mocker.patch.object(backend.time, "sleep")
 
-    window_module.find_and_set_window_position(window_module.WindowSpec("Diablo IV.exe"))
+    backend.find_and_set_window_position(WindowSpec("Diablo IV.exe"))
 
     reset.assert_called_once_with()
 
 
-def test_resets_window_position_when_diablo_window_closes_during_geometry_lookup(window_module, mocker) -> None:
-    backend = window_module._platform_backend
+def test_resets_window_position_when_diablo_window_closes_during_geometry_lookup(backend, mocker) -> None:
     reset = mocker.patch.object(backend, "reset_window_position")
     mocker.patch.object(backend, "get_window_spec_id", return_value=1)
     mocker.patch.object(backend, "GetClientRect", side_effect=OSError("invalid window handle"))
     mocker.patch.object(backend.time, "sleep")
 
-    window_module.find_and_set_window_position(window_module.WindowSpec("Diablo IV.exe"))
+    backend.find_and_set_window_position(WindowSpec("Diablo IV.exe"))
 
     reset.assert_called_once_with()
-
-
-def test_public_interface_calls_selected_backend(window_module, mocker) -> None:
-    mocker.patch.object(window_module._platform_backend, "is_self_foreground", return_value=True)
-
-    assert window_module.is_self_foreground()
