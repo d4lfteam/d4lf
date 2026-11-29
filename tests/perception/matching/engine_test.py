@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 
 import src.perception.matching.engine as matching
-from src.perception.roi import is_point_in_roi
 from src.settings import Template
 
 
@@ -35,11 +34,12 @@ def test_search_best_match() -> None:
     image = _read_test_image("stash_slots.png")
     slash = _read_test_image("stash_slot_slash.png")
     cross = _read_test_image("stash_slot_cross.png")
-    slash_expected_roi = [38.0, 0.0, 38.0, 38.0]
     result = matching.search([cross, slash], image, threshold=0.6, mode="all")
     match = result.matches[0]
     assert match.center is not None
-    assert is_point_in_roi(slash_expected_roi, match.center)
+    x, y = match.center
+    assert 38 < x < 76
+    assert 0 < y < 38
 
 
 def test_search_all() -> None:

@@ -1,61 +1,12 @@
 import logging
 from copy import deepcopy
-from enum import Enum
 
 import cv2
 import numpy as np
 
 LOGGER = logging.getLogger(__name__)
-COLOR_IMAGE_NDIM = 3
 BGRA_CHANNEL_COUNT = 4
 OPENCV_HUE_WRAP_POINT = 180
-
-
-class ThresholdTypes(Enum):
-    BINARY = 0
-    ADAPTIVE = 1
-    OTSU = 2
-
-
-def threshold(
-    img: np.ndarray,
-    method: ThresholdTypes = ThresholdTypes.BINARY,
-    threshold: int = 127,
-    inverse: bool = False,
-    block_size: int = 1,
-    adaptive_thresh_c: int = 10,
-) -> np.ndarray:
-    """Applies a thresholding method to an input image.
-
-    :param img: Input image to be thresholded. Must be a 3D array representing an RGB image.
-    :param method: Thresholding method to use. Options are 'BINARY', 'ADAPTIVE', and 'OTSU'. Default is 'BINARY'.
-    :param inverse: Whether to use inverse thresholding. Default is False.
-    :param threshold: Threshold value to use for 'BINARY' thresholding. Ignored for other methods. Default is 127.
-    :param block_size: Size of a pixel neighborhood that is used to calculate a threshold value for the 'ADAPTIVE' method.
-                       Ignored for other methods. Default is 1.
-    :param adaptive_thresh_c: Constant subtracted from the mean or weighted mean for the 'ADAPTIVE' method.
-                              Ignored for other methods. Default is 10.
-    :return: The thresholded image
-    """
-    img_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if len(img.shape) == COLOR_IMAGE_NDIM else img
-
-    thresh_type = cv2.THRESH_BINARY_INV if inverse else cv2.THRESH_BINARY
-
-    # binary threshold
-    if method == ThresholdTypes.BINARY:
-        _, thresholded_image = cv2.threshold(img_gray, threshold, 255, thresh_type)
-    # adaptive threshold (no inversion option here as it's inherently binary)
-    elif method == ThresholdTypes.ADAPTIVE:
-        thresholded_image = cv2.adaptiveThreshold(
-            img_gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, block_size, adaptive_thresh_c
-        )
-        if inverse:
-            thresholded_image = 255 - thresholded_image
-    # otsu threshold
-    else:
-        _, thresholded_image = cv2.threshold(img_gray, 0, 255, thresh_type + cv2.THRESH_OTSU)
-
-    return thresholded_image
 
 
 def crop(img: np.ndarray, roi: tuple[int, int, int, int]) -> np.ndarray:
@@ -75,27 +26,6 @@ def crop(img: np.ndarray, roi: tuple[int, int, int, int]) -> np.ndarray:
     return img[y : y + h, x : x + w]
 
 
-def mask_by_roi(img: np.ndarray, roi: tuple[int, int, int, int], masking_type: str = "regular") -> np.ndarray | None:
-    """Masks an image according to a region of interest.
-
-    :param img: Source image.
-    :param roi: Region of interest in the format (x, y, w, h).
-    :param masking_type: Type of masking, "regular" or "inverse".
-    :return: Masked image, or None if type is not recognized.
-    """
-    x, y, w, h = roi
-    if masking_type == "regular":
-        masked = np.zeros(img.shape, dtype=np.uint8)
-        masked[y : y + h, x : x + w] = img[y : y + h, x : x + w]
-    elif masking_type == "inverse":
-        masked = img.copy()
-        cv2.rectangle(masked, (x, y), (x + w - 1, y + h - 1), (0, 0, 0), -1)
-    else:
-        LOGGER.error(f"Unrecognized masking type '{masking_type}'.")
-        return None
-    return masked
-
-
 def alpha_to_mask(img: np.ndarray) -> np.ndarray | None:
     """Creates a mask from an image where alpha == 0.
 
@@ -106,19 +36,6 @@ def alpha_to_mask(img: np.ndarray) -> np.ndarray | None:
         _, mask = cv2.threshold(img[:, :, 3], 1, 255, cv2.THRESH_BINARY)
         return mask
     return None
-
-
-def create_mask(size: tuple[int, int], roi: tuple[int, int, int, int]) -> np.ndarray:
-    """Creates a mask with a specific size and region of interest.
-
-    :param size: Size of the mask.
-    :param roi: Region of interest in the format (x, y, w, h).
-    :return: Created mask.
-    """
-    img = np.ones(size[:2], dtype=np.uint8) * 255
-    x, y, w, h = roi
-    img[y : y + h, x : x + w] = 0
-    return img
 
 
 def color_filter(
@@ -155,44 +72,6 @@ def color_filter(
         filtered_img = cv2.bitwise_and(img, img, mask=color_mask)
         return color_mask, filtered_img
     return color_mask, None
-
-
-def overlay_image(image1: np.ndarray, image2: np.ndarray, x_offset: int, y_offset: int) -> np.ndarray:
-    """Overlays two images at specified offsets, creating a combined image.
-
-    :param image1: The first image to be placed on the canvas.
-    :param image2: The second image to be overlaid on top of the first one.
-    :param x_offset: The horizontal offset of the second image with respect to the first one.
-    :param y_offset: The vertical offset of the second image with respect to the first one.
-    :return: Combined image with the second image overlaid on top of the first one at the specified offsets.
-    """
-    # Determine the dimensions of the combined image
-    w_combined = max(image1.shape[1] - min(0, x_offset), image2.shape[1] + max(0, x_offset))
-    h_combined = max(image1.shape[0] - min(0, y_offset), image2.shape[0] + max(0, y_offset))
-
-    # Create a blank canvas for the combined image
-    combined_image = np.zeros((h_combined, w_combined, 3), dtype=np.uint8)
-
-    # Calculate the position to place the first image on the canvas
-    x1_offset = max(0, -x_offset)
-    y1_offset = max(0, -y_offset)
-
-    # Calculate the position to place the second image on the canvas
-    x2_offset = max(0, x_offset)
-    y2_offset = max(0, y_offset)
-
-    # Place the first image on the canvas
-    combined_image[y1_offset : y1_offset + image1.shape[0], x1_offset : x1_offset + image1.shape[1]] = image1
-
-    # Place the second image on the canvas (taking care of possible overlapping)
-    for i in range(image2.shape[0]):
-        for j in range(image2.shape[1]):
-            y = y2_offset + i
-            x = x2_offset + j
-            if y < combined_image.shape[0] and x < combined_image.shape[1]:
-                combined_image[y, x] = image2[i, j]
-
-    return combined_image
 
 
 def compare_histograms(image_a: np.ndarray, image_b: np.ndarray) -> float:

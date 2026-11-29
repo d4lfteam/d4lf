@@ -1,17 +1,12 @@
-import logging
 import operator
 from collections.abc import Iterable
-from enum import Enum
 from numbers import Integral
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     import numpy as np
 
-LOGGER = logging.getLogger(__name__)
-
 RECTANGLE_VALUE_COUNT = 4
-COORDINATE_VALUE_COUNT = 2
 
 type Rectangle = tuple[int, int, int, int]
 type RoiCoordinate = int | np.integer
@@ -110,83 +105,7 @@ def intersect(*rects: RoiInput) -> Rectangle | None:
 
     if max_x_min < min_x_max and max_y_min < min_y_max:
         return max_x_min, max_y_min, min_x_max - max_x_min, min_y_max - max_y_min
-    # LOGGER.debug(f"No intersection between {rects}.")
     return None
-
-
-def bounding_box(*args: RoiInput) -> Rectangle | None:
-    """Finds the bounding rectangle of a set of rectangles or coordinates.
-
-    :param args: The rectangles or coordinates to bound.
-        Each rectangle is represented as a tuple of four integers (x_min, y_min, width, height).
-        Each coordinate is represented as a tuple of two integers (x, y).
-    :return: The smallest rectangle that contains all the input rectangles or coordinates, represented as (x_min, y_min, width, height).
-    """
-    if len(args) == 1 and isinstance(args[0], Iterable):
-        materialized_arg = _as_values(args[0])
-        if materialized_arg is None:
-            return None
-        if _as_rectangle(materialized_arg) is not None or (
-            len(materialized_arg) == COORDINATE_VALUE_COUNT
-            and all(isinstance(value, Integral) for value in materialized_arg)
-        ):
-            normalized_args = [materialized_arg]
-        else:
-            normalized_args = list(materialized_arg)
-    else:
-        normalized_args = list(args)
-
-    min_x: int | None = None
-    min_y: int | None = None
-    max_x: int | None = None
-    max_y: int | None = None
-
-    for arg in normalized_args:
-        if not isinstance(arg, Iterable):
-            return None
-        values = _as_values(arg)
-        if values is None:
-            return None
-        if len(values) == COORDINATE_VALUE_COUNT and all(
-            isinstance(value, Integral) for value in values
-        ):  # if it's a coordinate
-            x_value, y_value = values
-            if not isinstance(x_value, Integral) or not isinstance(y_value, Integral):
-                return None
-            x, y = int(x_value), int(y_value)
-            min_x = x if min_x is None else min(min_x, x)
-            max_x = x if max_x is None else max(max_x, x)
-            min_y = y if min_y is None else min(min_y, y)
-            max_y = y if max_y is None else max(max_y, y)
-        elif len(values) == RECTANGLE_VALUE_COUNT and all(
-            isinstance(value, Integral) for value in values
-        ):  # if it's a rectangle
-            x_value: RoiCoordinate | Iterable[RoiCoordinate] = values[0]
-            y_value: RoiCoordinate | Iterable[RoiCoordinate] = values[1]
-            w_value: RoiCoordinate | Iterable[RoiCoordinate] = values[2]
-            h_value: RoiCoordinate | Iterable[RoiCoordinate] = values[3]
-            if (
-                not isinstance(x_value, Integral)
-                or not isinstance(y_value, Integral)
-                or not isinstance(w_value, Integral)
-                or not isinstance(h_value, Integral)
-            ):
-                return None
-            x, y, w, h = int(x_value), int(y_value), int(w_value), int(h_value)
-            max_x_value, max_y_value = x + w, y + h
-            min_x = x if min_x is None else min(min_x, x)
-            max_x = max_x_value if max_x is None else max(max_x, max_x_value)
-            min_y = y if min_y is None else min(min_y, y)
-            max_y = max_y_value if max_y is None else max(max_y, max_y_value)
-        else:
-            LOGGER.error(
-                f"Invalid argument: {arg}. Each argument should be either a coordinate (2 integers) or a rectangle (4 integers)."
-            )
-            return None
-
-    if min_x is None or min_y is None or max_x is None or max_y is None:
-        return None
-    return min_x, min_y, max_x - min_x, max_y - min_y
 
 
 def to_grid(roi: Rectangle, rows: int, columns: int) -> list[Rectangle]:
@@ -215,47 +134,3 @@ def to_grid(roi: Rectangle, rows: int, columns: int) -> list[Rectangle]:
 
     rectangles.sort(key=operator.itemgetter(1, 0))  # sort row major
     return rectangles
-
-
-class Condition(Enum):
-    WITHIN = "within"
-    ALIGN_Y = "align_y"
-    ALIGN_X = "align_x"
-
-
-def is_in_roi(
-    coor: tuple[int, int], roi: tuple[int, int, int, int], condition: Condition | str = Condition.WITHIN
-) -> bool:
-    """Checks the position of a given coordinate relative to a given rectangle of interest (ROI).
-
-    :param coor: The coordinate to check, represented as (x, y).
-    :param roi: The rectangle to check against, represented as (x_min, y_min, width, height).
-    :param condition: The condition to check for:
-                      - Condition.WITHIN: Check if coordinate is inside the ROI.
-                      - Condition.ALIGN_Y: Check if coordinate aligns with ROI in y-direction.
-                      - Condition.ALIGN_X: Check if coordinate aligns with ROI in x-direction.
-    :return: True if the coordinate meets the specified condition relative to the ROI, False otherwise.
-    """
-    x, y = coor
-    x_min, y_min, width, height = roi
-    x_max = x_min + width
-    y_max = y_min + height
-
-    # Convert string condition to Enum value if necessary
-    if isinstance(condition, str):
-        condition = Condition(condition)
-
-    if condition == Condition.WITHIN:
-        return x_min <= x <= x_max and y_min <= y <= y_max
-    if condition == Condition.ALIGN_Y:
-        return x_min <= x <= x_max and not (y_min <= y <= y_max)
-    if condition == Condition.ALIGN_X:
-        return not (x_min <= x <= x_max) and y_min <= y <= y_max
-    msg = "Invalid condition specified"
-    raise ValueError(msg)
-
-
-def is_point_in_roi(roi: list[float], pos: tuple[float, float]) -> bool:
-    """Check whether a point lies strictly inside an ``(x, y, width, height)`` ROI."""
-    x, y, width, height = roi
-    return x < pos[0] < x + width and y < pos[1] < y + height

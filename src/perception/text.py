@@ -38,10 +38,6 @@ def closest_match(target: str, candidates: Mapping[str, str]) -> str | None:
     return str(keys[values.index(str(result[0]))]) if result else None
 
 
-def closest_to(value: float, choices: list[float]) -> float:
-    return min(choices, key=lambda x: abs(x - value))
-
-
 def find_number(s: str, idx: int = 0) -> float | None:
     s = remove_text_after_first_keyword(s, GameCatalog().filter_after_keyword)
     s = s.replace(r",", "")  # remove commas because of large numbers having a comma seperator

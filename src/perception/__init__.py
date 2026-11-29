@@ -19,27 +19,16 @@ from .geometry import (
     locate_affix_markers,
     locate_affix_markers_with_diagnostics,
 )
-from .image import alpha_to_mask, compare_histograms, crop
+from .image import compare_histograms, crop
 from .matching import SearchArgs, SearchResult, TemplateMatch, search
 from .parser.item import parse_item_text
 from .polling import run_until_condition
 from .roi import get_center, to_grid
 from .screenshot import screenshot
-from .text import (
-    clean_str,
-    closest_match,
-    closest_to,
-    correct_name,
-    find_number,
-    keep_letters_and_spaces,
-    remove_text_after_first_keyword,
-)
+from .text import clean_str, closest_match, correct_name
 from .tooltip import DescrDetection, find_descr, find_descr_with_diagnostics, get_separator_match_in_crop
 
 Publisher = _listener.Publisher
-filter_data = _listener.filter_data
-find_item_start = _listener.find_item_start
-fix_data = _listener.fix_data
 
 
 def read_latest_item() -> Item | None:
@@ -104,33 +93,25 @@ __all__ = [
     "TemplateMatch",
     "TemplateMatchTrace",
     "abs_window_to_monitor",
-    "alpha_to_mask",
     "capture",
     "clean_str",
     "closest_match",
-    "closest_to",
     "compare_histograms",
     "correct_name",
     "crop",
-    "filter_data",
     "find_descr",
     "find_descr_with_diagnostics",
-    "find_item_start",
-    "find_number",
-    "fix_data",
     "game_window_ready",
     "game_window_roi",
     "get_center",
     "get_separator_match_in_crop",
     "is_connected",
-    "keep_letters_and_spaces",
     "latest_item_lines",
     "locate_affix_markers",
     "locate_affix_markers_with_diagnostics",
     "monitor_to_window",
     "parse_item_text",
     "read_latest_item",
-    "remove_text_after_first_keyword",
     "reset_window_position",
     "run_until_condition",
     "screenshot",
