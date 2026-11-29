@@ -31,7 +31,7 @@ from src.logger import consume_startup_log_records, is_configured, remove_transi
 from src.logger import setup as setup_logging
 from src.loot import get_filter_colors
 from src.profiles.ui import ProfileEditorWindow
-from src.settings import LOG_LEVEL_SETTING_KEYS, IniConfigLoaderType, SettingsLoadError, get_settings, has_any_changed
+from src.settings import LOG_LEVEL_SETTING_KEYS, SettingsLoadError, get_settings, has_any_changed
 from src.settings.ui import ConfigWindow
 
 if sys.platform == "win32":
@@ -46,6 +46,15 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 perception_module = get_perception_module()
+
+
+def _show_status(indicator: QLabel, name: str, state: bool | None, on_text: str, off_text: str) -> None:
+    if state is None:
+        text, color = "Disabled (GUI-only)", "#b0b0b0"
+    else:
+        text, color = (on_text, "#23fc5d") if state else (off_text, "#ff4d4d")
+    indicator.setText(f"{name}: {text}")
+    indicator.setStyleSheet(f"color: {color}; font-weight: bold; font-size: 10pt;")
 
 
 class UnifiedMainWindow(UnifiedWindowLifecycle):
@@ -88,10 +97,7 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         root_logger.addHandler(self.console_handler)
         apply_logging_settings(adv)
         self._config.register_change_listener(self._on_config_changed_log_level)
-        self._config.register_load_error_listener(self._queue_settings_load_error)
-
-    def _queue_settings_load_error(self, error: SettingsLoadError) -> None:
-        self.settings_load_error_signal.emit(error)
+        self._config.register_load_error_listener(self.settings_load_error_signal.emit)
 
     def _on_settings_load_error(self, error: SettingsLoadError) -> None:
         """Report a hot-reload failure without interrupting the game window."""
@@ -127,9 +133,15 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         self._setup_tab_corner_widgets()
         self.console_handler.log_signal.connect(self.console_output.append_ansi_text)
         self.console_handler.log_signal.connect(self.activity_tab.log_viewer.append_ansi_text)
-        self.emit_startup_direct_to_console()
-        self._emit_startup_logs()
-        self._emit_deferred_config_cleanup_logs(self._config)
+        rule = "═" * 79
+        self.console_output.append_ansi_text(f"{rule}\nD4LF - Diablo 4 Loot Filter\n{rule}")
+        self.console_output.append_ansi_text("")
+        for record in [*consume_startup_log_records(), *self._config.consume_deferred_cleanup_log_records()]:
+            if (
+                logging.getLogger(record.name).isEnabledFor(record.levelno)
+                and record.levelno >= self.console_handler.level
+            ):
+                self.console_handler.handle(record)
 
     def _setup_tab_corner_widgets(self) -> None:
         """Add status indicators and social buttons to the tab bar."""
@@ -137,16 +149,11 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         layout = QHBoxLayout(container)
         layout.setContentsMargins(0, 0, 15, 0)
         layout.setSpacing(15)
-        if sys.platform == "win32":
-            self.vision_indicator = QLabel("Vision Mode: STOPPED")
-            self.tts_indicator = QLabel("TTS: Disconnected")
-            style = "color: #ff4d4d; font-weight: bold; font-size: 10pt;"
-        else:
-            self.vision_indicator = QLabel("Vision Mode: Disabled (GUI-only)")
-            self.tts_indicator = QLabel("TTS: Disabled (GUI-only)")
-            style = "color: #b0b0b0; font-weight: bold; font-size: 10pt;"
-        self.vision_indicator.setStyleSheet(style)
-        self.tts_indicator.setStyleSheet(style)
+        self.vision_indicator = QLabel()
+        self.tts_indicator = QLabel()
+        initial_state = False if sys.platform == "win32" else None
+        self.update_vision_status(initial_state)
+        self.update_tts_status(initial_state)
         layout.addWidget(self.vision_indicator)
         layout.addWidget(self.tts_indicator)
         for icon, url in (
@@ -159,13 +166,8 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         self.tabs.setCornerWidget(container, Qt.Corner.TopRightCorner)
 
     def _setup_social_button(self, btn: QPushButton, icon_path: Path, url: str) -> None:
-        final_path = icon_path
-        if not final_path.exists():
-            alt_path = icon_path.parent / icon_path.name.lower()
-            if alt_path.exists():
-                final_path = alt_path
-        if final_path.exists():
-            btn.setIcon(QIcon(str(final_path)))
+        if icon_path.exists():
+            btn.setIcon(QIcon(str(icon_path)))
             btn.setIconSize(QSize(24, 24))
         else:
             btn.setText("D" if "discord" in url else "G")
@@ -183,44 +185,25 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
             self.update_vision_status(self.worker.script_handler.vision_mode.running())
 
     def update_vision_status(self, is_running: bool | None) -> None:
-        if is_running is None:
-            self.vision_indicator.setText("Vision Mode: Disabled (GUI-only)")
-            self.vision_indicator.setStyleSheet("color: #b0b0b0; font-weight: bold; font-size: 10pt;")
-            return
-        self.vision_indicator.setText(f"Vision Mode: {'RUNNING' if is_running else 'STOPPED'}")
-        self.vision_indicator.setStyleSheet(
-            f"color: {'#23fc5d' if is_running else '#ff4d4d'}; font-weight: bold; font-size: 10pt;"
-        )
+        _show_status(self.vision_indicator, "Vision Mode", is_running, "RUNNING", "STOPPED")
 
     def update_tts_status(self, connected: bool | None) -> None:
-        if connected is None:
-            self.tts_indicator.setText("TTS: Disabled (GUI-only)")
-            self.tts_indicator.setStyleSheet("color: #b0b0b0; font-weight: bold; font-size: 10pt;")
-            return
-        self.tts_indicator.setText(f"TTS: {'Connected' if connected else 'Disconnected'}")
-        self.tts_indicator.setStyleSheet(
-            f"color: {'#23fc5d' if connected else '#ff4d4d'}; font-weight: bold; font-size: 10pt;"
-        )
+        _show_status(self.tts_indicator, "TTS", connected, "Connected", "Disconnected")
 
     def _init_backend(self) -> None:
         if sys.platform != "win32":
             self._backend_thread = None
             self.worker = None
-            self.update_vision_status(None)
-            self.update_tts_status(None)
             return
         if Filter is None:
             return
-        Filter().register_profile_failure_listener(self._queue_profile_load_report)
+        Filter().register_profile_failure_listener(self.profile_load_report_signal.emit)
         self._backend_thread = QThread()
         self.worker = BackendWorker()
         self.worker.moveToThread(self._backend_thread)
         self._backend_thread.started.connect(self.worker.run)
         self.worker.finished.connect(self._backend_thread.quit)
         self._backend_thread.start()
-
-    def _queue_profile_load_report(self, report: ProfileLoadReport) -> None:
-        self.profile_load_report_signal.emit(report)
 
     def _on_profile_load_report(self, report: ProfileLoadReport) -> None:
         if hasattr(self, "tray_icon"):
@@ -244,22 +227,6 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         win.show()
         return win
 
-    def _emit_deferred_config_cleanup_logs(self, config: IniConfigLoaderType) -> None:
-        for record in config.consume_deferred_cleanup_log_records():
-            if (
-                logging.getLogger(record.name).isEnabledFor(record.levelno)
-                and record.levelno >= self.console_handler.level
-            ):
-                self.console_handler.handle(record)
-
-    def _emit_startup_logs(self) -> None:
-        for record in consume_startup_log_records():
-            if (
-                logging.getLogger(record.name).isEnabledFor(record.levelno)
-                and record.levelno >= self.console_handler.level
-            ):
-                self.console_handler.handle(record)
-
     def open_import_dialog(self) -> None:
         set_accent_color(get_filter_colors().matched)
         self._show_singleton_modal(
@@ -276,12 +243,6 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         self._show_singleton_modal(
             "editor", ProfileEditorWindow, profile_name=profile_name, force_maximized=self.isMaximized()
         )
-
-    def emit_startup_direct_to_console(self) -> None:
-        self.console_output.append_ansi_text(
-            "═══════════════════════════════════════════════════════════════════════════════\nD4LF - Diablo 4 Loot Filter\n═══════════════════════════════════════════════════════════════════════════════"
-        )
-        self.console_output.append_ansi_text("")
 
     def apply_theme(self) -> None:
         theme_name = get_settings().general.theme
