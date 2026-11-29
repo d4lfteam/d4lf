@@ -28,26 +28,6 @@ OVERLAY_FONT_SIZE_MAX = 20
 
 
 class GeneralModel(_IniBaseModel):
-    @model_validator(mode="before")
-    @classmethod
-    def check_move_items_deprecation(cls, data: SettingInput) -> SettingInput:
-        if not isinstance(data, dict):
-            return data
-        migrated_data = dict(data)
-        for key in ["move_to_inv_item_type", "move_to_stash_item_type"]:
-            val = migrated_data.get(key)
-            if val is None:
-                continue
-            items = []
-            if isinstance(val, str):
-                items = [i.strip().lower() for i in val.split(",") if i.strip()]
-            elif isinstance(val, list):
-                items = [str(i).lower() for i in val]
-            if "everything" in items:
-                MODULE_LOGGER.warning("Deprecated 'everything' value found in %s. Converting it to explicit list.", key)
-                migrated_data[key] = [MoveItemsType.favorites, MoveItemsType.junk, MoveItemsType.unmarked]
-        return migrated_data
-
     auto_use_temper_manuals: bool = Field(
         default=True,
         description="When using the loot filter, should found temper manuals be automatically used? Note: Will not work with stash open.",

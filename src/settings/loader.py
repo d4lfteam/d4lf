@@ -19,7 +19,35 @@ type SectionModel = AdvancedOptionsModel | CharModel | GeneralModel
 type StateSnapshot = dict[str, SettingValue]
 LOGGER = logging.getLogger(__name__)
 MANUAL_RESTART_SETTING_KEYS = {"general.vision_mode_type"}
+MOVE_ITEM_TYPE_KEYS = ("move_to_inv_item_type", "move_to_stash_item_type")
+MIGRATED_MOVE_ITEM_TYPES = "favorites,junk,unmarked"
 ConfigChangeListener = Callable[[frozenset[str]], None]
+
+
+def _section_values(parser: configparser.ConfigParser, section: str) -> dict[str, str]:
+    return dict(parser[section]) if section in parser else {}
+
+
+def _changed_keys(previous_snapshot: StateSnapshot, current_snapshot: StateSnapshot) -> set[str]:
+    return {
+        key
+        for key in previous_snapshot.keys() | current_snapshot.keys()
+        if previous_snapshot.get(key) != current_snapshot.get(key)
+    }
+
+
+def _format_value_for_log(value: SettingValue) -> str:
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    return str(value)
+
+
+def _notify_all[T](listeners: list[Callable[[T], None]], value: T, failure_message: str) -> None:
+    for listener in list(listeners):
+        try:
+            listener(value)
+        except Exception:
+            LOGGER.exception(failure_message)
 
 
 class _IniConfigLoader:
@@ -52,21 +80,11 @@ class _IniConfigLoader:
     def _section_models(self) -> dict[str, SectionModel]:
         return {"advanced_options": self._advanced_options, "char": self._char, "general": self._general}
 
-    def _model_for_section(self, section: str) -> SectionModel | None:
-        return self._section_models().get(section)
-
     def _capture_state_snapshot(self) -> StateSnapshot:
         return {
             f"{section_name}.{key}": value
             for section_name, model in self._section_models().items()
             for key, value in model.model_dump(mode="python").items()
-        }
-
-    def _changed_keys(self, previous_snapshot: StateSnapshot, current_snapshot: StateSnapshot) -> set[str]:
-        return {
-            key
-            for key in previous_snapshot.keys() | current_snapshot.keys()
-            if previous_snapshot.get(key) != current_snapshot.get(key)
         }
 
     def _write_parser(self) -> None:
@@ -76,45 +94,27 @@ class _IniConfigLoader:
         with self._config_path().open("w", encoding="utf-8") as config_file:
             self._parser.write(config_file)
 
-    def _remove_defunct_model_keys(self) -> bool:
-        if self._parser is None:
-            msg = "Config parser has not been initialized"
-            raise RuntimeError(msg)
-        removed_key = False
+    def _remove_defunct_entries(self, parser: configparser.ConfigParser) -> bool:
+        cleaned = False
         for section, model in self._section_models().items():
-            if section not in self._parser:
+            if section not in parser:
                 continue
-            valid_keys = type(model).model_fields
-            for key in list(self._parser[section]):
-                if key in valid_keys:
+            for key in list(parser[section]):
+                if key in type(model).model_fields:
                     continue
-                self._log_defunct_model_key(section, key)
-                self._parser.remove_option(section, key)
-                removed_key = True
-        return removed_key
-
-    def _log_defunct_model_key(self, section: str, key: str) -> None:
-        self._log_cleanup("Deprecated key=%s found in [%s]. Removing it from %s.", (key, section, PARAMS_INI))
-
-    def _remove_defunct_values(self) -> bool:
-        if self._parser is None:
-            return False
-        removed = False
-        if "general" in self._parser:
-            for key in ["move_to_inv_item_type", "move_to_stash_item_type"]:
-                if self._parser.has_option("general", key):
-                    val = self._parser.get("general", key)
-                    if "everything" in val.lower():
-                        self._log_defunct_value("general", key, val, "favorites,junk,unmarked")
-                        self._parser.set("general", key, "favorites,junk,unmarked")
-                        removed = True
-        return removed
-
-    def _log_defunct_value(self, section: str, key: str, old_value: str, new_value: str) -> None:
-        self._log_cleanup(
-            "Deprecated value=%s found in [%s] %s. Migrating it to %s in %s.",
-            (old_value, section, key, new_value, PARAMS_INI),
-        )
+                self._log_cleanup("Deprecated key=%s found in [%s]. Removing it from %s.", (key, section, PARAMS_INI))
+                parser.remove_option(section, key)
+                cleaned = True
+        for key in MOVE_ITEM_TYPE_KEYS:
+            value = parser.get("general", key, fallback="")
+            if "everything" in value.lower():
+                self._log_cleanup(
+                    "Deprecated value=%s found in [%s] %s. Migrating it to %s in %s.",
+                    (value, "general", key, MIGRATED_MOVE_ITEM_TYPES, PARAMS_INI),
+                )
+                parser.set("general", key, MIGRATED_MOVE_ITEM_TYPES)
+                cleaned = True
+        return cleaned
 
     def _log_cleanup(self, message: str, args: tuple[SettingValue, ...]) -> None:
         record = make_cleanup_record(LOGGER, message, args)
@@ -130,30 +130,14 @@ class _IniConfigLoader:
             self._defer_cleanup_log_records = False
             return records
 
-    def _format_value_for_log(self, value: SettingValue) -> str:
-        if isinstance(value, bool):
-            return "on" if value else "off"
-        return str(value)
-
-    def _log_changed_values(self, changed_keys: set[str]) -> None:
+    def _publish_changes(self, changed_keys: set[str]) -> None:
         if not changed_keys:
             return
-        snapshot = self._state_snapshot.copy()
-        formatted_entries = [f"{key}={self._format_value_for_log(snapshot.get(key))}" for key in sorted(changed_keys)]
-        noun = "change" if len(formatted_entries) == 1 else "changes"
-        LOGGER.debug("Applied setting %s: %s", noun, ", ".join(formatted_entries))
-        if any(key in MANUAL_RESTART_SETTING_KEYS for key in changed_keys):
+        entries = [f"{key}={_format_value_for_log(self._state_snapshot.get(key))}" for key in sorted(changed_keys)]
+        LOGGER.debug("Applied setting %s: %s", "change" if len(entries) == 1 else "changes", ", ".join(entries))
+        if changed_keys & MANUAL_RESTART_SETTING_KEYS:
             LOGGER.warning("Please restart d4lf manually to apply vision mode changes.")
-
-    def _notify_listeners(self, changed_keys: set[str]) -> None:
-        if not changed_keys:
-            return
-        frozen_keys = frozenset(changed_keys)
-        for listener in list(self._change_listeners):
-            try:
-                listener(frozen_keys)
-            except Exception:
-                LOGGER.exception("Failed to notify config listener")
+        _notify_all(self._change_listeners, frozenset(changed_keys), "Failed to notify config listener")
 
     def register_change_listener(self, listener: ConfigChangeListener) -> None:
         with self._lock:
@@ -169,36 +153,6 @@ class _IniConfigLoader:
         with self._lock:
             self._change_listeners = [existing for existing in self._change_listeners if existing != listener]
 
-    def _load_models(
-        self, config_path: Path
-    ) -> tuple[configparser.ConfigParser, AdvancedOptionsModel, CharModel, GeneralModel, bool]:
-        parser = configparser.ConfigParser()
-        with config_path.open(encoding="utf-8") as config_file:
-            parser.read_file(config_file)
-        previous_parser = self._parser
-        self._parser = parser
-        try:
-            defunct_keys_removed = self._remove_defunct_model_keys()
-            defunct_values_removed = self._remove_defunct_values()
-        finally:
-            self._parser = previous_parser
-        advanced_options = (
-            AdvancedOptionsModel(**parser["advanced_options"])
-            if "advanced_options" in parser
-            else AdvancedOptionsModel()
-        )
-        char = CharModel(**parser["char"]) if "char" in parser else CharModel()
-        general = GeneralModel(**parser["general"]) if "general" in parser else GeneralModel()
-        return parser, advanced_options, char, general, defunct_keys_removed or defunct_values_removed
-
-    def _notify_load_error(self, error: SettingsLoadError) -> None:
-        log_load_error(error)
-        for listener in list(self._load_error_listeners):
-            try:
-                listener(error)
-            except Exception:
-                LOGGER.exception("Failed to notify settings load error listener")
-
     def load(self, clear: bool = False, notify: bool = True) -> None:
         with self._lock:
             previous_snapshot = self._state_snapshot.copy()
@@ -206,10 +160,17 @@ class _IniConfigLoader:
             if not config_path.exists() or clear:
                 config_path.write_text("", encoding="utf-8")
             try:
-                parser, advanced_options, char, general, cleanup_needed = self._load_models(config_path)
+                parser = configparser.ConfigParser()
+                with config_path.open(encoding="utf-8") as config_file:
+                    parser.read_file(config_file)
+                cleanup_needed = self._remove_defunct_entries(parser)
+                advanced_options = AdvancedOptionsModel(**_section_values(parser, "advanced_options"))
+                char = CharModel(**_section_values(parser, "char"))
+                general = GeneralModel(**_section_values(parser, "general"))
             except Exception as error:
                 wrapped = SettingsLoadError(config_path, error)
-                self._notify_load_error(wrapped)
+                log_load_error(wrapped)
+                _notify_all(self._load_error_listeners, wrapped, "Failed to notify settings load error listener")
                 raise wrapped from error
             self._parser = parser
             self._advanced_options = advanced_options
@@ -219,10 +180,9 @@ class _IniConfigLoader:
                 self._write_parser()
             self._last_config_signature = self._get_config_signature()
             self._state_snapshot = self._capture_state_snapshot()
-            changed_keys = self._changed_keys(previous_snapshot, self._state_snapshot)
+            changed_keys = _changed_keys(previous_snapshot, self._state_snapshot)
         if notify:
-            self._log_changed_values(changed_keys)
-            self._notify_listeners(changed_keys)
+            self._publish_changes(changed_keys)
 
     def reload_if_changed(self) -> bool:
         with self._lock:
@@ -265,22 +225,19 @@ class _IniConfigLoader:
                 msg = "Config parser could not be initialized"
                 raise RuntimeError(msg)
             previous_snapshot = self._state_snapshot.copy()
-            model = self._model_for_section(section)
-            if model is not None:
+            if (model := self._section_models().get(section)) is not None:
                 setattr(model, key, value)
             if section not in parser.sections():
                 parser.add_section(section)
             new_serialized_value = str(value)
-            old_serialized_value = parser.get(section, key, fallback=None)
-            if old_serialized_value == new_serialized_value:
+            if parser.get(section, key, fallback=None) == new_serialized_value:
                 return
             parser.set(section, key, new_serialized_value)
             self._write_parser()
             self._last_config_signature = self._get_config_signature()
             self._state_snapshot = self._capture_state_snapshot()
-            changed_keys = self._changed_keys(previous_snapshot, self._state_snapshot)
-        self._log_changed_values(changed_keys)
-        self._notify_listeners(changed_keys)
+            changed_keys = _changed_keys(previous_snapshot, self._state_snapshot)
+        self._publish_changes(changed_keys)
 
 
 IniConfigLoader = singleton(_IniConfigLoader)
