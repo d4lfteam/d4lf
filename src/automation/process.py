@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING
 
 import psutil
 
-from src.automation.window.core import get_window_spec_id
+from src.automation.window import get_window_spec_id
 
 if TYPE_CHECKING:
     import threading
 
-    from src.automation.window.backend import WindowSpecLike
+    from src.automation.window import WindowSpec
 
 LOGGER = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ def safe_exit(error_code: int = 0) -> None:
     os._exit(error_code)
 
 
-def set_process_name(name: str, window_spec: WindowSpecLike) -> None:
+def set_process_name(name: str, window_spec: WindowSpec) -> None:
     try:
         hwnd = get_window_spec_id(window_spec)
         kernel32 = ctypes.WinDLL("kernel32")

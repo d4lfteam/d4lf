@@ -14,7 +14,7 @@ from win32process import GetWindowThreadProcessId
 from src.perception import reset_window_position, update_window_position
 
 if TYPE_CHECKING:
-    from src.automation.window.backend import WindowSpecLike
+    from src.automation.window.core import WindowSpec
 
 LOGGER = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ def get_process_from_window_name(hwnd: int) -> str:
         return ""
 
 
-def get_window_spec_id(window_spec: WindowSpecLike) -> int | None:
+def get_window_spec_id(window_spec: WindowSpec) -> int | None:
     for hwnd in list_active_window_ids():
         if window_spec.match(hwnd):
             return hwnd
@@ -60,7 +60,7 @@ def get_window_spec_id(window_spec: WindowSpecLike) -> int | None:
     return None
 
 
-def start_detecting_window(window_spec: WindowSpecLike) -> None:
+def start_detecting_window(window_spec: WindowSpec) -> None:
     if _DETECTION.thread is None:
         LOGGER.info(f"Using WinAPI to search for window: {window_spec.process_name}")
         _DETECTION.running = True
@@ -68,13 +68,13 @@ def start_detecting_window(window_spec: WindowSpecLike) -> None:
         _DETECTION.thread.start()
 
 
-def detect_window(window_spec: WindowSpecLike) -> None:
+def detect_window(window_spec: WindowSpec) -> None:
     while _DETECTION.running:
         find_and_set_window_position(window_spec)
     LOGGER.debug("Detect window thread stopped")
 
 
-def find_and_set_window_position(window_spec: WindowSpecLike) -> None:
+def find_and_set_window_position(window_spec: WindowSpec) -> None:
     hwnd = get_window_spec_id(window_spec)
     if hwnd is not None:
         try:
@@ -96,14 +96,14 @@ def stop_detecting_window() -> None:
     _DETECTION.thread = None
 
 
-def move_window_to_foreground(window_spec: WindowSpecLike) -> None:
+def move_window_to_foreground(window_spec: WindowSpec) -> None:
     hwnd = get_window_spec_id(window_spec)
     if hwnd is not None:
         ctypes.windll.user32.ShowWindow(hwnd, 5)
         ctypes.windll.user32.SetForegroundWindow(hwnd)
 
 
-def is_window_foreground(window_spec: WindowSpecLike) -> bool:
+def is_window_foreground(window_spec: WindowSpec) -> bool:
     hwnd = get_window_spec_id(window_spec)
     if hwnd is not None:
         active_window_handle = ctypes.windll.user32.GetForegroundWindow()
