@@ -41,7 +41,6 @@ def check_items(
     num_fav = sum(1 for slot in occupied if slot.is_fav)
     num_junk = sum(1 for slot in occupied if slot.is_junk)
     LOGGER.info(f"Items: {len(occupied)} (favorite: {num_fav}, junk: {num_junk}) in {inv.menu_name}")
-    # These are used to check if there's any signs that the user does not have Advanced Tooltip Comparison on
     num_of_items_with_all_ga = 0
     num_of_affixed_items_checked = 0
     start_checking_items = time.time()
@@ -66,7 +65,6 @@ def check_items(
         if item_descr is None:
             continue
 
-        # Hardcoded filters
         if is_ignored_item(item_descr):
             if (
                 not stash_is_open
@@ -89,14 +87,13 @@ def check_items(
             match.profile.endswith(f".{ASPECT_UPGRADES_LABEL}") for match in res.matched
         )
 
-        # Uniques have special handling. They might be a keep but should actually be ignored
         if item_descr.rarity == ItemRarity.Unique and item_descr.item_type != ItemType.Tribute:
             if not res.keep:
                 _handle_no_match()
             elif len(res.matched) == 1 and res.matched[0].profile.lower() == "cosmetics":
                 LOGGER.info("Ignoring unique because it matches no filters and is a cosmetic upgrade.")
             elif any(match.aspect_match for match in res.matched) and get_settings().general.mark_as_favorite:
-                # This means it was a legitimate match, not an ignore
+                # A matched unique aspect can override the default handling of unfiltered uniques.
                 mark_as_favorite()
             elif get_settings().general.handle_uniques == UnfilteredUniquesType.favorite:
                 mark_as_favorite()
@@ -116,7 +113,6 @@ def check_items(
 
     LOGGER.debug(f"Time to filter all items in stash/inventory tab: {time.time() - start_checking_items:.2f}s")
 
-    # If more than 80% of the items had all greater affixes that means something is probably wrong
     if num_of_affixed_items_checked > MIN_AFFIXED_ITEMS_FOR_SANITY_CHECK and (
         num_of_items_with_all_ga / num_of_affixed_items_checked > ALL_GREATER_AFFIX_SUSPICIOUS_RATIO
     ):

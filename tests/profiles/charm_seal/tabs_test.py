@@ -34,13 +34,11 @@ def _create_mock_seal_model(name: str) -> DynamicSealFilterModel:
 
 
 def test_charms_tab_close_tab_safely(qapp, mock_ini_loader) -> None:
-    # Create models list, including a multi-key model (representing grouped YAML entries)
     default_affix = AffixFilterModel(name="movement_speed", value=None)
     default_pool = AffixFilterCountModel(count=[default_affix], min_count=1, max_count=3)
     config1 = CharmFilterModel(affix_pool=[default_pool])
     config2 = CharmFilterModel(affix_pool=[default_pool], min_greater_affix_count=2)
 
-    # Initial state with a grouped entry
     charms_list = [
         DynamicCharmFilterModel(root={"Charm1": config1, "Charm2": config2}),
         _create_mock_charm_model("Charm3"),
@@ -49,19 +47,15 @@ def test_charms_tab_close_tab_safely(qapp, mock_ini_loader) -> None:
     tab = CharmsTab(charms_list)
     tab.load()
 
-    # The models list should be normalized to 3 separate single-key models
     assert len(tab.models) == 3
     assert [tab.tab_widget.tabText(i) for i in range(tab.tab_widget.count())] == ["Charm1", "Charm2", "Charm3"]
     assert tab.tab_widget.count() == 3
 
-    # Close Charm2 (index 1)
     tab.close_tab(1)
 
-    # Check state after deletion
     assert [tab.tab_widget.tabText(i) for i in range(tab.tab_widget.count())] == ["Charm1", "Charm3"]
     assert tab.tab_widget.count() == 2
     assert len(tab.models) == 2
-    # Ensure remaining models have correct keys
     assert "Charm1" in tab.models[0].root
     assert "Charm3" in tab.models[1].root
 
@@ -80,7 +74,6 @@ def test_seals_tab_close_tab_safely(qapp, mock_ini_loader) -> None:
     assert len(tab.models) == 3
     assert [tab.tab_widget.tabText(i) for i in range(tab.tab_widget.count())] == ["Seal1", "Seal2", "Seal3"]
 
-    # Close Seal2 (index 1)
     tab.close_tab(1)
 
     assert [tab.tab_widget.tabText(i) for i in range(tab.tab_widget.count())] == ["Seal1", "Seal3"]
@@ -96,17 +89,14 @@ def test_charms_ui_set_aspect_mutual_exclusion(qapp, mock_ini_loader, mocker) ->
     charm_model = _create_mock_charm_model("MyBuild")
     charm_editor = CharmGroupEditor(charm_model)
 
-    # 1. Set has value, try to add unique aspect
     charm_editor.config.set = ["Sescherons Fury"]
     charm_editor.config.unique_aspect = []
     charm_editor.unique_aspects.add_aspect()
     assert mock_warning.called
     assert len(charm_editor.config.unique_aspect) == 0
 
-    # Reset mock
     mock_warning.reset_mock()
 
-    # 2. Unique aspect has value, try to edit sets
     charm_editor.config.set = []
     charm_editor.config.unique_aspect = [AspectUniqueFilterModel(name="seal_of_the_diamond_mind", value=None)]
     charm_editor.edit_sets()
@@ -118,17 +108,14 @@ def test_charms_ui_edit_rarities(qapp, mock_ini_loader, mocker) -> None:
     charm_model = _create_mock_charm_model("MyBuild")
     charm_editor = CharmGroupEditor(charm_model)
 
-    # Mock RarityPicker dialog execution
     mock_exec = mocker.patch("src.profiles.pool_controls.group_editor.RarityPicker.exec", return_value=1)
     mock_get_selected = mocker.patch(
         "src.profiles.pool_controls.group_editor.RarityPicker.get_selected",
         return_value=[ItemRarity.Rare, ItemRarity.Legendary],
     )
 
-    # Initial rarities
     charm_editor.config.rarities = []
 
-    # Run edit_rarities
     charm_editor.edit_rarities()
 
     assert mock_exec.called

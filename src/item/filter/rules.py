@@ -20,11 +20,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class LoadedRules:
-    # The complete set of profile rules loaded at one point in time.
-    #
-    # The mappings contain the validated profile models.  The snapshot itself is
-    # replaced as a whole when profiles are reloaded, so an evaluator never sees
-    # a partially loaded collection of rules.
+    # Swap the entire snapshot on reload so evaluations cannot see partially loaded rules.
 
     affix_filters: Mapping[str, list[DynamicItemFilterModel]]
     aspect_upgrade_filters: Mapping[str, list[str]]

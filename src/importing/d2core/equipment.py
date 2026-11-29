@@ -134,7 +134,7 @@ def _normalize_item(
         if unique_name is None:
             warn(EQUIPMENT_JOIN, variant_name, "equipment", str(item.get("key", "unknown")))
             return None, None
-    # Unique/Mythic types come from the joined catalog; non-Unique itemType is the stable base discriminator.
+    # A Unique or Mythic payload can carry a display label in itemType, so use the catalog type.
     item_type_text = _catalog_item_type(unique_record or {}) if unique_like else payload_item_type
 
     item_type = _item_type(item_type_text, slot=slot, class_name=class_name)
@@ -209,7 +209,6 @@ def _canonical_aspect_name(record: Mapping[str, JsonValue] | None) -> str | None
 
 
 def _catalog_item_type(record: Mapping[str, JsonValue]) -> str:
-    # Use the joined Unique/Mythic catalog type, never the payload display label.
     for field in ("equipTypeName", "equipType"):
         value = record.get(field)
         if isinstance(value, str) and value.strip():

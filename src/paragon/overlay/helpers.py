@@ -44,14 +44,7 @@ def dpi_scale_for_widget(widget: tk.Misc) -> float:
 
 
 def measure_build_popup_width(popup: tk.Misc, scale: float) -> int:
-    # Return a text-driven width for the floating builds popup.
-    #
-    # The first ``Toplevel`` version still relied on ``winfo_reqwidth()`` from the
-    # scrollable widget tree. That is not reliable here because the canvas/embedded
-    # frame can already be width-constrained before the popup geometry is finalized,
-    # so long build names may report a smaller requested width than their real text
-    # width. Instead, measure the visible label/button text directly via Tk's font
-    # engine and then add the known padding, scrollbar, and container margins.
+    # Width requests from the embedded frame can be constrained before the popup is sized.
     text_width = 0
     scrollbar_width = 0
     stack: list[tk.Misc] = [popup]
@@ -76,8 +69,7 @@ def measure_build_popup_width(popup: tk.Misc, scale: float) -> int:
             padx = int(widget.cget("padx"))
             border = int(widget.cget("bd")) + int(widget.cget("highlightthickness"))
 
-            # Add a small safety buffer so bold glyph overhang and anti-aliased
-            # text do not end up visually touching the right edge.
+            # Allow for bold glyphs that extend past their measured width.
             text_width = max(text_width, measured + (padx * 2) + (border * 2) + int(18 * scale))
 
     outer_padding = int(24 * scale)

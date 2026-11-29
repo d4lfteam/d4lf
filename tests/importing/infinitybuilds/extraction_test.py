@@ -66,10 +66,6 @@ class _InfinityBuildsImportDriver:
 
 
 def _push_chunk(payload: Mapping[str, str | Sequence[VariantFixture]]) -> str:
-    # Mirrors InfinityBuilds' React Flight payload: a JSON-encoded string embedded in a
-    # self.__next_f.push([id, "<json-string>"]) call, with the interesting data (classId, variants)
-    # inside that string. Real payloads are minified (no spaces around separators), which matters
-    # since _extract_build_data's classId regex expects `"classId":"..."` with no space.
     inner = json.dumps(payload, separators=(",", ":"))
     return f"self.__next_f.push([1,{json.dumps(inner)}])"
 
@@ -128,9 +124,7 @@ def test_normalize_aspect_name_strips_the_word_aspect(name: str, expected: str) 
 
 
 def test_convert_raw_to_affixes_skips_tempered_affixes() -> None:
-    # Tempered affixes (e.g. a tempered "Physical Damage" roll) are applied via the Tempering
-    # system, not innate item rolls, so they must not be treated as filterable gear affixes.
-    GameCatalog()  # ensure real affix data is loaded before we assert against it
+    GameCatalog()
     raw_affixes: list[_RawAffix] = [
         {"affixId": "affix-strength", "value": 100},
         {"affixId": "affix-physical-damage-tempered", "value": 50, "tempered": True},
@@ -176,7 +170,7 @@ def test_resolve_gear_data_queries_view_endpoint_with_unique_sorted_ids(mocker: 
 
 
 def test_import_infinitybuilds_maps_gear_and_aspect_upgrades(mock_ini_loader, mocker: MockerFixture) -> None:
-    GameCatalog()  # ensure real affix/aspect data is loaded before we assert against it
+    GameCatalog()
     variants = [
         {
             "id": "v-1",

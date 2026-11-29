@@ -38,7 +38,6 @@ class ReplayResult:
     reliable: bool
 
 
-# BEGIN EDITABLE REPLAY CONFIGURATION
 # Replace these values with the cropped tooltip and the Item captured from production.
 REPLAY_CONFIG = ReplayConfig(
     image_path=Path(r"E:\Downloads\test5.png"),
@@ -55,7 +54,6 @@ REPLAY_CONFIG = ReplayConfig(
     matched_row_indices=[2],
     aspect_matched=False,
 )
-# END EDITABLE REPLAY CONFIGURATION
 
 
 def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:

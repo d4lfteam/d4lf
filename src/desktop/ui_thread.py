@@ -1,4 +1,4 @@
-# Shared Tk UI thread. Every overlay subsystem attaches to this one root instead of creating its own tk.Tk().
+# All overlays share one Tk interpreter and event loop.
 
 import logging
 import queue
@@ -28,8 +28,6 @@ _START_LOCK = threading.Lock()
 
 
 def _tk_thread_main() -> None:
-    # Create a hidden root window. Overlay subsystems attach Toplevels to this
-    # root, but Tk still needs one interpreter that owns the event loop.
     root = tk.Tk()
     root.withdraw()
     _UI_STATE.root = root

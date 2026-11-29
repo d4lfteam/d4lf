@@ -25,7 +25,6 @@ def kill_thread(thread: threading.Thread) -> None:
 
 
 def safe_exit(error_code: int = 0) -> None:
-    # Find and terminate all D4LF processes
     current_pid = os.getpid()
     processes_to_kill = []
 
@@ -37,7 +36,6 @@ def safe_exit(error_code: int = 0) -> None:
 
                 cmdline_str = " ".join(proc.info["cmdline"])
 
-                # Look for python processes with d4lf or main.py
                 if (
                     "python" in proc.info["name"].lower()
                     and ("main.py" in cmdline_str or "d4lf" in cmdline_str.lower())
@@ -49,7 +47,6 @@ def safe_exit(error_code: int = 0) -> None:
     except psutil.Error as e:
         LOGGER.debug(f"Error iterating processes: {e}")
 
-    # Kill all processes silently
     for proc in processes_to_kill:
         try:
             proc.kill()

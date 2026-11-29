@@ -28,7 +28,6 @@ MISSING_PROFILE_CHECK_LIMIT = 2
 
 
 def _contained_profile_path(profiles_dir: Path, profile_name: str) -> Path | None:
-    # Return a profile path only when it remains inside the profiles directory.
     try:
         resolved_profiles_dir = profiles_dir.resolve()
         resolved_profile_path = (profiles_dir / f"{profile_name}.yaml").resolve()

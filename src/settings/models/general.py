@@ -204,7 +204,6 @@ class GeneralModel(_IniBaseModel):
 
     @model_validator(mode="after")
     def validate_stash_tabs(self) -> GeneralModel:
-        # Constrain check_chest_tabs to the range [0, max_stash_tabs - 1]
         new_tabs = sorted({t for t in self.check_chest_tabs if 0 <= t < self.max_stash_tabs})
         if new_tabs != self.check_chest_tabs:
             self.__dict__["check_chest_tabs"] = new_tabs

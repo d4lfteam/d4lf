@@ -41,11 +41,11 @@ class _OverlayCore(BossTimerContract):
         self._gold_initialized: bool = False
         self._exp_initialized: bool = False
         self._is_dragging: bool = False
-        self._menu_vars: list[tk.Variable] = []  # Initialize here to store tk.Variable instances
+        self._menu_vars: list[tk.Variable] = []
         self._settings_popup: tk.Toplevel | None = None
         self._last_focus_time: float = time.time()
         self._last_menu_pos: tuple[int, int] = (100, 100)
-        self._open_submenus: dict[str, tk.Toplevel] = {}  # To keep track of open submenus
+        self._open_submenus: dict[str, tk.Toplevel] = {}
         self.settings: InfoSettings
         self.x: int
         self.y: int
@@ -68,7 +68,7 @@ class _OverlayCore(BossTimerContract):
         self._flash_toggle = False
         self._setup_ui()
         self._bind_events()
-        self._update_timers()  # Initial update for timers
+        self._update_timers()
 
         self._session_stats = SessionStats()
         self._session_stats.subscribe()
@@ -106,12 +106,10 @@ class _OverlayCore(BossTimerContract):
         return (self.settings.font_family, self.settings.font_size, "bold")
 
     def _apply_loaded_settings(self) -> None:
-        # Transition to relative coordinates: Add the current game window offset to the saved position.
         offset_x, offset_y = _window_offset()
         self.x = self.settings.x + offset_x
         self.y = self.settings.y + offset_y
 
-        # In-memory synced data
         self.synced_wb = None
         self.synced_legion = None
         self.synced_helltide = None

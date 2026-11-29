@@ -46,13 +46,11 @@ class ReplayResult:
     output_path: Path
 
 
-# BEGIN EDITABLE REPLAY CONFIGURATION
 # Replace these values with a full game screenshot and the hovered item's center.
-# Configure the generated *_cropped.png in replay_cropped_tooltip.py for marker matching.
+# Use the generated *_cropped.png as input to cropped_tooltip.py for marker matching.
 REPLAY_CONFIG = ReplayConfig(
     image_path=Path("/Users/chris/Downloads/schoof1.png"), game_resolution="1920x1080", item_anchor=(623, 703)
 )
-# END EDITABLE REPLAY CONFIGURATION
 
 
 def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:

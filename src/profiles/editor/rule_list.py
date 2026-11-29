@@ -98,7 +98,6 @@ class RuleListTab[ItemType](QWidget):
         raise NotImplementedError(msg)
 
     def add_extra_controls(self, layout: QVBoxLayout) -> None:
-        # Add widgets between the buttons and the list. No extra controls by default.
         pass
 
     def empty_selection_warning_text(self) -> str:

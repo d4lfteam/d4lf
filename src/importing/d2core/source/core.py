@@ -27,8 +27,6 @@ LOGGER = logging.getLogger(__name__)
 
 
 class D2CoreImportSource:
-    # Acquire one public planner snapshot and use it for all later operations.
-    #
     # One lock guards the session state because the importer window may close the session while a worker
     # thread still runs; every stage re-checks that the session is open before continuing.
 

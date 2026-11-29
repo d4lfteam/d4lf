@@ -20,17 +20,14 @@ def fit_roi_to_window_size(roi: Rectangle | np.ndarray, size: tuple[int, int]) -
 
     success = True
 
-    # Check if the ROI is entirely out of bounds
     if x >= ww or y >= wh:
         return False, None
 
-    # Adjust the width and height to fit within the window
     if x + w > ww:
         w = ww - x
     if y + h > wh:
         h = wh - y
 
-    # Check if ROI is valid after adjustments
     if w <= 0 or h <= 0:
         return False, None
 
@@ -115,5 +112,5 @@ def to_grid(roi: Rectangle, rows: int, columns: int) -> list[Rectangle]:
             cell_y_min = y_min + sum(base_cell_height + (1 if k < extra_height else 0) for k in range(i))
             rectangles.append((cell_x_min, cell_y_min, cell_width, cell_height))
 
-    rectangles.sort(key=operator.itemgetter(1, 0))  # sort row major
+    rectangles.sort(key=operator.itemgetter(1, 0))
     return rectangles

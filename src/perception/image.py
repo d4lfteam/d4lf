@@ -13,7 +13,6 @@ def crop(img: np.ndarray, roi: tuple[int, int, int, int]) -> np.ndarray:
     x, y, w, h = roi
     height, width = img.shape[:2]
 
-    # Ensure the ROI is within the dimensions of the image
     if x < 0 or y < 0 or x + w > width or y + h > height:
         LOGGER.debug(f"The region of interest {roi} is not within the dimensions of the image {img.shape[:2]}.")
         return img
@@ -31,7 +30,6 @@ def color_filter(
     img: np.ndarray, color_range: list[np.ndarray], calc_filtered_img: bool = True
 ) -> tuple[np.ndarray, np.ndarray | None]:
     color_ranges = []
-    # ex: [array([ -9, 201,  25]), array([ 9, 237,  61])]
     if color_range[0][0] < 0:
         lower_range = deepcopy(color_range)
         lower_range[0][0] = 0
@@ -40,7 +38,6 @@ def color_filter(
         upper_range[0][0] = OPENCV_HUE_WRAP_POINT + color_range[0][0]
         upper_range[1][0] = OPENCV_HUE_WRAP_POINT
         color_ranges.append(upper_range)
-    # ex: [array([ 170, 201,  25]), array([ 188, 237,  61])]
     elif color_range[1][0] > OPENCV_HUE_WRAP_POINT:
         upper_range = deepcopy(color_range)
         upper_range[1][0] = OPENCV_HUE_WRAP_POINT
@@ -69,5 +66,4 @@ def compare_histograms(image_a: np.ndarray, image_b: np.ndarray) -> float:
     hist_a = cv2.normalize(hist_a, hist_a).flatten()
     hist_b = cv2.normalize(hist_b, hist_b).flatten()
 
-    # Compute correlation between histograms
     return cv2.compareHist(hist_a, hist_b, cv2.HISTCMP_CORREL)

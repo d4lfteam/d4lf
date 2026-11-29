@@ -53,7 +53,6 @@ def get_window_spec_id(window_spec: WindowSpec) -> int | None:
     for hwnd in list_active_window_ids():
         if window_spec.match(hwnd):
             return hwnd
-    # If no process was found with "diablo" in the window name, search without that restriction
     for hwnd in list_active_window_ids():
         if window_spec.match(hwnd, check_window_name=False):
             return hwnd

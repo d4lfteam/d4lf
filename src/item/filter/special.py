@@ -82,9 +82,7 @@ def check_seal_charm_filters(
             )
             if matched is None:
                 continue
-            if (
-                isinstance(filter_spec, CharmFilterModel) and filter_spec.set
-            ):  # charms match either a set or unique aspect
+            if isinstance(filter_spec, CharmFilterModel) and filter_spec.set:
                 if seal_or_charm.set is None or seal_or_charm.set not in filter_spec.set:
                     continue
                 matched.set_match = True

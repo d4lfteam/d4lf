@@ -133,13 +133,10 @@ class Cam:
                 self.cached_img = img
                 return self.cached_img
 
-    # Conversions
-    # ============================================================================
     def monitor_to_window(self, monitor_coord: Sequence[int | float] | np.ndarray) -> np.ndarray:
         return np.asarray(monitor_coord) - np.array([self.window_roi["left"], self.window_roi["top"]])
 
     def window_to_monitor(self, window_coord: Sequence[int | float] | np.ndarray) -> np.ndarray:
-        # TODO: clip by monitor ranges
         return np.asarray(window_coord) + np.array([self.window_roi["left"], self.window_roi["top"]])
 
     def abs_window_to_monitor(self, abs_window_coord: Sequence[int | float] | np.ndarray) -> np.ndarray:

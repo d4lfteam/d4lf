@@ -20,7 +20,6 @@ def is_window_foreground(_window_spec: WindowSpec) -> bool:
 
 
 def start_detecting_window(_window_spec: WindowSpec) -> None:
-    # Window detection and control are unavailable outside Windows.
     pass
 
 

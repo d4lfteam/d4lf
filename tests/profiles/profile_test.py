@@ -19,12 +19,10 @@ if TYPE_CHECKING:
 
 class TestProfileModel:
     def test_aspect_validator_with_camelcase(self) -> None:
-        # Valid aspect should work
         model = ProfileModel(name="test", AspectUpgrades=["accelerating"])
         assert model.aspect_upgrades == ["accelerating"]
 
     def test_aspect_validator_with_snake_case(self) -> None:
-        # Valid aspect should work
         model = ProfileModel(name="test", aspect_upgrades=["accelerating"])
         assert model.aspect_upgrades == ["accelerating"]
 
@@ -73,10 +71,10 @@ class TestProfileModel:
     def test_mixed_naming(self) -> None:
         model = ProfileModel(
             name="mixed_profile",
-            Affixes=[],  # camelCase
-            aspect_upgrades=[],  # snake_case
-            GlobalUniques=[GlobalUniqueModel(minPower=850)],  # camelCase
-            sigils={"blacklist": [], "whitelist": [], "priority": "blacklist"},  # snake_case
+            Affixes=[],
+            aspect_upgrades=[],
+            GlobalUniques=[GlobalUniqueModel(minPower=850)],
+            sigils={"blacklist": [], "whitelist": [], "priority": "blacklist"},
         )
         assert model.name == "mixed_profile"
         assert model.affixes == []
@@ -127,7 +125,6 @@ class TestProfileModel:
             ProfileModel(name="test", aspect_upgrades=["invalid_aspect_123"])
 
     def test_aspect_upgrades_not_present(self) -> None:
-        # When aspect_upgrades is not in the dict, the validator should return early
         model = ProfileModel(name="test")
         assert model.aspect_upgrades == []
 
@@ -135,7 +132,6 @@ class TestProfileModel:
         model = ProfileModel(name="test", global_uniques=[GlobalUniqueModel(min_power=800)])
         exported = json.loads(model.model_dump_json(by_alias=False))
 
-        # Check top-level fields are snake_case
         assert "affixes" in exported
         assert "aspect_upgrades" in exported
         assert "global_uniques" in exported
@@ -145,10 +141,8 @@ class TestProfileModel:
         assert "tributes" in exported
         assert "paragon" in exported
 
-        # Check nested fields are also snake_case
         assert "min_power" in exported["global_uniques"][0]
 
-        # Ensure camelCase is NOT present
         assert "Affixes" not in exported
         assert "AspectUpgrades" not in exported
         assert "GlobalUniques" not in exported
@@ -160,7 +154,6 @@ class TestProfileModel:
         model = ProfileModel(name="test", global_uniques=[GlobalUniqueModel(min_power=800)])
         exported = json.loads(model.model_dump_json(by_alias=True))
 
-        # Check top-level fields are camelCase
         assert "Affixes" in exported
         assert "AspectUpgrades" in exported
         assert "GlobalUniques" in exported
@@ -170,10 +163,8 @@ class TestProfileModel:
         assert "Tributes" in exported
         assert "Paragon" in exported
 
-        # Check nested fields are also camelCase
         assert "minPower" in exported["GlobalUniques"][0]
 
-        # Ensure snake_case is NOT present
         assert "affixes" not in exported
         assert "aspect_upgrades" not in exported
         assert "global_uniques" not in exported
@@ -182,7 +173,6 @@ class TestProfileModel:
         assert "min_power" not in exported["GlobalUniques"][0]
 
     def test_defaults(self) -> None:
-        # Minimal profile with defaults
         model = ProfileModel(name="minimal")
 
         assert model.affixes == []

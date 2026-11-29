@@ -73,10 +73,10 @@ def remove_content_in_braces(input_string: str) -> str:
     result = re.sub(r"\|.*?:", "|:", result)
     result = result.replace("|", "")
     result = result.replace(";", "")
-    result = re.sub(r"(\d)[, ]+(\d)", r"\1\2", result)  # Remove , between numbers (large number seperator)
-    result = re.sub(r"(\+)?\d+(\.\d+)?%?", "", result)  # Remove numbers and trailing % or preceding +
-    result = re.sub(r"[\[\]+\-:%\'\#]", "", result)  # Remove [ and ] and leftover +, -, %, :, ', #
-    result = " ".join(result.split())  # Remove extra spaces
+    result = re.sub(r"(\d)[, ]+(\d)", r"\1\2", result)
+    result = re.sub(r"(\+)?\d+(\.\d+)?%?", "", result)
+    result = re.sub(r"[\[\]+\-:%\'\#]", "", result)
+    result = " ".join(result.split())
     result.strip()
     return result
 
@@ -110,9 +110,7 @@ def check_ms(input_string: str) -> str:
     start_index = input_string.find("[ms]")
     end_index = input_string.find("[fs]")
 
-    # Check if both "[ms]" and "[fs]" are present
     if start_index != -1 and end_index != -1:
-        # Extract the part between "[ms]" and "[fs]"
         input_string = input_string[start_index + 4 : end_index]
 
     prefixes = ["[ms]", "[ns]", "[fs]", "[p]"]

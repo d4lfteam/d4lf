@@ -132,7 +132,6 @@ def _stop_at_detection(monkeypatch, overlay: _RecordingOverlay) -> list[list[str
 def test_detection_waits_for_own_clear_behind_pending_match_draw(monkeypatch, mocker: MockerFixture) -> None:
     item = Item(name="helm")
     overlay = _RecordingOverlay(item, mocker)
-    # Draw submitted by the previous thread that Tk has not consumed yet.
     overlay.submit(RenderCommand(item, (0, 0, 10, 10), FilterEvaluation(FilterOutcome.MATCH, FilterResult(True, []))))
     drawn_at_detection = _stop_at_detection(monkeypatch, overlay)
     worker = HighlightingWorker(overlay, CENTERS, CENTERS)
@@ -148,7 +147,7 @@ def test_detection_waits_for_own_clear_behind_pending_match_draw(monkeypatch, mo
 
 def test_cancellation_ends_thread_waiting_for_clear(monkeypatch, mocker: MockerFixture) -> None:
     item = Item(name="helm")
-    overlay = _RecordingOverlay(item, mocker)  # nothing ever consumes the queued clear
+    overlay = _RecordingOverlay(item, mocker)
     drawn_at_detection = _stop_at_detection(monkeypatch, overlay)
     worker = HighlightingWorker(overlay, CENTERS, CENTERS)
     cancel_event = Event()
@@ -156,7 +155,7 @@ def test_cancellation_ends_thread_waiting_for_clear(monkeypatch, mocker: MockerF
     thread = Thread(target=worker.evaluate_item_and_queue_draw, args=(item, cancel_event), daemon=True)
     thread.start()
     thread.join(timeout=0.3)
-    assert thread.is_alive()  # stuck waiting for the clear
+    assert thread.is_alive()
 
     stopper = Thread(target=stop_thread_and_wait, args=(thread, cancel_event), daemon=True)
     stopper.start()

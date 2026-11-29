@@ -22,7 +22,6 @@ class MockGroupEditor(QWidget):
 
 
 def test_affix_widget_parent_config(qapp, mock_ini_loader) -> None:
-    # Test that only SealFilterModel is recognized as a parent seal config
     seal_config = SealFilterModel(affix_pool=[])
     charm_config = CharmFilterModel(affix_pool=[])
 
@@ -38,22 +37,17 @@ def test_affix_widget_parent_config(qapp, mock_ini_loader) -> None:
 
 
 def test_affix_widget_clears_on_empty_filter(qapp, mock_ini_loader) -> None:
-    # Test that if name_combo has no items, update_name clears self.affix.name (for seals)
     affix = AffixFilterModel(name="adept_action_damage_reduction_while_moving", value=None)
     seal_config = SealFilterModel(affix_pool=[])
 
     parent = MockGroupEditor(seal_config)
     widget = AffixWidget(affix, parent=parent)
 
-    # Initially it should match adept_action_damage_reduction_while_moving
     assert widget.affix.name == "adept_action_damage_reduction_while_moving"
 
-    # Set filtered_affixes to empty to simulate a set change filtering out all options
     widget.filtered_affixes = {}
     widget.name_combo.clear()
 
-    # Call update_name with empty string
     widget.update_name("")
 
-    # It must clear the name
     assert operator.not_(widget.affix.name)

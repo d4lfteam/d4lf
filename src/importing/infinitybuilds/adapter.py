@@ -101,7 +101,6 @@ def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportRe
         raise InfinityBuildsError(msg)
     selection = request.variant_selection if request.options.multi_build else None
     variants = [variant for variant_id, variant in gear_variants if selection is None or variant_id in selection]
-    # Resolve all variants' gear in a single API call to avoid redundant round trips.
     variant_gear = [variant["gear"] + variant.get("talisman", []) for variant in variants]
     resolved = _resolve_gear_data(class_name, [piece for gear in variant_gear for piece in gear])
     paragon_catalog: InfinityBuildsParagonCatalog | None = None

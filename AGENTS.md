@@ -33,7 +33,9 @@ Item flow:
 
 - Don't use from __future__ imports.
 - Remember deferred annotation evaluation for type annotation.
-- Use `#` comments for explanations. Python docstrings and other standalone string literals are prohibited.
+- Python docstrings and other standalone string literals are prohibited.
+- Keep comments only when they explain a non-obvious decision, constraint, or behavior. Preserve tool directives.
+- Review Python comments by file and line with `prek run --stage manual show-comments -a`.
 
 ### Taste
 

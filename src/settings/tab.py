@@ -58,11 +58,10 @@ class ConfigTab(QWidget):
         self.theme_changed_callback = theme_changed_callback
         self._settings_store = SettingsStore()
         self.rows: dict[tuple[str, str], SettingRow] = {}
-        self._group_boxes: dict[str, QGroupBox] = {}  # moved into the search page while searching
+        self._group_boxes: dict[str, QGroupBox] = {}
         self._pages: dict[str, QVBoxLayout] = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 10, 0, 0)
-        # Search Bar
         search_container = QWidget()
         search_hbox = QHBoxLayout(search_container)
         search_hbox.setContentsMargins(10, 0, 10, 0)
@@ -71,7 +70,6 @@ class ConfigTab(QWidget):
         self.search_input.textChanged.connect(self._filter_settings)
         search_hbox.addWidget(self.search_input)
         layout.addWidget(search_container)
-        # Main Content: Navigation List (Left) and Stacked Widget (Right)
         main_content = QWidget()
         content_hbox = QHBoxLayout(main_content)
         content_hbox.setContentsMargins(0, 0, 0, 0)
@@ -86,16 +84,13 @@ class ConfigTab(QWidget):
         content_hbox.addWidget(self.nav_list)
         content_hbox.addWidget(self.stacked_widget, stretch=1)
         layout.addWidget(main_content, stretch=1)
-        # Special Search Results Page
         self.search_results_page = QScrollArea()
         self.search_results_page.setWidgetResizable(True)
         self.search_results_container = QWidget()
         self.search_results_layout = QVBoxLayout(self.search_results_container)
         self.search_results_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.search_results_page.setWidget(self.search_results_container)
-        # Build Subsections
         self._build_sections()
-        # Bottom Action Buttons
         action_bar = QWidget()
         action_bar.setObjectName("action-bar")
         action_hbox = QHBoxLayout(action_bar)
@@ -108,7 +103,6 @@ class ConfigTab(QWidget):
         self.setLayout(layout)
 
     def _build_sections(self) -> None:
-        # 1. Bucket settings by category using model metadata
         categories_map = {}
         for section, model in self._settings_store.section_models().items():
             meta_all = model.model_json_schema()["properties"]
@@ -120,7 +114,6 @@ class ConfigTab(QWidget):
                     continue
                 cat = meta.get(CATEGORY_KEY)
                 if not cat:
-                    # Compatibility/Fallback for hotkeys and advanced options that might not have a category set
                     if meta.get(IS_HOTKEY_KEY) == "True":
                         cat = SettingsCategory.HOTKEYS
                     elif section == "advanced_options":
@@ -128,13 +121,11 @@ class ConfigTab(QWidget):
                     else:
                         continue
                 categories_map.setdefault(cat, []).append((model, section, key, val))
-        # 2. Create pages and group boxes in the designated order
         for cat_name in CATEGORY_ORDER:
             settings_list = categories_map.get(cat_name)
             if not settings_list:
                 continue
             layout = self._create_page(cat_name)
-            # Determine a nice title for the group box
             if cat_name == SettingsCategory.HOTKEYS:
                 gb_title = "Key Bindings"
             elif cat_name == SettingsCategory.ADVANCED:
@@ -218,7 +209,6 @@ class ConfigTab(QWidget):
     def _filter_settings(self, text: str) -> None:
         query = text.lower().strip()
         if not query:
-            # Tabbed view: move group boxes back to their pages
             self.nav_list.show()
             self.stacked_widget.setCurrentIndex(self.nav_list.currentRow())
             for name, gb in self._group_boxes.items():
@@ -227,7 +217,6 @@ class ConfigTab(QWidget):
             for row in self.rows.values():
                 row.set_visible(True)
             return
-        # Condensed view: move all group boxes into the search page
         if self.stacked_widget.currentWidget() != self.search_results_page:
             self.nav_list.hide()
             self.stacked_widget.addWidget(self.search_results_page)

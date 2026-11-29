@@ -70,11 +70,7 @@ class OverlayPopupMixin(ParagonOverlayContract):
         click_attr: str,
         click_handler: Callable[[tk.Event], None],
     ) -> None:
-        # Open or close one of the overlay popups and position it near its button.
-        #
-        # This shared helper only manages in-overlay ``Frame`` popups. The builds
-        # menu now uses its own ``Toplevel`` because it may need more width than the
-        # overlay itself can provide.
+        # The builds menu needs a Toplevel because it can be wider than the overlay.
         self._close_build_dropdown()
 
         popup = getattr(self, popup_attr, None)
@@ -82,9 +78,7 @@ class OverlayPopupMixin(ParagonOverlayContract):
             close_func()
             return
 
-        # The settings popup uses lock icons that may be generated lazily.
-        # Warm them up once before the popup is shown so the first open feels
-        # instant and does not flicker.
+        # Preload lazily generated lock icons to avoid flicker on first open.
         warmup_after_id = self._warmup_after_id
         if warmup_after_id is not None:
             with suppress(Exception):
@@ -104,16 +98,13 @@ class OverlayPopupMixin(ParagonOverlayContract):
                 highlightcolor=c,
             )
             setattr(self, popup_attr, popup)
-            # The builder returns a refresh callback. We keep that callback so the
-            # popup content can be rebuilt later without re-creating the container.
             setattr(self, f"{popup_attr}_refresh", build_func(popup))
 
         self._apply_accent_frames()
         if callable(refresh := getattr(self, f"{popup_attr}_refresh", None)):
             refresh()
 
-        # First place the popup off-screen and let Tk calculate the requested size.
-        # This avoids a visible resize flash before we know the final width/height.
+        # Measure off-screen to avoid showing an intermediate popup size.
         popup.place(x=-9999, y=-9999)
         self.update_idletasks()
         popup.update_idletasks()
@@ -121,8 +112,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
         pw = min(max(1, popup.winfo_reqwidth()), max(1, self.winfo_width() - int(8 * s)))
         ph = popup.winfo_reqheight()
 
-        # Start by aligning the popup below the button. If it would overflow the
-        # overlay bounds, move it left or above the button instead.
         x, y = (
             btn_widget.winfo_rootx() - self.winfo_rootx(),
             btn_widget.winfo_rooty() - self.winfo_rooty() + btn_widget.winfo_height() + int(4 * s),
@@ -138,8 +127,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
             btn_widget.config(fg=GOLD)
 
         def _arm() -> None:
-            # The global bindings are attached only while the popup is open.
-            # Clicking outside or pressing Escape closes the current popup.
             if not getattr(self, click_attr, None):
                 setattr(self, click_attr, self.bind("<Button-1>", click_handler, add="+"))
             if not getattr(self, escape_attr, None):
@@ -222,9 +209,7 @@ class OverlayPopupMixin(ParagonOverlayContract):
             self.btn_build_menu.config(fg=GOLD)
 
         def _arm() -> None:
-            # The overlay keeps the outside-click handler because the popup itself
-            # is now a separate window. Escape is bound on both windows so the
-            # shortcut still works regardless of which one currently has focus.
+            # Escape bindings are needed on both windows because either can have focus.
             if not getattr(self, "_build_popup_bind_id", None):
                 self._build_popup_bind_id = self.bind(
                     "<Button-1>",

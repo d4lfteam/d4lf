@@ -115,11 +115,7 @@ class ClosableImportSource(Protocol):
 
 
 class ImportSession:
-    # Own one source instance for a complete discovery/import lifecycle.
-    #
-    # Source adapters that do not own resources need no special support: their
-    # session cleanup is a no-op. Stateful adapters can expose ``close`` and are
-    # guaranteed one idempotent call when the session ends.
+    # Reuse one adapter across variant discovery and import so they share the same source state.
 
     __slots__ = ("_closed", "_source")
 

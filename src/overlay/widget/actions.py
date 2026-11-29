@@ -125,14 +125,12 @@ class _OverlayActions(BossTimerContract):
             return
         self._is_dragging = True
         self.config(cursor="fleur")
-        # Calculate and store the fixed offset from the window's top-left to the mouse click
         self._drag_offset_x = event.x_root - self.winfo_x()
         self._drag_offset_y = event.y_root - self.winfo_y()
 
     def _do_drag(self, event: tk.Event) -> None:
         if self.settings.locked or not hasattr(self, "_drag_offset_x"):
             return
-        # Set the geometry based on current mouse position minus the original offset
         x = int(event.x_root - self._drag_offset_x)
         y = int(event.y_root - self._drag_offset_y)
         self.geometry(f"+{x}+{y}")

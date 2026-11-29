@@ -18,7 +18,6 @@ from src.profiles import (
 
 class TestItemFilterModel:
     def test_min_greater_affix_in_range(self) -> None:
-        # Valid values 0-4
         for value in [0, 1, 2, 3, 4]:
             model = GlobalUniqueModel(min_greater_affix_count=value)
             assert model.min_greater_affix_count == value
@@ -46,7 +45,6 @@ class TestItemFilterModel:
         assert model.item_type == [ItemType.Helm]
 
     def test_item_type_parse_list(self) -> None:
-        # Test list input (line 19: return data)
         model = ItemFilterModel(
             item_type=["chest armor", "helm"],
             affix_pool=[AffixFilterCountModel(count=[AffixFilterModel(name="critical_strike_damage")])],
@@ -86,12 +84,12 @@ class TestItemFilterModel:
 
     def test_mixed_naming(self) -> None:
         model = ItemFilterModel(
-            affixPool=[],  # camelCase
-            inherent_pool=[],  # snake_case
-            itemType=["gloves"],  # camelCase
-            min_greater_affix_count=1,  # snake_case
-            minPower=850,  # camelCase
-            unique_aspect=[],  # snake_case
+            affixPool=[],
+            inherent_pool=[],
+            itemType=["gloves"],
+            min_greater_affix_count=1,
+            minPower=850,
+            unique_aspect=[],
         )
         assert model.min_greater_affix_count == 1
         assert model.min_power == 850
@@ -120,7 +118,7 @@ class TestItemFilterModel:
             ItemFilterModel(
                 unique_aspect=[
                     AspectUniqueFilterModel(name="ancients_oath"),
-                    AspectUniqueFilterModel(name="ancients_oath"),  # duplicate
+                    AspectUniqueFilterModel(name="ancients_oath"),
                 ]
             )
 

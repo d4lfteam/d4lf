@@ -44,7 +44,6 @@ class VisionMode[C](ABC):
 
     @abstractmethod
     def on_stop(self) -> None:
-        # Clean up before unsubscribing from item events.
         pass
 
     def start(self) -> None:

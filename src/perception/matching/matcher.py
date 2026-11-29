@@ -22,10 +22,7 @@ def get_cv_result(
     color_match: list[np.ndarray] | None = None,
     use_grayscale: bool = False,
 ) -> tuple[np.ndarray | None, np.ndarray, list[int]]:
-    # Prepare an image and return OpenCV's correlation matrix.
-    #
-    # This function only reads its inputs and performs image operations. In particular, it does
-    # not capture a frame, access monitor coordinates, or write debug screenshots.
+    # Keep capture and debug writes at the call site so matching can run on a supplied frame.
     template_bgr = template.img_bgr
     if not isinstance(template_bgr, np.ndarray):
         raise RuntimeError(_MISSING_BGR_IMAGE)

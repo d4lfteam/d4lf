@@ -52,8 +52,6 @@ class OverlayCoreMixin(ParagonOverlayContract):
         self._drag_start_grid: tuple[int, int] = (0, 0)
         self._apply_dpi_scaling()
 
-        # Persisted size/position values are trusted only after clamping so a bad
-        # INI value cannot create an unusable overlay.
         self._cfg.cell_size = _clamp_int(self._settings.get("cell_size"), 10, 80, self._cfg.cell_size)
         self._cfg.cell_size_collapsed = _clamp_int(
             self._settings.get("cell_size_collapsed"), 8, 50, self._cfg.cell_size_collapsed
@@ -71,8 +69,7 @@ class OverlayCoreMixin(ParagonOverlayContract):
         self._supports_click_through: bool = sys.platform == "win32"
         self.builds: list[BuildRow] = list(builds)
 
-        # Restore the previously selected build by its persisted identity first.
-        # Falling back to profile and then index keeps older settings compatible.
+        # Fall back to profile or index for settings saved without a stable build identity.
         self.current_build_idx = _resolve_build_index(
             self.builds,
             profile_name=self._settings.get("profile"),

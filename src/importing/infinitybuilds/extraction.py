@@ -41,17 +41,12 @@ def _extract_build_title(raw_html_data: lxml.html.HtmlElement) -> str:
     title_elems = raw_html_data.xpath("//title")
     title_text = title_elems[0].text if title_elems else None
     if isinstance(title_text, str) and title_text:
-        # Page titles look like "Build Name | InfinityBuilds"
         return str(title_text).split("|")[0].strip()
     return ""
 
 
 def _extract_build_data(raw_html_data: lxml.html.HtmlElement) -> BuildData | None:
-    # InfinityBuilds ships build data inside a React Flight script chunk.
-    #
-    # Each matching ``<script>`` tag looks like ``self.__next_f.push([id, "<json-string>"])``. The
-    # pushed value is itself a JSON-encoded string, so ``json.loads`` on it yields the real
-    # (properly unescaped) page content, inside which we bracket-match the ``"variants":[...]`` array.
+    # React Flight wraps the build data in a JSON-encoded string.
     for script in raw_html_data.xpath(SCRIPT_XPATH):
         if not script.text or "self.__next_f.push" not in script.text or "classId" not in script.text:
             continue
@@ -119,7 +114,6 @@ def _resolve_gear_data(class_name: str, gear: Sequence[_GearPiece]) -> _Resolved
 
 
 def _normalize_aspect_name(name: str) -> str:
-    # Aspect names in our data drop the word "aspect" itself (e.g. "Edgemaster's Aspect" -> "edgemasters").
     return correct_name(name.lower().replace("aspect", "").strip()) or ""
 
 

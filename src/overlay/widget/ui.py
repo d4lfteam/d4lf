@@ -80,7 +80,6 @@ class _OverlayUI(BossTimerContract):
             f"show_eph={self.settings.show_eph}, show_total_exp={self.settings.show_total_exp}, "
             f"show_t2l={self.settings.show_t2l}, show_next_scan={self.settings.show_next_scan}"
         )
-        # Hide everything first
         self.wb_group.pack_forget()
         self.legion_group.pack_forget()
         self.ht_group.pack_forget()

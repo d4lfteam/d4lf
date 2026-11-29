@@ -24,7 +24,6 @@ LOGGER = logging.getLogger(__name__)
 DARK_GRAY_BG = "#111111"
 FONT_NAME = "Courier New"
 TEXT_OFFSET = 5
-# Extra font size per supported window height
 FONT_SIZE_BONUS = {1440: 1, 1600: 2, 2160: 3}
 # Stipple pattern applied to the signal bars after the given step, the last matching entry wins
 SIGNAL_STIPPLES = ((75, "gray75"), (80, "gray50"), (95, "gray25"), (90, "gray12"))
@@ -47,7 +46,7 @@ def draw_text(canvas: tk.Canvas, text: str, color: str, previous_text_y: int, ca
     font_size = minimum_font_size + FONT_SIZE_BONUS.get(window_height, 0)
 
     width_per_character = Font(family=FONT_NAME, size=font_size).measure(text) / len(text)
-    if canvas_center_x * 2 // width_per_character < len(text):  # Use a smaller font
+    if canvas_center_x * 2 // width_per_character < len(text):
         font_size = minimum_font_size
         width_per_character = Font(family=FONT_NAME, size=font_size).measure(text) / len(text)
 
@@ -138,7 +137,6 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
         colors = get_filter_colors()
         self._draw_signal_rect(w, colors.matched)
 
-        # show all info strings of the profiles, drawn bottom-up
         text_y = h
         for match in reversed(result.matched):
             if missing_affixes := visible_missing_affixes(match.missing_affixes):
@@ -165,7 +163,6 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
         if len(result.matched) == 1 and result.matched[0].profile == ASPECT_UPGRADES_LABEL:
             draw_text(self.canvas, "Codex Upgrade", color, h, w // 2)
             return
-        # This matched an Aspects section in a profile, write the profiles
         text_y = h
         for match in reversed(result.matched):
             text_y = draw_text(self.canvas, match.profile, color, text_y, w // 2)

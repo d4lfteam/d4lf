@@ -30,17 +30,11 @@ if typing.TYPE_CHECKING:
 
     from src.type_aliases import JsonValue
 URLS = [
-    # No frills and no uniques
     "https://mobalytics.gg/diablo-4/builds/barbarian-whirlwind-leveling-barb",
-    # Is a variant of the one above
     "https://mobalytics.gg/diablo-4/builds/barbarian-whirlwind-leveling-barb?ws-ngf5-1=activeVariantId%2C7a9c6d51-18e9-4090-a804-7b73ff00879d",
-    # A standard build with uniques
     "https://mobalytics.gg/diablo-4/builds/necromancer-skeletal-warrior-minions",
-    # This one has no variants at all, just to make sure that works too
     "https://mobalytics.gg/diablo-4/profile/screamheart/builds/15x-thrash-out-of-date",
-    # This one has an item type for the weapon
     "https://mobalytics.gg/diablo-4/builds/druid-zaior-pulverize-druid",
-    # This has two rogue offhand weapons
     "https://mobalytics.gg/diablo-4/builds/rogue-efficientrogue-dance-of-knives?ws-ngf5-1=activeVariantId%2Ca2977139-f3e2-4b13-aa64-82ba69972528",
 ]
 
