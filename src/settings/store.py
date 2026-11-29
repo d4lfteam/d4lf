@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, ValidationError
 from pydantic_core import PydanticUndefined
@@ -7,8 +7,10 @@ from pydantic_core import PydanticUndefined
 from src.settings.loader import IniConfigLoader, IniConfigLoaderType
 from src.settings.types import SettingValue
 
-type CategorySetting = tuple[BaseModel, str, str]
-type SectionModel = tuple[BaseModel, str]
+if TYPE_CHECKING:
+    from src.settings.models import SectionModel
+
+type CategorySetting = tuple[SectionModel, str, str]
 type ResetChange = tuple[str, str, SettingValue]
 
 
@@ -23,19 +25,8 @@ class SettingsStore:
     def __init__(self, loader: IniConfigLoaderType | None = None) -> None:
         self._loader = loader or IniConfigLoader()
 
-    def models_with_sections(self) -> tuple[SectionModel, ...]:
-        return (
-            (self._loader.general, "general"),
-            (self._loader.char, "char"),
-            (self._loader.advanced_options, "advanced_options"),
-        )
-
-    def model_for_section(self, section: str) -> BaseModel:
-        section_models = {section_name: model for model, section_name in self.models_with_sections()}
-        if section not in section_models:
-            msg = f"Unknown settings section: {section}"
-            raise KeyError(msg)
-        return section_models[section]
+    def section_models(self) -> dict[str, SectionModel]:
+        return self._loader.section_models
 
     def set_value(self, model: BaseModel, section: str, key: str, value: SettingValue) -> SetValueResult:
         previous_value = getattr(model, key)
