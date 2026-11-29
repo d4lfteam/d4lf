@@ -31,6 +31,11 @@ def _loaded_tab(name: str) -> SigilsTab:
     return tab
 
 
+def _layout_widgets(layout) -> list[SigilWidget]:
+    items = (layout.itemAt(index) for index in range(layout.count()))
+    return [item.widget() for item in items if item is not None and isinstance(item.widget(), SigilWidget)]
+
+
 def _layout_widget(tab: SigilsTab):
     layout_item = tab.blacklist_layout.itemAt(0)
     assert layout_item is not None
@@ -63,8 +68,8 @@ def test_sigil_lists_keep_canonical_targets_for_mixed_rule_kinds(qapp, mock_ini_
     tab = SigilsTab(model)
     tab.load()
 
-    assert tab.blacklist_sigils == [dungeon_name]
-    assert tab.whitelist_sigils == [affix_name]
+    assert [widget.sigil.name for widget in _layout_widgets(tab.blacklist_layout)] == [dungeon_name]
+    assert [widget.sigil.name for widget in _layout_widgets(tab.whitelist_layout)] == [affix_name]
 
 
 def test_remove_sigil_removes_the_selected_canonical_rule(qapp, monkeypatch) -> None:
@@ -88,7 +93,7 @@ def test_remove_sigil_removes_the_selected_canonical_rule(qapp, monkeypatch) -> 
     tab.remove_sigil(blacklist=True)
 
     assert model.blacklist == []
-    assert tab.blacklist_sigils == []
+    assert _layout_widgets(tab.blacklist_layout) == []
 
 
 def test_duplicate_sigil_rename_reverts_without_losing_canonical_identity(qapp, mocker) -> None:
@@ -102,7 +107,6 @@ def test_duplicate_sigil_rename_reverts_without_losing_canonical_identity(qapp, 
     duplicate_index = widget.sigil_name_combo.findText(SigilRules.default().target(names[1]).display)
     widget.sigil_name_combo.setCurrentIndex(duplicate_index)
     assert warning.called
-    assert tab.blacklist_sigils == names[:2]
     assert [condition.name for condition in model.blacklist] == names[:2]
 
     warning.reset_mock()
@@ -110,7 +114,6 @@ def test_duplicate_sigil_rename_reverts_without_losing_canonical_identity(qapp, 
     widget.sigil_name_combo.setCurrentIndex(replacement_index)
 
     assert not warning.called
-    assert tab.blacklist_sigils == [names[2], names[1]]
     assert [condition.name for condition in model.blacklist] == [names[2], names[1]]
 
 

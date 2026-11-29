@@ -51,7 +51,6 @@ class SigilWidget(Container):
         self.sigil_name = sigil_name
         self.whitelist = whitelist
         self.kind = kind
-        self.old_sigil_name = sigil.name
         self.setup_ui()
 
     def setup_ui(self) -> None:
@@ -124,12 +123,10 @@ class SigilWidget(Container):
         self.sigil_name_combo.setCurrentText(self.old_name)
         self.sigil_name_combo.currentTextChanged.disconnect()
         self.sigil_name_combo.currentIndexChanged.connect(self.update_sigil_dungeon)
-        self.old_sigil_name = self.sigil.name
 
     def update_sigil_dungeon(self, classic: bool = True) -> None:
         new_name = self.sigil_name_combo.currentText()
         self.old_name = self.sigil_name
-        self.old_sigil_name = self.sigil.name
         self.sigil_name = new_name
         self.header.set_name(new_name)
         self.sigil.name = SigilRules.default().target(new_name, target_type=self.kind, display=True).name
