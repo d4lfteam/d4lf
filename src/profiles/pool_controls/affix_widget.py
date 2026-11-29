@@ -1,18 +1,17 @@
-from typing import Protocol, cast, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 from PyQt6.QtCore import QSignalBlocker, Qt
 from PyQt6.QtGui import QDoubleValidator, QIntValidator
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QCompleter, QHBoxLayout, QLineEdit, QMessageBox, QStyle, QWidget
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QCompleter, QHBoxLayout, QLineEdit, QMessageBox, QWidget
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import GameCatalog
 from src.profiles import AffixFilterModel, SealFilterModel
+from src.profiles.editor.helpers import refresh_widget_style
 from src.profiles.pool_controls.helpers import affix_dict_for_widget, get_affixes_for_set, get_set_and_base_for_key
 
-AFFIXES_TABNAME = "Affixes"
 AFFIX_VALUE_MODE = "Value"
 AFFIX_PERCENT_MODE = "Min %"
-UNIQUE_ASPECTS_TITLE = "Unique Aspects"
 MAX_PERCENT = 100
 
 
@@ -132,14 +131,9 @@ class AffixWidget(QWidget):
         self.greater_checkbox.setChecked(getattr(self.affix, "want_greater", False))
         self.greater_checkbox.setFixedWidth(80)
         self.greater_checkbox.setProperty("greaterCheckbox", True)  # ruff:ignore[FBT003]
-        self._refresh_widget_style(self.greater_checkbox)
+        refresh_widget_style(self.greater_checkbox)
         self.greater_checkbox.stateChanged.connect(self.update_greater)
         self.greater_checkbox.stateChanged.connect(self.update_parent_count_label)
-
-    def _refresh_widget_style(self, widget: QWidget) -> None:
-        style = cast("QStyle", widget.style())
-        style.unpolish(widget)
-        style.polish(widget)
 
     def update_parent_count_label(self) -> None:
         parent = self.parent()

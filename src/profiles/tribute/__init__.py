@@ -1,6 +1,6 @@
 """Public tribute editor interfaces."""
 
-from src.profiles.tribute.dialogs import AddTributeRarity, CreateTribute
+from src.profiles.tribute.dialogs import CreateTribute
 from src.profiles.tribute.tab import TRIBUTES_TABNAME, TributesTab
 
-__all__ = ["TRIBUTES_TABNAME", "AddTributeRarity", "CreateTribute", "TributesTab"]
+__all__ = ["TRIBUTES_TABNAME", "CreateTribute", "TributesTab"]

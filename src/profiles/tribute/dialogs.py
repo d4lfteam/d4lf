@@ -3,7 +3,7 @@ from typing import override
 from PyQt6.QtWidgets import QComboBox, QCompleter, QDialog, QFormLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
-from src.game_data import GameCatalog, ItemRarity
+from src.game_data import GameCatalog
 from src.profiles import TributeFilterModel
 from src.profiles.editor.dialogs import ok_cancel_buttons
 
@@ -54,49 +54,3 @@ class CreateTribute(QDialog):
             msg = "Select a valid tribute from the list."
             raise ValueError(msg)
         return TributeFilterModel(name=[tribute_name], rarities=[])
-
-
-class AddTributeRarity(QDialog):
-    def __init__(self, rarities: list[ItemRarity], parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-
-        self.rarities = {ItemRarity(rarity) for rarity in rarities}
-
-        self.setWindowTitle("Add Tribute Rarity")
-        self.setFixedSize(300, 150)
-
-        self.main_layout = QVBoxLayout()
-        self.form_layout = QFormLayout()
-
-        self.rarity_label = QLabel("Rarity:")
-        self.rarity_input = IgnoreScrollWheelComboBox()
-        self.rarity_input.setEditable(True)
-        self.rarity_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        rarity_completer = self.rarity_input.completer()
-        if rarity_completer is not None:
-            rarity_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-        self.rarity_input.addItems([rarity.name for rarity in ItemRarity])
-        self.form_layout.addRow(self.rarity_label, self.rarity_input)
-
-        self.main_layout.addLayout(self.form_layout)
-        self.main_layout.addWidget(ok_cancel_buttons(self))
-
-        self.setLayout(self.main_layout)
-
-    @override
-    def accept(self) -> None:
-        rarity_name = self.rarity_input.currentText()
-        if rarity_name not in ItemRarity.__members__:
-            QMessageBox.warning(self, "Warning", "Select a valid rarity from the list.")
-            return
-
-        rarity = ItemRarity[rarity_name]
-        if rarity in self.rarities:
-            QMessageBox.warning(self, "Warning", "Rarity already exists in this tribute filter.")
-            return
-
-        super().accept()
-
-    def get_value(self) -> TributeFilterModel:
-        rarity = ItemRarity[self.rarity_input.currentText()]
-        return TributeFilterModel(name=[], rarities=[rarity])

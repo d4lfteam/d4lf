@@ -10,7 +10,6 @@ from src.game_data import GameCatalog
 if TYPE_CHECKING:
     from src.profiles import AspectUniqueFilterModel
 
-AFFIXES_TABNAME = "Affixes"
 AFFIX_VALUE_MODE = "Value"
 AFFIX_PERCENT_MODE = "Min %"
 UNIQUE_ASPECTS_TITLE = "Unique Aspects"

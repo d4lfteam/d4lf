@@ -14,11 +14,6 @@ from PyQt6.QtWidgets import (
 from src.game_data import GameCatalog, ItemType, is_weapon
 from src.profiles.editor.dialogs import ok_cancel_buttons
 
-AFFIXES_TABNAME = "Affixes"
-AFFIX_VALUE_MODE = "Value"
-AFFIX_PERCENT_MODE = "Min %"
-UNIQUE_ASPECTS_TITLE = "Unique Aspects"
-
 
 class ItemTypePicker(QDialog):
     def __init__(self, parent: QWidget | None, item_types: list[ItemType], selected_item_types: list[ItemType]) -> None:

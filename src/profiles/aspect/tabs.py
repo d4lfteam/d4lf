@@ -13,7 +13,6 @@ class AspectUpgradesTab(RuleListTab[str]):
     def __init__(self, aspect_upgrades: list[str], parent: QWidget | None = None) -> None:
         super().__init__(aspect_upgrades, parent)
         self.aspect_upgrades = self.items
-        self.upgrade_list_widget = self.list_widget
 
     @override
     def description_text(self) -> str:

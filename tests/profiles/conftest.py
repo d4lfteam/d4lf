@@ -31,11 +31,6 @@ def fake_settings(monkeypatch: pytest.MonkeyPatch) -> dict[str, bool]:
     return FakeSettings.store
 
 
-class FakeGameCatalog:
-    item_types_dict: ClassVar[dict[str, str]] = {}
-    affix_dict: ClassVar[dict[str, str]] = {}
-
-
 class FakeEditor(QWidget):
     def __init__(self, loaded_profile: LoadedProfile, parent: QWidget | None = None) -> None:
         super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
@@ -47,6 +42,5 @@ class FakeEditor(QWidget):
 
 @pytest.fixture
 def fake_tab_editor(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Replace ProfileTab's game catalog and editor with lightweight fakes."""
-    monkeypatch.setattr(profile_tab_module, "GameCatalog", FakeGameCatalog)
+    """Replace ProfileTab's editor with a lightweight fake."""
     monkeypatch.setattr(profile_tab_module, "ProfileEditor", FakeEditor)
