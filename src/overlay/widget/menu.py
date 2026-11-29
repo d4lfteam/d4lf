@@ -7,6 +7,23 @@ from src.overlay.widget.shared import ACCENT, ACTIVE_GREEN, CARD_BG, MUTED, TEXT
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+FONT_CHOICES = (
+    "Arial",
+    "Consolas",
+    "Constantia",
+    "Copperplate Gothic Bold",
+    "Courier New",
+    "Garamond",
+    "Georgia",
+    "Impact",
+    "Palatino Linotype",
+    "Segoe UI",
+    "Tahoma",
+    "Times New Roman",
+    "Trebuchet MS",
+    "Verdana",
+)
+
 
 class _ContextMenuEvent(Protocol):
     x_root: int
@@ -165,7 +182,7 @@ class _OverlayMenu(BossTimerContract):
 
         # Font Submenu
         def build_font_submenu_content(submenu_frame: tk.Misc) -> None:
-            for font_name in self.FONT_CHOICES:
+            for font_name in FONT_CHOICES:
                 self._create_radio_button(
                     submenu_frame, font_name, self.settings.font_family, font_name, self._change_font_family
                 )
