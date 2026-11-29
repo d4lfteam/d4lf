@@ -1,11 +1,10 @@
 """Convert one Mobalytics variant's slots to normalized profile filters."""
 
 import re
-from typing import TYPE_CHECKING, cast
-
-import jsonpath
+from typing import TYPE_CHECKING
 
 from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
+from src.importing.conversion import as_string_keyed_mapping as _as_mapping
 from src.importing.conversion import as_string_keyed_mapping_list as _as_mapping_list
 from src.importing.conversion import as_text as _as_text
 from src.importing.filters import (
@@ -22,7 +21,6 @@ from src.importing.mobalytics.extraction import (
     LOGGER,
     _convert_raw_to_affixes,
     _extract_mobalytics_charm_set_name,
-    _first_jsonpath_result,
     _get_legendary_aspect,
     _get_weapon_type_from_slot_tooltip,
     _humanize_mobalytics_slot,
@@ -65,36 +63,30 @@ def build_variant(
     seal_filters: list[SealFilterModel] = []
     aspect_upgrade_filters: list[str] = []
     guessed_set_name = None
-    for item in sorted(
-        items, key=lambda value: _as_text(_first_jsonpath_result(".gameEntity.type", value)) != "charms"
-    ):
+    for item in sorted(items, key=lambda value: _as_mapping(value.get("gameEntity")).get("type") != "charms"):
         item_filter = ItemFilterModel()
-        entity_type = _as_text(_first_jsonpath_result(".gameEntity.type", item))
+        entity = _as_mapping(item.get("gameEntity"))
+        entity_type = _as_text(entity.get("type"))
         if entity_type not in ["aspects", "uniqueItems", "charms", "seals", "items"]:
             continue
-        title_result = jsonpath.findall(".gameEntity.entity.title", item) or jsonpath.findall(".gameEntity.title", item)
-        item_name = str(title_result[0]).strip() if title_result else ""
+        item_name = (_as_text(_as_mapping(entity.get("entity")).get("title")) or _as_text(entity.get("title"))).strip()
+        slot_type = _as_text(item.get("gameSlotSlug")).strip()
         if not item_name:
-            slot_result = jsonpath.findall(".gameSlotSlug", item)
-            LOGGER.warning(
-                f"Skipping {slot_result[0] if slot_result else '(unknown slot)'} ({entity_type}) because it has no title."
-            )
+            LOGGER.warning(f"Skipping {slot_type or '(unknown slot)'} ({entity_type}) because it has no title.")
             continue
         title_weapon_type: ItemType | None = None
         if entity_type == "uniqueItems" and (weapon_slot_suffix := re.fullmatch(r"(.+?)\s+\(([^()]*)\)", item_name)):
             title_weapon_type = fix_weapon_type(weapon_slot_suffix.group(2))
             if title_weapon_type:
                 item_name = weapon_slot_suffix.group(1).strip()
-        slot_result = jsonpath.findall(".gameSlotSlug", item)
-        if not slot_result or not (slot_type := str(slot_result[0]).strip()):
+        if not slot_type:
             msg = f"No slot type found for {item_name}"
             raise error_type(msg)
-        raw_affixes = _as_mapping_list(
-            _find_jsonpath_values(".gameEntity.modifiers.gearStats[*]", item)
-            + _find_jsonpath_values(".gameEntity.modifiers.sealStats[*]", item)
-            + _find_jsonpath_values(".gameEntity.modifiers.charmStats[*]", item)
-        )
-        raw_inherents = _as_mapping_list(_find_jsonpath_values(".gameEntity.modifiers.implicitStats[*]", item))
+        modifiers = _as_mapping(entity.get("modifiers"))
+        raw_affixes = [
+            affix for key in ("gearStats", "sealStats", "charmStats") for affix in _as_mapping_list(modifiers.get(key))
+        ]
+        raw_inherents = _as_mapping_list(modifiers.get("implicitStats"))
         is_unique = entity_type == "uniqueItems"
         if is_unique:
             try:
@@ -183,10 +175,6 @@ def build_variant(
         paragon_steps=extract_mobalytics_paragon_steps(dict(paragon_data)),
         paragon_build_name=build_name,
     )
-
-
-def _find_jsonpath_values(path: str, item: Mapping[str, JsonValue]) -> list[JsonValue]:
-    return [cast("JsonValue", value) for value in jsonpath.findall(path, item)]
 
 
 def _resolve_item_type(
