@@ -20,3 +20,6 @@ jobs:
       - name: Pytest
         shell: powershell
         run: pytest . -m "not selenium" -v -n logical
+#      - name: Pytest selenium
+#        shell: powershell
+#        run: pytest . -m "selenium" -v
