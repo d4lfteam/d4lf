@@ -106,7 +106,6 @@ def context_menu(monkeypatch) -> tuple[BossTimerOverlay, dict[str, _FakeButton],
 
     overlay = object.__new__(BossTimerOverlay)
     overlay.settings = InfoSettings()
-    monkeypatch.setattr(BossTimerOverlay, "FONT_CHOICES", ("Consolas",), raising=False)
     overlay._last_menu_pos = (100, 100)
     overlay._settings_popup = None
     overlay._open_submenus = {}
@@ -153,3 +152,13 @@ def test_context_menu_action_reopens_at_last_position(context_menu, monkeypatch)
     assert events == ["save size 16", "destroy settings", "open settings"]
     assert overlay._settings_popup is not original_popup
     assert cast("_FakePopup", overlay._settings_popup).geometry_value == "+320+240"
+
+
+def test_font_submenu_lists_every_font_choice(context_menu) -> None:
+    overlay, buttons, _ = context_menu
+    overlay._show_context_menu(None)
+    main_buttons = set(buttons)
+
+    buttons["Font ▶"].click()
+
+    assert [label.lstrip("● ") for label in buttons if label not in main_buttons] == list(_widget_menu.FONT_CHOICES)
