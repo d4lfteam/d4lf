@@ -43,13 +43,6 @@ class Filter(FilterEvaluator):
     def files_loaded(self) -> bool:
         return self._repository.files_loaded
 
-    @property
-    def load_failures(self) -> tuple[str, ...]:
-        return self._repository.load_failures
-
-    def _did_files_change(self) -> bool:
-        return self._repository.did_files_change()
-
     def register_profile_failure_listener(self, listener: ProfileLoadListener) -> None:
         self._repository.register_profile_failure_listener(listener)
 
@@ -59,14 +52,14 @@ class Filter(FilterEvaluator):
 
     def get_paragon_filters(self) -> dict[str, ParagonPayloadModel]:
         """Return the loaded Paragon payloads, reloading profiles when needed."""
-        if not self.files_loaded or self._did_files_change():
+        if not self.files_loaded or self._repository.did_files_change():
             self.load_files()
         return cast("dict[str, ParagonPayloadModel]", self.rules.paragon_filters)
 
     @override
     def should_keep(self, item: Item) -> FilterResult:
         """Load changed profiles and evaluate an item with one settings snapshot."""
-        if not self.files_loaded or self._did_files_change():
+        if not self.files_loaded or self._repository.did_files_change():
             self.load_files()
         self._rules = self._repository.rules
         self.evaluation_settings = EvaluationSettings.from_settings(self._current_settings())

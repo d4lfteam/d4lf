@@ -72,7 +72,6 @@ class ProfileRulesRepository:
         self._missing_recheck_pending = False
         self._failure_state: tuple[ProfileLoadFailure, ...] = ()
         self._failure_listeners: list[ProfileLoadListener] = []
-        self.load_failures: tuple[str, ...] = ()
 
     @property
     def rules(self) -> LoadedRules:
@@ -122,7 +121,6 @@ class ProfileRulesRepository:
         failure_state = tuple(
             sorted(failures, key=lambda failure: (failure.name, failure.reason, failure.signature or ()))
         )
-        self.load_failures = tuple(failure.name for failure in failure_state)
         if not failure_state or failure_state == self._failure_state:
             self._failure_state = failure_state
             return
