@@ -1,20 +1,9 @@
-import enum
 import logging
 import re
 
-from src.game_data import GameCatalog, ItemRarity, ItemType, SigilRules, is_consumable, is_seal_or_charm
+from src.game_data import GameCatalog, ItemRarity, ItemType, SigilRules, is_seal_or_charm
 from src.item import Affix, AffixType, Aspect, Item, SeasonalAttribute
 from src.perception.text import correct_name, find_number, keep_letters_and_spaces
-
-
-class ItemIdentifiers(enum.Enum):
-    COMPASS = "Compass"
-    ESCALATION_SIGIL = "Escalation Sigil"
-    NIGHTMARE_SIGIL = "Nightmare Sigil"
-    WHISPERING_KEY = "WHISPERING KEY"
-
-
-LOGGER = logging.getLogger(__name__)
 
 _AFFIX_RE = re.compile(
     r"(?P<affixvalue1>[0-9]+)[^0-9]+\[(?P<minvalue1>[0-9]+) - (?P<maxvalue1>[0-9]+)]|"
@@ -48,26 +37,38 @@ _AFFIX_STOP_MARKERS = (
     "left mouse button",
     "action button",
 )
+# Minimum affix count per rarity as (equipment, seal or charm); other rarities have four
+_MIN_AFFIXES: dict[ItemRarity | None, tuple[int, int]] = {
+    ItemRarity.Common: (0, 0),
+    ItemRarity.Magic: (1, 1),
+    ItemRarity.Rare: (3, 2),
+    ItemRarity.Legendary: (4, 3),
+    ItemRarity.Set: (2, 2),
+    ItemRarity.Unique: (4, 2),
+}
+# Item types recognised from the metadata line alone, in priority order: (type, match prefix, extra names)
+_PLAIN_ITEM_TYPES: tuple[tuple[ItemType, bool, tuple[str, ...]], ...] = (
+    (ItemType.Material, False, ("summoning",)),
+    (ItemType.Gem, False, ()),
+    (ItemType.WhisperingWood, False, ()),
+    (ItemType.Cosmetic, True, ()),
+    (ItemType.LairBossKey, False, ("boss key",)),
+)
+# Consumable item types matched on the metadata line suffix, in priority order: (type, extra names)
+_CONSUMABLE_ITEM_TYPES: tuple[tuple[ItemType, tuple[str, ...]], ...] = (
+    (ItemType.Elixir, ()),
+    (ItemType.Incense, ()),
+    (ItemType.TemperManual, ()),
+    (ItemType.Consumable, ("scroll",)),
+)
 LOGGER = logging.getLogger(__name__)
 
 
 # Returns a tuple with the number of affixes.  It's in the format (inherent_num, affixes_num)
 def _get_affix_counts(tts_section: list[str], item: Item, start: int) -> tuple[int, int]:
     inherent_num = 0
-    affixes_num = 4
     # We assume these objects have the minimum number of affixes and then try to determine if they have more.
-    if item.rarity == ItemRarity.Common:
-        affixes_num = 0
-    elif item.rarity == ItemRarity.Magic:
-        affixes_num = 1
-    elif item.rarity == ItemRarity.Rare:
-        affixes_num = 2 if is_seal_or_charm(item.item_type) else 3
-    elif item.rarity == ItemRarity.Legendary:
-        affixes_num = 3 if is_seal_or_charm(item.item_type) else 4
-    elif item.rarity == ItemRarity.Set:
-        affixes_num = 2
-    elif item.rarity == ItemRarity.Unique:
-        affixes_num = 2 if is_seal_or_charm(item.item_type) else 4
+    affixes_num = _MIN_AFFIXES.get(item.rarity, (4, 4))[is_seal_or_charm(item.item_type)]
 
     if item.item_type == ItemType.HoradricSeal and start < len(tts_section):
         inherent_num = int(_is_charm_slot_unlock(tts_section[start]))
@@ -188,74 +189,57 @@ def _add_sigil_affixes_from_tts(tts_section: list[str], item: Item) -> Item:
 
 
 def _create_base_item_from_tts(tts_item: list[str]) -> Item | None:
-    item = Item(original_name=tts_item[0])
-    if _has_item_type_suffix(tts_item[1], ItemType.Compass):
-        return _update_item_object(item, rarity=ItemRarity.Common, item_type=ItemType.Compass)
-    if (
-        _has_item_type_prefix(tts_item[0], ItemType.Sigil)
-        or ItemIdentifiers.NIGHTMARE_SIGIL.value.upper() in tts_item[0].upper()
-    ):
-        if "Nightmare Sigil is used" in tts_item[0]:  # This is actually the crafting screen
+    title, metadata = tts_item[0], tts_item[1]
+    item = Item(original_name=title)
+    if _has_type_name(metadata, ItemType.Compass):
+        item.rarity, item.item_type = ItemRarity.Common, ItemType.Compass
+        return item
+    if _has_type_name(title, ItemType.Sigil, prefix=True) or "NIGHTMARE SIGIL" in title.upper():
+        if "Nightmare Sigil is used" in title:  # This is actually the crafting screen
             return None
-        if "bloodied" in tts_item[1].lower():
+        if "bloodied" in metadata.lower():
             item.seasonal_attribute = SeasonalAttribute.bloodied
-        return _update_item_object(item, item_type=ItemType.Sigil)
-    if _has_item_type_prefix(tts_item[0], ItemType.EscalationSigil) or tts_item[0].startswith(
-        ItemIdentifiers.ESCALATION_SIGIL.value
-    ):
-        return _update_item_object(item, item_type=ItemType.EscalationSigil)
-    metadata_parts = tts_item[1].split(" ")
-    descriptor_parts = metadata_parts[1:]
-    if _has_item_type_suffix(" ".join(descriptor_parts), ItemType.Tribute) or any(
-        _item_type_text_matches(part, ItemType.Tribute) for part in descriptor_parts
+        item.item_type = ItemType.Sigil
+        return item
+    if _has_type_name(title, ItemType.EscalationSigil, prefix=True):
+        item.item_type = ItemType.EscalationSigil
+        return item
+    rarity_text, _, descriptor = metadata.partition(" ")
+    tribute_names = _item_type_names(ItemType.Tribute)
+    if _has_type_name(descriptor, ItemType.Tribute) or any(
+        part.strip().casefold() in tribute_names for part in descriptor.split(" ") if descriptor
     ):
         item.item_type = ItemType.Tribute
-        item.rarity = _get_item_rarity(metadata_parts[0])
-        item.name = correct_name(" ".join(descriptor_parts))
+        item.rarity = _get_item_rarity(rarity_text)
+        item.name = correct_name(descriptor)
         return item
-    if tts_item[0].startswith(ItemIdentifiers.WHISPERING_KEY.value):
-        return _update_item_object(item, item_type=ItemType.Consumable)
-    if _has_item_type_suffix(tts_item[1], ItemType.Material) or tts_item[1].lower().endswith("summoning"):
-        return _update_item_object(item, item_type=ItemType.Material)
-    if _has_item_type_suffix(tts_item[1], ItemType.Gem):
-        return _update_item_object(item, item_type=ItemType.Gem)
-    if _has_item_type_suffix(tts_item[1], ItemType.WhisperingWood):
-        return _update_item_object(item, item_type=ItemType.WhisperingWood)
-    if _has_item_type_prefix(tts_item[1], ItemType.Cosmetic) or tts_item[1].lower().startswith("cosmetic"):
-        return _update_item_object(item, item_type=ItemType.Cosmetic)
-    if _has_item_type_suffix(tts_item[1], ItemType.LairBossKey) or tts_item[1].lower().endswith("boss key"):
-        return _update_item_object(item, item_type=ItemType.LairBossKey)
-    if "rune of" in tts_item[1].lower():
-        item.item_type = ItemType.Rune
-        search_string_split = tts_item[1].lower().split(" rune of ")
-        item.rarity = _get_item_rarity(search_string_split[0])
+    if title.startswith("WHISPERING KEY"):
+        item.item_type = ItemType.Consumable
         return item
-    if any("Cost : " in value or "Cost:" in value for value in tts_item):
-        item.is_in_shop = True
-    if _has_item_type_suffix(tts_item[1], ItemType.Cache):
+    for item_type, prefix, extra in _PLAIN_ITEM_TYPES:
+        if _has_type_name(metadata, item_type, prefix=prefix, extra=extra):
+            item.item_type = item_type
+            return item
+    if "rune of" in metadata.lower():
+        item.item_type, item.rarity = ItemType.Rune, _get_item_rarity(metadata.lower().split(" rune of ")[0])
+        return item
+    item.is_in_shop = any("Cost : " in value or "Cost:" in value for value in tts_item)
+    if _has_type_name(metadata, ItemType.Cache):
         item.item_type = ItemType.Cache
         return item
-    if _has_item_type_suffix(tts_item[1], ItemType.Elixir):
-        item.item_type = ItemType.Elixir
-    elif _has_item_type_suffix(tts_item[1], ItemType.Incense):
-        item.item_type = ItemType.Incense
-    elif _has_item_type_suffix(tts_item[1], ItemType.TemperManual):
-        item.item_type = ItemType.TemperManual
-    elif _has_item_type_suffix(tts_item[1], ItemType.Consumable) or tts_item[1].lower().endswith("scroll"):
-        item.item_type = ItemType.Consumable
-    if is_consumable(item.item_type):
-        search_string_split = tts_item[1].split(" ")
-        item.rarity = _get_item_rarity(search_string_split[0])
-        return item
-    if "bloodied" in tts_item[1].lower():
+    for item_type, extra in _CONSUMABLE_ITEM_TYPES:
+        if _has_type_name(metadata, item_type, extra=extra):
+            item.item_type, item.rarity = item_type, _get_item_rarity(rarity_text)
+            return item
+    if "bloodied" in metadata.lower():
         item.seasonal_attribute = SeasonalAttribute.bloodied
-    item.is_ancestral = "ancestral" in tts_item[1].lower()
+    item.is_ancestral = "ancestral" in metadata.lower()
 
     # Check lines 3-6 instead of just line 4 (handles variable name lengths and gives us flexibility to search for the sanctified marker)
     if any("sanctified" in tts_item[i].lower() for i in range(3, min(7, len(tts_item)))):
         item.seasonal_attribute = SeasonalAttribute.sanctified
 
-    search_string = tts_item[1].lower().replace("ancestral", "").replace("bloodied", "").strip()
+    search_string = metadata.lower().replace("ancestral", "").replace("bloodied", "").strip()
     search_string = _REPLACE_COMPARE_RE.sub("", search_string).strip()
     search_string_split = search_string.split(" ")
     item.rarity = _get_item_rarity(search_string_split[0])
@@ -265,7 +249,7 @@ def _create_base_item_from_tts(tts_item: list[str]) -> Item | None:
     elif item.rarity == ItemRarity.Common:
         starting_item_type_index = 0
     item.item_type = _get_item_type(" ".join(search_string_split[starting_item_type_index:]))
-    item.name = correct_name(tts_item[0])
+    item.name = correct_name(title)
     if item.name in GameCatalog().bad_tts_uniques:
         item.name = GameCatalog().bad_tts_uniques[item.name]
     for line in tts_item:
@@ -287,9 +271,7 @@ from src.perception.parser.details import (  # ruff:ignore[E402]
     _get_aspect_or_set_from_tts_section,
     _get_item_rarity,
     _get_item_type,
-    _has_item_type_prefix,
-    _has_item_type_suffix,
+    _has_type_name,
     _is_known_affix_text,
-    _item_type_text_matches,
-    _update_item_object,
+    _item_type_names,
 )

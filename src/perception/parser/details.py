@@ -16,15 +16,6 @@ from src.perception.text import keep_letters_and_spaces
 LOGGER = logging.getLogger(__name__)
 
 
-def _update_item_object(item: Item, rarity: ItemRarity | None = None, item_type: ItemType | None = None) -> Item:
-    if rarity:
-        item.rarity = rarity
-    if item_type:
-        item.item_type = item_type
-
-    return item
-
-
 def _get_affix_starting_location_from_tts_section(tts_section: list[str], item: Item) -> int:
     start = 0
 
@@ -117,33 +108,18 @@ def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
         for x in [f"for {for_seconds_match} Seconds", f"[{for_seconds_match}]"]:
             text = text.replace(x, "")
 
-    matched_groups: dict[str, str] = {}
+    groups: dict[str, str] = {}
     for match in _AFFIX_RE.finditer(text):
-        matched_groups = {name: value for name, value in match.groupdict().items() if isinstance(value, str)}
-    if not matched_groups and _has_numbers(text):
+        groups = {name: value for name, value in match.groupdict().items() if isinstance(value, str)}
+    if not groups and _has_numbers(text):
         msg = f"Could not match affix text: {text}"
         raise Exception(msg)
-    for x in ["minvalue1", "minvalue2"]:
-        if (value := matched_groups.get(x)) is not None:
-            result.min_value = float(value)
-            break
-    for x in ["maxvalue1", "maxvalue2"]:
-        if (value := matched_groups.get(x)) is not None:
-            result.max_value = float(value)
-            break
-    for x in ["affixvalue1", "affixvalue2", "affixvalue3", "affixvalue4"]:
-        if (value := matched_groups.get(x)) is not None:
-            result.value = float(value)
-            break
-    for x in ["greateraffix1", "greateraffix2"]:
-        if matched_groups.get(x) is not None:
-            result.type = AffixType.greater
-            if x == "greateraffix2":
-                result.value = float(matched_groups[x])
-            break
-    if (only_value := matched_groups.get("onlyvalue")) is not None:
-        result.min_value = float(only_value)
-        result.max_value = float(only_value)
+    # The regex alternatives are exclusive, so each value comes from at most one of its groups
+    result.min_value = _first_float(groups, "minvalue1", "minvalue2", "onlyvalue")
+    result.max_value = _first_float(groups, "maxvalue1", "maxvalue2", "onlyvalue")
+    result.value = _first_float(groups, "affixvalue1", "affixvalue2", "affixvalue3", "affixvalue4", "greateraffix2")
+    if "greateraffix1" in groups or "greateraffix2" in groups:
+        result.type = AffixType.greater
 
     if "Charm Slot" in text:  # These are never greater even if they look like they are greater
         result.type = AffixType.normal
@@ -159,6 +135,10 @@ def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
         raise ValueError(msg)
     result.name = match[0]
     return result
+
+
+def _first_float(groups: dict[str, str], *names: str) -> float | None:
+    return next((float(groups[name]) for name in names if name in groups), None)
 
 
 def _has_numbers(affix_text: str) -> bool:
@@ -228,23 +208,15 @@ def _get_item_type(data: str) -> ItemType | None:
     return GameCatalog().item_type_from_text(data)
 
 
-def _item_type_text_matches(data: str, item_type: ItemType) -> bool:
+def _item_type_names(item_type: ItemType) -> list[str]:
+    return [name.strip().casefold() for name in GameCatalog().item_type_names(item_type)]
+
+
+def _has_type_name(data: str, item_type: ItemType, *, prefix: bool = False, extra: tuple[str, ...] = ()) -> bool:
+    """Whether ``data`` starts (or ends) with a name of ``item_type`` or one of the ``extra`` lowercase names."""
     normalized = data.strip().casefold()
-    return any(normalized == candidate.strip().casefold() for candidate in GameCatalog().item_type_names(item_type))
-
-
-def _has_item_type_suffix(data: str, item_type: ItemType) -> bool:
-    normalized = data.strip().casefold()
-    return any(
-        normalized.endswith(candidate.strip().casefold()) for candidate in GameCatalog().item_type_names(item_type)
-    )
-
-
-def _has_item_type_prefix(data: str, item_type: ItemType) -> bool:
-    normalized = data.strip().casefold()
-    return any(
-        normalized.startswith(candidate.strip().casefold()) for candidate in GameCatalog().item_type_names(item_type)
-    )
+    names = (*_item_type_names(item_type), *extra)
+    return any(normalized.startswith(name) if prefix else normalized.endswith(name) for name in names)
 
 
 def _is_codex_upgrade(tts_section: list[str]) -> bool:
