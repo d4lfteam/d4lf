@@ -2,8 +2,9 @@ import enum
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from src.game_data import ItemRarity, SigilRules
-from src.profiles.validation.normalization import _normalize_rarities, _normalize_tribute_names
+from src.game_data import SigilRules
+from src.profiles.validation import Rarities  # ruff:ignore[TC001]
+from src.profiles.validation.normalization import _normalize_tribute_names
 from src.type_aliases import JsonObject  # ruff:ignore[TC001]
 
 SIGIL_LIST_CONDITION_LENGTH = 2
@@ -55,13 +56,8 @@ class SigilFilterModel(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
     blacklist: list[SigilConditionModel] = []
     priority: SigilPriority = SigilPriority.blacklist
-    rarities: list[ItemRarity] = Field(default=[], validation_alias="rarity", serialization_alias="rarity")
+    rarities: Rarities = []
     whitelist: list[SigilConditionModel] = []
-
-    @field_validator("rarities", mode="before")
-    @classmethod
-    def parse_rarities(cls, data: str | list[str]) -> list[str]:
-        return _normalize_rarities(data)
 
     @model_validator(mode="after")
     def data_integrity(self) -> SigilFilterModel:
@@ -75,16 +71,9 @@ class SigilFilterModel(BaseModel):
 class TributeFilterModel(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
     name: list[str] = []
-    rarities: list[ItemRarity] = Field(
-        default=[], validation_alias=AliasChoices("rarity", "rarities"), serialization_alias="rarity"
-    )
+    rarities: Rarities = Field(default=[], validation_alias=AliasChoices("rarity", "rarities"))
 
     @field_validator("name", mode="before")
     @classmethod
     def parse_names(cls, data: str | list[str] | None) -> list[str]:
         return _normalize_tribute_names(data)
-
-    @field_validator("rarities", mode="before")
-    @classmethod
-    def parse_rarities(cls, data: str | list[str]) -> list[str]:
-        return _normalize_rarities(data)

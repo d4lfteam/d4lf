@@ -1,15 +1,13 @@
 from pydantic import BaseModel, ConfigDict, Field, RootModel, field_validator, model_validator
 
-from src.game_data import GameCatalog, ItemRarity, ItemType
+from src.game_data import GameCatalog, ItemType
 from src.profiles.affixes import AffixFilterCountModel, AspectUniqueFilterModel  # ruff:ignore[TC001]
-from src.profiles.validation.constraints import validate_greater_affix_count
+from src.profiles.validation import GreaterAffixCount, NonNegativeInt, Rarities  # ruff:ignore[TC001]
 from src.profiles.validation.normalization import (
-    _normalize_rarities,
     _parse_item_type_or_rarities,
     _validate_affix_pool_names,
     _validate_set_name,
 )
-from src.settings import check_greater_than_zero
 from src.type_aliases import JsonObject  # ruff:ignore[TC001]
 
 
@@ -18,30 +16,15 @@ class ItemFilterModel(BaseModel):
     affix_pool: list[AffixFilterCountModel] = Field(default=[], alias="affixPool")
     inherent_pool: list[AffixFilterCountModel] = Field(default=[], alias="inherentPool")
     item_type: list[ItemType] = Field(default=[], alias="itemType")
-    min_greater_affix_count: int = Field(default=0, alias="minGreaterAffixCount")
-    min_power: int = Field(default=0, alias="minPower")
-    rarities: list[ItemRarity] = Field(default=[], validation_alias="rarity", serialization_alias="rarity")
+    min_greater_affix_count: GreaterAffixCount = Field(default=0, alias="minGreaterAffixCount")
+    min_power: NonNegativeInt = Field(default=0, alias="minPower")
+    rarities: Rarities = []
     unique_aspect: list[AspectUniqueFilterModel] = Field(default=[], alias="uniqueAspect")
-
-    @field_validator("min_power")
-    @classmethod
-    def check_min_power(cls, v: int) -> int:
-        return check_greater_than_zero(v)
-
-    @field_validator("min_greater_affix_count")
-    @classmethod
-    def min_greater_affix_in_range(cls, v: int) -> int:
-        return validate_greater_affix_count(v)
 
     @field_validator("item_type", mode="before")
     @classmethod
     def parse_item_type(cls, data: str | ItemType | list[str | ItemType]) -> list[str]:
         return _parse_item_type_or_rarities(data)
-
-    @field_validator("rarities", mode="before")
-    @classmethod
-    def parse_rarities(cls, data: str | ItemRarity | int | list[str | ItemRarity | int]) -> list[str]:
-        return _normalize_rarities(data)
 
     @field_validator("unique_aspect", mode="before")
     @classmethod
@@ -73,19 +56,9 @@ DynamicItemFilterModel = RootModel[dict[str, ItemFilterModel]]
 class _BaseSealOrCharmFilterModel(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
     affix_pool: list[AffixFilterCountModel] = Field(default=[], alias="affixPool")
-    min_greater_affix_count: int = Field(default=0, alias="minGreaterAffixCount")
-    rarities: list[ItemRarity] = Field(default=[], validation_alias="rarity", serialization_alias="rarity")
+    min_greater_affix_count: GreaterAffixCount = Field(default=0, alias="minGreaterAffixCount")
+    rarities: Rarities = []
     unique_aspect: list[AspectUniqueFilterModel] = Field(default=[], alias="uniqueAspect")
-
-    @field_validator("min_greater_affix_count")
-    @classmethod
-    def min_greater_affix_in_range(cls, v: int) -> int:
-        return validate_greater_affix_count(v)
-
-    @field_validator("rarities", mode="before")
-    @classmethod
-    def parse_rarities(cls, data: str | list[str]) -> list[str]:
-        return _normalize_rarities(data)
 
     @model_validator(mode="after")
     def unique_aspects_must_be_unique(self) -> _BaseSealOrCharmFilterModel:
