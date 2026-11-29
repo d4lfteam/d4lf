@@ -1,44 +1,27 @@
 from typing import override
 
-from PyQt6.QtWidgets import QComboBox, QCompleter, QDialog, QFormLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QMessageBox, QWidget
 
-from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import GameCatalog
 from src.profiles import TributeFilterModel
-from src.profiles.editor.dialogs import ok_cancel_buttons
+from src.profiles.editor import searchable_combo
+from src.profiles.editor.dialogs import NameDialog
 
 
-class CreateTribute(QDialog):
+class CreateTribute(NameDialog[QComboBox]):
     def __init__(self, tributes: list[str], parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-
+        super().__init__(
+            "Create Tribute", "Tribute:", searchable_combo(sorted(GameCatalog().tribute_dict.values())), parent
+        )
         self.tributes = tributes
 
-        self.setWindowTitle("Create Tribute")
-        self.setFixedSize(300, 150)
-
-        self.main_layout = QVBoxLayout()
-        self.form_layout = QFormLayout()
-
-        self.name_label = QLabel("Tribute:")
-        self.name_input = IgnoreScrollWheelComboBox()
-        self.name_input.setEditable(True)
-        self.name_input.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        name_completer = self.name_input.completer()
-        if name_completer is not None:
-            name_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-        self.name_input.addItems(sorted(GameCatalog().tribute_dict.values()))
-        self.form_layout.addRow(self.name_label, self.name_input)
-
-        self.main_layout.addLayout(self.form_layout)
-        self.main_layout.addWidget(ok_cancel_buttons(self))
-
-        self.setLayout(self.main_layout)
+    def _selected_tribute(self) -> str | None:
+        reverse_dict = {v: k for k, v in GameCatalog().tribute_dict.items()}
+        return reverse_dict.get(self.name_input.currentText())
 
     @override
     def accept(self) -> None:
-        reverse_dict = {v: k for k, v in GameCatalog().tribute_dict.items()}
-        tribute_name = reverse_dict.get(self.name_input.currentText())
+        tribute_name = self._selected_tribute()
         if tribute_name is None:
             QMessageBox.warning(self, "Warning", "Select a valid tribute from the list.")
             return
@@ -48,8 +31,7 @@ class CreateTribute(QDialog):
         super().accept()
 
     def get_value(self) -> TributeFilterModel:
-        reverse_dict = {v: k for k, v in GameCatalog().tribute_dict.items()}
-        tribute_name = reverse_dict.get(self.name_input.currentText())
+        tribute_name = self._selected_tribute()
         if tribute_name is None:
             msg = "Select a valid tribute from the list."
             raise ValueError(msg)

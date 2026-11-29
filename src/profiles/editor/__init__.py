@@ -2,7 +2,12 @@
 
 from src.profiles.editor.container import Container
 from src.profiles.editor.dialogs import IgnoreScrollWheelSpinBox, MinGreaterDialog, MinPercentDialog, MinPowerDialog
-from src.profiles.editor.helpers import create_auto_sync_checkbox, create_readonly_line_edit, refresh_widget_style
+from src.profiles.editor.helpers import (
+    create_auto_sync_checkbox,
+    create_readonly_line_edit,
+    refresh_widget_style,
+    searchable_combo,
+)
 from src.profiles.editor.pickers import CheckboxListDialog, RarityPicker, SelectToDeleteDialog, rarity_summary
 from src.profiles.editor.rule_list import RuleListTab
 from src.profiles.editor.session_store import QSettingsLastOpenedStore
@@ -24,4 +29,5 @@ __all__ = [
     "create_readonly_line_edit",
     "rarity_summary",
     "refresh_widget_style",
+    "searchable_combo",
 ]

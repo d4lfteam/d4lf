@@ -2,8 +2,6 @@ from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QComboBox,
-    QCompleter,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -14,9 +12,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import SigilRules, SigilRuleTargetType
-from src.profiles.editor.container import Container
+from src.profiles.editor import Container, searchable_combo
 
 if TYPE_CHECKING:
     from src.profiles import SigilConditionModel
@@ -30,13 +27,7 @@ class ConditionWidget(QWidget):
         self.condition = condition
         widget_layout = QHBoxLayout()
         widget_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
-        self.name_combo = IgnoreScrollWheelComboBox()
-        self.name_combo.setEditable(True)
-        self.name_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        name_completer = self.name_combo.completer()
-        if name_completer is not None:
-            name_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-        self.name_combo.addItems([target.display for target in SigilRules.default().targets("affix")])
+        self.name_combo = searchable_combo([target.display for target in SigilRules.default().targets("affix")])
         self.name_combo.setMaximumWidth(600)
         self.name_combo.setCurrentText(condition)
         self.name_combo.currentIndexChanged.connect(self.update_condition)
@@ -72,13 +63,7 @@ class SigilWidget(Container):
         title_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
         form_layout = QFormLayout()
-        self.sigil_name_combo = IgnoreScrollWheelComboBox()
-        self.sigil_name_combo.setEditable(True)
-        self.sigil_name_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        name_completer = self.sigil_name_combo.completer()
-        if name_completer is not None:
-            name_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-        self.sigil_name_combo.addItems([target.display for target in SigilRules.default().targets(self.kind)])
+        self.sigil_name_combo = searchable_combo([target.display for target in SigilRules.default().targets(self.kind)])
         self.sigil_name_combo.setCurrentText(self.sigil_name)
         self.sigil_name_combo.setMaximumWidth(150)
         self.sigil_name_combo.currentIndexChanged.connect(self.update_sigil_dungeon)

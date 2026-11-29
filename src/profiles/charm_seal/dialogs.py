@@ -1,6 +1,4 @@
-from typing import override
-
-from PyQt6.QtWidgets import QDialog, QFormLayout, QLabel, QLineEdit, QMessageBox, QVBoxLayout, QWidget
+from typing import TYPE_CHECKING
 
 from src.game_data import GameCatalog
 from src.profiles import (
@@ -11,38 +9,22 @@ from src.profiles import (
     DynamicSealFilterModel,
     SealFilterModel,
 )
-from src.profiles.editor.dialogs import ok_cancel_buttons
+from src.profiles.editor.dialogs import NewNameDialog
 from src.profiles.editor.pickers import CheckboxListDialog
 
+if TYPE_CHECKING:
+    from PyQt6.QtWidgets import QWidget
 
-class CreateCharmOrSeal(QDialog):
+
+class CreateCharmOrSeal(NewNameDialog):
     """Dialog for creating a new named charm or seal filter."""
 
     def __init__(self, item_list: list[str], is_charm: bool = True, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.is_charm = is_charm
         label = "Charm" if is_charm else "Seal"
-        self.setWindowTitle(f"Create {label}")
-        self.setFixedSize(300, 150)
-        self.item_list = item_list
-        self.main_layout = QVBoxLayout()
-        self.form_layout = QFormLayout()
-        self.name_label = QLabel(f"{label} Name:")
-        self.name_input = QLineEdit()
-        self.form_layout.addRow(self.name_label, self.name_input)
-        self.main_layout.addLayout(self.form_layout)
-        self.main_layout.addWidget(ok_cancel_buttons(self))
-        self.setLayout(self.main_layout)
-
-    @override
-    def accept(self) -> None:
-        if not self.name_input.text():
-            QMessageBox.warning(self, "Warning", "Name cannot be empty")
-            return
-        if self.name_input.text() in self.item_list:
-            QMessageBox.warning(self, "Warning", "Name already exists")
-            return
-        super().accept()
+        super().__init__(
+            f"Create {label}", f"{label} Name:", item_list, ("Name cannot be empty", "Name already exists"), parent
+        )
+        self.is_charm = is_charm
 
     def get_value(self) -> DynamicCharmFilterModel | DynamicSealFilterModel:
         item_name = self.name_input.text()
@@ -61,8 +43,7 @@ class SetPicker(CheckboxListDialog[str]):
         super().__init__(
             parent,
             window_title="Select Sets",
-            group_title="Sets",
-            options=sorted(GameCatalog().set_list),
+            groups={"Sets": sorted(GameCatalog().set_list)},
             selected=selected_sets,
             note_text="Select which sets this charm filter should match.",
         )

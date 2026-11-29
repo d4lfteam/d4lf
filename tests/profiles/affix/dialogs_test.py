@@ -1,5 +1,5 @@
 import pytest
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from src.game_data import ItemType
 from src.profiles.affix.dialogs import CreateItem
@@ -12,7 +12,7 @@ def qapp():
 
 @pytest.mark.parametrize("name", ["", "sword"])
 def test_create_item_rejects_empty_or_existing_names(qapp, mock_ini_loader, mocker, name) -> None:
-    warning = mocker.patch("src.profiles.affix.dialogs.QMessageBox.warning")
+    warning = mocker.patch.object(QMessageBox, "warning")
     dialog = CreateItem(["sword"])
     dialog.name_input.setText(name)
 

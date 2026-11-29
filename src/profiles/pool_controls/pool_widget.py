@@ -2,8 +2,8 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
 from src.profiles import AffixFilterCountModel, AffixFilterModel
+from src.profiles.editor import refresh_widget_style
 from src.profiles.editor.dialogs import IgnoreScrollWheelSpinBox
-from src.profiles.editor.helpers import refresh_widget_style
 from src.profiles.pool_controls.affix_widget import AffixWidget
 from src.profiles.pool_controls.helpers import affix_dict_for_widget
 

@@ -1,21 +1,9 @@
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
-    QComboBox,
-    QCompleter,
-    QDialog,
-    QFormLayout,
-    QHBoxLayout,
-    QLineEdit,
-    QMessageBox,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PyQt6.QtWidgets import QDialog, QFormLayout, QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
-from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import SigilRules
 from src.profiles import SigilConditionModel, SigilFilterModel, SigilPriority
-from src.profiles.editor import SelectToDeleteDialog
+from src.profiles.editor import SelectToDeleteDialog, searchable_combo
 from src.profiles.editor.container import Container
 from src.profiles.editor.pickers import RarityPicker, rarity_summary
 from src.profiles.sigil.dialogs import CreateSigil
@@ -63,13 +51,7 @@ class SigilsTab(QWidget):
 
     def create_form(self) -> None:
         self.general_form = QFormLayout()
-        self.priority_combobox = IgnoreScrollWheelComboBox()
-        self.priority_combobox.setEditable(True)
-        self.priority_combobox.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        priority_completer = self.priority_combobox.completer()
-        if priority_completer is not None:
-            priority_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
-        self.priority_combobox.addItems(SigilPriority._member_names_)
+        self.priority_combobox = searchable_combo(SigilPriority._member_names_)
         self.priority_combobox.setCurrentText(self.sigil_model.priority)
         self.priority_combobox.setMaximumWidth(150)
         self.priority_combobox.currentIndexChanged.connect(self.update_priority)

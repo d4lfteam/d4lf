@@ -1,9 +1,12 @@
 from typing import TYPE_CHECKING
 
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLineEdit, QPushButton, QSizePolicy, QWidget
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QCompleter, QHBoxLayout, QLineEdit, QPushButton, QSizePolicy, QWidget
+
+from src.desktop.widgets import IgnoreScrollWheelComboBox
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
 
 def create_readonly_line_edit() -> QLineEdit:
@@ -40,3 +43,17 @@ def create_picker_row(line_edit: QLineEdit, on_edit: Callable[[], None]) -> QHBo
     layout.addWidget(edit_button)
     layout.addStretch()
     return layout
+
+
+def searchable_combo(items: Iterable[str] = (), *, match_contains: bool = False) -> IgnoreScrollWheelComboBox:
+    """Editable combo box that pops up completions but never inserts free text as a new entry."""
+    combo = IgnoreScrollWheelComboBox()
+    combo.setEditable(True)
+    combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+    completer = combo.completer()
+    if completer is not None:
+        completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        if match_contains:
+            completer.setFilterMode(Qt.MatchFlag.MatchContains)
+    combo.addItems(items)
+    return combo
