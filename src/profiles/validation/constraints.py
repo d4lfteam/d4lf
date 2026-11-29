@@ -1,3 +1,7 @@
+from typing import Annotated
+
+from pydantic import AfterValidator
+
 from src.settings import check_greater_than_zero
 
 PERCENT_TOO_LARGE_ERROR = "must be less than or equal to 100"
@@ -17,3 +21,8 @@ def validate_greater_affix_count(v: int) -> int:
     if not 0 <= v <= MAX_GREATER_AFFIX_COUNT:
         raise ValueError(GREATER_AFFIX_COUNT_ERROR)
     return v
+
+
+NonNegativeInt = Annotated[int, AfterValidator(check_greater_than_zero)]
+Percent = Annotated[int, AfterValidator(validate_percent)]
+GreaterAffixCount = Annotated[int, AfterValidator(validate_greater_affix_count)]

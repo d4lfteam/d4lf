@@ -1,4 +1,6 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
+
+from pydantic import BeforeValidator, Field
 
 from src.game_data import GameCatalog, ItemRarity, ItemType
 from src.perception import correct_name
@@ -44,6 +46,13 @@ def _normalize_rarities(data: str | ItemRarity | int | Sequence[str | ItemRarity
             raise ValueError(invalid_rarity_message)
         normalized.append(normalized_value.lower())
     return normalized
+
+
+Rarities = Annotated[
+    list[ItemRarity],
+    BeforeValidator(_normalize_rarities),
+    Field(validation_alias="rarity", serialization_alias="rarity"),
+]
 
 
 def _normalize_tribute_names(data: str | list[str] | None) -> list[str]:

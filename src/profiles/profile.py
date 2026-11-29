@@ -9,6 +9,11 @@ from src.profiles.validation.normalization import _as_string_keyed_dict, _legacy
 from src.type_aliases import YamlObject, YamlValue  # ruff:ignore[TC001]
 
 
+def _first_present_key(data: dict[str, YamlValue], *keys: str) -> str | None:
+    """Return the first of the accepted spellings of a profile key that the raw data uses."""
+    return next((key for key in keys if key in data), None)
+
+
 class ProfileModel(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
     affixes: list[DynamicItemFilterModel] = Field(default=[], alias="Affixes")
@@ -30,7 +35,7 @@ class ProfileModel(BaseModel):
         data_dict = _as_string_keyed_dict(data)
         if data_dict is None:
             return data
-        key = "Tributes" if "Tributes" in data_dict else "tributes" if "tributes" in data_dict else None
+        key = _first_present_key(data_dict, "Tributes", "tributes")
         if key is None:
             return data
         tributes = data_dict[key]
@@ -73,9 +78,8 @@ class ProfileModel(BaseModel):
         if data_dict is None:
             return data
 
-        # Check both snake_case and camelCase (alias) keys
-        aspect_key = "aspect_upgrades" if "aspect_upgrades" in data_dict else "AspectUpgrades"
-        if aspect_key not in data_dict:
+        aspect_key = _first_present_key(data_dict, "aspect_upgrades", "AspectUpgrades")
+        if aspect_key is None:
             return data
 
         all_aspects_list = GameCatalog().aspect_list
@@ -101,7 +105,7 @@ class ProfileModel(BaseModel):
         if data_dict is None:
             return data
 
-        key = "Paragon" if "Paragon" in data_dict else "paragon" if "paragon" in data_dict else None
+        key = _first_present_key(data_dict, "Paragon", "paragon")
         if key is None:
             return data
 
@@ -119,13 +123,7 @@ class ProfileModel(BaseModel):
         if paragon_payload is None:
             msg = "Paragon legacy list entries must be objects"
             raise ValueError(msg)
-        normalized: YamlObject = {}
-        for normalized_key, normalized_value in data_dict.items():
-            normalized[normalized_key] = normalized_value
-        normalized_paragon: YamlObject = {}
-        for normalized_key, normalized_value in paragon_payload.items():
-            normalized_paragon[normalized_key] = normalized_value
-        normalized[key] = normalized_paragon
+        normalized: YamlObject = {**data_dict, key: {**paragon_payload}}
         return normalized
 
     @field_serializer("paragon", when_used="json-unless-none")
