@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, ClassVar, Self
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-from src.perception.backend.core import load_backend
+from src.perception import backend
 
 
 @dataclass
@@ -19,7 +19,6 @@ class ListenerState:
 
 STATE = ListenerState()
 _DATA_QUEUE = queue.Queue(maxsize=100)
-_backend = load_backend()
 LOGGER = logging.getLogger(__name__)
 MIN_UPPERCASE_LETTER_COUNT = 3
 
@@ -115,12 +114,12 @@ def set_connected(value: bool) -> None:
 
 
 def create_pipe() -> int:
-    return _backend.create_pipe(LOGGER)
+    return backend.create_pipe(LOGGER)
 
 
 def read_pipe() -> None:
-    _backend.read_pipe(create_pipe, _DATA_QUEUE, LOGGER, set_connected)
+    backend.read_pipe(create_pipe, _DATA_QUEUE, LOGGER, set_connected)
 
 
 def start_connection() -> None:
-    _backend.start_connection(Publisher().find_item, read_pipe, LOGGER)
+    backend.start_connection(Publisher().find_item, read_pipe, LOGGER)
