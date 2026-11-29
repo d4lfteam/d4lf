@@ -34,16 +34,18 @@ class ProfileEditor(QTabWidget):
         self.sigils_tab = SigilsTab(self.profile_model.sigils)
         self.tributes_tab = TributesTab(self.profile_model.tributes)
         self.uniques_tab = UniquesTab(self.profile_model.global_uniques)
-
+        self.tabs_by_name = {
+            AFFIXES_TABNAME: self.affixes_tab,
+            CHARMS_TABNAME: self.charms_tab,
+            SEALS_TABNAME: self.seals_tab,
+            ASPECT_UPGRADES_TABNAME: self.aspect_upgrades_tab,
+            SIGILS_TABNAME: self.sigils_tab,
+            TRIBUTES_TABNAME: self.tributes_tab,
+            UNIQUES_TABNAME: self.uniques_tab,
+        }
         self.currentChanged.connect(self.tab_changed)
-        # Add tabs with icons
-        self.addTab(self.affixes_tab, AFFIXES_TABNAME)
-        self.addTab(self.charms_tab, CHARMS_TABNAME)
-        self.addTab(self.seals_tab, SEALS_TABNAME)
-        self.addTab(self.aspect_upgrades_tab, ASPECT_UPGRADES_TABNAME)
-        self.addTab(self.sigils_tab, SIGILS_TABNAME)
-        self.addTab(self.tributes_tab, TRIBUTES_TABNAME)
-        self.addTab(self.uniques_tab, UNIQUES_TABNAME)
+        for name, tab in self.tabs_by_name.items():
+            self.addTab(tab, name)
 
         # Configure tab widget properties
         self.setDocumentMode(True)
@@ -52,20 +54,9 @@ class ProfileEditor(QTabWidget):
         self.setElideMode(Qt.TextElideMode.ElideRight)
 
     def tab_changed(self, index: int) -> None:
-        if self.tabText(index) == AFFIXES_TABNAME:
-            self.affixes_tab.load()
-        elif self.tabText(index) == CHARMS_TABNAME:
-            self.charms_tab.load()
-        elif self.tabText(index) == SEALS_TABNAME:
-            self.seals_tab.load()
-        elif self.tabText(index) == ASPECT_UPGRADES_TABNAME:
-            self.aspect_upgrades_tab.load()
-        elif self.tabText(index) == SIGILS_TABNAME:
-            self.sigils_tab.load()
-        elif self.tabText(index) == TRIBUTES_TABNAME:
-            self.tributes_tab.load()
-        elif self.tabText(index) == UNIQUES_TABNAME:
-            self.uniques_tab.load()
+        tab = self.tabs_by_name.get(self.tabText(index))
+        if tab is not None:
+            tab.load()
 
     def get_current_model(self) -> ProfileModel:
         return self.profile_model
