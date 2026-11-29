@@ -1,5 +1,6 @@
 import zipfile
-from typing import ClassVar
+
+from httpx2 import Client, MockTransport, Request, Response
 
 from src.autoupdater import download_file, extract_release, get_latest_release, normalize_version
 
@@ -11,7 +12,7 @@ def test_normalize_version_adds_prefix_and_preserves_empty_values() -> None:
 
 
 def test_get_latest_release_includes_prereleases_for_beta_versions(monkeypatch) -> None:
-    class Response:
+    class ReleaseResponse:
         def raise_for_status(self) -> None:
             return None
 
@@ -20,7 +21,7 @@ def test_get_latest_release_includes_prereleases_for_beta_versions(monkeypatch) 
 
     requests = []
     monkeypatch.setattr("src.autoupdater.__version__", "10.0.0-beta6")
-    monkeypatch.setattr("src.autoupdater.requests.get", lambda url, **_kwargs: requests.append(url) or Response())
+    monkeypatch.setattr("src.autoupdater.get", lambda url, **_kwargs: requests.append(url) or ReleaseResponse())
 
     release = get_latest_release()
 
@@ -30,7 +31,7 @@ def test_get_latest_release_includes_prereleases_for_beta_versions(monkeypatch) 
 
 
 def test_get_latest_release_allows_beta_versions_to_update_to_final_release(monkeypatch) -> None:
-    class Response:
+    class ReleaseResponse:
         def raise_for_status(self) -> None:
             return None
 
@@ -38,7 +39,7 @@ def test_get_latest_release_allows_beta_versions_to_update_to_final_release(monk
             return [{"tag_name": "v10.0.0", "prerelease": False}, {"tag_name": "v10.0.0-beta7", "prerelease": True}]
 
     monkeypatch.setattr("src.autoupdater.__version__", "10.0.0-beta6")
-    monkeypatch.setattr("src.autoupdater.requests.get", lambda *_args, **_kwargs: Response())
+    monkeypatch.setattr("src.autoupdater.get", lambda *_args, **_kwargs: ReleaseResponse())
 
     release = get_latest_release()
     assert release is not None
@@ -46,7 +47,7 @@ def test_get_latest_release_allows_beta_versions_to_update_to_final_release(monk
 
 
 def test_get_latest_release_uses_stable_endpoint_for_release_versions(monkeypatch) -> None:
-    class Response:
+    class ReleaseResponse:
         def raise_for_status(self) -> None:
             return None
 
@@ -55,7 +56,7 @@ def test_get_latest_release_uses_stable_endpoint_for_release_versions(monkeypatc
 
     requests = []
     monkeypatch.setattr("src.autoupdater.__version__", "9.9.9")
-    monkeypatch.setattr("src.autoupdater.requests.get", lambda url, **_kwargs: requests.append(url) or Response())
+    monkeypatch.setattr("src.autoupdater.get", lambda url, **_kwargs: requests.append(url) or ReleaseResponse())
 
     release = get_latest_release()
     assert release is not None
@@ -74,19 +75,15 @@ def test_extract_release_writes_version_and_files(tmp_path) -> None:
     assert (target_dir / "version").read_text() == "v4.5.6"
 
 
-def test_download_file_writes_streamed_content_without_network(monkeypatch, tmp_path) -> None:
-    class Response:
-        headers: ClassVar[dict[str, str]] = {"content-length": "5"}
+def test_download_file_follows_redirect_and_writes_streamed_content(monkeypatch, tmp_path) -> None:
+    def handle(request: Request) -> Response:
+        if request.url.path == "/release.zip":
+            return Response(302, headers={"location": "https://assets.example.invalid/download.zip"})
+        return Response(200, content=b"hello")
 
-        def raise_for_status(self) -> None:
-            return None
-
-        def iter_content(self, chunk_size):
-            assert chunk_size == 8192
-            return [b"he", b"llo"]
-
-    monkeypatch.setattr("src.autoupdater.requests.get", lambda *_args, **_kwargs: Response())
     target = tmp_path / "download.zip"
+    with Client(transport=MockTransport(handle)) as client:
+        monkeypatch.setattr("src.autoupdater.stream", client.stream)
 
-    assert download_file("https://example.invalid/release.zip", target)
+        assert download_file("https://example.invalid/release.zip", target)
     assert target.read_bytes() == b"hello"
