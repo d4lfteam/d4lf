@@ -1,26 +1,21 @@
-import typing
-
 import pytest
 from natsort import natsorted
 
-from src.item import Affix, FilterResult, Item
+from src.item import Affix, Item
 from src.item.filter.evaluator import FilterEvaluator
+from src.item.filter.matching import missing_affix_names
 from src.profiles import AffixFilterCountModel, AffixFilterModel
 
 from .conftest import _rules, aspects, charms, filters, seals
-
-if typing.TYPE_CHECKING:
-    from pytest_mock import MockerFixture
 
 
 @pytest.mark.parametrize(
     ("_name", "result", "item"), natsorted(aspects), ids=[name for name, _, _ in natsorted(aspects)]
 )
-def test_aspects(_name: str, result: list[str], item: Item, mocker: MockerFixture) -> None:
+def test_aspects(_name: str, result: list[str], item: Item) -> None:
     test_filter = FilterEvaluator(
         _rules(aspect_upgrade_filters={filters.aspects_filters.name: filters.aspects_filters.aspect_upgrades})
     )
-    mocker.patch.object(test_filter, "_check_affixes", return_value=FilterResult(keep=False, matched=[]))
     assert natsorted([match.profile for match in test_filter.should_keep(item).matched]) == natsorted(result)
 
 
@@ -102,4 +97,4 @@ def test_missing_affix_names(
 ) -> None:
     pool = [AffixFilterCountModel(count=expected, min_count=1, max_count=max_count)]
 
-    assert FilterEvaluator()._missing_affix_names(pool, item_affixes) == missing
+    assert missing_affix_names(pool, item_affixes) == missing

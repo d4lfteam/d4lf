@@ -20,7 +20,7 @@ from .conftest import _patch_override_settings, _rules, filters, sigil_jalal, si
 if typing.TYPE_CHECKING:
     from pytest_mock import MockerFixture
 
-    from src.item.filter import Filter
+    from src.item.filter import Filter, ProfileLoadReport
 
 
 @pytest.mark.parametrize(
@@ -145,11 +145,13 @@ def test_filter_skips_invalid_profile_but_keeps_valid_profiles(
     (profile_dir / "bad.yaml").write_text("[invalid", encoding="utf-8")
 
     test_filter = fresh_filter
+    reports: list[ProfileLoadReport] = []
+    test_filter.register_profile_failure_listener(reports.append)
     test_filter.load_files()
 
     assert test_filter.files_loaded
     assert "bad" not in test_filter.rules.affix_filters
-    assert test_filter.load_failures == ("bad",)
+    assert [report.skipped for report in reports] == [("bad",)]
 
 
 def test_filter_removes_profile_only_after_second_missing_check(
@@ -270,8 +272,10 @@ def test_disabled_category_still_loads_and_reports_invalid_profiles(tmp_path, fr
     profile_dir.mkdir()
     (profile_dir / "invalid.yaml").write_text("[invalid", encoding="utf-8")
     test_filter = fresh_filter
+    reports: list[ProfileLoadReport] = []
+    test_filter.register_profile_failure_listener(reports.append)
 
     result = test_filter.should_keep(Item(item_type=ItemType.Helm, power=900, rarity=ItemRarity.Rare))
 
     assert result.skipped
-    assert test_filter.load_failures == ("invalid",)
+    assert [report.skipped for report in reports] == [("invalid",)]

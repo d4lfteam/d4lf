@@ -5,10 +5,9 @@ from typing import TYPE_CHECKING
 
 from src.game_data import ItemRarity, ItemType, is_sigil
 from src.item import MYTHICS_ALWAYS_KEPT_LABEL
-from src.item.filter.equipment import FilterEquipmentMixin
-from src.item.filter.matching import FilterMatchingMixin
+from src.item.filter.equipment import check_affixes, check_aspect_upgrades, check_global_unique_filter
 from src.item.filter.rules import EvaluationSettings, LoadedRules
-from src.item.filter.special import FilterSpecialMixin
+from src.item.filter.special import check_cosmetic, check_seal_charm_filters, check_sigil, check_tribute
 from src.item.models import FilterResult, MatchedFilter
 
 if TYPE_CHECKING:
@@ -17,7 +16,7 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
-class FilterEvaluator(FilterSpecialMixin, FilterEquipmentMixin, FilterMatchingMixin):
+class FilterEvaluator:
     """Evaluate one item against a complete rules and settings snapshot."""
 
     def __init__(self, rules: LoadedRules | None = None, evaluation_settings: EvaluationSettings | None = None) -> None:
@@ -49,26 +48,26 @@ class FilterEvaluator(FilterSpecialMixin, FilterEquipmentMixin, FilterMatchingMi
             return FilterResult(keep=False, matched=[], skipped=True)
         result = FilterResult(keep=False, matched=[])
         if is_sigil(item.item_type):
-            return self._check_sigil(item)
+            return check_sigil(self.rules, item)
         if item.item_type == ItemType.Tribute:
-            return self._check_tribute(item)
+            return check_tribute(self.rules, item)
         if item.item_type == ItemType.HoradricSeal:
-            return self._check_seal_charm_filters(item, self.rules.seal_filters, "Seals", "Mythic Seal")
+            return check_seal_charm_filters(item, self.rules.seal_filters, "Seals", "Mythic Seal")
         if item.item_type == ItemType.Charm:
-            return self._check_seal_charm_filters(item, self.rules.charm_filters, "Charms", "Mythic Charm")
+            return check_seal_charm_filters(item, self.rules.charm_filters, "Charms", "Mythic Charm")
         if item.item_type is None or item.power is None:
             return result
-        keep_affixes = self._check_affixes(item)
+        keep_affixes = check_affixes(self.rules, item)
         if keep_affixes.keep:
             return keep_affixes
         if item.rarity == ItemRarity.Legendary:
-            result = self._check_aspect_upgrades(item)
+            result = check_aspect_upgrades(self.rules, self.evaluation_settings, item)
         elif item.rarity == ItemRarity.Unique:
-            result = self._check_global_unique_filter(item)
+            result = check_global_unique_filter(self.rules, self.evaluation_settings, item)
         elif item.rarity == ItemRarity.Mythic:
             result = FilterResult(
                 keep=True, matched=[MatchedFilter(profile=MYTHICS_ALWAYS_KEPT_LABEL, aspect_match=True)]
             )
         if not result.keep:
-            return self._check_cosmetic(item)
+            return check_cosmetic(self.evaluation_settings, item)
         return result
