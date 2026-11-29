@@ -1,5 +1,3 @@
-"""Typed contracts and runtime configuration for the Paragon overlay."""
-
 import tkinter as tk
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypedDict
@@ -19,8 +17,6 @@ PARAGON_SLOT: OverlaySlot[ParagonOverlay] = OverlaySlot()
 
 
 class ParagonOverlayContract(OverlayContract):
-    """Widget-attribute contract for the Paragon overlay mixins."""
-
     _build_popup_bind_id: str | None
     _build_popup_escape_bind_id: str | None
     _last_roi: tuple[int, int, int, int] | None
@@ -59,8 +55,6 @@ class BuildRow(TypedDict):
 
 @dataclass(slots=True)
 class OverlayConfig:
-    """Runtime configuration for overlay size, scaling, and persisted state."""
-
     cell_size: int = 24
     grid_x_default: int = PANEL_W + 24
     grid_y_default: int = 24

@@ -1,5 +1,3 @@
-"""Variant selection, optional catalogs, and build normalization for the d2core source workflow."""
-
 import json
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, cast

@@ -81,7 +81,6 @@ class ScriptHandler:
         safe_exit()
 
     def _on_config_changed(self, changed_keys: AbstractSet[str]) -> None:
-        """Apply relevant settings after a config change event."""
         with self._runtime_config_lock:
             if has_any_changed(changed_keys, HOTKEY_SETTING_KEYS):
                 self._clear_key_binds()
@@ -110,7 +109,6 @@ class ScriptHandler:
         LOGGER.warning("Please restart d4lf manually to apply %s.", reason)
 
     def toggle_paragon_overlay(self) -> None:
-        """Toggle the Paragon overlay thread (start if not running, request close if running)."""
         try:
             if self.paragon_overlay_thread is not None and self.paragon_overlay_thread.is_alive():
                 LOGGER.info("Closing Paragon overlay")
@@ -160,7 +158,6 @@ class ScriptHandler:
                 self.paragon_overlay_thread = None
 
     def toggle_info_overlay(self) -> None:
-        """Toggle the Info Panel overlay (debounced; show/hide a widget on the shared UI thread)."""
         now = time.time()
         if now - self._info_overlay_last_toggle_time < INFO_OVERLAY_TOGGLE_DEBOUNCE_SECONDS:
             return

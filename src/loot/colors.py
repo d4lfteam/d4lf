@@ -1,5 +1,3 @@
-"""Loot-owned colors and item classification helpers."""
-
 import logging
 import time
 from dataclasses import dataclass

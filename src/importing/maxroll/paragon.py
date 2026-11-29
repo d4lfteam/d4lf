@@ -13,7 +13,6 @@ if TYPE_CHECKING:
 
 
 def extract_maxroll_paragon_steps(active_profile: JsonObject, mapping_data: JsonObject) -> list[list[JsonObject]]:
-    """Extract paragon steps from Maxroll planner data."""
     steps_out: list[list[JsonObject]] = []
     paragon = _as_mapping(active_profile.get("paragon"))
     for step in _as_mapping_list(paragon.get("steps")):

@@ -1,5 +1,3 @@
-"""Affix placeholder and localization helpers."""
-
 import re
 from typing import TYPE_CHECKING
 

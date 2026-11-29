@@ -1,9 +1,3 @@
-"""Public profile capability interface.
-
-Cross-capability callers import profile models, document persistence, and sessions
-from this module.  The modules beneath this package are implementation details.
-"""
-
 from src.profiles.affixes import (
     AffixAspectFilterModel,
     AffixFilterCountModel,

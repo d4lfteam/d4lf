@@ -25,7 +25,6 @@ def kill_thread(thread: threading.Thread) -> None:
 
 
 def safe_exit(error_code: int = 0) -> None:
-    """Shutdown ALL D4LF instances."""
     # Find and terminate all D4LF processes
     current_pid = os.getpid()
     processes_to_kill = []

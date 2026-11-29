@@ -1,5 +1,3 @@
-"""Own Windows capture resources on the thread that uses them."""
-
 import atexit
 import logging
 from concurrent.futures import Future

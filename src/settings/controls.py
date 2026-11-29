@@ -22,8 +22,6 @@ MAX_SEGMENTED_CONTROL_OPTIONS = 3
 def create_control(
     model: BaseModel, section: str, key: str, value: SettingValue, is_hotkey: bool, save: SaveSetting
 ) -> QWidget:
-    """Build the editor widget for one setting; every edit is persisted through `save`."""
-
     def save_value(new_value: SettingValue) -> None:
         save(model, section, key, new_value)
 
@@ -63,7 +61,6 @@ def create_control(
 
 
 def reset_control(control: QWidget, value: SettingValue) -> None:
-    """Show `value` in a widget built by `create_control`."""
     if isinstance(control, QChestTabWidget):
         if isinstance(value, list) and all(isinstance(tab, int) for tab in value):
             control.reset_values(cast("list[int]", value))

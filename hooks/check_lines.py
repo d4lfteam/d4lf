@@ -2,8 +2,6 @@
 # requires-python = ">=3.15"
 # ///
 
-"""Check that Python files stay within the maximum number of code lines."""
-
 import tokenize
 from pathlib import Path
 
@@ -29,7 +27,6 @@ NON_CODE_TOKEN_TYPES = frozenset(
 
 
 def count_code_lines(file: Path) -> int:
-    """Count physical lines containing Python tokens outside comments and strings."""
     code_lines = 0
     last_code_line = -1
 

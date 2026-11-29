@@ -1,5 +1,3 @@
-"""Startup preparation and Windows runtime diagnostics."""
-
 import logging
 import os
 import pathlib
@@ -18,7 +16,6 @@ LOGGER = logging.getLogger(__name__)
 
 
 def show_settings_load_error(error: SettingsLoadError, parent: QWidget | None = None) -> None:
-    """Show the startup settings failure without allowing the app to continue."""
     QMessageBox.critical(
         parent,
         "D4LF settings error",
@@ -27,14 +24,12 @@ def show_settings_load_error(error: SettingsLoadError, parent: QWidget | None = 
 
 
 def prepare_runtime_directories() -> None:
-    """Create the user-data and screenshot directories required at startup."""
     settings = get_settings()
     for directory in (LOG_DIR / "screenshots", settings.user_dir, settings.user_dir / "profiles"):
         Path(directory).mkdir(exist_ok=True, parents=True)
 
 
 def check_for_proper_tts_configuration() -> None:
-    """Log actionable diagnostics for the installed TTS DLL and game settings."""
     if sys.platform != "win32":
         LOGGER.debug("Skipping TTS configuration checks on non-Windows.")
         return
@@ -111,7 +106,6 @@ def check_for_proper_tts_configuration() -> None:
 
 
 def get_d4_local_prefs_file() -> Path | None:
-    """Return the most recently modified Diablo 4 preferences file."""
     candidates = [
         pathlib.Path.home() / "Documents" / "Diablo IV" / "LocalPrefs.txt",
         pathlib.Path.home() / "OneDrive" / "Documents" / "Diablo IV" / "LocalPrefs.txt",

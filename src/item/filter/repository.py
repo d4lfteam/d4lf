@@ -1,5 +1,3 @@
-"""Stateful loading and reload detection for item-filter profile rules."""
-
 import logging
 import time
 from collections.abc import Callable
@@ -30,7 +28,7 @@ MISSING_PROFILE_CHECK_LIMIT = 2
 
 
 def _contained_profile_path(profiles_dir: Path, profile_name: str) -> Path | None:
-    """Return a profile path only when it remains inside the profiles directory."""
+    # Return a profile path only when it remains inside the profiles directory.
     try:
         resolved_profiles_dir = profiles_dir.resolve()
         resolved_profile_path = (profiles_dir / f"{profile_name}.yaml").resolve()
@@ -42,8 +40,6 @@ def _contained_profile_path(profiles_dir: Path, profile_name: str) -> Path | Non
 
 @dataclass(frozen=True)
 class ProfileLoadReport:
-    """Summary emitted once when enabled profiles are skipped during a load."""
-
     skipped: tuple[str, ...]
     message: str
 
@@ -59,8 +55,6 @@ class ProfileLoadFailure:
 
 
 class ProfileRulesRepository:
-    """Own profile-file state and publish complete ``LoadedRules`` snapshots."""
-
     def __init__(self, settings_provider: Callable[[], IniConfigLoaderType] | None = None) -> None:
         self._settings_provider = settings_provider or get_settings
         self._rules = LoadedRules.empty()
@@ -75,7 +69,6 @@ class ProfileRulesRepository:
 
     @property
     def rules(self) -> LoadedRules:
-        """Latest complete profile-rule snapshot."""
         return self._rules
 
     @property
@@ -91,7 +84,6 @@ class ProfileRulesRepository:
         return stat_result.st_mtime_ns, stat_result.st_size
 
     def did_files_change(self) -> bool:
-        """Check enabled profile names, missing files, and file signatures."""
         if self._last_loaded is None:
             return True
         settings = self._settings_provider()
@@ -138,7 +130,6 @@ class ProfileRulesRepository:
                 LOGGER.exception("Failed to notify profile load listener")
 
     def load_files(self) -> LoadedRules:
-        """Load enabled profiles and publish one new rules snapshot."""
         settings = self._settings_provider()
         profiles = [p.strip() for p in settings.general.profiles if p.strip()]
         self._files_loaded = True

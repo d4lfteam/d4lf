@@ -5,6 +5,14 @@ minimum_prek_version = "0.4.8"
 [[repos]]
 hooks = [
   {
+    id = "check_docstrings",
+    name = "check for docstrings",
+    entry = "uv run --no-project hooks/check_docstrings.py",
+    language = "system",
+    types_or = ["python", "pyi"],
+    priority = 4294967295,
+  },
+  {
     id = "check_lines",
     name = "check lines",
     entry = "uv run --no-project hooks/check_lines.py",

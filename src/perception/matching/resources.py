@@ -1,5 +1,3 @@
-"""Resolve template and UI resource references used by matching."""
-
 import logging
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
@@ -21,7 +19,6 @@ COLOR_RANGE_BOUND_COUNT = 2
 
 
 def process_template_refs(ref: TemplateReferences) -> list[Template]:
-    """Turn named or inline template references into loaded templates."""
     templates: list[Template] = []
     refs: list[TemplateReference] = [ref] if isinstance(ref, (str, np.ndarray)) else list(ref)
     for template_ref in refs:
@@ -66,7 +63,6 @@ def _validate_roi(value: object, *, label: str = "roi") -> list[float]:
 
 
 def resolve_roi(roi: Sequence[int | float | str] | str | None) -> list[float] | None:
-    """Resolve an inline or named region of interest into numeric coordinates."""
     if roi is None:
         return None
     if not isinstance(roi, str):
@@ -105,7 +101,6 @@ def _validate_hsv_range(lower: object, upper: object, *, label: str) -> list[np.
 
 
 def resolve_color_match(color_match: ColorMatch) -> list[np.ndarray] | None:
-    """Resolve a named or inline HSV range into lower and upper arrays."""
     if color_match is None:
         return None
     if isinstance(color_match, str):
@@ -130,7 +125,6 @@ def resolve_color_match(color_match: ColorMatch) -> list[np.ndarray] | None:
 
 
 def apply_color_filter(image: np.ndarray, color_match: list[np.ndarray]) -> np.ndarray:
-    """Apply a resolved color range, raising a useful error for unusable output."""
     _, filtered_image = color_filter(image, color_match)
     if filtered_image is None:
         message = "Color filtering did not produce an image"

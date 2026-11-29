@@ -1,5 +1,3 @@
-"""Tk overlay that draws highlighting commands for the current item."""
-
 import logging
 import tkinter as tk
 from dataclasses import dataclass
@@ -34,8 +32,6 @@ SIGNAL_STIPPLES = ((75, "gray75"), (80, "gray50"), (95, "gray25"), (90, "gray12"
 
 @dataclass(frozen=True)
 class ClearCommand:
-    """Clear the overlay and set `done` once the canvas is empty."""
-
     done: Event
 
 
@@ -43,7 +39,6 @@ type OverlayCommand = RenderCommand | ClearCommand
 
 
 def draw_text(canvas: tk.Canvas, text: str, color: str, previous_text_y: int, canvas_center_x: int) -> int:
-    """Draw `text` above `previous_text_y` on a dark background and return the top of the drawn text."""
     if not text:
         return previous_text_y
 
@@ -74,15 +69,12 @@ def draw_text(canvas: tk.Canvas, text: str, color: str, previous_text_y: int, ca
 
 
 def outline_geometry(item_roi: ItemRoi) -> tuple[int, int, int, int, int]:
-    """Grow the item ROI to the overlay window as (x, y, width, height, offset)."""
     x, y, w, h = item_roi
     off = int(w * 0.1)
     return x - off, y - off, w + off * 2, h + off * 5, off
 
 
 class HighlightingVisionMode(VisionMode[OverlayCommand]):
-    """Highlights hovered items by evaluating them in a worker and drawing the result on an overlay."""
-
     def __init__(
         self,
         root: tk.Toplevel,
@@ -100,7 +92,6 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
         self.worker = HighlightingWorker(self, possible_centers, possible_vendor_centers)
 
     def clear(self) -> Event:
-        """Queue a clear and return an event that is set once the canvas has been cleared."""
         done = Event()
         self.submit(ClearCommand(done))
         return done

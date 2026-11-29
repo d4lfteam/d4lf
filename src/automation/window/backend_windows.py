@@ -109,7 +109,6 @@ def is_window_foreground(window_spec: WindowSpec) -> bool:
 
 
 def is_self_foreground() -> bool:
-    """Check if the current process's window is in the foreground."""
     try:
         fg_win = ctypes.windll.user32.GetForegroundWindow()
         if not fg_win:

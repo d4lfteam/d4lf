@@ -8,14 +8,12 @@ THREE_QUARTER_TURN_DEGREES = 270
 
 
 def slugify(s: str) -> str:
-    """Collapse planner labels into stable lowercase slug tokens."""
     s = (s or "").strip().lower()
     s = re.sub(r"[^a-z0-9]+", "-", s)
     return s.strip("-")
 
 
 def class_slug_from_name(class_name: str) -> str:
-    """Normalize a build class label into the shared export slug format."""
     class_name = (class_name or "").strip().lower()
     if not class_name or class_name == "unknown":
         return ""
@@ -24,7 +22,6 @@ def class_slug_from_name(class_name: str) -> str:
 
 
 def prefix_with_class_slug(slug: str, class_slug: str) -> str:
-    """Prefix a slug with its class name once, matching the other exporters."""
     if not slug:
         return slug
     if not class_slug:
@@ -35,7 +32,6 @@ def prefix_with_class_slug(slug: str, class_slug: str) -> str:
 
 
 def rotation_info_quarter_turn(rot: int) -> str:
-    """Format a 0-3 quarter-turn rotation (Maxroll's and InfinityBuilds' native format)."""
     return {0: "0°", 1: "90°", 2: "180°", 3: "270°"}.get(rot, "?°")
 
 
@@ -45,19 +41,17 @@ def rotation_info_degrees(rot: int) -> str:
 
 
 def parse_rotation(rot_str: str) -> int:
-    """Extract and sanitize the supported board rotation angle."""
     m = re.search(r"(\d+)", rot_str or "")
     deg = int(m.group(1)) % 360 if m else 0
     return deg if deg in (0, 90, 180, 270) else 0
 
 
 def transform_flat_index(loc: int, rotation: int) -> int:
-    """Transform a 0-based, row-major flat node index into the rotated Nodes[] index.
-
-    This follows the exact switch used in Diablo4Companion BuildsManagerMaxroll. Both Maxroll and
-    InfinityBuilds represent node positions and board rotation this same way (a flat 0-440 index
-    into the unrotated 21x21 grid, plus a 0-3 quarter-turn rotation), so this transform is shared.
-    """
+    # Transform a 0-based, row-major flat node index into the rotated Nodes[] index.
+    #
+    # This follows the exact switch used in Diablo4Companion BuildsManagerMaxroll. Both Maxroll and
+    # InfinityBuilds represent node positions and board rotation this same way (a flat 0-440 index
+    # into the unrotated 21x21 grid, plus a 0-3 quarter-turn rotation), so this transform is shared.
     x = loc % GRID
     y = loc // GRID
     xt = x
@@ -87,14 +81,13 @@ def transform_flat_index(loc: int, rotation: int) -> int:
 
 
 def transform_xy(x: int, y: int, rotation_deg: int, base: str) -> int:
-    """Shared x/y to Nodes[] transform.
-
-    base:
-      - 'd4builds' uses 1-based r/c coordinates.
-      - 'mobalytics' uses 1-based x/y coordinates.
-
-    The formulas mirror Diablo4Companion's implementations for each source.
-    """
+    # Shared x/y to Nodes[] transform.
+    #
+    # base:
+    #   - 'd4builds' uses 1-based r/c coordinates.
+    #   - 'mobalytics' uses 1-based x/y coordinates.
+    #
+    # The formulas mirror Diablo4Companion's implementations for each source.
     rotation_deg = rotation_deg % 360
 
     xt = x
@@ -121,5 +114,4 @@ def transform_xy(x: int, y: int, rotation_deg: int, base: str) -> int:
 
 
 def nodes_to_grid(nodes: list[int] | list[bool]) -> list[list[bool]]:
-    """Convert the flat node list into a 2D boolean grid."""
     return [[bool(nodes[y * GRID + x]) for x in range(GRID)] for y in range(GRID)]

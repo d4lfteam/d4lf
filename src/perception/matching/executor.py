@@ -1,5 +1,3 @@
-"""Execute template matching workers serially or on a thread pool."""
-
 from concurrent.futures import FIRST_COMPLETED, Executor, ThreadPoolExecutor, wait
 from typing import TYPE_CHECKING
 
@@ -42,8 +40,6 @@ def find_matches_for_templates(
     resolved_roi: list[float] | None,
     resolved_color_match: list[np.ndarray] | None,
 ) -> list[list[ImageMatch]]:
-    """Find matches for each template, in template order."""
-
     def worker(template: Template) -> list[ImageMatch]:
         return find_image_matches(
             template, img, resolved_roi, resolved_color_match, config.use_grayscale, config.threshold

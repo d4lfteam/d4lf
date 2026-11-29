@@ -66,14 +66,12 @@ class _OverlayUI(BossTimerContract):
         self.geometry(f"+{self.x}+{self.y}")
 
     def _add_label(self, group: tk.Frame, text: str, fg: str = TEXT) -> tk.Label:
-        """Create a bold, left-packed label that follows overlay font resizing."""
         label = tk.Label(group, text=text, bg=CARD_BG, fg=fg, font=self._bold_font)
         label.pack(side="left")
         self.labels_to_resize.append(label)
         return label
 
     def _repack(self) -> None:
-        """Recalculate component packing based on current settings."""
         LOGGER.debug(
             "Repacking overlay. "
             f"show_gold={self.settings.show_gold}, _gold_initialized={self._gold_initialized}, "
@@ -135,7 +133,6 @@ class _OverlayUI(BossTimerContract):
 def _repack_row(
     labels: tuple[tk.Label, tk.Label, tk.Label, tk.Label], second_title: str, *, show: tuple[bool, bool], pending: bool
 ) -> None:
-    """Pack the visible title/value pairs; the second title gets a "|" separator only after the first."""
     first_title, first_value, second_label, second_value = labels
     for label in labels:
         label.pack_forget()

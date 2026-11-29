@@ -16,35 +16,19 @@ from src.profiles import (
 if TYPE_CHECKING:
     from src.type_aliases import JsonValue
 
-"""Comprehensive tests for pydantic models including dual naming support.
-
-This file contains:
-1. Integration tests for ProfileModel (sigils, uniques, general profiles)
-2. Comprehensive unit tests for dual naming support (camelCase and snake_case)
-   - Both naming conventions work for input
-   - Export works correctly with by_alias parameter
-   - Mixed naming in same input works
-   - All validators work with both naming styles
-"""
-
 
 class TestProfileModel:
-    """Test ProfileModel validator."""
-
     def test_aspect_validator_with_camelcase(self) -> None:
-        """Test aspect validation with camelCase key."""
         # Valid aspect should work
         model = ProfileModel(name="test", AspectUpgrades=["accelerating"])
         assert model.aspect_upgrades == ["accelerating"]
 
     def test_aspect_validator_with_snake_case(self) -> None:
-        """Test aspect validation with snake_case key."""
         # Valid aspect should work
         model = ProfileModel(name="test", aspect_upgrades=["accelerating"])
         assert model.aspect_upgrades == ["accelerating"]
 
     def test_camelcase_input(self) -> None:
-        """Test loading with camelCase (legacy format)."""
         model = ProfileModel(
             name="test_profile",
             Affixes=[],
@@ -65,7 +49,6 @@ class TestProfileModel:
         assert model.charms[0].root["Life"].rarities == [ItemRarity.Rare]
 
     def test_snake_case_input(self) -> None:
-        """Test loading with snake_case (new format)."""
         model = ProfileModel(
             name="test_profile",
             affixes=[],
@@ -88,7 +71,6 @@ class TestProfileModel:
         assert model.charms[0].root["Life"].affix_pool[0].count[0].name == "maximum_life"
 
     def test_mixed_naming(self) -> None:
-        """Test mixing both naming conventions."""
         model = ProfileModel(
             name="mixed_profile",
             Affixes=[],  # camelCase
@@ -124,7 +106,6 @@ class TestProfileModel:
             ProfileModel.model_validate({"name": "invalid_tributes", "Tributes": tributes})
 
     def test_camelcase_top_level_fields(self) -> None:
-        """Test that camelCase top-level fields work."""
         profile = ProfileModel(
             name="test",
             Affixes=[],
@@ -138,23 +119,19 @@ class TestProfileModel:
         assert profile.global_uniques == []
 
     def test_invalid_aspect_in_upgrades_fails(self) -> None:
-        """Test that invalid aspect in AspectUpgrades fails."""
         with pytest.raises(ValidationError, match="The following aspects in AspectUpgrades do not exist"):
             ProfileModel(name="test", AspectUpgrades=["invalid_aspect_123"])
 
     def test_invalid_aspect_in_upgrades_snake_case_fails(self) -> None:
-        """Test that invalid aspect in aspect_upgrades fails."""
         with pytest.raises(ValidationError, match="The following aspects in AspectUpgrades do not exist"):
             ProfileModel(name="test", aspect_upgrades=["invalid_aspect_123"])
 
     def test_aspect_upgrades_not_present(self) -> None:
-        """Test that model without aspect_upgrades passes (line 336-338, 343-344)."""
         # When aspect_upgrades is not in the dict, the validator should return early
         model = ProfileModel(name="test")
         assert model.aspect_upgrades == []
 
     def test_export_snake_case(self) -> None:
-        """Test export with by_alias=False produces snake_case."""
         model = ProfileModel(name="test", global_uniques=[GlobalUniqueModel(min_power=800)])
         exported = json.loads(model.model_dump_json(by_alias=False))
 
@@ -180,7 +157,6 @@ class TestProfileModel:
         assert "minPower" not in exported["global_uniques"][0]
 
     def test_export_camelcase(self) -> None:
-        """Test export with by_alias=True produces camelCase."""
         model = ProfileModel(name="test", global_uniques=[GlobalUniqueModel(min_power=800)])
         exported = json.loads(model.model_dump_json(by_alias=True))
 
@@ -206,7 +182,6 @@ class TestProfileModel:
         assert "min_power" not in exported["GlobalUniques"][0]
 
     def test_defaults(self) -> None:
-        """Test default values work with both naming styles."""
         # Minimal profile with defaults
         model = ProfileModel(name="minimal")
 
@@ -221,7 +196,6 @@ class TestProfileModel:
         assert model.sigils.whitelist == []
 
     def test_dict_construction_camelcase(self) -> None:
-        """Test constructing from dict with camelCase keys."""
         data: dict[str, JsonValue] = {"name": "dict_test", "GlobalUniques": [{"minPower": 800}]}
         model = ProfileModel.model_validate(data)
         assert model.name == "dict_test"
@@ -229,7 +203,6 @@ class TestProfileModel:
         assert model.global_uniques[0].min_power == 800
 
     def test_dict_construction_snake_case(self) -> None:
-        """Test constructing from dict with snake_case keys."""
         data: dict[str, JsonValue] = {"name": "dict_test", "global_uniques": [{"min_power": 900}]}
         model = ProfileModel.model_validate(data)
         assert model.name == "dict_test"

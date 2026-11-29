@@ -12,8 +12,6 @@ LOGGER = logging.getLogger(__name__)
 
 
 class ProfileEditorWindow(QMainWindow):
-    """Standalone window for Profile Editor."""
-
     def __init__(
         self, parent: QMainWindow | None = None, profile_name: str | None = None, force_maximized: bool = False
     ) -> None:
@@ -44,7 +42,6 @@ class ProfileEditorWindow(QMainWindow):
 
     @override
     def closeEvent(self, a0: QCloseEvent | None) -> None:
-        """Save window size/position and check if profile needs saving."""
         if not self.isMaximized():
             self.settings.setValue("size", self.size())
             self.settings.setValue("pos", self.pos())

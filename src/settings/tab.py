@@ -191,7 +191,6 @@ class ConfigTab(QWidget):
         self.rows[section, key] = SettingRow(section, key, title, description, label_container, control, group)
 
     def save(self, model: BaseModel, section: str, key: str, value: SettingValue) -> bool:
-        """Persist one setting; on validation failure show the error and restore the widget."""
         result = self._settings_store.set_value(model, section, key, value)
         if not result.success:
             self._reset_control(section, key, result.previous_value)
@@ -246,7 +245,6 @@ class ConfigTab(QWidget):
             self._reset_section(model, section)
 
     def reset_button_click(self) -> None:
-        """Offer a reset of the current category or of all settings."""
         current_item = self.nav_list.currentItem()
         if not current_item or self.search_input.text():
             self._perform_global_reset()

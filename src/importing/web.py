@@ -47,7 +47,6 @@ def get_with_retry(url: str) -> httpx2.Response:
 
 
 def validated_url(request: ImportRequest, *base_urls: str, hint: str) -> str | None:
-    """Return the request URL if it belongs to one of ``base_urls``; otherwise log ``hint`` and return None."""
     if any(base_url in request.url for base_url in base_urls):
         return request.url
     URL_LOGGER.error("Invalid url, please use %s", hint)
@@ -63,7 +62,6 @@ def load_page(
     ready: Callable[[WebDriver], bool] | None = None,
     settle_seconds: float = 0,
 ) -> etree._Element:
-    """Open ``url``, wait for every XPath (and ``ready``, if given), and parse the page with lxml."""
     driver.get(url)
     wait = WebDriverWait(driver, timeout)
     for xpath in wait_xpaths:
@@ -78,7 +76,6 @@ def load_page(
 def hover_and_get_tooltip_html(
     driver: WebDriver, element: WebElement, tooltip_css: str, warn_on_timeout: bool = True
 ) -> str:
-    """Hover an element and return the outerHTML of the tooltip it reveals, if any."""
     driver.execute_script("document.querySelectorAll('[data-tippy-root]').forEach((node) => node.remove());")
     ActionChains(driver).move_to_element(element).perform()
     driver.execute_script(
@@ -107,8 +104,6 @@ def _retry_twice[R](call: Callable[[], R]) -> R:
 
 
 def retry_importer[R](func: Callable[[ImportRequest], R]) -> Callable[[ImportRequest], R]:
-    """Run an importer, retrying it once after a failure."""
-
     @functools.wraps(func)
     def wrapper(request: ImportRequest) -> R:
         return _retry_twice(lambda: func(request))
@@ -117,8 +112,6 @@ def retry_importer[R](func: Callable[[ImportRequest], R]) -> Callable[[ImportReq
 
 
 def retry_browser_importer[R](func: Callable[[ImportRequest, WebDriver], R]) -> Callable[[ImportRequest], R]:
-    """Run an importer with an owned browser, retrying it once and always quitting the browser."""
-
     @functools.wraps(func)
     def wrapper(request: ImportRequest) -> R:
         driver = setup_webdriver()

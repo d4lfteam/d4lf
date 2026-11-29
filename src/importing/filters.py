@@ -94,7 +94,6 @@ def affix_dict_for_item_type(item_type: ItemType | None) -> dict[str, str]:
 
 
 def match_affix_name(stat_clean: str, item_type: ItemType | None, guessed_set_name: str | None = None) -> str | None:
-    """Match to a canonical affix name; seal affixes of a guessed set are preferred over non-generic matches."""
     affix_dict = affix_dict_for_item_type(item_type)
     best_global_key = closest_match(stat_clean, affix_dict)
     if item_type != ItemType.HoradricSeal or guessed_set_name is None:
@@ -171,7 +170,6 @@ def _fill_seal_charm_filter[FilterModelT: (CharmFilterModel, SealFilterModel)](
 
 
 def weapon_slot_name_hint(item_filter: ItemFilterModel, slot: str) -> str | None:
-    """Name hint kept only while the weapon's item type is still unresolved."""
     return slot if item_filter.item_type == WEAPON_TYPES else None
 
 
@@ -185,7 +183,6 @@ def unique_filter_name[FilterT](filter_name_template: str, filters: Sequence[Map
 def deduplicate_filters[FilterModelT: ItemFilterModel | CharmFilterModel | SealFilterModel](
     filters: Sequence[FilterModelT], name_hints: Sequence[str | None] | None = None
 ) -> list[dict[str, FilterModelT]]:
-    """Merge identical filters, naming duplicates with an (xN) count suffix."""
     if not filters:
         return []
     groups: list[tuple[str, FilterModelT, int]] = []

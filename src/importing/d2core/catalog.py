@@ -1,5 +1,3 @@
-"""Versioned English catalog fetching and shape validation."""
-
 import logging
 import time
 from collections.abc import Callable, Mapping
@@ -75,7 +73,6 @@ def catalog_url(version: str, kind: str) -> str:
 
 
 def validate_catalog(kind: str, value: JsonValue) -> JsonObject:
-    """Index one catalog kind by stable record key after checking the collections it must contain."""
     source = cast("Mapping[str, JsonValue]", value) if isinstance(value, Mapping) else {}
     match kind:
         case "affix" if isinstance(source.get("affix"), list):
@@ -130,7 +127,6 @@ def observed_catalog_version(catalog_url_value: str) -> str:
 
 
 def canonical_catalog_name(record: Mapping[str, JsonValue] | JsonValue, mapping: Mapping[str, JsonValue]) -> str | None:
-    """Match a catalog record's stable key or localized names to D4LF's canonical name."""
     if not isinstance(record, Mapping):
         return None
     for value in (record.get("key"), record.get("name"), record.get("engName")):
@@ -147,7 +143,6 @@ def canonical_catalog_name(record: Mapping[str, JsonValue] | JsonValue, mapping:
 
 
 def canonical_affix_name(record: Mapping[str, JsonValue] | JsonValue, mapping: Mapping[str, JsonValue]) -> str | None:
-    """Match a current d2core affix description to D4LF's canonical name."""
     if not isinstance(record, Mapping):
         return None
     description = record.get("desc")

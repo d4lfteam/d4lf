@@ -1,5 +1,3 @@
-"""Shared validation and output helpers for the replay tools."""
-
 import logging
 import re
 from contextlib import contextmanager
@@ -22,16 +20,14 @@ LEGEND_TEXT_COLOR = (255, 255, 255)
 
 
 class ReplayConfigurationError(ValueError):
-    """Raised when an editable replay configuration cannot be used."""
+    pass
 
 
 def raise_configuration_error(message: str) -> NoReturn:
-    """Raise the common replay configuration error with ``message``."""
     raise ReplayConfigurationError(message)
 
 
 def parse_resolution(resolution: str) -> tuple[int, int]:
-    """Parse a game resolution written as ``WIDTHxHEIGHT``."""
     if not isinstance(resolution, str) or re.fullmatch(r"[1-9]\d*x[1-9]\d*", resolution) is None:
         raise_configuration_error(f"Game resolution must use WIDTHxHEIGHT form, got {resolution!r}.")
     width, height = (int(value) for value in resolution.split("x"))
@@ -39,7 +35,6 @@ def parse_resolution(resolution: str) -> tuple[int, int]:
 
 
 def load_replay_image(image_path: Path | str, *, label: str) -> tuple[Path, np.ndarray]:
-    """Validate and decode a replay image, using ``label`` in error messages."""
     try:
         normalized_path = Path(image_path)
     except TypeError:
@@ -55,34 +50,29 @@ def load_replay_image(image_path: Path | str, *, label: str) -> tuple[Path, np.n
 
 
 def font_scale(image: np.ndarray) -> float:
-    """Return a readable annotation font scale for an image's height."""
     height = int(image.shape[0])
     return max(0.45, min(1.0, height / 800))
 
 
 def show_replay_result(image: np.ndarray, window_name: str) -> None:
-    """Display a replay result until the user closes its blocking window."""
     cv2.imshow(window_name, image)
     cv2.waitKey(0)
     cv2.destroyWindow(window_name)
 
 
 def write_image(path: Path, image: np.ndarray) -> None:
-    """Write a replay image and raise a useful error when OpenCV cannot do so."""
     if not cv2.imwrite(str(path), image):
         message = f"Could not write replay output: {path}"
         raise OSError(message)
 
 
 def save_replay_output(path: Path, image: np.ndarray, *, window_name: str, display: bool) -> None:
-    """Write the annotated replay image and optionally show it in a blocking window."""
     write_image(path, image)
     if display:
         show_replay_result(image, window_name)
 
 
 def run_replay_main(replay: Callable[[], bool]) -> int:
-    """Run a replay tool: 0 when ``replay`` succeeds, 1 when it fails, 2 on a configuration error."""
     setup(enable_stdout=True)
     try:
         succeeded = replay()
@@ -94,7 +84,6 @@ def run_replay_main(replay: Callable[[], bool]) -> int:
 
 @contextmanager
 def game_resolution(resolution: str) -> Generator[None]:
-    """Temporarily switch the UI coordinates to ``resolution``, restoring the previous one on exit."""
     resolution_manager = get_ui_coordinates()
     previous_resolution = "x".join(str(value) for value in resolution_manager.resolution)
     try:
@@ -112,7 +101,6 @@ def draw_legend(
     min_width: int,
     width_ratio: float,
 ) -> None:
-    """Draw a translucent bottom legend panel with a title and rows, each with an optional color swatch."""
     scale = font_scale(image)
     line_height = max(20, int(25 * scale))
     panel_height = line_height * (len(entries) + 1) + 10

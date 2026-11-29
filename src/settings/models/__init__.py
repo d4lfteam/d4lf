@@ -1,5 +1,3 @@
-"""Settings model interface."""
-
 from .core import (
     CATEGORY_KEY,
     CATEGORY_ORDER,

@@ -22,11 +22,6 @@ class ItemSlot:
 
 
 class InventoryBase(Menu):
-    """Base class for all menus with a grid inventory.
-
-    Provides methods for identifying occupied and empty slots, item operations, etc.
-    """
-
     def __init__(self, rows: int = 3, columns: int = 11, is_stash: bool = False) -> None:
         super().__init__()
         self.rows = rows
@@ -43,16 +38,6 @@ class InventoryBase(Menu):
         return max(y_size, x_size)
 
     def get_item_slots(self, img: np.ndarray | None = None) -> tuple[list[ItemSlot], list[ItemSlot]]:
-        """Identifies occupied and empty slots in a grid of slots within a given rectangle of interest (ROI).
-
-        :param roi: The rectangle to consider, represented as (x_min, y_min, width, height).
-        :param rows: The number of rows in the grid.
-        :param columns: The number of columns in the grid.
-        :param img: An optional image (as a numpy array) to use for identifying empty slots.
-        :return: Four sets of coordinates.
-            - Centers of the occupied slots
-            - Centers of the empty slots
-        """
         if img is None:
             img = capture()
         slots_roi = (int(self.slots_roi[0]), int(self.slots_roi[1]), int(self.slots_roi[2]), int(self.slots_roi[3]))

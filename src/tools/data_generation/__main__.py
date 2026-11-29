@@ -1,5 +1,3 @@
-"""Command-line entry point for data generation."""
-
 import argparse
 from pathlib import Path
 

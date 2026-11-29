@@ -12,8 +12,6 @@ ColorMatch = list[np.ndarray] | str | None
 
 @dataclass(frozen=True, slots=True)
 class ImageMatch:
-    """A match expressed solely in image coordinates."""
-
     region: Rectangle
     score: float
 

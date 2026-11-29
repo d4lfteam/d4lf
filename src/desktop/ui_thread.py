@@ -1,4 +1,4 @@
-"""Shared Tk UI thread. Every overlay subsystem attaches to this one root instead of creating its own tk.Tk()."""
+# Shared Tk UI thread. Every overlay subsystem attaches to this one root instead of creating its own tk.Tk().
 
 import logging
 import queue
@@ -28,7 +28,6 @@ _START_LOCK = threading.Lock()
 
 
 def _tk_thread_main() -> None:
-    """Own the shared Tk root and execute queued UI work on that thread."""
     # Create a hidden root window. Overlay subsystems attach Toplevels to this
     # root, but Tk still needs one interpreter that owns the event loop.
     root = tk.Tk()
@@ -37,7 +36,6 @@ def _tk_thread_main() -> None:
     _UI_READY.set()
 
     def _pump_queue() -> None:
-        """Run all queued UI callbacks and reschedule the queue pump."""
         while True:
             try:
                 fn, done, box = _UI_QUEUE.get_nowait()
@@ -60,7 +58,6 @@ def _tk_thread_main() -> None:
 
 
 def ensure_ui_thread() -> None:
-    """Start the shared Tk UI thread once and wait until it is ready."""
     with _START_LOCK:
         if _UI_STATE.thread is None or not _UI_STATE.thread.is_alive():
             _UI_READY.clear()
@@ -72,7 +69,6 @@ def ensure_ui_thread() -> None:
 
 
 def get_root() -> tk.Tk:
-    """Return the shared root, starting the UI thread first if needed."""
     ensure_ui_thread()
     if _UI_STATE.root is None:
         message = "Shared Tk UI root is unavailable"
@@ -81,7 +77,6 @@ def get_root() -> tk.Tk:
 
 
 def join_ui_thread() -> None:
-    """Block the calling thread until the shared UI thread exits."""
     ensure_ui_thread()
     if _UI_STATE.thread is None:
         message = "Shared Tk UI thread is unavailable"
@@ -90,7 +85,6 @@ def join_ui_thread() -> None:
 
 
 def call_on_ui_thread(fn: UiCallback) -> JsonValue | tk.Misc | None:
-    """Execute a callback on the Tk thread and wait for its return value."""
     ensure_ui_thread()
     done = threading.Event()
     box: dict[str, UiResult] = {}
@@ -106,13 +100,11 @@ def call_on_ui_thread(fn: UiCallback) -> JsonValue | tk.Misc | None:
 
 
 def post_to_ui_thread(fn: UiCallback) -> None:
-    """Queue work on the Tk thread without blocking the caller."""
     ensure_ui_thread()
     _UI_QUEUE.put((fn, None, {}))
 
 
 def is_alive(w: tk.Misc | None, mapped: bool = False) -> bool:
-    """Safely check if a widget exists (and optionally is mapped)."""
     try:
         return bool(w and w.winfo_exists() and (w.winfo_ismapped() if mapped else True))
     except tk.TclError:
@@ -120,7 +112,6 @@ def is_alive(w: tk.Misc | None, mapped: bool = False) -> bool:
 
 
 def create_overlay_toplevel(parent: tk.Misc) -> tuple[tk.Toplevel, tk.Canvas]:
-    """Create the fullscreen, click-through, transparent Toplevel+Canvas pair every overlay starts from."""
     root = tk.Toplevel(parent)
     root.overrideredirect(boolean=True)
     root.attributes("-topmost", 1)

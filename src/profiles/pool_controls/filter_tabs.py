@@ -15,8 +15,6 @@ if TYPE_CHECKING:
 class FilterTabGroup[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterModel](
     TabGroupWidget[RootModel[dict[str, ConfigT]]]
 ):
-    """One closable group-editor tab per named filter, with bulk Greater Affix and Min % actions."""
-
     def __init__(
         self,
         models: list[RootModel[dict[str, ConfigT]]],
@@ -30,7 +28,6 @@ class FilterTabGroup[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterMod
 
     @override
     def prepare_models(self) -> str | None:
-        """Split multi-key models into single-key ones, dropping repeated names with a warning."""
         item_names: set[str] = set()
         normalized_models: list[RootModel[dict[str, ConfigT]]] = []
         for group in self.models:

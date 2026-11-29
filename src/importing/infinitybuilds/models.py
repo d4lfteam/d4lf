@@ -1,5 +1,3 @@
-"""Private typed values shared by InfinityBuilds modules."""
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypedDict, TypeVar
 

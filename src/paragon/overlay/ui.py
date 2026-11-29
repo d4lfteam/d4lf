@@ -29,7 +29,6 @@ FOCUS_HYSTERESIS_SECONDS = 0.75
 
 class OverlayUIMixin(ParagonOverlayContract):
     def _apply_dpi_scaling(self) -> None:
-        """Apply DPI-aware sizing before widgets are created."""
         with suppress(Exception):
             self.tk.call("tk", "scaling", TK_BASELINE_SCALING)
         scale = dpi_scale_for_widget(self) * float(self._cfg.ui_scale or 1.0)
@@ -44,7 +43,6 @@ class OverlayUIMixin(ParagonOverlayContract):
             self._cfg.cell_size_collapsed = round(self._cfg.cell_size_collapsed * eff)
 
     def _build_ui(self) -> None:
-        """Create the left control panel and the transparent drawing canvas."""
         accent = self._accent_frame_color()
         outer = tk.Frame(self, bg=TRANSPARENT_KEY)
         outer.pack(fill="both", expand=True)
@@ -148,7 +146,6 @@ class OverlayUIMixin(ParagonOverlayContract):
         )
 
     def _bind_events(self) -> None:
-        """Bind scrolling and drag interactions after widgets exist."""
         for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.boards_canvas.bind(ev, self._on_boards_mousewheel)
         self.canvas.bind("<ButtonPress-1>", self._on_grid_drag_start)
@@ -156,7 +153,6 @@ class OverlayUIMixin(ParagonOverlayContract):
         self.canvas.bind("<ButtonRelease-1>", self._on_grid_drag_end)
 
     def _poll_close_request(self) -> None:
-        """Check for external close requests coming from non-UI threads."""
         close_requested = PARAGON_SLOT.close_requested
         if close_requested.is_set():
             close_requested.clear()
@@ -166,7 +162,6 @@ class OverlayUIMixin(ParagonOverlayContract):
             self.after(50, self._poll_close_request)
 
     def _poll_window_state(self) -> None:
-        """Re-apply geometry when the tracked game window changes size or ROI."""
         try:
             # If we are dragging the grid or interacting with popups, consider it foreground.
             is_interacting = (
@@ -201,13 +196,11 @@ class OverlayUIMixin(ParagonOverlayContract):
             self.after(self._cfg.poll_ms, self._poll_window_state)
 
     def _on_config_changed(self, changed_keys: set[str] | frozenset[str]) -> None:
-        """Apply live overlay updates after runtime config changes."""
         if "general.colorblind_mode" not in changed_keys:
             return
         post_to_ui_thread(self._apply_live_colorblind_change)
 
     def _apply_live_colorblind_change(self) -> None:
-        """Refresh overlay colors on the Tk UI thread after a colorblind change."""
         if not is_alive(self):
             return
         self._apply_accent_frames(force=True)
@@ -218,7 +211,6 @@ class OverlayUIMixin(ParagonOverlayContract):
         )
 
     def _select_build(self, idx: int) -> None:
-        """Activate a build, reset the selected board, and redraw the overlay."""
         if not self.builds:
             return
         self.current_build_idx = _clamp_int(idx, 0, max(0, len(self.builds) - 1), 0)
@@ -229,21 +221,18 @@ class OverlayUIMixin(ParagonOverlayContract):
         self._persist_state()
 
     def _toggle_grid_lock(self) -> None:
-        """Enable or disable all grid movement and zoom controls."""
         self._cfg.grid_locked = not self._cfg.grid_locked
         self._persist_state()
         if self._supports_click_through:
             self._update_click_through()
 
     def _toggle_gold_frames(self) -> None:
-        """Toggle the optional gold accent color override for all frames."""
         self._cfg.gold_frames = not getattr(self._cfg, "gold_frames", False)
         self._persist_state()
         self._apply_accent_frames(force=True)
         self.redraw()
 
     def _reset_grid_defaults(self) -> None:
-        """Restore default grid size and position for both overlay modes."""
         s = float(self._cfg.ui_scale or 1.0)
         self._cfg.cell_size, self._cfg.cell_size_collapsed = (
             _clamp_int(round(24 * s), 10, 80, self._cfg.cell_size),
@@ -258,7 +247,6 @@ class OverlayUIMixin(ParagonOverlayContract):
         self.redraw()
 
     def _accent_frame_color(self) -> str:
-        """Resolve the current accent color from settings and colorblind mode."""
         if getattr(self._cfg, "gold_frames", False):
             return GOLD
         try:
@@ -268,15 +256,12 @@ class OverlayUIMixin(ParagonOverlayContract):
             return NODE_GREEN
 
     def _accent_frame_thickness(self) -> int:
-        """Return the scaled border width for cards and popup frames."""
         return max(1, round(FS_CARD_FRAME * float(self._cfg.ui_scale or 1.0)))
 
     def _grid_frame_thickness(self) -> int:
-        """Return the scaled outer border width for the rendered node grid."""
         return max(1, round(FS_GRID_FRAME * float(self._cfg.ui_scale or 1.0)))
 
     def _apply_accent_frames(self, *, force: bool = False) -> None:
-        """Refresh accent borders on all existing cards and popups."""
         c = self._accent_frame_color()
         if not force and getattr(self, "_accent_frame_last", None) == c:
             return

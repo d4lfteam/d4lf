@@ -1,5 +1,3 @@
-"""InfinityBuilds source adapter facade."""
-
 from src.importing.infinitybuilds.adapter import (
     InfinityBuildsError,
     fetch_variants_infinitybuilds,

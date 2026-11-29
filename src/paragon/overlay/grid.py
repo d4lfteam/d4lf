@@ -22,7 +22,6 @@ if sys.platform == "win32":
 
 class OverlayGridMixin(ParagonOverlayContract):
     def _update_board_selection(self) -> None:
-        """Recolor board cards in-place — no destroy/rebuild, no flicker."""
         for i, card in enumerate(self.board_container.winfo_children()):
             selected = i == self.selected_board_idx
             bg, fg = (SELECT_BG, GOLD) if selected else (CARD_BG, TEXT)
@@ -33,14 +32,12 @@ class OverlayGridMixin(ParagonOverlayContract):
                     child.configure({"bg": bg, "fg": fg})
 
     def _select_board_card(self, idx: int) -> None:
-        """Select one board card, then redraw and persist the new state."""
         self.selected_board_idx = _clamp_int(idx, 0, max(0, len(self.boards) - 1), 0)
         self._update_board_selection()
         self.redraw()
         self._persist_state()
 
     def _toggle_collapsed_mode(self) -> None:
-        """Switch between the full and compact grid layouts."""
         self._cfg.is_collapsed = not self._cfg.is_collapsed
         with suppress(Exception):
             self.lbl_mode.config(text="Compact View" if self._cfg.is_collapsed else "Full View")
@@ -50,7 +47,6 @@ class OverlayGridMixin(ParagonOverlayContract):
         self._persist_state()
 
     def _refresh_lists(self) -> None:
-        """Rebuild the board list and refresh the title for the active build."""
         for w in self.board_container.winfo_children():
             w.destroy()
 
@@ -98,7 +94,6 @@ class OverlayGridMixin(ParagonOverlayContract):
             self.btn_build_menu.config(state=(tk.NORMAL if len(self.builds) > 1 else tk.DISABLED))
 
     def _on_boards_mousewheel(self, e: tk.Event) -> None:
-        """Scroll the board list on Windows, Linux, and X11 wheel events."""
         delta = (
             -1
             if getattr(e, "delta", 0) > 0 or getattr(e, "num", 0) == X11_WHEEL_UP_BUTTON
@@ -111,7 +106,6 @@ class OverlayGridMixin(ParagonOverlayContract):
                 self.boards_canvas.yview_scroll(int(delta), "units")
 
     def _move_grid(self, dx: int, dy: int) -> None:
-        """Move the grid by a small step in the active layout mode."""
         if self._cfg.grid_locked:
             return
         if self._cfg.is_collapsed:
@@ -124,7 +118,6 @@ class OverlayGridMixin(ParagonOverlayContract):
         self._persist_state()
 
     def _zoom_grid(self, delta: int) -> None:
-        """Increase or decrease the active cell size within safe limits."""
         if self._cfg.grid_locked:
             return
         if self._cfg.is_collapsed:
@@ -135,7 +128,6 @@ class OverlayGridMixin(ParagonOverlayContract):
         self._persist_state()
 
     def _on_grid_drag_start(self, e: tk.Event) -> None:
-        """Start dragging only when the cursor grabs the outer grid border."""
         self.focus_set()
         border_rect: tuple[int, int, int, int] | None = self._border_rect
         if self._cfg.grid_locked or border_rect is None:
@@ -157,7 +149,6 @@ class OverlayGridMixin(ParagonOverlayContract):
         )
 
     def _on_grid_drag_move(self, e: tk.Event) -> None:
-        """Move the grid live while the user drags the captured border."""
         if not self._dragging_grid:
             return
         dx, dy = (int(e.x_root) - self._drag_start_xy[0], int(e.y_root) - self._drag_start_xy[1])
@@ -171,17 +162,11 @@ class OverlayGridMixin(ParagonOverlayContract):
         self.redraw()
 
     def _on_grid_drag_end(self, _: tk.Event) -> None:
-        """Finish a drag operation and persist the final grid position."""
         if self._dragging_grid:
             self._dragging_grid = False
             self._persist_state()
 
     def _set_click_through(self, *, enabled: bool) -> None:
-        """Set WS_EX_TRANSPARENT style on the window handle to enable/disable click-through.
-
-        Args:
-            enabled: True to enable click-through, False to disable it.
-        """
         if sys.platform != "win32":
             return
 
@@ -204,7 +189,6 @@ class OverlayGridMixin(ParagonOverlayContract):
             LOGGER.debug("Failed to set click through style", exc_info=True)
 
     def _update_click_through(self) -> None:
-        """Update click-through style depending on grid lock and mouse position."""
         try:
             if not self._cfg.grid_locked:
                 self._set_click_through(enabled=False)
@@ -230,19 +214,16 @@ class OverlayGridMixin(ParagonOverlayContract):
             LOGGER.debug("Failed to update click-through state: %s", e)
 
     def _poll_click_through(self) -> None:
-        """Poll the click-through state frequently when window is viewable."""
         if self._supports_click_through and is_alive(self):
             self._update_click_through()
             self.after(100, self._poll_click_through)
 
     def _get_resolution(self) -> tuple[int, int]:
-        """Return the tracked game resolution, falling back to the screen size."""
         with suppress(Exception):
             return (int(self._res.resolution[0]), int(self._res.resolution[1]))
         return (self.winfo_screenwidth(), self.winfo_screenheight())
 
     def _get_cam_roi(self) -> tuple[int, int, int, int] | None:
-        """Return the tracked game window ROI when the camera module exposes one."""
         try:
             r = game_window_roi()
             if not r or r.get("width", 0) <= 0:
@@ -252,7 +233,6 @@ class OverlayGridMixin(ParagonOverlayContract):
             return None
 
     def _apply_geometry(self) -> None:
-        """Resize the overlay to match the tracked game window or full screen."""
         self._close_build_dropdown()
         roi = self._get_cam_roi()
         rx, ry, rw, rh = roi or (0, 0, *self._get_resolution())
@@ -261,7 +241,6 @@ class OverlayGridMixin(ParagonOverlayContract):
             self.canvas.config(width=int(rw), height=int(rh))
 
     def redraw(self) -> None:
-        """Redraw the entire transparent grid overlay for the selected board."""
         self.canvas.delete("all")
         if not self.boards or len(n := self.boards[self.selected_board_idx].nodes) != NODES_LEN:
             return

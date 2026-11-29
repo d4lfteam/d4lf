@@ -200,10 +200,9 @@ def item_type_ok(expected_item_types: list[ItemType], item_type: ItemType | None
 def match_entry(
     name: str, item: Item, spec: ItemFilterModel | SealFilterModel | CharmFilterModel, pools: AffixPools
 ) -> MatchedFilter | None:
-    """Match one filter entry; ``pools`` pairs each affix pool with the item affixes it is matched against.
-
-    The minimum greater affix count is checked against the affixes of the first pool.
-    """
+    # Match one filter entry; ``pools`` pairs each affix pool with the item affixes it is matched against.
+    #
+    # The minimum greater affix count is checked against the affixes of the first pool.
     if spec.rarities and item.rarity not in spec.rarities:
         return None
     if not greater_affix_count_ok(spec.min_greater_affix_count, pools[0][1]):

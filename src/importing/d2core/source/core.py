@@ -1,5 +1,3 @@
-"""Session-owned public d2core import source."""
-
 import copy
 import logging
 from collections.abc import Callable, Generator, Mapping
@@ -29,11 +27,10 @@ LOGGER = logging.getLogger(__name__)
 
 
 class D2CoreImportSource:
-    """Acquire one public planner snapshot and use it for all later operations.
-
-    One lock guards the session state because the importer window may close the session while a worker
-    thread still runs; every stage re-checks that the session is open before continuing.
-    """
+    # Acquire one public planner snapshot and use it for all later operations.
+    #
+    # One lock guards the session state because the importer window may close the session while a worker
+    # thread still runs; every stage re-checks that the session is open before continuing.
 
     name = "d2core"
 
@@ -92,7 +89,6 @@ class D2CoreImportSource:
 
     @contextmanager
     def _closing_on_error(self) -> Generator[None]:
-        """Log terminal d2core errors and close the session when an operation fails."""
         try:
             yield
         except BaseException as error:
@@ -124,7 +120,6 @@ class D2CoreImportSource:
             raise D2CoreImportError(SCHEMA_DRIFT, "The d2core import session is closed")
 
     def _load(self, request: ImportRequest) -> tuple[D2CoreUrl, JsonObject, str]:
-        """Acquire and decode the planner snapshot once, returning its build and catalog version."""
         with self._lock:
             self._raise_if_closed()
             planner = parse_d2core_url(request.url)
@@ -158,7 +153,6 @@ class D2CoreImportSource:
         self._warning_variant = variant
 
     def _warn(self, code: str, variant: str, module: str, key: str) -> None:
-        """Log one recoverable degradation per code/current Variant/module/stable-key tuple."""
         marker = (code, self._warning_variant or variant, module, key)
         if marker in self._warnings:
             return

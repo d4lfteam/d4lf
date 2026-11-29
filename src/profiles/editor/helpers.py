@@ -34,7 +34,6 @@ def refresh_widget_style(widget: QWidget) -> None:
 
 
 def create_picker_row(line_edit: QLineEdit, on_edit: Callable[[], None]) -> QHBoxLayout:
-    """Lay out a read-only summary line edit with a "..." button that opens its picker."""
     layout = QHBoxLayout()
     layout.addWidget(line_edit)
     edit_button = QPushButton("...")
@@ -46,7 +45,6 @@ def create_picker_row(line_edit: QLineEdit, on_edit: Callable[[], None]) -> QHBo
 
 
 def searchable_combo(items: Iterable[str] = (), *, match_contains: bool = False) -> IgnoreScrollWheelComboBox:
-    """Editable combo box that pops up completions but never inserts free text as a new entry."""
     combo = IgnoreScrollWheelComboBox()
     combo.setEditable(True)
     combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)

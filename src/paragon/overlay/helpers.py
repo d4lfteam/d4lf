@@ -1,5 +1,3 @@
-"""Small Tk and Windows-DPI helpers used by the Paragon overlay."""
-
 import ctypes
 import tkinter as tk
 from contextlib import suppress
@@ -16,7 +14,6 @@ TK_BASELINE_SCALING = 96 / 72
 
 
 def tk_btn(parent: tk.Misc, text: str = "", cmd: Callable[[], None] | None = None, **kw: TkOption) -> tk.Button:
-    """Create a pre-styled Tkinter button."""
     opts = {
         "bg": CARD_BG,
         "fg": TEXT,
@@ -33,14 +30,12 @@ def tk_btn(parent: tk.Misc, text: str = "", cmd: Callable[[], None] | None = Non
 
 
 def tk_lbl(parent: tk.Misc, text: str = "", **kw: TkOption) -> tk.Label:
-    """Create a pre-styled Tkinter label."""
     opts = {"bg": CARD_BG, "fg": TEXT}
     opts.update(kw)
     return tk.Label(parent, cnf=opts, text=text)
 
 
 def dpi_scale_for_widget(widget: tk.Misc) -> float:
-    """Read the effective DPI scale for a widget, falling back safely."""
     with suppress(Exception):
         return float(ctypes.windll.user32.GetDpiForWindow(int(widget.winfo_id()))) / 96.0
     with suppress(Exception):
@@ -49,15 +44,14 @@ def dpi_scale_for_widget(widget: tk.Misc) -> float:
 
 
 def measure_build_popup_width(popup: tk.Misc, scale: float) -> int:
-    """Return a text-driven width for the floating builds popup.
-
-    The first ``Toplevel`` version still relied on ``winfo_reqwidth()`` from the
-    scrollable widget tree. That is not reliable here because the canvas/embedded
-    frame can already be width-constrained before the popup geometry is finalized,
-    so long build names may report a smaller requested width than their real text
-    width. Instead, measure the visible label/button text directly via Tk's font
-    engine and then add the known padding, scrollbar, and container margins.
-    """
+    # Return a text-driven width for the floating builds popup.
+    #
+    # The first ``Toplevel`` version still relied on ``winfo_reqwidth()`` from the
+    # scrollable widget tree. That is not reliable here because the canvas/embedded
+    # frame can already be width-constrained before the popup geometry is finalized,
+    # so long build names may report a smaller requested width than their real text
+    # width. Instead, measure the visible label/button text directly via Tk's font
+    # engine and then add the known padding, scrollbar, and container margins.
     text_width = 0
     scrollbar_width = 0
     stack: list[tk.Misc] = [popup]

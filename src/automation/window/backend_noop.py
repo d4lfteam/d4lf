@@ -20,14 +20,15 @@ def is_window_foreground(_window_spec: WindowSpec) -> bool:
 
 
 def start_detecting_window(_window_spec: WindowSpec) -> None:
-    """Window detection and control are unavailable outside Windows."""
+    # Window detection and control are unavailable outside Windows.
+    pass
 
 
 detect_window = find_and_set_window_position = move_window_to_foreground = start_detecting_window
 
 
 def stop_detecting_window() -> None:
-    """There is no detection thread to stop outside Windows."""
+    pass
 
 
 def is_self_foreground() -> bool:

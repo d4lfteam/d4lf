@@ -104,15 +104,12 @@ def _normalize_item_type_str_for_import_helpers(item_type_str: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class PlannerBuild:
-    """Planner API payload plus the profile selected by the imported URL."""
-
     all_data: JsonObject
     build_data: JsonObject
     profile_index: int
 
 
 def load_planner(url: str) -> PlannerBuild:
-    """Resolve a build guide or planner URL and fetch its planner API payload once."""
     planner_suffix = (_planner_link_from_guide(url) if BUILD_GUIDE_BASE_URL in url else url).split(PLANNER_BASE_URL)
     if len(planner_suffix) != PLANNER_URL_SPLIT_PART_COUNT:
         LOGGER.error(msg := "Invalid planner url")
@@ -143,7 +140,6 @@ def load_planner(url: str) -> PlannerBuild:
 
 
 def _planner_link_from_guide(url: str) -> str:
-    """Find the planner link embedded in a build guide."""
     try:
         r = get_with_retry(url=url)
     except ConnectionError as exc:

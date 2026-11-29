@@ -1,5 +1,3 @@
-"""Snapshots passed between profile loading and item evaluation."""
-
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -22,12 +20,11 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class LoadedRules:
-    """The complete set of profile rules loaded at one point in time.
-
-    The mappings contain the validated profile models.  The snapshot itself is
-    replaced as a whole when profiles are reloaded, so an evaluator never sees
-    a partially loaded collection of rules.
-    """
+    # The complete set of profile rules loaded at one point in time.
+    #
+    # The mappings contain the validated profile models.  The snapshot itself is
+    # replaced as a whole when profiles are reloaded, so an evaluator never sees
+    # a partially loaded collection of rules.
 
     affix_filters: Mapping[str, list[DynamicItemFilterModel]]
     aspect_upgrade_filters: Mapping[str, list[str]]
@@ -40,12 +37,10 @@ class LoadedRules:
 
     @classmethod
     def empty(cls) -> LoadedRules:
-        """Create an independent empty snapshot for an evaluator or test."""
         return cls({}, {}, {}, {}, {}, {}, {}, {})
 
     @property
     def has_profile_rules(self) -> bool:
-        """Whether any loaded profile section can affect item evaluation."""
         return any(
             (
                 self.affix_filters,
@@ -62,8 +57,6 @@ class LoadedRules:
 
 @dataclass(frozen=True)
 class EvaluationSettings:
-    """Settings that affect a single item filtering decision."""
-
     filter_equipment: bool = True
     filter_sigils: bool = True
     filter_tributes: bool = True
@@ -75,7 +68,6 @@ class EvaluationSettings:
 
     @classmethod
     def from_settings(cls, settings: IniConfigLoaderType) -> EvaluationSettings:
-        """Copy evaluation settings from the application's mutable settings."""
         general = settings.general
         return cls(
             filter_equipment=general.filter_equipment,

@@ -1,5 +1,3 @@
-"""Annotation rendering for cropped tooltip replay."""
-
 from typing import TYPE_CHECKING
 
 import cv2

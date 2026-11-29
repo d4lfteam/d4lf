@@ -13,7 +13,6 @@ if TYPE_CHECKING:
 
 class OverlayPopupMixin(ParagonOverlayContract):
     def _close_popup(self, attr_name: str, btn_widget: tk.Button, escape_id_attr: str, click_id_attr: str) -> None:
-        """Hide one popup and remove its temporary global event bindings."""
         popup = getattr(self, attr_name, None)
         if isinstance(popup, tk.Frame):
             with suppress(Exception):
@@ -29,7 +28,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
     def _handle_global_click(
         self, e: tk.Event, attr_name: str, btn_widget: tk.Button, close_func: Callable[[], None]
     ) -> None:
-        """Close a popup when the user clicks outside of it and its button."""
         popup = getattr(self, attr_name, None)
         if not isinstance(popup, tk.Misc) or not is_alive(popup, mapped=True):
             return
@@ -40,7 +38,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
             close_func()
 
     def _close_build_dropdown(self) -> None:
-        """Destroy the floating builds popup and remove its temporary bindings."""
         popup = self._build_popup
         self._build_popup = None
         self._build_popup_refresh = None
@@ -59,7 +56,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
                 setattr(self, attr, None)
 
     def _close_settings_dropdown(self) -> None:
-        """Hide the anchored settings popup and remove its temporary bindings."""
         self._close_popup(
             "_settings_popup", self.btn_settings, "_settings_popup_escape_bind_id", "_settings_popup_bind_id"
         )
@@ -74,12 +70,11 @@ class OverlayPopupMixin(ParagonOverlayContract):
         click_attr: str,
         click_handler: Callable[[tk.Event], None],
     ) -> None:
-        """Open or close one of the overlay popups and position it near its button.
-
-        This shared helper only manages in-overlay ``Frame`` popups. The builds
-        menu now uses its own ``Toplevel`` because it may need more width than the
-        overlay itself can provide.
-        """
+        # Open or close one of the overlay popups and position it near its button.
+        #
+        # This shared helper only manages in-overlay ``Frame`` popups. The builds
+        # menu now uses its own ``Toplevel`` because it may need more width than the
+        # overlay itself can provide.
         self._close_build_dropdown()
 
         popup = getattr(self, popup_attr, None)
@@ -153,7 +148,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
         self.after_idle(_arm)
 
     def _virtual_screen_bounds(self) -> tuple[int, int, int, int]:
-        """Return the virtual desktop bounds used for floating popup placement."""
         x = y = 0
         w = self.winfo_screenwidth()
         h = self.winfo_screenheight()
@@ -167,7 +161,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
         return x, y, w, h
 
     def _show_build_menu(self) -> None:
-        """Open the floating build selector popup when build data is available."""
         if not self.builds:
             return
 
@@ -248,7 +241,6 @@ class OverlayPopupMixin(ParagonOverlayContract):
         self.after_idle(_arm)
 
     def _show_settings_dropdown(self) -> None:
-        """Open the settings popup anchored to the settings button."""
         self._show_dropdown(
             "_settings_popup",
             self.btn_settings,

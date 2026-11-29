@@ -1,5 +1,3 @@
-"""Strict d2core planner URL validation and canonicalization."""
-
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -12,15 +10,12 @@ PLANNER_PATH = "/d4/planner"
 
 @dataclass(frozen=True, slots=True)
 class D2CoreUrl:
-    """Validated planner route and its source-relative parameters."""
-
     canonical: str
     build_id: str
     variant: int | None = None
 
 
 def parse_d2core_url(value: str) -> D2CoreUrl:
-    """Validate a public planner URL and return its canonical English form."""
     raw = str(value or "").strip().replace("\n", "")
     try:
         parts = urlsplit(raw)

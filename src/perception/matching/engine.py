@@ -1,5 +1,3 @@
-"""Orchestrate template matching against a supplied image."""
-
 from typing import TYPE_CHECKING
 
 from src.perception.matching.resources import process_template_refs, resolve_color_match, resolve_roi
@@ -38,6 +36,5 @@ def _collect_matches(templates: list[Template], img: np.ndarray, config: SearchC
 
 
 def search(ref: TemplateReferences, inp_img: np.ndarray, config: SearchConfig) -> SearchResult:
-    """Search for templates in an image; matches are ordered by descending score."""
     matches = _collect_matches(process_template_refs(ref), inp_img, config)
     return SearchResult(matches=sorted(matches, key=lambda match: match.score, reverse=True), success=bool(matches))

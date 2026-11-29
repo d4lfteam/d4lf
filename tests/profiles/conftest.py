@@ -10,8 +10,6 @@ if TYPE_CHECKING:
 
 
 class FakeSettings:
-    """In-memory stand-in for QSettings so tests never touch the user's real profile-editor settings."""
-
     store: ClassVar[dict[str, bool]] = {}
 
     def __init__(self, *_args: str) -> None:
@@ -42,5 +40,4 @@ class FakeEditor(QWidget):
 
 @pytest.fixture
 def fake_tab_editor(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Replace ProfileTab's editor with a lightweight fake."""
     monkeypatch.setattr(profile_tab_module, "ProfileEditor", FakeEditor)

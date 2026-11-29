@@ -76,7 +76,6 @@ class _OverlayCore(BossTimerContract):
 
     @override
     def destroy(self) -> None:
-        """Perform cleanup and unsubscribe from stats on destruction."""
         if self._closing:
             return
         self._closing = True

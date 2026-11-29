@@ -1,5 +1,3 @@
-"""Highlighting vision mode creation."""
-
 import numpy as np
 
 from src.automation import character_inventory, stash_inventory, vendor_inventory

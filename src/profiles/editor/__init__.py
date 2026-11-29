@@ -1,5 +1,3 @@
-"""Shared profile-editor infrastructure and composition."""
-
 from src.profiles.editor.container import Container
 from src.profiles.editor.dialogs import IgnoreScrollWheelSpinBox, MinGreaterDialog, MinPercentDialog, MinPowerDialog
 from src.profiles.editor.helpers import (

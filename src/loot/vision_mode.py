@@ -1,5 +1,3 @@
-"""Template shared by all vision modes."""
-
 import logging
 import queue
 from abc import ABC, abstractmethod
@@ -16,8 +14,6 @@ LOGGER = logging.getLogger(__name__)
 
 
 class VisionMode[C](ABC):
-    """Template for a vision mode: a Tk overlay that draws queued commands, fed by TTS item events while running."""
-
     def __init__(self, root: tk.Toplevel, canvas: tk.Canvas) -> None:
         self.root = root
         self.canvas = canvas
@@ -48,7 +44,8 @@ class VisionMode[C](ABC):
 
     @abstractmethod
     def on_stop(self) -> None:
-        """Clean up before unsubscribing from item events."""
+        # Clean up before unsubscribing from item events.
+        pass
 
     def start(self) -> None:
         LOGGER.info("Starting Vision Mode")
@@ -66,7 +63,6 @@ class VisionMode[C](ABC):
 
 
 def create_on_ui_thread[M](create: Callable[[tk.Toplevel, tk.Canvas], M]) -> M:
-    """Build the overlay window and the vision mode on the UI thread and let it start drawing."""
     modes: list[M] = []
 
     def _build_ui() -> None:

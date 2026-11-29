@@ -1,5 +1,3 @@
-"""Generation of aspects, sigils, uniques, sets, and the complete dataset."""
-
 from pathlib import Path
 from time import perf_counter
 from typing import TYPE_CHECKING, cast

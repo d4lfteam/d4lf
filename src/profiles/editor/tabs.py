@@ -4,12 +4,11 @@ from src.profiles.editor.pickers import SelectToDeleteDialog
 
 
 class TabGroupWidget[ModelT](QWidget):
-    """Shared base for profile editor tabs that show one sub-editor per model in a closable QTabWidget.
-
-    Subclasses must implement create_editor(), tab_label(), and create_model(), and may override the
-    other hooks below to customize toolbar buttons, labels, and post-change behavior (e.g. renaming
-    tabs).
-    """
+    # Shared base for profile editor tabs that show one sub-editor per model in a closable QTabWidget.
+    #
+    # Subclasses must implement create_editor(), tab_label(), and create_model(), and may override the
+    # other hooks below to customize toolbar buttons, labels, and post-change behavior (e.g. renaming
+    # tabs).
 
     def __init__(self, models: list[ModelT], parent: QWidget | None = None) -> None:
         super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
@@ -60,10 +59,9 @@ class TabGroupWidget[ModelT](QWidget):
     # --- Hooks for subclasses ---
 
     def prepare_models(self) -> str | None:
-        """Called once, before tabs are built, to normalize/validate self.models in place.
-
-        Returning a message locks the editor: no tabs are built, the message is shown, and the controls are disabled.
-        """
+        # Called once, before tabs are built, to normalize/validate self.models in place.
+        #
+        # Returning a message locks the editor: no tabs are built, the message is shown, and the controls are disabled.
         return None
 
     def toolbar_name(self) -> str:
@@ -81,7 +79,6 @@ class TabGroupWidget[ModelT](QWidget):
         raise NotImplementedError(msg)
 
     def create_model(self) -> ModelT | None:
-        """Return a new model to add, or None if the user cancelled the creation flow."""
         msg = "Subclasses must implement create_model()."
         raise NotImplementedError(msg)
 
@@ -102,7 +99,8 @@ class TabGroupWidget[ModelT](QWidget):
         return [add_button, remove_button]
 
     def after_models_changed(self) -> None:
-        """Called after a tab/model is added or removed. No-op by default."""
+        # Called after a tab/model is added or removed. No-op by default.
+        pass
 
     # --- Shared behavior ---
 

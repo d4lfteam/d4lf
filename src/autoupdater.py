@@ -1,5 +1,3 @@
-"""D4LF auto-updater; almost entirely provided by iAmPilcrow."""
-
 import logging
 import shutil
 import sys
@@ -34,7 +32,6 @@ class ReleaseData(TypedDict, total=False):
 
 
 def normalize_version(version: str) -> str:
-    """Ensure version has 'v' prefix."""
     if version and not version.startswith("v"):
         return f"v{version.strip()}"
     return version
@@ -49,7 +46,6 @@ def _temp_dir() -> Path:
 
 
 def get_latest_release() -> ReleaseData | None:
-    """Fetch latest release info from GitHub API; alpha and beta builds also consider pre-releases."""
     include_prereleases = any(marker in _current_version().lower() for marker in ("-alpha", "-beta"))
     try:
         response = get(_RELEASES_URL if include_prereleases else _LATEST_RELEASE_URL, timeout=10, follow_redirects=True)
@@ -76,7 +72,6 @@ def _print_changes_between_releases(current_version: str, latest_version: str) -
 
 
 def download_file(url: str, filename: Path) -> bool:
-    """Download file with progress indication."""
     LOGGER.info(f"Downloading {filename}...")
     try:
         with stream("GET", url, timeout=30, follow_redirects=True) as response:
@@ -98,7 +93,6 @@ def download_file(url: str, filename: Path) -> bool:
 
 
 def extract_release(zip_path: Path, target_dir: Path, latest_version: str) -> bool:
-    """Extract zip so batch process can copy files, and record the version for the post process."""
     LOGGER.info("Extracting files...")
     try:
         with zipfile.ZipFile(zip_path, "r") as zip_ref:
@@ -123,7 +117,6 @@ def _print_header() -> None:
 
 
 def _preprocess() -> bool:
-    """Check whether an update is needed, then download and extract it; the batch post process finishes it."""
     _print_header()
     current_version = _current_version()
     LOGGER.info(f"Current installed version: {current_version}")
@@ -176,7 +169,6 @@ def _preprocess() -> bool:
 
 
 def _postprocess() -> bool:
-    """Verify the version is truly updated and delete the temporary files that were extracted."""
     _print_header()
     temp_dir = _temp_dir()
     updated_to_version = (temp_dir / "version").read_text().strip()
@@ -239,7 +231,6 @@ def notify_if_update() -> None:
 
 
 def _should_check_for_update() -> bool:
-    """Check if it's time to check for updates based on a cooldown period, and record this check."""
     check_file = Path.cwd() / "assets" / "last_update"
     current_time = time.time()
     last_check_time = float(check_file.read_text(encoding="utf-8").strip()) if check_file.exists() else 0

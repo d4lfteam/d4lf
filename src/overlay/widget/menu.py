@@ -27,7 +27,6 @@ FONT_CHOICES = (
 
 class _OverlayMenu(BossTimerContract):
     def _show_context_menu(self, event: tk.Event | None) -> None:
-        """Create and display a persistent settings popup."""
         self._destroy_settings_popup()
         if event:
             self._last_menu_pos = (event.x_root, event.y_root)

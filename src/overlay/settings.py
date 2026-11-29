@@ -13,8 +13,6 @@ _STRING_INT_KEYS: Final = frozenset({"exp_age_before_refresh", "session_total_go
 
 @dataclass(slots=True)
 class InfoSettings:
-    """Boss-timer overlay settings persisted in the ``d4lf/InfoOverlay`` QSettings store."""
-
     x: int = 100
     y: int = 100
     font_size: int = 14
@@ -71,7 +69,7 @@ def load_settings() -> InfoSettings:
 
 
 def save_settings(settings: InfoSettings, *keys: str) -> None:
-    """Persist only ``keys`` so writers never clobber values owned by another writer."""
+    # Persist only ``keys`` so writers never clobber values owned by another writer.
     store = QSettings("d4lf", "InfoOverlay")
     for key in keys:
         value = getattr(settings, key)

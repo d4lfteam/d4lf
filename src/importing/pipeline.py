@@ -42,7 +42,6 @@ def _enabled_category_filters[FilterModelT: (CharmFilterModel, SealFilterModel)]
 
 
 def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -> ImportResult:
-    """Normalize, persist, and return the result of an extracted build."""
     options = request.options
     saved_file_names: list[str] = []
     used_file_names: set[str] = set()

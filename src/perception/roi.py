@@ -39,11 +39,6 @@ def fit_roi_to_window_size(roi: Rectangle | np.ndarray, size: tuple[int, int]) -
 
 
 def get_center(roi: tuple[int, int, int, int]) -> tuple[int, int]:
-    """Finds the center of a region of interest.
-
-    :param roi: Region of interest in the format (x, y, w, h).
-    :return: Coordinates of the center.
-    """
     x, y, w, h = roi
     return round(x + w / 2), round(y + h / 2)
 
@@ -75,11 +70,6 @@ def _as_rectangle(value: RoiInput | RoiValues) -> Rectangle | None:
 
 
 def intersect(*rects: RoiInput) -> Rectangle | None:
-    """Finds the intersection of multiple rectangles.
-
-    :param rects: The rectangles to intersect. Each rectangle is represented as a tuple of four integers (x_min, y_min, width, height).
-    :return: The intersection of all rectangles, represented as (x_min, y_min, width, height), or None if there is no intersection.
-    """
     normalized_rects: list[Rectangle] = []
     for rect in rects:
         rect_values = _as_values(rect)
@@ -109,13 +99,6 @@ def intersect(*rects: RoiInput) -> Rectangle | None:
 
 
 def to_grid(roi: Rectangle, rows: int, columns: int) -> list[Rectangle]:
-    """Splits a rectangle of interest (ROI) into a grid of smaller rectangles.
-
-    :param roi: The rectangle to split, represented as (x_min, y_min, width, height).
-    :param rows: The number of rows in the grid.
-    :param columns: The number of columns in the grid.
-    :return: A set of rectangles representing the grid. Each rectangle is represented as (x_min, y_min, width, height).
-    """
     x_min, y_min, width, height = roi
     base_cell_width = width // columns
     base_cell_height = height // rows

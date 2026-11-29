@@ -130,7 +130,6 @@ class AffixWidget(ThresholdWidget):
             parent = parent.parent()
 
     def update_name(self, current_text: str | None = None) -> None:
-        """Update the model only when the editable combobox contains a valid affix."""
         is_seal = self.get_parent_seal_config() is not None
         affix_dict = self.get_affix_dict()
         text = current_text or self.name_combo.currentText()

@@ -39,7 +39,6 @@ def _get_affix_starting_location_from_tts_section(tts_section: list[str], item: 
 
 
 def _skip_armory_loadout_banner(tts_section: list[str], index: int) -> int:
-    """Equipped seals/charms may show an "Armory Loadout" banner right after Item Power; skip past it."""
     if index < len(tts_section) and "armory loadout" in tts_section[index].lower():
         return index + 1
     return index
@@ -54,12 +53,11 @@ def _get_index_of_armor_dps_or_all_resist(tts_section: list[str], indicator: str
 
 
 def _get_index_after_item_power(tts_section: list[str], fallback: int) -> int:
-    """Get index after item power.
-
-    Seals/charms have no unique anchor text near their affixes (unlike "armor"/"all resist"/"damage per
-    second" for other item types), so we anchor on the "Item Power" line instead. This stays correct even
-    when Diablo inserts extra lines above it, e.g. an Armory loadout banner on equipped charms/seals.
-    """
+    # Get index after item power.
+    #
+    # Seals/charms have no unique anchor text near their affixes (unlike "armor"/"all resist"/"damage per
+    # second" for other item types), so we anchor on the "Item Power" line instead. This stays correct even
+    # when Diablo inserts extra lines above it, e.g. an Armory loadout banner on equipped charms/seals.
     for i, line in enumerate(tts_section):
         if "item power" in line.lower():
             return i + 1
@@ -146,7 +144,6 @@ def _has_numbers(affix_text: str) -> bool:
 
 
 def _clean_value_text(text: str) -> str:
-    """Strip the noise tokens (%, +, commas, comparison parentheses, etc.) that surround a numeric value."""
     for x in _AFFIX_REPLACEMENTS:
         text = text.replace(x, "")
     return _REPLACE_COMPARE_RE.sub("", text).strip()
@@ -213,7 +210,6 @@ def _item_type_names(item_type: ItemType) -> list[str]:
 
 
 def _has_type_name(data: str, item_type: ItemType, *, prefix: bool = False, extra: tuple[str, ...] = ()) -> bool:
-    """Whether ``data`` starts (or ends) with a name of ``item_type`` or one of the ``extra`` lowercase names."""
     normalized = data.strip().casefold()
     names = (*_item_type_names(item_type), *extra)
     return any(normalized.startswith(name) if prefix else normalized.endswith(name) for name in names)

@@ -28,10 +28,9 @@ type GeneralRow = tuple[str, QWidget | QLayout]
 
 
 class GroupEditor[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterModel](QWidget):
-    """Scrollable editor for one named filter: general form, unique aspects, affix pools, and pool buttons.
-
-    Item filters additionally get an inherent pool; subclasses extend the general form via ``general_rows``.
-    """
+    # Scrollable editor for one named filter: general form, unique aspects, affix pools, and pool buttons.
+    #
+    # Item filters additionally get an inherent pool; subclasses extend the general form via ``general_rows``.
 
     def __init__(
         self,
@@ -91,14 +90,12 @@ class GroupEditor[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterModel]
         QVBoxLayout(self).addWidget(scroll_area)
 
     def general_rows(self) -> list[GeneralRow]:
-        """Rows of the general form; subclasses insert their own fields around these defaults."""
         return [
             ("Rarities:", create_picker_row(self.rarity_line_edit, self.edit_rarities)),
             ("Min Greater Affixes:", self.greater_controls),
         ]
 
     def refresh_greater_count(self) -> None:
-        """Called by child ``AffixWidget``s when a Greater checkbox changes."""
         self.greater_controls.refresh()
 
     def edit_rarities(self) -> None:

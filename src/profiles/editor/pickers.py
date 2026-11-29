@@ -27,12 +27,6 @@ def rarity_summary(rarities: list[ItemRarity]) -> str:
 
 
 class CheckboxListDialog[OptionT](QDialog):
-    """Generic multi-select checkbox dialog with one scrollable group box per option group.
-
-    Subclasses (or callers) supply the option groups, current selection, and labels;
-    this base handles checkbox creation, layout, clearing, and selection retrieval.
-    """
-
     def __init__(
         self,
         parent: QWidget | None,
@@ -103,8 +97,6 @@ class RarityPicker(CheckboxListDialog[ItemRarity]):
 
 
 class SelectToDeleteDialog[ValueT](CheckboxListDialog[ValueT]):
-    """Checkbox list with OK/Cancel that returns the values of the checked entries."""
-
     def __init__(
         self,
         title: str,

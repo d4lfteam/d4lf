@@ -134,7 +134,6 @@ def test_tributes(_name: str, result: list[str], item: Item) -> None:
 
 
 def test_tribute_name_only_filter_ignores_rarity() -> None:
-    """name-only filter: kept when name matches, regardless of rarity."""
     test_filter = FilterEvaluator(_rules(tribute_filters={"p": TributeFilterModel(name=["tribute_of_harmony"])}))
 
     assert test_filter.should_keep(
@@ -149,7 +148,6 @@ def test_tribute_name_only_filter_ignores_rarity() -> None:
 
 
 def test_tribute_rarity_only_filter_ignores_name() -> None:
-    """rarity-only filter: kept when rarity matches, regardless of name."""
     test_filter = FilterEvaluator(_rules(tribute_filters={"p": TributeFilterModel(rarities=[ItemRarity.Legendary])}))
 
     assert test_filter.should_keep(
@@ -164,7 +162,6 @@ def test_tribute_rarity_only_filter_ignores_name() -> None:
 
 
 def test_tribute_empty_filter_keeps_nothing() -> None:
-    """Tributes: {} — filter key present but no constraints: keep nothing (except mythics)."""
     test_filter = FilterEvaluator(_rules(tribute_filters={"p": TributeFilterModel()}))
 
     assert not test_filter.should_keep(
@@ -180,7 +177,6 @@ def test_tribute_empty_filter_keeps_nothing() -> None:
 
 
 def test_sigil_rarity_gate_keeps_matching_and_drops_non_matching_rarity() -> None:
-    """A sigil whose derived rarity matches the gate passes through; a non-matching one is dropped."""
     test_filter = FilterEvaluator(
         _rules(sigil_filters={filters.sigil_rarity_rare_only.name: filters.sigil_rarity_rare_only.sigils})
     )
@@ -189,7 +185,6 @@ def test_sigil_rarity_gate_keeps_matching_and_drops_non_matching_rarity() -> Non
 
 
 def test_sigil_rarity_gate_drops_unknown_rarity(mocker: MockerFixture, caplog) -> None:
-    """A sigil whose rarity cannot be derived is dropped when the gate is active (fail-closed)."""
     with caplog.at_level(logging.DEBUG, logger="src.game_data.sigil_rules"):
         test_filter = FilterEvaluator(
             _rules(sigil_filters={filters.sigil_rarity_rare_only.name: filters.sigil_rarity_rare_only.sigils})
@@ -200,7 +195,6 @@ def test_sigil_rarity_gate_drops_unknown_rarity(mocker: MockerFixture, caplog) -
 
 
 def test_sigil_rarity_gate_empty_passes_all() -> None:
-    """When rarities list is empty, all sigils pass (regression — preserves current behavior)."""
     # Use a filter that only has blacklist, no rarity gate
     test_filter = FilterEvaluator(
         _rules(sigil_filters={filters.sigil_blacklist_only.name: filters.sigil_blacklist_only.sigils})
@@ -210,7 +204,6 @@ def test_sigil_rarity_gate_empty_passes_all() -> None:
 
 
 def test_sigil_rarity_and_blacklist_drops_blacklisted() -> None:
-    """A sigil that passes the rarity gate but is blacklisted is still dropped."""
     test_filter = FilterEvaluator(
         _rules(
             sigil_filters={
@@ -223,7 +216,6 @@ def test_sigil_rarity_and_blacklist_drops_blacklisted() -> None:
 
 
 def test_sigil_rarity_or_whitelist_keeps_whitelisted_wrong_rarity() -> None:
-    """A whitelist match keeps a sigil even when its derived rarity is not listed."""
     test_filter = FilterEvaluator(
         _rules(
             sigil_filters={
@@ -243,7 +235,6 @@ def test_sigil_rarity_or_whitelist_keeps_whitelisted_wrong_rarity() -> None:
 
 
 def test_sigil_rarity_or_whitelist_keeps_unknown_rarity() -> None:
-    """A whitelist match also bypasses the fail-closed unknown-rarity gate."""
     test_filter = FilterEvaluator(
         _rules(
             sigil_filters={
@@ -259,7 +250,6 @@ def test_sigil_rarity_or_whitelist_keeps_unknown_rarity() -> None:
 
 
 def test_sigil_rarity_and_blacklist_keeps_rare_not_blacklisted() -> None:
-    """A sigil that passes the rarity gate and is not blacklisted is kept."""
     test_filter = FilterEvaluator(
         _rules(
             sigil_filters={
@@ -274,7 +264,6 @@ def test_sigil_rarity_and_blacklist_keeps_rare_not_blacklisted() -> None:
 
 
 def test_sigil_rarity_gate_drops_legendary_regardless_of_blacklist_state() -> None:
-    """A sigil failing the rarity gate is dropped even when no blacklist entry matches it."""
     test_filter = FilterEvaluator(
         _rules(
             sigil_filters={

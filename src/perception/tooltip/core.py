@@ -35,8 +35,6 @@ ITEM_TOP_LEFT_TEMPLATES = (
 
 @dataclass(frozen=True)
 class DescrDetection:
-    """The production item-description detection result, including its template matches."""
-
     found: bool
     cropped_descr: np.ndarray | None = None
     crop_roi: list[int] | None = None
@@ -72,12 +70,10 @@ def find_descr(img: np.ndarray, anchor: tuple[int, int]) -> tuple[bool, np.ndarr
 
 
 def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int]) -> DescrDetection:
-    """Find an item description and retain the template matches used to crop it."""
     return _find_descr_core(img, anchor, collect_diagnostics=True)
 
 
 def get_separator_match_in_crop(detection: DescrDetection) -> TemplateMatch | None:
-    """Translate a full-image separator match into the returned crop's coordinates."""
     if (
         detection.separator_match is None
         or detection.crop_roi is None

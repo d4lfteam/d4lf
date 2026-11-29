@@ -8,7 +8,6 @@ if TYPE_CHECKING:
 def run_until_condition[T](
     func: Callable[[], T], is_success: Callable[[T], bool], timeout: float = 3
 ) -> tuple[T | None, bool]:
-    """Poll a query until it succeeds or the timeout expires."""
     start_time = time.time()
     result: T | None = None
     while time.time() - start_time < timeout:

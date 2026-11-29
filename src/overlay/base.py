@@ -1,5 +1,3 @@
-"""Shared full-screen overlay adapter used by the Windows application shell."""
-
 from typing import TYPE_CHECKING
 
 from src.desktop import call_on_ui_thread, create_overlay_toplevel, get_root, join_ui_thread
@@ -9,8 +7,6 @@ if TYPE_CHECKING:
 
 
 class Overlay:
-    """Create the shared transparent Tk surface on the UI thread and run it."""
-
     def __init__(self) -> None:
         self.root: tk.Toplevel
         self.canvas: tk.Canvas

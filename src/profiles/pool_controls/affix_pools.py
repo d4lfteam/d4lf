@@ -14,8 +14,6 @@ if TYPE_CHECKING:
 
 
 class AffixPoolSection(Container):
-    """Collapsible list of "Count N" affix pools backed by ``pools``; pool widgets load on first expansion."""
-
     pools_removed = pyqtSignal()  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
 
     def __init__(
@@ -37,7 +35,6 @@ class AffixPoolSection(Container):
         self._add_item(pool)
 
     def remove_pools(self) -> None:
-        """Ask which pools to delete and remove them from the view and the model."""
         self.expand()
         kind = "Inherent Pool" if self._inherent else "Affix Pool"
         containers = self._pool_containers()

@@ -53,7 +53,6 @@ def maxroll_glyph_slug(glyph_id: str, board_id: str, glyph_data: JsonObject) -> 
 def build_paragon_profile_payload(
     build_name: str, source_url: str, paragon_boards_list: list[list[JsonObject]]
 ) -> ParagonPayloadModel:
-    """Build the Paragon payload intended to be embedded into a profile YAML."""
     return ParagonPayloadModel(
         Name=build_name,
         Source=source_url,

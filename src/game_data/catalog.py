@@ -30,8 +30,6 @@ def _load_string_map(path: pathlib.Path) -> dict[str, str]:
 
 
 class GameCatalog:
-    """Localized Diablo 4 reference data shared by the Item and Profiles capabilities."""
-
     affix_dict: dict[str, str]
     charm_affix_dict: dict[str, str]
     seal_affix_dict: dict[str, str]
@@ -98,15 +96,12 @@ class GameCatalog:
         self.set_list = cast("list[str]", self._load_json(language_dir / "sets.json"))
 
     def item_type_label(self, item_type: ItemType) -> str:
-        """Return the current localized display label for an item type."""
         return self.item_types_dict.get(item_type.name, item_type.value)
 
     def item_type_names(self, item_type: ItemType) -> tuple[str, ...]:
-        """Return accepted enum name, canonical value, and localized label for an item type."""
         return tuple(dict.fromkeys((item_type.name, item_type.value, self.item_type_label(item_type))))
 
     def item_type_from_text(self, value: str) -> ItemType | None:
-        """Resolve an enum name, canonical value, or localized catalog label to an item type."""
         normalized = value.strip().casefold()
         if not normalized:
             return None

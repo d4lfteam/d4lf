@@ -1,5 +1,3 @@
-"""Localized Diablo 4 game catalog and shared item metadata."""
-
 from src.game_data.catalog import GameCatalog
 from src.game_data.item_type import (
     WEAPON_TYPES,

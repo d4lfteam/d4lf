@@ -10,7 +10,6 @@ from src.type_aliases import YamlObject, YamlValue  # ruff:ignore[TC001]
 
 
 def _first_present_key(data: dict[str, YamlValue], *keys: str) -> str | None:
-    """Return the first of the accepted spellings of a profile key that the raw data uses."""
     return next((key for key in keys if key in data), None)
 
 
@@ -31,7 +30,6 @@ class ProfileModel(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def migrate_list_tributes(cls, data: YamlValue) -> YamlValue:
-        """Merge legacy list-shaped Tributes into a single object."""
         data_dict = _as_string_keyed_dict(data)
         if data_dict is None:
             return data

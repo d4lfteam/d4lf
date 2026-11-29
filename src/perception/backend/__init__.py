@@ -1,5 +1,3 @@
-"""Platform TTS named-pipe backend; a no-op outside Windows."""
-
 import sys
 
 if sys.platform == "win32":

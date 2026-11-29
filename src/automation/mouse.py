@@ -60,12 +60,10 @@ else:
 
 
 def ease_out_quad(n: float) -> float:
-    """Decelerating quadratic easing, identical to pytweening.easeOutQuad."""
     return -n * (n - 2)
 
 
 def bezier_points(n: int, control_points: list[Point]) -> list[Point]:
-    """Return n evenly parameterized points on the Bezier curve described by the control points."""
     degree = len(control_points) - 1
     points: list[Point] = []
     for i in range(n):
@@ -80,7 +78,6 @@ def bezier_points(n: int, control_points: list[Point]) -> list[Point]:
 
 
 def human_curve(from_point: Point, to_point: Point, offset_boundary: int, target_points: int) -> list[Point]:
-    """Generate a human-like path: random Bezier knots, vertical distortion, then ease-out sampling."""
     rng = np.random.default_rng()
     left = int(min(from_point[0], to_point[0])) - offset_boundary
     right = int(max(from_point[0], to_point[0])) + offset_boundary

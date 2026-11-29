@@ -1,5 +1,3 @@
-"""Profile rows and summaries for the application dashboard."""
-
 import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -21,7 +19,6 @@ LOGGER = logging.getLogger(__name__)
 
 class ActivityProfileRowsMixin:
     def refresh_profiles(self: ActivityLogWidget) -> None:
-        """Scan the profiles folder and update the list."""
         for i in reversed(range(self.profile_layout.count())):
             child = self.profile_layout.takeAt(i)
             if child is not None and (w := child.widget()):
@@ -145,7 +142,6 @@ class ActivityProfileRowsMixin:
                         LOGGER.exception("Failed to delete profile %s", name)
 
     def _get_profile_summary(self: ActivityLogWidget, path: Path) -> str:
-        """Build a summary tooltip from the profile document."""
         try:
             stat = path.stat()
             mtime = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M")

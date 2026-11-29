@@ -109,10 +109,6 @@ def _get_affix_counts(tts_section: list[str], item: Item, start: int) -> tuple[i
 
 
 def _compute_affix_layout(tts_section: list[str], item: Item) -> tuple[int, int, list[str], str | None]:
-    """Compute where affixes start/end and what (if any) aspect/set text follows them.
-
-    Returns (inherent_num, affixes_num, affixes, aspect_or_set_text).
-    """
     starting_index = _get_affix_starting_location_from_tts_section(tts_section, item)
     inherent_num, affixes_num = _get_affix_counts(tts_section, item, starting_index)
     affixes: list[str] = _get_affixes_from_tts_section(tts_section, starting_index, inherent_num + affixes_num)

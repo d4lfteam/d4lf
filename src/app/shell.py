@@ -1,5 +1,3 @@
-"""Unified desktop shell composed from public capability interfaces."""
-
 import logging
 import sys
 from typing import TYPE_CHECKING
@@ -100,7 +98,6 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         self._config.register_load_error_listener(self.settings_load_error_signal.emit)
 
     def _on_settings_load_error(self, error: SettingsLoadError) -> None:
-        """Report a hot-reload failure without interrupting the game window."""
         if hasattr(self, "tray_icon"):
             self.tray_icon.showMessage(
                 "D4LF settings reload failed",
@@ -144,7 +141,6 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
                 self.console_handler.handle(record)
 
     def _setup_tab_corner_widgets(self) -> None:
-        """Add status indicators and social buttons to the tab bar."""
         container = QWidget()
         layout = QHBoxLayout(container)
         layout.setContentsMargins(0, 0, 15, 0)

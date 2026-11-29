@@ -34,7 +34,6 @@ class IgnoreScrollWheelSpinBox(QSpinBox):
 
 
 def ok_cancel_buttons(dialog: QDialog) -> QDialogButtonBox:
-    """Return an OK/Cancel button box wired to the dialog's accept/reject."""
     button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
     button_box.accepted.connect(dialog.accept)
     button_box.rejected.connect(dialog.reject)
@@ -42,8 +41,6 @@ def ok_cancel_buttons(dialog: QDialog) -> QDialogButtonBox:
 
 
 class NameDialog[InputT: QLineEdit | QComboBox | QSpinBox](QDialog):
-    """Fixed-size OK/Cancel dialog around a single labelled input."""
-
     def __init__(
         self, title: str, label: str, name_input: InputT, parent: QWidget | None = None, width: int = 300
     ) -> None:
@@ -59,8 +56,6 @@ class NameDialog[InputT: QLineEdit | QComboBox | QSpinBox](QDialog):
 
 
 class NewNameDialog(NameDialog[QLineEdit]):
-    """Name dialog that rejects empty names and names already in use."""
-
     def __init__(
         self,
         title: str,

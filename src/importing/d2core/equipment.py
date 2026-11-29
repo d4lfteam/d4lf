@@ -1,5 +1,3 @@
-"""Catalog-backed equipment normalization for one d2core Variant."""
-
 import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, cast
@@ -60,7 +58,6 @@ def normalize_variant(
     import_aspect_upgrades: bool,
     warn: Warn,
 ) -> Variant:
-    """Translate required equipment and the independently optional aspect module."""
     affix_value = catalogs.load("affix").get("affix", {})
     unique_value = catalogs.data.get("uniqueItem", {}).get("uniqueItem", {})
     aspect_value = catalogs.data.get("aspect", {}).get("aspect", {})
@@ -212,7 +209,7 @@ def _canonical_aspect_name(record: Mapping[str, JsonValue] | None) -> str | None
 
 
 def _catalog_item_type(record: Mapping[str, JsonValue]) -> str:
-    """Use the joined Unique/Mythic catalog type, never the payload display label."""
+    # Use the joined Unique/Mythic catalog type, never the payload display label.
     for field in ("equipTypeName", "equipType"):
         value = record.get(field)
         if isinstance(value, str) and value.strip():

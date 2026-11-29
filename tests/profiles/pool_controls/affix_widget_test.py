@@ -13,8 +13,6 @@ def qapp():
 
 
 class MockGroupEditor(QWidget):
-    """Mock group editor to act as a parent with a config attribute."""
-
     def __init__(self, config) -> None:
         super().__init__()
         self.config = config

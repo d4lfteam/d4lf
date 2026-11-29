@@ -1,5 +1,3 @@
-"""Logging helpers for cropped tooltip replay diagnostics."""
-
 import logging
 from typing import TYPE_CHECKING
 

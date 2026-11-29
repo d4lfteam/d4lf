@@ -1,5 +1,3 @@
-"""pynput-backed keyboard operations for the settings hotkey seam."""
-
 import threading
 from collections import defaultdict
 from collections.abc import Callable, Hashable  # ruff: ignore[TC003] - pynput inspects the listener handlers

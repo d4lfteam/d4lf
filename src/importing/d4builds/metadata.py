@@ -110,7 +110,6 @@ def _get_legendary_aspects(data: etree._Element) -> list[str]:
 
 
 def _get_affix_name(stat: etree._Element) -> str:
-    """Bloodied attributes are saved in some special HTML that we need to remove here."""
     for span in _xpath_elements(stat, "./span"):
         affix_name = " ".join(etree.tostring(span, method="text", encoding="unicode").split())
         if affix_name:

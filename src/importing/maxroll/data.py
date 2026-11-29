@@ -22,7 +22,6 @@ def _find_item_name(
 
 
 def _merge_localized_data(mapping_data: JsonObject, localized_data: JsonObject) -> None:
-    """Merge Maxroll's localized records into its structural game data."""
     for section, localized_section in localized_data.items():
         mapping_section = mapping_data.get(section)
         if not isinstance(mapping_section, dict) or not isinstance(localized_section, dict):

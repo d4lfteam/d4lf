@@ -1,5 +1,3 @@
-"""Executable template-query behavior."""
-
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -18,8 +16,6 @@ if TYPE_CHECKING:
 
 @dataclass
 class SearchArgs:
-    """A reusable template search against a supplied or freshly captured image."""
-
     ref: TemplateReferences
     threshold: float = 0.68
     roi: Sequence[int | float] | str | None = None

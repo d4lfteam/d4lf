@@ -1,5 +1,3 @@
-"""Settings paths and persistent-file names."""
-
 import sys
 from pathlib import Path
 

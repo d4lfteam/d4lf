@@ -15,8 +15,6 @@ MAX_PERCENT = 100
 
 
 class ThresholdWidget(QWidget):
-    """Row widget base owning the Value / Min % mode combo and threshold input of an affix or aspect filter."""
-
     def __init__(self, threshold: AffixFilterModel | AspectUniqueFilterModel, parent: QWidget | None = None) -> None:
         super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
         self.threshold = threshold

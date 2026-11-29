@@ -1,5 +1,3 @@
-"""Side-effect-free stages for evaluating a highlighted item."""
-
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -21,8 +19,6 @@ CROP_ROI_VALUE_COUNT = 4
 
 @dataclass(frozen=True)
 class TargetCenterSelection:
-    """The slot center nearest to the current pointer position."""
-
     center: Point
     index: int
     distance: float
@@ -35,7 +31,6 @@ def select_target_center(
     *,
     is_in_shop: bool,
 ) -> TargetCenterSelection:
-    """Select the closest configured item center for an item tooltip."""
     centers = possible_vendor_centers if is_in_shop else possible_centers
     if len(centers) == 0:
         error_message = "at least one possible item center is required"
@@ -54,15 +49,12 @@ def select_target_center(
 
 
 def as_item_roi(crop_roi: list[int] | None) -> ItemRoi | None:
-    """Convert a detector ROI to the tuple consumed by overlay requests."""
     if crop_roi is None or len(crop_roi) != CROP_ROI_VALUE_COUNT:
         return None
     return (crop_roi[0], crop_roi[1], crop_roi[2], crop_roi[3])
 
 
 class TooltipConfirmationStatus(StrEnum):
-    """State of a tooltip after one or two frame observations."""
-
     ABSENT = "absent"
     INVALID = "invalid"
     UNCONFIRMED = "unconfirmed"
@@ -71,14 +63,11 @@ class TooltipConfirmationStatus(StrEnum):
 
 @dataclass(frozen=True)
 class TooltipConfirmation:
-    """Typed result of stable-tooltip evaluation."""
-
     status: TooltipConfirmationStatus
     item_roi: ItemRoi | None
 
     @property
     def confirmed(self) -> bool:
-        """Whether the tooltip can be used for rendering."""
         return self.status is TooltipConfirmationStatus.CONFIRMED
 
 
@@ -90,7 +79,6 @@ def confirm_stable_tooltip(
     histogram_score: float | None = None,
     minimum_score: float = 0.99,
 ) -> TooltipConfirmation:
-    """Require a valid detector ROI and matching consecutive tooltip frames."""
     if not detection.found or detection.crop_roi is None or detection.cropped_descr is None:
         return TooltipConfirmation(TooltipConfirmationStatus.ABSENT, None)
     if len(detection.crop_roi) != CROP_ROI_VALUE_COUNT:
@@ -110,8 +98,6 @@ def confirm_stable_tooltip(
 
 
 class FilterOutcome(StrEnum):
-    """Classification used to choose the next highlighting action."""
-
     STALE = "stale"
     SKIPPED = "skipped"
     NO_MATCH = "no_match"
@@ -121,8 +107,6 @@ class FilterOutcome(StrEnum):
 
 @dataclass(frozen=True)
 class FilterEvaluation:
-    """Filter result plus the information needed by marker and render stages."""
-
     outcome: FilterOutcome
     filter_result: FilterResult
     matched_affixes: tuple[Affix, ...] = ()
@@ -132,7 +116,6 @@ class FilterEvaluation:
 def classify_filter_outcome(
     item_descr: Item, current_item: Item | None, filter_result: FilterResult
 ) -> FilterEvaluation:
-    """Classify a filter result without queueing or otherwise mutating state."""
     if current_item is None or item_descr != current_item:
         return FilterEvaluation(FilterOutcome.STALE, filter_result)
     if filter_result.skipped:
@@ -149,8 +132,6 @@ def classify_filter_outcome(
 
 @dataclass(frozen=True)
 class RenderCommand:
-    """Draw an item outline; ``evaluation`` is None for items the filter does not handle."""
-
     item: Item
     item_roi: ItemRoi
     evaluation: FilterEvaluation | None = None
@@ -159,8 +140,6 @@ class RenderCommand:
 
 @dataclass(frozen=True)
 class MarkerLocationResult:
-    """Marker result and any valid ROI found during a retry."""
-
     locator_result: LocatorResult
     item_roi: ItemRoi | None
     retried: bool
@@ -173,7 +152,6 @@ def locate_markers_with_retry(
     retry_detection: DescrDetection | None = None,
     initial_result: LocatorResult | None = None,
 ) -> MarkerLocationResult:
-    """Locate markers, optionally replacing an unreliable result with a retry."""
     result = initial_result
     if result is None:
         result = locate(detection) if detection.cropped_descr is not None else LocatorResult([], reliable=False)
