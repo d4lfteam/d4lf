@@ -25,159 +25,52 @@ class _OverlayUI(BossTimerContract):
         is_colorblind = False
         with suppress(Exception):
             is_colorblind = get_settings().general.colorblind_mode
+        title_fg = colors.matched if is_colorblind else LEGION_BLUE
+        gold_fg = colors.matched if is_colorblind else ACCENT
+        gold, exp = self.settings.capture_gold_stats, self.settings.capture_exp_stats
 
         self.overlay_frame = tk.Frame(self, bg=CARD_BG, highlightthickness=1, highlightbackground=colors.matched)
         self.overlay_frame.pack(padx=5, pady=5)
 
         self.wb_group = tk.Frame(self.overlay_frame, bg=CARD_BG)
-        lbl_wb = tk.Label(
-            self.wb_group,
-            text="World Boss:",
-            bg=CARD_BG,
-            fg=colors.codex_upgrade if is_colorblind else WB_ORANGE,
-            font=self._bold_font,
-        )
-        lbl_wb.pack(side="left")
-        self.labels_to_resize.append(lbl_wb)
-        self.wb_timer = tk.Label(self.wb_group, text="--:--:--", bg=CARD_BG, fg=TEXT, font=self._bold_font)
-        self.wb_timer.pack(side="left")
-        self.labels_to_resize.append(self.wb_timer)
+        self._add_label(self.wb_group, "World Boss:", colors.codex_upgrade if is_colorblind else WB_ORANGE)
+        self.wb_timer = self._add_label(self.wb_group, "--:--:--")
 
         self.legion_group = tk.Frame(self.overlay_frame, bg=CARD_BG)
-        self.lbl_legion = tk.Label(
-            self.legion_group,
-            text="Legion:",
-            bg=CARD_BG,
-            fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=self._bold_font,
-        )
-        self.lbl_legion.pack(side="left")
-        self.labels_to_resize.append(self.lbl_legion)
-        self.legion_timer = tk.Label(self.legion_group, text="--:--:--", bg=CARD_BG, fg=TEXT, font=self._bold_font)
-        self.legion_timer.pack(side="left")
-        self.labels_to_resize.append(self.legion_timer)
+        self.lbl_legion = self._add_label(self.legion_group, "Legion:", title_fg)
+        self.legion_timer = self._add_label(self.legion_group, "--:--:--")
 
         self.ht_group = tk.Frame(self.overlay_frame, bg=CARD_BG)
-        self.lbl_ht = tk.Label(
-            self.ht_group,
-            text="Helltide:",
-            bg=CARD_BG,
-            fg=colors.no_match if is_colorblind else HELLTIDE_RED,
-            font=self._bold_font,
-        )
-        self.lbl_ht.pack(side="left")
-        self.labels_to_resize.append(self.lbl_ht)
-        self.ht_timer = tk.Label(self.ht_group, text="--:--:--", bg=CARD_BG, fg=TEXT, font=self._bold_font)
-        self.ht_timer.pack(side="left")
-        self.labels_to_resize.append(self.ht_timer)
+        self.lbl_ht = self._add_label(self.ht_group, "Helltide:", colors.no_match if is_colorblind else HELLTIDE_RED)
+        self.ht_timer = self._add_label(self.ht_group, "--:--:--")
 
         self.stats_group = tk.Frame(self.overlay_frame, bg=CARD_BG)
-        self.lbl_gph_title = tk.Label(
-            self.stats_group,
-            text="GPH:",
-            bg=CARD_BG,
-            fg=colors.matched if is_colorblind else ACCENT,
-            font=self._bold_font,
-        )
-        self.lbl_gph_title.pack(side="left")
-        self.labels_to_resize.append(self.lbl_gph_title)
-        self.gph_value_label = tk.Label(
-            self.stats_group,
-            text="Pending" if self.settings.capture_gold_stats else "0",
-            bg=CARD_BG,
-            fg=TEXT,
-            font=self._bold_font,
-        )
-        self.gph_value_label.pack(side="left")
-        self.labels_to_resize.append(self.gph_value_label)
-
-        self.lbl_total_gained_title = tk.Label(
-            self.stats_group,
-            text="|Gained:",
-            bg=CARD_BG,
-            fg=colors.matched if is_colorblind else ACCENT,
-            font=self._bold_font,
-        )
-        self.lbl_total_gained_title.pack(side="left")
-        self.labels_to_resize.append(self.lbl_total_gained_title)
-        self.total_gained_value_label = tk.Label(
-            self.stats_group,
-            text=f"{stats.total_gold:,}" if self.settings.capture_gold_stats else "0",
-            bg=CARD_BG,
-            fg=TEXT,
-            font=self._bold_font,
-        )
-        self.total_gained_value_label.pack(side="left")
-        self.labels_to_resize.append(self.total_gained_value_label)
+        self.lbl_gph_title = self._add_label(self.stats_group, "GPH:", gold_fg)
+        self.gph_value_label = self._add_label(self.stats_group, "Pending" if gold else "0")
+        self.lbl_total_gained_title = self._add_label(self.stats_group, "|Gained:", gold_fg)
+        self.total_gained_value_label = self._add_label(self.stats_group, f"{stats.total_gold:,}" if gold else "0")
 
         self.exp_group = tk.Frame(self.overlay_frame, bg=CARD_BG)
-        self.lbl_eph_title = tk.Label(
-            self.exp_group,
-            text="EPH:",
-            bg=CARD_BG,
-            fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=self._bold_font,
-        )
-        self.lbl_eph_title.pack(side="left")
-        self.labels_to_resize.append(self.lbl_eph_title)
-        self.eph_value_label = tk.Label(
-            self.exp_group,
-            text="Pending" if self.settings.capture_exp_stats else "0",
-            bg=CARD_BG,
-            fg=TEXT,
-            font=self._bold_font,
-        )
-        self.eph_value_label.pack(side="left")
-        self.labels_to_resize.append(self.eph_value_label)
-
-        self.lbl_total_exp_title = tk.Label(
-            self.exp_group,
-            text="|Exp:",
-            bg=CARD_BG,
-            fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=self._bold_font,
-        )
-        self.lbl_total_exp_title.pack(side="left")
-        self.labels_to_resize.append(self.lbl_total_exp_title)
-        self.total_exp_value_label = tk.Label(
-            self.exp_group,
-            text=f"{stats.total_exp:,}" if self.settings.capture_exp_stats else "0",
-            bg=CARD_BG,
-            fg=TEXT,
-            font=self._bold_font,
-        )
-        self.total_exp_value_label.pack(side="left")
-        self.labels_to_resize.append(self.total_exp_value_label)
+        self.lbl_eph_title = self._add_label(self.exp_group, "EPH:", title_fg)
+        self.eph_value_label = self._add_label(self.exp_group, "Pending" if exp else "0")
+        self.lbl_total_exp_title = self._add_label(self.exp_group, "|Exp:", title_fg)
+        self.total_exp_value_label = self._add_label(self.exp_group, f"{stats.total_exp:,}" if exp else "0")
 
         self.t2l_group = tk.Frame(self.overlay_frame, bg=CARD_BG)
-        self.lbl_t2l_title = tk.Label(
-            self.t2l_group,
-            text="T2L:",
-            bg=CARD_BG,
-            fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=self._bold_font,
-        )
-        self.lbl_t2l_title.pack(side="left")
-        self.labels_to_resize.append(self.lbl_t2l_title)
-        self.t2l_value_label = tk.Label(self.t2l_group, text="-", bg=CARD_BG, fg=TEXT, font=self._bold_font)
-        self.t2l_value_label.pack(side="left")
-        self.labels_to_resize.append(self.t2l_value_label)
-
-        self.lbl_next_scan_title = tk.Label(
-            self.t2l_group,
-            text="|Next Scan:",
-            bg=CARD_BG,
-            fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=self._bold_font,
-        )
-        self.lbl_next_scan_title.pack(side="left")
-        self.labels_to_resize.append(self.lbl_next_scan_title)
-        self.next_scan_value_label = tk.Label(self.t2l_group, text="Ready", bg=CARD_BG, fg=TEXT, font=self._bold_font)
-        self.next_scan_value_label.pack(side="left")
-        self.labels_to_resize.append(self.next_scan_value_label)
+        self.lbl_t2l_title = self._add_label(self.t2l_group, "T2L:", title_fg)
+        self.t2l_value_label = self._add_label(self.t2l_group, "-")
+        self.lbl_next_scan_title = self._add_label(self.t2l_group, "|Next Scan:", title_fg)
+        self.next_scan_value_label = self._add_label(self.t2l_group, "Ready")
 
         self._repack()
         self.geometry(f"+{self.x}+{self.y}")
+
+    def _add_label(self, group: tk.Frame, text: str, fg: str = TEXT) -> tk.Label:
+        """Create a bold, left-packed label that follows overlay font resizing."""
+        label = tk.Label(group, text=text, bg=CARD_BG, fg=fg, font=self._bold_font)
+        label.pack(side="left")
+        self.labels_to_resize.append(label)
+        return label
 
     def _repack(self) -> None:
         """Recalculate component packing based on current settings."""
@@ -213,69 +106,45 @@ class _OverlayUI(BossTimerContract):
         if self.settings.show_ht:
             pack_group(self.ht_group)
         if self.settings.capture_gold_stats and (self.settings.show_gph or self.settings.show_total_gold):
-            self._repack_gold_group()
+            _repack_row(
+                (self.lbl_gph_title, self.gph_value_label, self.lbl_total_gained_title, self.total_gained_value_label),
+                "Gained:",
+                show=(self.settings.show_gph, self.settings.show_total_gold),
+                pending=not self._gold_initialized,
+            )
             pack_group(self.stats_group)
         if self.settings.capture_exp_stats:
             if self.settings.show_eph or self.settings.show_total_exp:
-                self._repack_exp_group()
+                _repack_row(
+                    (self.lbl_eph_title, self.eph_value_label, self.lbl_total_exp_title, self.total_exp_value_label),
+                    "Exp:",
+                    show=(self.settings.show_eph, self.settings.show_total_exp),
+                    pending=not self._exp_initialized,
+                )
                 pack_group(self.exp_group)
             if self.settings.show_t2l or self.settings.show_next_scan:
-                self._repack_t2l_group()
+                _repack_row(
+                    (self.lbl_t2l_title, self.t2l_value_label, self.lbl_next_scan_title, self.next_scan_value_label),
+                    "Next Scan:",
+                    show=(self.settings.show_t2l, self.settings.show_next_scan),
+                    pending=False,
+                )
                 pack_group(self.t2l_group)
 
-    def _repack_gold_group(self) -> None:
-        self.lbl_gph_title.pack_forget()
-        self.gph_value_label.pack_forget()
-        self.lbl_total_gained_title.pack_forget()
-        self.total_gained_value_label.pack_forget()
-        count = 0
-        if self.settings.show_gph:
-            self.lbl_gph_title.config(text="GPH:")
-            self.lbl_gph_title.pack(side="left")
-            self.gph_value_label.config(
-                text="Pending" if not self._gold_initialized else self.gph_value_label.cget("text")
-            )
-            self.gph_value_label.pack(side="left")
-            count += 1
-        if self.settings.show_total_gold:
-            self.lbl_total_gained_title.config(text="|Gained:" if count > 0 else "Gained:")
-            self.lbl_total_gained_title.pack(side="left")
-            self.total_gained_value_label.config(text=self.total_gained_value_label.cget("text"))
-            self.total_gained_value_label.pack(side="left")
 
-    def _repack_exp_group(self) -> None:
-        self.lbl_eph_title.pack_forget()
-        self.eph_value_label.pack_forget()
-        self.lbl_total_exp_title.pack_forget()
-        self.total_exp_value_label.pack_forget()
-        count = 0
-        if self.settings.show_eph:
-            self.lbl_eph_title.config(text="EPH:")
-            self.lbl_eph_title.pack(side="left")
-            self.eph_value_label.config(
-                text="Pending" if not self._exp_initialized else self.eph_value_label.cget("text")
-            )
-            self.eph_value_label.pack(side="left")
-            count += 1
-        if self.settings.show_total_exp:
-            self.lbl_total_exp_title.config(text="|Exp:" if count > 0 else "Exp:")
-            self.lbl_total_exp_title.pack(side="left")
-            self.total_exp_value_label.config(text=self.total_exp_value_label.cget("text"))
-            self.total_exp_value_label.pack(side="left")
-            count += 1
-
-    def _repack_t2l_group(self) -> None:
-        self.lbl_t2l_title.pack_forget()
-        self.t2l_value_label.pack_forget()
-        self.lbl_next_scan_title.pack_forget()
-        self.next_scan_value_label.pack_forget()
-        count = 0
-        if self.settings.show_t2l:
-            self.lbl_t2l_title.config(text="T2L:")
-            self.lbl_t2l_title.pack(side="left")
-            self.t2l_value_label.pack(side="left")
-            count += 1
-        if self.settings.show_next_scan:
-            self.lbl_next_scan_title.config(text="|Next Scan:" if count > 0 else "Next Scan:")
-            self.lbl_next_scan_title.pack(side="left")
-            self.next_scan_value_label.pack(side="left")
+def _repack_row(
+    labels: tuple[tk.Label, tk.Label, tk.Label, tk.Label], second_title: str, *, show: tuple[bool, bool], pending: bool
+) -> None:
+    """Pack the visible title/value pairs; the second title gets a "|" separator only after the first."""
+    first_title, first_value, second_label, second_value = labels
+    for label in labels:
+        label.pack_forget()
+    if show[0]:
+        if pending:
+            first_value.config(text="Pending")
+        first_title.pack(side="left")
+        first_value.pack(side="left")
+    if show[1]:
+        second_label.config(text=f"|{second_title}" if show[0] else second_title)
+        second_label.pack(side="left")
+        second_value.pack(side="left")

@@ -1,5 +1,5 @@
 import tkinter as tk
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 from src.loot import get_filter_colors
 from src.overlay.widget.shared import ACCENT, ACTIVE_GREEN, CARD_BG, MUTED, TEXT, BossTimerContract, create_popup
@@ -25,13 +25,8 @@ FONT_CHOICES = (
 )
 
 
-class _ContextMenuEvent(Protocol):
-    x_root: int
-    y_root: int
-
-
 class _OverlayMenu(BossTimerContract):
-    def _show_context_menu(self, event: _ContextMenuEvent | None) -> None:
+    def _show_context_menu(self, event: tk.Event | None) -> None:
         """Create and display a persistent settings popup."""
         self._destroy_settings_popup()
         if event:

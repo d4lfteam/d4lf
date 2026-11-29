@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+import tkinter as tk
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -8,7 +8,6 @@ from src.overlay.widget import menu as _widget_menu
 from src.overlay.widget.widget import BossTimerOverlay
 
 if TYPE_CHECKING:
-    import tkinter as tk
     from collections.abc import Callable
 
     from src.type_aliases import JsonValue
@@ -72,10 +71,11 @@ class _FakePopup(_FakeWidget):
         self.events.append(f"destroy {self.name}")
 
 
-@dataclass
-class _PointerEvent:
-    x_root: int
-    y_root: int
+@pytest.fixture
+def pointer_event() -> tk.Event:
+    event = tk.Event()
+    event.x_root, event.y_root = 320, 240
+    return event
 
 
 @pytest.fixture
@@ -112,20 +112,20 @@ def context_menu(monkeypatch) -> tuple[BossTimerOverlay, dict[str, _FakeButton],
     return overlay, buttons, events
 
 
-def test_context_menu_records_pointer_position(context_menu) -> None:
+def test_context_menu_records_pointer_position(context_menu, pointer_event) -> None:
     overlay, _, _ = context_menu
 
-    overlay._show_context_menu(_PointerEvent(x_root=320, y_root=240))
+    overlay._show_context_menu(pointer_event)
 
     assert overlay._last_menu_pos == (320, 240)
     assert cast("_FakePopup", overlay._settings_popup).geometry_value == "+320+240"
 
 
-def test_context_menu_action_closes_settings_and_submenus(context_menu, monkeypatch) -> None:
+def test_context_menu_action_closes_settings_and_submenus(context_menu, monkeypatch, pointer_event) -> None:
     overlay, buttons, events = context_menu
     overlay.settings.capture_exp_stats = True
     monkeypatch.setattr(BossTimerOverlay, "_pick_exp_bar_pos", lambda _self: events.append("pick EXP bar position"))
-    overlay._show_context_menu(_PointerEvent(x_root=320, y_root=240))
+    overlay._show_context_menu(pointer_event)
     buttons["Exp Config ▶"].click()
     events.clear()
 
@@ -136,13 +136,13 @@ def test_context_menu_action_closes_settings_and_submenus(context_menu, monkeypa
     assert not overlay._open_submenus
 
 
-def test_context_menu_action_reopens_at_last_position(context_menu, monkeypatch) -> None:
+def test_context_menu_action_reopens_at_last_position(context_menu, monkeypatch, pointer_event) -> None:
     overlay, buttons, events = context_menu
     overlay.labels_to_resize = []
     monkeypatch.setattr(
         BossTimerOverlay, "_save_settings", lambda self: events.append(f"save size {self.settings.font_size}")
     )
-    overlay._show_context_menu(_PointerEvent(x_root=320, y_root=240))
+    overlay._show_context_menu(pointer_event)
     original_popup = overlay._settings_popup
     events.clear()
 

@@ -1,7 +1,7 @@
 import time
 from contextlib import suppress
 from dataclasses import fields
-from typing import TYPE_CHECKING, Protocol, cast, override
+from typing import TYPE_CHECKING, cast, override
 
 from src.automation import WindowSpec
 from src.overlay.settings import InfoSettings
@@ -14,6 +14,7 @@ from src.settings import get_settings
 
 if TYPE_CHECKING:
     import tkinter as tk
+    from collections.abc import Callable
     from datetime import datetime
 
     from src.overlay.widget.widget import BossTimerOverlay
@@ -31,12 +32,8 @@ def _window_offset() -> tuple[int, int]:
     return (roi.get("left", 0), roi.get("top", 0)) if roi else (0, 0)
 
 
-class _OverlayClosed(Protocol):
-    def __call__(self, overlay: BossTimerOverlay | None) -> None: ...
-
-
 class _OverlayCore(BossTimerContract):
-    def __init__(self, parent: tk.Misc, on_closed: _OverlayClosed | None = None) -> None:
+    def __init__(self, parent: tk.Misc, on_closed: Callable[[BossTimerOverlay | None], None] | None = None) -> None:
         super().__init__(parent)
         self._on_closed = on_closed
         self._after_ids: list[str] = []
