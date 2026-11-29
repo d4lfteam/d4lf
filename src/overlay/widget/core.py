@@ -1,5 +1,4 @@
 import time
-import tkinter as tk
 from contextlib import suppress
 from typing import TYPE_CHECKING, Protocol, cast, override
 
@@ -17,6 +16,7 @@ from src.perception import game_window_roi
 from src.settings import get_settings
 
 if TYPE_CHECKING:
+    import tkinter as tk
     from datetime import datetime
 
     from src.overlay.widget.widget import BossTimerOverlay
@@ -177,18 +177,3 @@ class _OverlayCore(BossTimerContract):
 
         # Update local cache instead of reloading to avoid race conditions with OS disk/registry writes
         self.settings.update(updates)
-
-    def _is_descendant(self, child: tk.Misc, parent: tk.Misc) -> bool:
-        """Return True if child is parent or a descendant of parent."""
-        w: tk.Misc | None = child
-        while w:
-            if w is parent:
-                return True
-            try:
-                master = getattr(w, "master", None)
-                if not isinstance(master, tk.Misc):
-                    break
-                w = master
-            except AttributeError, RuntimeError, tk.TclError:
-                break
-        return False

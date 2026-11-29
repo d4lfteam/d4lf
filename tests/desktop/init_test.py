@@ -16,6 +16,7 @@ def test_desktop_facade_exports_ui_thread_helpers() -> None:
         "OverlayContract",
         "OverlaySlot",
         "is_alive",
+        "is_descendant",
         "join_ui_thread",
         "post_to_ui_thread",
     )

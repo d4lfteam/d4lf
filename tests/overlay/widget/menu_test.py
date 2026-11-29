@@ -60,7 +60,13 @@ def test_context_menu_records_pointer_position(monkeypatch) -> None:
     monkeypatch.setattr(_widget_menu.tk, "Frame", widget_factory)
     monkeypatch.setattr(_widget_menu.tk, "Label", widget_factory)
     monkeypatch.setattr(_widget_menu.tk, "Button", widget_factory)
-    for name in ("_create_toggle_btn", "_create_config_toggle_btn", "_create_radio_button", "_create_submenu_button"):
+    for name in (
+        "_create_button",
+        "_create_toggle_btn",
+        "_create_config_toggle_btn",
+        "_create_radio_button",
+        "_create_submenu_button",
+    ):
         monkeypatch.setattr(BossTimerOverlay, name, widget_factory)
     for name in (
         "_destroy_settings_popup",

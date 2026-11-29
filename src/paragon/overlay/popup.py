@@ -2,7 +2,7 @@ import tkinter as tk
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
-from src.desktop import is_alive
+from src.desktop import is_alive, is_descendant
 from src.paragon.overlay.contracts import ParagonOverlayContract
 from src.paragon.overlay.helpers import measure_build_popup_width
 from src.paragon.overlay.theme import CARD_BG, GOLD, TEXT
@@ -12,21 +12,6 @@ if TYPE_CHECKING:
 
 
 class OverlayPopupMixin(ParagonOverlayContract):
-    def _is_descendant(self, child: tk.Misc, parent: tk.Misc) -> bool:
-        """Return True when a widget belongs to the popup subtree."""
-        w: tk.Misc | None = child
-        while w:
-            if w is parent:
-                return True
-            try:
-                master = getattr(w, "master", None)
-                if not isinstance(master, tk.Misc):
-                    break
-                w = master
-            except AttributeError, RuntimeError, tk.TclError:
-                break
-        return False
-
     def _close_popup(self, attr_name: str, btn_widget: tk.Button, escape_id_attr: str, click_id_attr: str) -> None:
         """Hide one popup and remove its temporary global event bindings."""
         popup = getattr(self, attr_name, None)
@@ -51,7 +36,7 @@ class OverlayPopupMixin(ParagonOverlayContract):
         w: tk.Misc | None = None
         with suppress(Exception):
             w = self.winfo_containing(e.x_root, e.y_root)
-        if w is None or (w is not btn_widget and not self._is_descendant(w, popup)):
+        if w is None or (w is not btn_widget and not is_descendant(w, popup)):
             close_func()
 
     def _close_build_dropdown(self) -> None:

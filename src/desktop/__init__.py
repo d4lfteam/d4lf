@@ -11,6 +11,7 @@ from src.desktop.ui_thread import (
     join_ui_thread,
     post_to_ui_thread,
 )
+from src.desktop.widget_tree import is_descendant
 
 __all__ = [
     "DISCORD_ICON",
@@ -23,6 +24,7 @@ __all__ = [
     "get_asset_path",
     "get_root",
     "is_alive",
+    "is_descendant",
     "join_ui_thread",
     "post_to_ui_thread",
 ]
