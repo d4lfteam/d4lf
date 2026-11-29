@@ -1,6 +1,7 @@
 from typing import TYPE_CHECKING, cast
 
 from src.loot import get_filter_colors
+from src.overlay.settings import InfoSettings
 from src.overlay.widget import controls as _controls
 from src.overlay.widget.shared import ACCENT, MUTED, TEXT
 from src.overlay.widget.widget import BossTimerOverlay
@@ -24,7 +25,7 @@ class _Frame:
 
 def test_toggle_orientation_repackages_and_persists(monkeypatch) -> None:
     overlay = object.__new__(BossTimerOverlay)
-    overlay.orientation = "horizontal"
+    overlay.settings = InfoSettings()
     frame = _Frame()
     repack_calls: list[bool] = []
     saved: list[bool] = []
@@ -41,7 +42,7 @@ def test_toggle_orientation_repackages_and_persists(monkeypatch) -> None:
 
     overlay._toggle_orientation()
 
-    assert overlay.orientation == "vertical"
+    assert overlay.settings.orientation == "vertical"
     assert len(frame.config_calls) == 1
     assert repack_calls == [True]
     assert saved == [True]
@@ -75,12 +76,14 @@ def _fake(btn: tk.Button) -> _FakeButton:
 
 def _overlay_with_fake_buttons(monkeypatch) -> tuple[BossTimerOverlay, list[str]]:
     overlay = object.__new__(BossTimerOverlay)
-    overlay.font_family = "Arial"
-    overlay.font_size = 10
-    overlay.settings = {}
+    overlay.settings = InfoSettings(font_family="Arial", font_size=10)
     events: list[str] = []
     monkeypatch.setattr(_controls.tk, "Button", _FakeButton)
-    monkeypatch.setattr(_controls, "save_info_settings", lambda values: events.append(f"save:{values}"))
+    monkeypatch.setattr(
+        _controls,
+        "save_info_settings",
+        lambda values, *keys: events.append(f"save:{[getattr(values, key) for key in keys]}"),
+    )
     monkeypatch.setattr(BossTimerOverlay, "_repack", lambda _self: events.append("repack"))
     monkeypatch.setattr(BossTimerOverlay, "_save_settings", lambda _self: events.append("save_settings"))
     return overlay, events
@@ -88,7 +91,7 @@ def _overlay_with_fake_buttons(monkeypatch) -> tuple[BossTimerOverlay, list[str]
 
 def test_attribute_toggle_flips_attribute_recolors_and_runs_callback(monkeypatch) -> None:
     overlay, events = _overlay_with_fake_buttons(monkeypatch)
-    overlay.show_wb = False
+    overlay.settings.show_wb = False
     matched = get_filter_colors().matched
 
     btn = _fake(
@@ -99,23 +102,22 @@ def test_attribute_toggle_flips_attribute_recolors_and_runs_callback(monkeypatch
     assert btn.options["fg"] == MUTED
     assert btn.options["activebackground"] == matched
     btn.click()
-    assert overlay.show_wb is True
+    assert overlay.settings.show_wb is True
     assert btn.options["fg"] == matched
     assert events == ["callback", "repack", "save_settings"]
 
 
 def test_config_toggle_persists_setting_and_uses_accent_background(monkeypatch) -> None:
     overlay, events = _overlay_with_fake_buttons(monkeypatch)
-    overlay.settings["check_exp_on_inventory_open"] = True
 
     btn = _fake(overlay._create_config_toggle_btn(_PARENT, "Auto", "check_exp_on_inventory_open"))
 
     assert btn.options["fg"] == get_filter_colors().matched
     assert btn.options["activebackground"] == ACCENT
     btn.click()
-    assert overlay.settings["check_exp_on_inventory_open"] is False
+    assert overlay.settings.check_exp_on_inventory_open is False
     assert btn.options["fg"] == MUTED
-    assert events == ["save:{'check_exp_on_inventory_open': False}", "repack", "save_settings"]
+    assert events == ["save:[False]", "repack", "save_settings"]
 
 
 def test_radio_button_marks_selection_with_indent(monkeypatch) -> None:

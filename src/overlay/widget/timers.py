@@ -10,7 +10,6 @@ import httpx
 from src.automation import is_self_foreground, is_window_foreground
 from src.loot import get_filter_colors
 from src.overlay.settings import load_settings as load_info_settings
-from src.overlay.settings import setting_int as _setting_int
 from src.overlay.statistics import SessionStats, StatsSnapshot
 from src.overlay.tracking import InventoryExpTracker
 from src.overlay.widget.shared import LOGGER, PROGRESS_YELLOW, TEXT, WARNING_ORANGE, BossTimerContract
@@ -45,8 +44,8 @@ class _OverlayTimers(BossTimerContract):
 
                     if best_wb:
                         self.synced_wb = best_wb
-                        self.wb_reference = best_wb[0]
-                        self.next_boss_name = best_wb[1]
+                        self.settings.wb_reference = best_wb[0]
+                        self.settings.next_boss_name = best_wb[1]
                         self._save_settings()
                         LOGGER.info(f"Auto-synced World Boss: {best_wb[1]} at {best_wb[0]}")
 
@@ -141,9 +140,9 @@ class _OverlayTimers(BossTimerContract):
         else:
             # Fallback to 3.5h interval from reference
             wb_interval = timedelta(hours=3.5)
-            time_since_wb = now - self.wb_reference
+            time_since_wb = now - self.settings.wb_reference
             intervals_passed = time_since_wb // wb_interval
-            next_wb = self.wb_reference + (intervals_passed + 1) * wb_interval
+            next_wb = self.settings.wb_reference + (intervals_passed + 1) * wb_interval
             if next_wb < now:
                 next_wb += wb_interval
 
@@ -203,14 +202,14 @@ class _OverlayTimers(BossTimerContract):
         # --- Next Scan Cooldown ---
         with suppress(Exception):
             info_conf = load_info_settings()
-            if not info_conf["check_exp_on_inventory_open"]:
+            if not info_conf.check_exp_on_inventory_open:
                 self.next_scan_value_label.config(text="Off")
-            elif info_conf["exp_age_before_refresh"] == -1:
+            elif info_conf.exp_age_before_refresh == -1:
                 self.next_scan_value_label.config(text="Never")
             elif SessionStats().last_exp is None:
                 self.next_scan_value_label.config(text="Ready")
             else:
-                remaining = (_setting_int(info_conf, "exp_age_before_refresh") * 60) - (
+                remaining = (info_conf.exp_age_before_refresh * 60) - (
                     time.time() - InventoryExpTracker().last_hover_time
                 )
                 if remaining <= 0:
@@ -229,8 +228,8 @@ class _OverlayTimers(BossTimerContract):
             if self._closing or not self.winfo_exists():
                 return
             repack_needed = False
-            capture_gold_stats: bool = self.capture_gold_stats
-            capture_exp_stats: bool = self.capture_exp_stats
+            capture_gold_stats: bool = self.settings.capture_gold_stats
+            capture_exp_stats: bool = self.settings.capture_exp_stats
             if snapshot.gph is not None and capture_gold_stats:
                 self.gph_value_label.config(text=f"{snapshot.gph:,}")
                 if not self._gold_initialized:

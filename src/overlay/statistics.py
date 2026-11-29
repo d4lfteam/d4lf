@@ -5,7 +5,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from src.overlay.settings import load_settings, save_settings, setting_bool
+from src.overlay.settings import InfoSettings, load_settings, save_settings
 from src.perception import Publisher
 from src.singleton import singleton
 
@@ -59,10 +59,8 @@ class _SessionStats:
     def __init__(self) -> None:
         self.start_time: float | None = None
         persisted = load_settings()
-        persisted_gold = persisted.get("session_total_gold", 0)
-        persisted_exp = persisted.get("session_total_exp", 0)
-        self.total_gold: int = persisted_gold if isinstance(persisted_gold, int) else 0
-        self.total_exp: int = persisted_exp if isinstance(persisted_exp, int) else 0
+        self.total_gold: int = persisted.session_total_gold
+        self.total_exp: int = persisted.session_total_exp
         self.pending_gold: int | None = None
         self.gold_verify_count = 0
         self.last_gold: int | None = None
@@ -96,7 +94,8 @@ class _SessionStats:
         _notify(StatsSnapshot(eph=0, total_exp=0, t2l="-"))
 
     def _persist(self) -> None:
-        save_settings({"session_total_gold": self.total_gold, "session_total_exp": self.total_exp})
+        totals = InfoSettings(session_total_gold=self.total_gold, session_total_exp=self.total_exp)
+        save_settings(totals, "session_total_gold", "session_total_exp")
 
     def _rate(self, total: int) -> int:
         if self.start_time is None:
@@ -107,8 +106,8 @@ class _SessionStats:
     def on_info_stat(self, raw_line: str) -> None:
         config = load_settings()
         text = raw_line.lower()
-        capture_gold = setting_bool(config, "capture_gold_stats")
-        capture_exp = setting_bool(config, "capture_exp_stats")
+        capture_gold = config.capture_gold_stats
+        capture_exp = config.capture_exp_stats
         if not capture_gold and not capture_exp:
             return
         if "gold" in text and not any(

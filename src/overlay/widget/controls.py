@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING
 
 from src.desktop import is_descendant
 from src.loot import get_filter_colors
-from src.overlay.settings import InfoSettingValue
 from src.overlay.settings import save_settings as save_info_settings
 from src.overlay.widget.shared import ACCENT, CARD_BG, MUTED, TEXT, BossTimerContract, create_popup
 
@@ -13,7 +12,7 @@ if TYPE_CHECKING:
 
 class _OverlayControls(BossTimerContract):
     def _toggle_orientation(self) -> None:
-        self.orientation = "vertical" if self.orientation == "horizontal" else "horizontal"
+        self.settings.orientation = "vertical" if self.settings.orientation == "horizontal" else "horizontal"
         self.overlay_frame.config(highlightbackground=get_filter_colors().matched)
         self._repack()
         self._save_settings()
@@ -35,7 +34,7 @@ class _OverlayControls(BossTimerContract):
             text=text,
             bg=CARD_BG,
             fg=fg,
-            font=(self.font_family, self.font_size, "bold") if bold else (self.font_family, self.font_size),
+            font=self._bold_font if bold else (self.settings.font_family, self.settings.font_size),
             activebackground=active_bg,
             activeforeground=CARD_BG,
             bd=0,
@@ -78,8 +77,8 @@ class _OverlayControls(BossTimerContract):
         return self._create_toggle(
             parent,
             label_text,
-            lambda: getattr(self, attr_name),
-            lambda value: setattr(self, attr_name, value),
+            lambda: getattr(self.settings, attr_name),
+            lambda value: setattr(self.settings, attr_name, value),
             callback,
             get_filter_colors().matched,
         )
@@ -88,20 +87,18 @@ class _OverlayControls(BossTimerContract):
         """Creates a toggle button for settings stored in QSettings."""
 
         def _set(value: bool) -> None:
-            save_info_settings({config_key: value})
-            self.settings[config_key] = value
+            setattr(self.settings, config_key, value)
+            save_info_settings(self.settings, config_key)
 
-        return self._create_toggle(
-            parent, label_text, lambda: bool(self.settings.get(config_key, False)), _set, None, ACCENT
-        )
+        return self._create_toggle(parent, label_text, lambda: getattr(self.settings, config_key), _set, None, ACCENT)
 
-    def _create_radio_button(
+    def _create_radio_button[V: (int, str)](
         self,
         parent: tk.Misc,
         label_text: str,
-        current_value: InfoSettingValue,
-        target_value: InfoSettingValue,
-        on_select_callback: Callable[[InfoSettingValue], None],
+        current_value: V,
+        target_value: V,
+        on_select_callback: Callable[[V], None],
         config_key: str | None = None,
     ) -> tk.Button:
         """Creates a radio-style button that visually indicates selection."""
@@ -110,8 +107,8 @@ class _OverlayControls(BossTimerContract):
         def _on_click(_btn: tk.Button) -> None:
             on_select_callback(target_value)
             if config_key is not None:
-                save_info_settings({config_key: target_value})
-                self.settings[config_key] = target_value
+                setattr(self.settings, config_key, target_value)
+                save_info_settings(self.settings, config_key)
             self._repack()
             self._save_settings()
             # Rebuild the entire popup to update all radio buttons in the group

@@ -2,7 +2,6 @@ import tkinter as tk
 from typing import TYPE_CHECKING, Protocol
 
 from src.loot import get_filter_colors
-from src.overlay.settings import setting_int as _setting_int
 from src.overlay.widget.shared import ACCENT, ACTIVE_GREEN, CARD_BG, MUTED, TEXT, BossTimerContract, create_popup
 
 if TYPE_CHECKING:
@@ -40,9 +39,7 @@ class _OverlayMenu(BossTimerContract):
             return run
 
         # Header
-        header = tk.Label(
-            popup, text="SETTINGS", bg=ACCENT, fg=CARD_BG, font=(self.font_family, self.font_size, "bold")
-        )
+        header = tk.Label(popup, text="SETTINGS", bg=ACCENT, fg=CARD_BG, font=self._bold_font)
         header.pack(fill="x")
         # Visibility Section
         self._create_toggle_btn(popup, "World Boss", "show_wb")
@@ -54,9 +51,9 @@ class _OverlayMenu(BossTimerContract):
         # Gold Stats Submenu (Cascading)
         def build_gold_submenu_content(submenu_frame: tk.Misc) -> None:
             def update_dependent_widgets() -> None:
-                is_tracking = self.capture_gold_stats
-                show_gph = bool(self.show_gph)
-                show_total_gold = bool(self.show_total_gold)
+                is_tracking = self.settings.capture_gold_stats
+                show_gph = bool(self.settings.show_gph)
+                show_total_gold = bool(self.settings.show_total_gold)
                 state = tk.NORMAL if is_tracking else tk.DISABLED
                 btn_gph.config(state=state, fg=ACTIVE_GREEN if (is_tracking and show_gph) else MUTED)
                 btn_gained.config(state=state, fg=ACTIVE_GREEN if (is_tracking and show_total_gold) else MUTED)
@@ -77,13 +74,13 @@ class _OverlayMenu(BossTimerContract):
         # Exp Config Submenu (Cascading)
         def build_exp_submenu_content(submenu_frame: tk.Misc) -> None:
             def update_dependent_widgets() -> None:
-                is_tracking = self.capture_exp_stats
-                show_eph = bool(self.show_eph)
-                show_total_exp = bool(self.show_total_exp)
-                show_t2l = bool(self.show_t2l)
-                show_next_scan = bool(self.show_next_scan)
+                is_tracking = self.settings.capture_exp_stats
+                show_eph = bool(self.settings.show_eph)
+                show_total_exp = bool(self.settings.show_total_exp)
+                show_t2l = bool(self.settings.show_t2l)
+                show_next_scan = bool(self.settings.show_next_scan)
                 state = tk.NORMAL if is_tracking else tk.DISABLED
-                check_exp_on_inventory_open = bool(self.settings.get("check_exp_on_inventory_open"))
+                check_exp_on_inventory_open = self.settings.check_exp_on_inventory_open
 
                 btn_eph.config(state=state, fg=ACTIVE_GREEN if (is_tracking and show_eph) else MUTED)
                 btn_gained.config(state=state, fg=ACTIVE_GREEN if (is_tracking and show_total_exp) else MUTED)
@@ -95,7 +92,7 @@ class _OverlayMenu(BossTimerContract):
                 btn_pick.config(state=state, fg=TEXT if is_tracking else MUTED)
                 btn_reset_pos.config(state=state, fg=TEXT if is_tracking else MUTED)
 
-                if self.settings.get("exp_bar_pos") is None:
+                if self.settings.exp_bar_pos is None:
                     btn_reset_pos.pack_forget()
                 else:
                     btn_reset_pos.pack(fill="x")
@@ -128,7 +125,7 @@ class _OverlayMenu(BossTimerContract):
                     self._create_radio_button(
                         sub_submenu_frame,
                         label,
-                        _setting_int(self.settings, "exp_age_before_refresh"),
+                        self.settings.exp_age_before_refresh,
                         val,
                         lambda _: None,
                         config_key="exp_age_before_refresh",
@@ -161,7 +158,7 @@ class _OverlayMenu(BossTimerContract):
         tk.Frame(popup, height=1, bg=ACCENT).pack(fill="x", pady=2)
 
         # UI Adjustments
-        orientation_text = f"Orientation: {self.orientation.title()}"
+        orientation_text = f"Orientation: {self.settings.orientation.title()}"
         self._create_button(popup, orientation_text, TEXT, reopen_after(self._toggle_orientation), bold=False)
         self._create_button(popup, "Increase Size (+)", TEXT, reopen_after(lambda: self._change_size(2)), bold=False)
         self._create_button(popup, "Decrease Size (-)", TEXT, reopen_after(lambda: self._change_size(-2)), bold=False)
@@ -170,7 +167,7 @@ class _OverlayMenu(BossTimerContract):
         def build_font_submenu_content(submenu_frame: tk.Misc) -> None:
             for font_name in self.FONT_CHOICES:
                 self._create_radio_button(
-                    submenu_frame, font_name, self.font_family, font_name, self._change_font_family
+                    submenu_frame, font_name, self.settings.font_family, font_name, self._change_font_family
                 )
 
         self._create_submenu_button(popup, "Font", "font_submenu", build_font_submenu_content)
@@ -178,7 +175,7 @@ class _OverlayMenu(BossTimerContract):
         tk.Frame(popup, height=1, bg=ACCENT).pack(fill="x", pady=2)
 
         # System Actions
-        lock_fg = get_filter_colors().matched if self.locked else TEXT
+        lock_fg = get_filter_colors().matched if self.settings.locked else TEXT
         self._create_button(popup, "Refresh Timers Now", TEXT, reopen_after(self._auto_sync), bold=False)
         self._create_button(popup, "Lock Position", lock_fg, reopen_after(self._toggle_lock), bold=False)
         self._create_button(popup, "Close Overlay", TEXT, lambda _btn: self._close_overlay(), bold=False)

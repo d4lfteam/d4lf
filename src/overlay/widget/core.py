@@ -1,15 +1,12 @@
 import time
 from contextlib import suppress
+from dataclasses import fields
 from typing import TYPE_CHECKING, Protocol, cast, override
 
 from src.automation import WindowSpec
-from src.overlay.settings import InfoSettingValue
+from src.overlay.settings import InfoSettings
 from src.overlay.settings import load_settings as load_info_settings
 from src.overlay.settings import save_settings as save_info_settings
-from src.overlay.settings import setting_bool as _setting_bool
-from src.overlay.settings import setting_int as _setting_int
-from src.overlay.settings import setting_str as _setting_str
-from src.overlay.settings import wb_reference as _wb_reference
 from src.overlay.statistics import SessionStats
 from src.overlay.widget.shared import BOSS_TIMER_SLOT, TRANSPARENT_KEY, BossTimerContract
 from src.perception import game_window_roi
@@ -20,6 +17,18 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from src.overlay.widget.widget import BossTimerOverlay
+
+
+# Session totals and exp-capture options are saved by their own writers; the window persists the rest.
+_FOREIGN_KEYS = frozenset(
+    {"session_total_gold", "session_total_exp", "exp_age_before_refresh", "check_exp_on_inventory_open", "exp_bar_pos"}
+)
+_OVERLAY_KEYS = tuple(field.name for field in fields(InfoSettings) if field.name not in _FOREIGN_KEYS)
+
+
+def _window_offset() -> tuple[int, int]:
+    roi = game_window_roi()
+    return (roi.get("left", 0), roi.get("top", 0)) if roi else (0, 0)
 
 
 class _OverlayClosed(Protocol):
@@ -40,28 +49,9 @@ class _OverlayCore(BossTimerContract):
         self._last_focus_time: float = time.time()
         self._last_menu_pos: tuple[int, int] = (100, 100)
         self._open_submenus: dict[str, tk.Toplevel] = {}  # To keep track of open submenus
-        self.settings: dict[str, InfoSettingValue]
+        self.settings: InfoSettings
         self.x: int
         self.y: int
-        self.font_size: int
-        self.next_boss_name: str
-        self.orientation: str
-        self.locked: bool
-        self.font_family: str
-        self.capture_gold_stats: bool
-        self.capture_exp_stats: bool
-        self.show_wb: bool
-        self.show_legion: bool
-        self.show_ht: bool
-        self.show_gold: bool
-        self.show_gph: bool
-        self.show_total_gold: bool
-        self.show_exp: bool
-        self.show_eph: bool
-        self.show_total_exp: bool
-        self.show_t2l: bool
-        self.show_next_scan: bool
-        self.wb_reference: datetime
         self.synced_wb: tuple[datetime, str] | None
         self.synced_legion: datetime | None
         self.synced_helltide: datetime | None
@@ -115,32 +105,15 @@ class _OverlayCore(BossTimerContract):
         else:
             BOSS_TIMER_SLOT.clear(cast("BossTimerOverlay", self))
 
+    @property
+    def _bold_font(self) -> tuple[str, int, str]:
+        return (self.settings.font_family, self.settings.font_size, "bold")
+
     def _apply_loaded_settings(self) -> None:
         # Transition to relative coordinates: Add the current game window offset to the saved position.
-        roi = game_window_roi()
-        offset_x = roi.get("left", 0) if roi else 0
-        offset_y = roi.get("top", 0) if roi else 0
-        self.x = _setting_int(self.settings, "x") + offset_x
-        self.y = _setting_int(self.settings, "y") + offset_y
-        self.font_size = _setting_int(self.settings, "font_size")
-        self.next_boss_name = _setting_str(self.settings, "next_boss_name")
-        self.orientation = _setting_str(self.settings, "orientation")
-        self.locked = _setting_bool(self.settings, "locked")
-        self.font_family = _setting_str(self.settings, "font_family")
-        self.capture_gold_stats = _setting_bool(self.settings, "capture_gold_stats")
-        self.capture_exp_stats = _setting_bool(self.settings, "capture_exp_stats")
-        self.show_wb = _setting_bool(self.settings, "show_wb")
-        self.show_legion = _setting_bool(self.settings, "show_legion")
-        self.show_ht = _setting_bool(self.settings, "show_ht")
-        self.show_gold = _setting_bool(self.settings, "show_gold")
-        self.show_gph = _setting_bool(self.settings, "show_gph")
-        self.show_total_gold = _setting_bool(self.settings, "show_total_gold")
-        self.show_exp = _setting_bool(self.settings, "show_exp")
-        self.show_eph = _setting_bool(self.settings, "show_eph")
-        self.show_total_exp = _setting_bool(self.settings, "show_total_exp")
-        self.show_t2l = _setting_bool(self.settings, "show_t2l")
-        self.show_next_scan = _setting_bool(self.settings, "show_next_scan")
-        self.wb_reference = _wb_reference(self.settings)
+        offset_x, offset_y = _window_offset()
+        self.x = self.settings.x + offset_x
+        self.y = self.settings.y + offset_y
 
         # In-memory synced data
         self.synced_wb = None
@@ -148,32 +121,11 @@ class _OverlayCore(BossTimerContract):
         self.synced_helltide = None
 
         stats = SessionStats()
-        self._gold_initialized = self.capture_gold_stats and stats.last_gold is not None
-        self._exp_initialized = self.capture_exp_stats and stats.last_exp is not None
+        self._gold_initialized = self.settings.capture_gold_stats and stats.last_gold is not None
+        self._exp_initialized = self.settings.capture_exp_stats and stats.last_exp is not None
 
     def _save_settings(self) -> None:
-        roi = game_window_roi()
-        offset_x = roi.get("left", 0) if roi else 0
-        offset_y = roi.get("top", 0) if roi else 0
-        updates: dict[str, InfoSettingValue] = {
-            "x": self.winfo_x() - offset_x,
-            "y": self.winfo_y() - offset_y,
-            "font_size": self.font_size,
-            "wb_reference": self.wb_reference,
-            "next_boss_name": self.next_boss_name,
-            "orientation": self.orientation,
-            "font_family": self.font_family,
-            "locked": self.locked,
-            "capture_gold_stats": self.capture_gold_stats,
-            "capture_exp_stats": self.capture_exp_stats,
-        }
-        # Sync show_ attributes
-        for k in self.settings:
-            if k.startswith("show_"):
-                updates[k] = getattr(self, k)
-
-        if updates:  # Only save if there are actual updates
-            save_info_settings(updates)
-
-        # Update local cache instead of reloading to avoid race conditions with OS disk/registry writes
-        self.settings.update(updates)
+        offset_x, offset_y = _window_offset()
+        self.settings.x = self.winfo_x() - offset_x
+        self.settings.y = self.winfo_y() - offset_y
+        save_info_settings(self.settings, *_OVERLAY_KEYS)

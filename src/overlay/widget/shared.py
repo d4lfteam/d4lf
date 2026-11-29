@@ -7,6 +7,7 @@ from src.desktop import OverlayContract, OverlaySlot
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from src.overlay.settings import InfoSettings
     from src.overlay.widget.widget import BossTimerOverlay
 
 LOGGER = logging.getLogger(__name__)
@@ -37,9 +38,7 @@ class BossTimerContract(OverlayContract):
 
     _gold_initialized: bool
     _exp_initialized: bool
-    capture_gold_stats: bool
-    capture_exp_stats: bool
-    locked: bool
+    settings: InfoSettings
     synced_wb: tuple[datetime, str] | None
 
 

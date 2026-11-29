@@ -1,121 +1,82 @@
+from contextlib import suppress
+from dataclasses import dataclass, fields
 from datetime import UTC, datetime
-from typing import Final, TypeVar
+from typing import Final
 
 from PyQt6.QtCore import QSettings
 
-type InfoSettingValue = int | str | bool | tuple[int, ...] | datetime | None
-T = TypeVar("T", int, str, bool)
-
 _DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
-
-INT_DEFAULTS: Final[dict[str, int]] = {"x": 100, "y": 100, "font_size": 14}
-STRING_INT_DEFAULTS: Final[dict[str, int]] = {
-    "exp_age_before_refresh": 5,
-    "session_total_gold": 0,
-    "session_total_exp": 0,
-}
-STR_DEFAULTS: Final[dict[str, str]] = {
-    "font_family": "Consolas",
-    "orientation": "horizontal",
-    "next_boss_name": "Unknown",
-}
-BOOL_DEFAULTS: Final[dict[str, bool]] = {
-    "show_wb": True,
-    "show_legion": True,
-    "show_ht": True,
-    "show_gold": True,
-    "show_gph": True,
-    "show_total_gold": True,
-    "show_exp": True,
-    "show_eph": True,
-    "show_total_exp": True,
-    "show_t2l": True,
-    "show_next_scan": True,
-    "locked": False,
-    "capture_gold_stats": False,
-    "capture_exp_stats": False,
-    "check_exp_on_inventory_open": True,
-}
 WB_REFERENCE_DEFAULT: Final = datetime(2024, 1, 1, tzinfo=UTC)
+# These integers are read through ``str``, matching how they have always been loaded.
+_STRING_INT_KEYS: Final = frozenset({"exp_age_before_refresh", "session_total_gold", "session_total_exp"})
 
 
-def load_settings() -> dict[str, InfoSettingValue]:
-    store = QSettings("d4lf", "InfoOverlay")
+@dataclass(slots=True)
+class InfoSettings:
+    """Boss-timer overlay settings persisted in the ``d4lf/InfoOverlay`` QSettings store."""
 
-    def value(key: str, default: T, kind: type[T]) -> T:
-        result = store.value(key, default, type=kind)
-        return result if isinstance(result, kind) else default
+    x: int = 100
+    y: int = 100
+    font_size: int = 14
+    exp_age_before_refresh: int = 5
+    session_total_gold: int = 0
+    session_total_exp: int = 0
+    font_family: str = "Consolas"
+    orientation: str = "horizontal"
+    next_boss_name: str = "Unknown"
+    show_wb: bool = True
+    show_legion: bool = True
+    show_ht: bool = True
+    show_gold: bool = True
+    show_gph: bool = True
+    show_total_gold: bool = True
+    show_exp: bool = True
+    show_eph: bool = True
+    show_total_exp: bool = True
+    show_t2l: bool = True
+    show_next_scan: bool = True
+    locked: bool = False
+    capture_gold_stats: bool = False
+    capture_exp_stats: bool = False
+    check_exp_on_inventory_open: bool = True
+    exp_bar_pos: tuple[int, ...] | None = None
+    wb_reference: datetime = WB_REFERENCE_DEFAULT
 
-    def integer(key: str, default: int) -> int:
-        try:
-            return int(store.value(key, str(default), type=str))
-        except TypeError, ValueError:
-            return default
 
-    def flag(key: str, *, default: bool) -> bool:
-        return value(key, default, bool)
-
-    def position(key: str) -> tuple[int, ...] | None:
-        raw = store.value(key, None, type=str)
-        if not raw or raw.lower() == "none":
-            return None
-        try:
-            return tuple(int(part.strip()) for part in raw.strip("()").replace(",", " ").split())
-        except ValueError:
-            return None
-
-    result: dict[str, InfoSettingValue] = {key: value(key, default, int) for key, default in INT_DEFAULTS.items()}
-    result.update({key: value(key, default, str) for key, default in STR_DEFAULTS.items()})
-    result.update({key: flag(key, default=default) for key, default in BOOL_DEFAULTS.items()})
-    result.update({key: integer(key, default) for key, default in STRING_INT_DEFAULTS.items()})
-    result["exp_bar_pos"] = position("exp_bar_pos")
-    raw_reference = store.value("wb_reference", WB_REFERENCE_DEFAULT.strftime(_DATETIME_FORMAT), type=str)
+def _parse_position(raw: str | None) -> tuple[int, ...] | None:
+    if raw is None or not raw or raw.lower() == "none":
+        return None
     try:
-        result["wb_reference"] = datetime.strptime(raw_reference, _DATETIME_FORMAT).replace(tzinfo=UTC)
-    except TypeError, ValueError:
-        result["wb_reference"] = WB_REFERENCE_DEFAULT
-    return result
+        return tuple(int(part.strip()) for part in raw.strip("()").replace(",", " ").split())
+    except ValueError:
+        return None
 
 
-def save_settings(values: dict[str, InfoSettingValue]) -> None:
+def load_settings() -> InfoSettings:
     store = QSettings("d4lf", "InfoOverlay")
-    for key, raw_value in values.items():
-        value = raw_value
-        if key == "wb_reference" and isinstance(raw_value, datetime):
-            value = raw_value.strftime(_DATETIME_FORMAT)
+    settings = InfoSettings()
+    for field in fields(InfoSettings):
+        default = getattr(settings, field.name)
+        if field.name in _STRING_INT_KEYS:
+            with suppress(TypeError, ValueError):
+                setattr(settings, field.name, int(store.value(field.name, str(default), type=str)))
+        elif isinstance(default, int | str):
+            value = store.value(field.name, default, type=type(default))
+            setattr(settings, field.name, value if isinstance(value, type(default)) else default)
+    settings.exp_bar_pos = _parse_position(store.value("exp_bar_pos", None, type=str))
+    raw_reference = store.value("wb_reference", WB_REFERENCE_DEFAULT.strftime(_DATETIME_FORMAT), type=str)
+    with suppress(TypeError, ValueError):
+        settings.wb_reference = datetime.strptime(raw_reference, _DATETIME_FORMAT).replace(tzinfo=UTC)
+    return settings
+
+
+def save_settings(settings: InfoSettings, *keys: str) -> None:
+    """Persist only ``keys`` so writers never clobber values owned by another writer."""
+    store = QSettings("d4lf", "InfoOverlay")
+    for key in keys:
+        value = getattr(settings, key)
+        if isinstance(value, datetime):
+            value = value.strftime(_DATETIME_FORMAT)
         elif key == "exp_bar_pos":
             value = str(value) if value is not None else "None"
         store.setValue(key, value)
-
-
-def setting_int(values: dict[str, InfoSettingValue], key: str) -> int:
-    value = values.get(key)
-    if isinstance(value, int) and not isinstance(value, bool):
-        return value
-    return INT_DEFAULTS[key] if key in INT_DEFAULTS else STRING_INT_DEFAULTS[key]
-
-
-def setting_bool(values: dict[str, InfoSettingValue], key: str) -> bool:
-    value = values.get(key)
-    return value if isinstance(value, bool) else BOOL_DEFAULTS[key]
-
-
-def setting_str(values: dict[str, InfoSettingValue], key: str) -> str:
-    value = values.get(key)
-    return value if isinstance(value, str) else STR_DEFAULTS[key]
-
-
-def wb_reference(values: dict[str, InfoSettingValue]) -> datetime:
-    value = values.get("wb_reference")
-    return value if isinstance(value, datetime) else WB_REFERENCE_DEFAULT
-
-
-def setting_position(value: InfoSettingValue) -> tuple[int, ...] | None:
-    if isinstance(value, tuple):
-        return value
-    if isinstance(value, str):
-        try:
-            return tuple(int(part.strip()) for part in value.strip("()").replace(",", " ").split())
-        except ValueError:
-            pass
-    return None

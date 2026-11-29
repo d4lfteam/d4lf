@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 
+from src.overlay.settings import InfoSettings
 from src.overlay.widget.widget import BossTimerOverlay
 
 if TYPE_CHECKING:
@@ -21,20 +22,7 @@ class _Packable:
 
 def test_repack_shows_only_enabled_timer_groups(monkeypatch) -> None:
     overlay = object.__new__(BossTimerOverlay)
-    overlay.orientation = "horizontal"
-    overlay.show_wb = True
-    overlay.show_legion = False
-    overlay.show_ht = False
-    overlay.show_gold = True
-    overlay.show_gph = True
-    overlay.show_total_gold = True
-    overlay.show_exp = True
-    overlay.show_eph = True
-    overlay.show_total_exp = True
-    overlay.show_t2l = True
-    overlay.show_next_scan = True
-    overlay.capture_gold_stats = False
-    overlay.capture_exp_stats = False
+    overlay.settings = InfoSettings(show_legion=False, show_ht=False)
     overlay._gold_initialized = False
     overlay._exp_initialized = False
     groups = {

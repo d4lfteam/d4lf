@@ -35,13 +35,11 @@ class _OverlayUI(BossTimerContract):
             text="World Boss:",
             bg=CARD_BG,
             fg=colors.codex_upgrade if is_colorblind else WB_ORANGE,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         lbl_wb.pack(side="left")
         self.labels_to_resize.append(lbl_wb)
-        self.wb_timer = tk.Label(
-            self.wb_group, text="--:--:--", bg=CARD_BG, fg=TEXT, font=(self.font_family, self.font_size, "bold")
-        )
+        self.wb_timer = tk.Label(self.wb_group, text="--:--:--", bg=CARD_BG, fg=TEXT, font=self._bold_font)
         self.wb_timer.pack(side="left")
         self.labels_to_resize.append(self.wb_timer)
 
@@ -51,13 +49,11 @@ class _OverlayUI(BossTimerContract):
             text="Legion:",
             bg=CARD_BG,
             fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.lbl_legion.pack(side="left")
         self.labels_to_resize.append(self.lbl_legion)
-        self.legion_timer = tk.Label(
-            self.legion_group, text="--:--:--", bg=CARD_BG, fg=TEXT, font=(self.font_family, self.font_size, "bold")
-        )
+        self.legion_timer = tk.Label(self.legion_group, text="--:--:--", bg=CARD_BG, fg=TEXT, font=self._bold_font)
         self.legion_timer.pack(side="left")
         self.labels_to_resize.append(self.legion_timer)
 
@@ -67,13 +63,11 @@ class _OverlayUI(BossTimerContract):
             text="Helltide:",
             bg=CARD_BG,
             fg=colors.no_match if is_colorblind else HELLTIDE_RED,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.lbl_ht.pack(side="left")
         self.labels_to_resize.append(self.lbl_ht)
-        self.ht_timer = tk.Label(
-            self.ht_group, text="--:--:--", bg=CARD_BG, fg=TEXT, font=(self.font_family, self.font_size, "bold")
-        )
+        self.ht_timer = tk.Label(self.ht_group, text="--:--:--", bg=CARD_BG, fg=TEXT, font=self._bold_font)
         self.ht_timer.pack(side="left")
         self.labels_to_resize.append(self.ht_timer)
 
@@ -83,16 +77,16 @@ class _OverlayUI(BossTimerContract):
             text="GPH:",
             bg=CARD_BG,
             fg=colors.matched if is_colorblind else ACCENT,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.lbl_gph_title.pack(side="left")
         self.labels_to_resize.append(self.lbl_gph_title)
         self.gph_value_label = tk.Label(
             self.stats_group,
-            text="Pending" if self.capture_gold_stats else "0",
+            text="Pending" if self.settings.capture_gold_stats else "0",
             bg=CARD_BG,
             fg=TEXT,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.gph_value_label.pack(side="left")
         self.labels_to_resize.append(self.gph_value_label)
@@ -102,16 +96,16 @@ class _OverlayUI(BossTimerContract):
             text="|Gained:",
             bg=CARD_BG,
             fg=colors.matched if is_colorblind else ACCENT,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.lbl_total_gained_title.pack(side="left")
         self.labels_to_resize.append(self.lbl_total_gained_title)
         self.total_gained_value_label = tk.Label(
             self.stats_group,
-            text=f"{stats.total_gold:,}" if self.capture_gold_stats else "0",
+            text=f"{stats.total_gold:,}" if self.settings.capture_gold_stats else "0",
             bg=CARD_BG,
             fg=TEXT,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.total_gained_value_label.pack(side="left")
         self.labels_to_resize.append(self.total_gained_value_label)
@@ -122,16 +116,16 @@ class _OverlayUI(BossTimerContract):
             text="EPH:",
             bg=CARD_BG,
             fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.lbl_eph_title.pack(side="left")
         self.labels_to_resize.append(self.lbl_eph_title)
         self.eph_value_label = tk.Label(
             self.exp_group,
-            text="Pending" if self.capture_exp_stats else "0",
+            text="Pending" if self.settings.capture_exp_stats else "0",
             bg=CARD_BG,
             fg=TEXT,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.eph_value_label.pack(side="left")
         self.labels_to_resize.append(self.eph_value_label)
@@ -141,16 +135,16 @@ class _OverlayUI(BossTimerContract):
             text="|Exp:",
             bg=CARD_BG,
             fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.lbl_total_exp_title.pack(side="left")
         self.labels_to_resize.append(self.lbl_total_exp_title)
         self.total_exp_value_label = tk.Label(
             self.exp_group,
-            text=f"{stats.total_exp:,}" if self.capture_exp_stats else "0",
+            text=f"{stats.total_exp:,}" if self.settings.capture_exp_stats else "0",
             bg=CARD_BG,
             fg=TEXT,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.total_exp_value_label.pack(side="left")
         self.labels_to_resize.append(self.total_exp_value_label)
@@ -161,13 +155,11 @@ class _OverlayUI(BossTimerContract):
             text="T2L:",
             bg=CARD_BG,
             fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.lbl_t2l_title.pack(side="left")
         self.labels_to_resize.append(self.lbl_t2l_title)
-        self.t2l_value_label = tk.Label(
-            self.t2l_group, text="-", bg=CARD_BG, fg=TEXT, font=(self.font_family, self.font_size, "bold")
-        )
+        self.t2l_value_label = tk.Label(self.t2l_group, text="-", bg=CARD_BG, fg=TEXT, font=self._bold_font)
         self.t2l_value_label.pack(side="left")
         self.labels_to_resize.append(self.t2l_value_label)
 
@@ -176,13 +168,11 @@ class _OverlayUI(BossTimerContract):
             text="|Next Scan:",
             bg=CARD_BG,
             fg=colors.matched if is_colorblind else LEGION_BLUE,
-            font=(self.font_family, self.font_size, "bold"),
+            font=self._bold_font,
         )
         self.lbl_next_scan_title.pack(side="left")
         self.labels_to_resize.append(self.lbl_next_scan_title)
-        self.next_scan_value_label = tk.Label(
-            self.t2l_group, text="Ready", bg=CARD_BG, fg=TEXT, font=(self.font_family, self.font_size, "bold")
-        )
+        self.next_scan_value_label = tk.Label(self.t2l_group, text="Ready", bg=CARD_BG, fg=TEXT, font=self._bold_font)
         self.next_scan_value_label.pack(side="left")
         self.labels_to_resize.append(self.next_scan_value_label)
 
@@ -193,11 +183,11 @@ class _OverlayUI(BossTimerContract):
         """Recalculate component packing based on current settings."""
         LOGGER.debug(
             "Repacking overlay. "
-            f"show_gold={self.show_gold}, _gold_initialized={self._gold_initialized}, "
-            f"show_gph={self.show_gph}, show_total_gold={self.show_total_gold}, "
-            f"show_exp={self.show_exp}, _exp_initialized={self._exp_initialized}, "
-            f"show_eph={self.show_eph}, show_total_exp={self.show_total_exp}, "
-            f"show_t2l={self.show_t2l}, show_next_scan={self.show_next_scan}"
+            f"show_gold={self.settings.show_gold}, _gold_initialized={self._gold_initialized}, "
+            f"show_gph={self.settings.show_gph}, show_total_gold={self.settings.show_total_gold}, "
+            f"show_exp={self.settings.show_exp}, _exp_initialized={self._exp_initialized}, "
+            f"show_eph={self.settings.show_eph}, show_total_exp={self.settings.show_total_exp}, "
+            f"show_t2l={self.settings.show_t2l}, show_next_scan={self.settings.show_next_scan}"
         )
         # Hide everything first
         self.wb_group.pack_forget()
@@ -207,8 +197,8 @@ class _OverlayUI(BossTimerContract):
         self.exp_group.pack_forget()
         self.t2l_group.pack_forget()
 
-        side: Literal["top", "left"] = "top" if self.orientation == "vertical" else "left"
-        anchor: Literal["w"] | None = "w" if self.orientation == "vertical" else None
+        side: Literal["top", "left"] = "top" if self.settings.orientation == "vertical" else "left"
+        anchor: Literal["w"] | None = "w" if self.settings.orientation == "vertical" else None
 
         def pack_group(group: tk.Frame) -> None:
             if anchor is None:
@@ -216,20 +206,20 @@ class _OverlayUI(BossTimerContract):
             else:
                 group.pack(side=side, anchor=anchor, padx=2)
 
-        if self.show_wb:
+        if self.settings.show_wb:
             pack_group(self.wb_group)
-        if self.show_legion:
+        if self.settings.show_legion:
             pack_group(self.legion_group)
-        if self.show_ht:
+        if self.settings.show_ht:
             pack_group(self.ht_group)
-        if self.capture_gold_stats and (self.show_gph or self.show_total_gold):
+        if self.settings.capture_gold_stats and (self.settings.show_gph or self.settings.show_total_gold):
             self._repack_gold_group()
             pack_group(self.stats_group)
-        if self.capture_exp_stats:
-            if self.show_eph or self.show_total_exp:
+        if self.settings.capture_exp_stats:
+            if self.settings.show_eph or self.settings.show_total_exp:
                 self._repack_exp_group()
                 pack_group(self.exp_group)
-            if self.show_t2l or self.show_next_scan:
+            if self.settings.show_t2l or self.settings.show_next_scan:
                 self._repack_t2l_group()
                 pack_group(self.t2l_group)
 
@@ -239,7 +229,7 @@ class _OverlayUI(BossTimerContract):
         self.lbl_total_gained_title.pack_forget()
         self.total_gained_value_label.pack_forget()
         count = 0
-        if self.show_gph:
+        if self.settings.show_gph:
             self.lbl_gph_title.config(text="GPH:")
             self.lbl_gph_title.pack(side="left")
             self.gph_value_label.config(
@@ -247,7 +237,7 @@ class _OverlayUI(BossTimerContract):
             )
             self.gph_value_label.pack(side="left")
             count += 1
-        if self.show_total_gold:
+        if self.settings.show_total_gold:
             self.lbl_total_gained_title.config(text="|Gained:" if count > 0 else "Gained:")
             self.lbl_total_gained_title.pack(side="left")
             self.total_gained_value_label.config(text=self.total_gained_value_label.cget("text"))
@@ -259,7 +249,7 @@ class _OverlayUI(BossTimerContract):
         self.lbl_total_exp_title.pack_forget()
         self.total_exp_value_label.pack_forget()
         count = 0
-        if self.show_eph:
+        if self.settings.show_eph:
             self.lbl_eph_title.config(text="EPH:")
             self.lbl_eph_title.pack(side="left")
             self.eph_value_label.config(
@@ -267,7 +257,7 @@ class _OverlayUI(BossTimerContract):
             )
             self.eph_value_label.pack(side="left")
             count += 1
-        if self.show_total_exp:
+        if self.settings.show_total_exp:
             self.lbl_total_exp_title.config(text="|Exp:" if count > 0 else "Exp:")
             self.lbl_total_exp_title.pack(side="left")
             self.total_exp_value_label.config(text=self.total_exp_value_label.cget("text"))
@@ -280,12 +270,12 @@ class _OverlayUI(BossTimerContract):
         self.lbl_next_scan_title.pack_forget()
         self.next_scan_value_label.pack_forget()
         count = 0
-        if self.show_t2l:
+        if self.settings.show_t2l:
             self.lbl_t2l_title.config(text="T2L:")
             self.lbl_t2l_title.pack(side="left")
             self.t2l_value_label.pack(side="left")
             count += 1
-        if self.show_next_scan:
+        if self.settings.show_next_scan:
             self.lbl_next_scan_title.config(text="|Next Scan:" if count > 0 else "Next Scan:")
             self.lbl_next_scan_title.pack(side="left")
             self.next_scan_value_label.pack(side="left")
