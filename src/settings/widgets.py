@@ -9,93 +9,56 @@ from src.desktop.widgets import CheckmarkCheckBox
 from src.settings.binding import validate_hotkey
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from pydantic import BaseModel
     from PyQt6.QtGui import QKeyEvent
 
-    from src.settings import GeneralModel, MoveItemsType
+    from src.settings import GeneralModel
     from src.settings.types import SettingValue
 
 type SaveSetting = Callable[[BaseModel, str, str, SettingValue], bool]
 
 
-class MultiSegmentedControl(QWidget):
+class SegmentedControl(QWidget):
+    """Toggle buttons mapping labels to values; `multi` allows several and reports them comma-joined."""
+
     def __init__(
-        self, items_map: dict[str, MoveItemsType], current_values: list[MoveItemsType], callback: Callable[[str], None]
+        self,
+        options: Mapping[str, SettingValue],
+        selected: SettingValue,
+        callback: Callable[[str], None],
+        multi: bool = False,
     ) -> None:
         super().__init__()
         self.callback = callback
-        self.items_map = items_map
-        self.setObjectName("segmented-container")
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(2, 2, 2, 2)
-        layout.setSpacing(2)
-        self.buttons = {}
-        for label, val in items_map.items():
-            btn = QPushButton(label)
-            btn.setObjectName("segment-btn")
-            btn.setCheckable(True)
-            btn.setFlat(True)
-            btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-            btn.setChecked(val in current_values)
-            btn.clicked.connect(self._on_btn_clicked)
-            layout.addWidget(btn)
-            self.buttons[label] = btn
-
-    def _on_btn_clicked(self) -> None:
-        selected = [self.items_map[label] for label, btn in self.buttons.items() if btn.isChecked()]
-        val_str = ",".join([v.name for v in selected])
-        self.callback(val_str)
-
-    def reset_values(self, values: list[MoveItemsType]) -> None:
-        for label, val in self.items_map.items():
-            if label in self.buttons:
-                self.buttons[label].setChecked(val in values)
-
-    @override
-    def setEnabled(self, a0: bool) -> None:
-        super().setEnabled(a0)
-        for btn in self.buttons.values():
-            btn.setEnabled(a0)
-
-
-class SegmentedControl(QWidget):
-    def __init__(self, items: list[SettingValue], current_value: SettingValue, callback: Callable[[str], None]) -> None:
-        super().__init__()
-        self.callback = callback
+        self.options = options
         self.setObjectName("segmented-container")
         layout = QHBoxLayout(self)
         layout.setContentsMargins(2, 2, 2, 2)
         layout.setSpacing(2)
         self.group = QButtonGroup(self)
-        self.buttons = {}
-        for text in items:
-            btn = QPushButton(str(text))
+        self.group.setExclusive(not multi)
+        self.buttons: dict[str, QPushButton] = {}
+        for label in options:
+            btn = QPushButton(label)
             btn.setObjectName("segment-btn")
             btn.setCheckable(True)
             btn.setFlat(True)
             btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-            if text == current_value:
-                btn.setChecked(True)
             self.group.addButton(btn)
             layout.addWidget(btn)
-            self.buttons[str(text)] = btn
+            self.buttons[label] = btn
+        self.reset_values(selected)
         self.group.buttonClicked.connect(self._on_btn_clicked)
 
-    def _on_btn_clicked(self, btn: QPushButton) -> None:
-        self.callback(btn.text())
+    def _on_btn_clicked(self) -> None:
+        self.callback(",".join(str(self.options[label]) for label, btn in self.buttons.items() if btn.isChecked()))
 
-    def reset_values(self, value: SettingValue) -> None:
-        val_str = str(value)
-        if val_str in self.buttons:
-            self.buttons[val_str].setChecked(True)
-
-    @override
-    def setEnabled(self, a0: bool) -> None:
-        super().setEnabled(a0)
-        for btn in self.buttons.values():
-            btn.setEnabled(a0)
+    def reset_values(self, selected: SettingValue) -> None:
+        values = {str(value) for value in (selected if isinstance(selected, list) else [selected])}
+        for label, btn in self.buttons.items():
+            btn.setChecked(str(self.options[label]) in values)
 
 
 class QChestTabWidget(QWidget):
