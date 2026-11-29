@@ -1,145 +1,95 @@
 """Shared Qt theme templates used by the application and capability windows."""
 
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True, slots=True)
-class _Palette:
-    window: str
-    text: str
-    button: str
-    hover: str
-    border: str
-    hover_border: str
-    editor: str
-    selected: str
-    checkbox_checked: str
-    checkbox_bg: str
-    checkbox_checked_bg: str
-    checkbox_border: str
-    checkbox_hover_border: str
-    switch_border: str
-    switch_unchecked: str
-    scroll_handle: str
-    combo: str
-    list_bg: str
-    nav_bg: str
-    tooltip: str
-    auto_sync: str
-    auto_sync_text: str
-    label: str
-    badge_bg: str
-    badge_text: str
-    badge_border: str
-    log_bg: str
-    log_border: str
-    segment_container: str
-    segment_button: str
-    segment_border: str
-    segment_selected: str
-    segment_selected_text: str
-    row_bg: str
-    row_alt: str
-    row_border: str
-    description: str
-    action_bg: str
-    action_button: str
-    action_border: str
-    action_text: str
-    delete_text: str
-    profile_help: str
-
-
-_DARK = _Palette(
-    window="#1a1a1a",
-    text="#e0e0e0",
-    button="#1f1f1f",
-    hover="#2c2c2c",
-    border="#3c3c3c",
-    hover_border="#5c5c5c",
-    editor="#1e1e1e",
-    selected="#3c3c3c",
-    checkbox_checked="@accent@",
-    checkbox_bg="#1a1a1a",
-    checkbox_checked_bg="#2c2c2c",
-    checkbox_border="#5c5c5c",
-    checkbox_hover_border="#7c7c7c",
-    switch_border="#5c5c5c",
-    switch_unchecked="#444",
-    scroll_handle="#3c3c3c",
-    combo="#1f1f1f",
-    list_bg="#1e1e1e",
-    nav_bg="#1a1a1a",
-    tooltip="#1f1f1f",
-    auto_sync="#3c3c3c",
-    auto_sync_text="#888888",
-    label="#e0e0e0",
-    badge_bg="#333333",
-    badge_text="#ffffff",
-    badge_border="#555555",
-    log_bg="#121212",
-    log_border="#333",
-    segment_container="#121212",
-    segment_button="#1f1f1f",
-    segment_border="#3c3c3c",
-    segment_selected="#2c2c2c",
-    segment_selected_text="@accent@",
-    row_bg="#1c1c1c",
-    row_alt="#242424",
-    row_border="#252525",
-    description="#999",
-    action_bg="#161616",
-    action_button="#2c2c2c",
-    action_border="#444444",
-    action_text="#ffffff",
-    delete_text="#ff4d4d",
-    profile_help="#888",
-)
-_LIGHT = _Palette(
-    window="#ededed",
-    text="#1f1f1f",
-    button="#e0e0e0",
-    hover="#d3d3d3",
-    border="#c3c3c3",
-    hover_border="#a3a3a3",
-    editor="#e1e1e1",
-    selected="#c3c3c3",
-    checkbox_checked="#000000",
-    checkbox_bg="#ffffff",
-    checkbox_checked_bg="#a0a0a0",
-    checkbox_border="#c3c3c3",
-    checkbox_hover_border="#a3a3a3",
-    switch_border="#c3c3c3",
-    switch_unchecked="#d3d3d3",
-    scroll_handle="#c3c3c3",
-    combo="#e0e0e0",
-    list_bg="#e1e1e1",
-    nav_bg="#ededed",
-    tooltip="#e0e0e0",
-    auto_sync="#d3d3d3",
-    auto_sync_text="#555555",
-    label="#1f1f1f",
-    badge_bg="#e0e0e0",
-    badge_text="#1f1f1f",
-    badge_border="#a3a3a3",
-    log_bg="#ffffff",
-    log_border="#c3c3c3",
-    segment_container="#dcdcdc",
-    segment_button="#ededed",
-    segment_border="#a3a3a3",
-    segment_selected="#a0a0a0",
-    segment_selected_text="#000000",
-    row_bg="#f0f0f0",
-    row_alt="#e5e5e5",
-    row_border="#dcdcdc",
-    description="#666",
-    action_bg="#e0e0e0",
-    action_button="#f5f5f0",
-    action_border="#b0b0b0",
-    action_text="#1f1f1f",
-    delete_text="#cc0000",
-    profile_help="#666",
-)
+_DARK = {
+    "window": "#1a1a1a",
+    "text": "#e0e0e0",
+    "button": "#1f1f1f",
+    "hover": "#2c2c2c",
+    "border": "#3c3c3c",
+    "hover_border": "#5c5c5c",
+    "editor": "#1e1e1e",
+    "selected": "#3c3c3c",
+    "checkbox_checked": "@accent@",
+    "checkbox_bg": "#1a1a1a",
+    "checkbox_checked_bg": "#2c2c2c",
+    "checkbox_border": "#5c5c5c",
+    "checkbox_hover_border": "#7c7c7c",
+    "switch_border": "#5c5c5c",
+    "switch_unchecked": "#444",
+    "scroll_handle": "#3c3c3c",
+    "combo": "#1f1f1f",
+    "list_bg": "#1e1e1e",
+    "nav_bg": "#1a1a1a",
+    "tooltip": "#1f1f1f",
+    "auto_sync": "#3c3c3c",
+    "auto_sync_text": "#888888",
+    "label": "#e0e0e0",
+    "badge_bg": "#333333",
+    "badge_text": "#ffffff",
+    "badge_border": "#555555",
+    "log_bg": "#121212",
+    "log_border": "#333",
+    "segment_container": "#121212",
+    "segment_button": "#1f1f1f",
+    "segment_border": "#3c3c3c",
+    "segment_selected": "#2c2c2c",
+    "segment_selected_text": "@accent@",
+    "row_bg": "#1c1c1c",
+    "row_alt": "#242424",
+    "row_border": "#252525",
+    "description": "#999",
+    "action_bg": "#161616",
+    "action_button": "#2c2c2c",
+    "action_border": "#444444",
+    "action_text": "#ffffff",
+    "delete_text": "#ff4d4d",
+    "profile_help": "#888",
+}
+_LIGHT = {
+    "window": "#ededed",
+    "text": "#1f1f1f",
+    "button": "#e0e0e0",
+    "hover": "#d3d3d3",
+    "border": "#c3c3c3",
+    "hover_border": "#a3a3a3",
+    "editor": "#e1e1e1",
+    "selected": "#c3c3c3",
+    "checkbox_checked": "#000000",
+    "checkbox_bg": "#ffffff",
+    "checkbox_checked_bg": "#a0a0a0",
+    "checkbox_border": "#c3c3c3",
+    "checkbox_hover_border": "#a3a3a3",
+    "switch_border": "#c3c3c3",
+    "switch_unchecked": "#d3d3d3",
+    "scroll_handle": "#c3c3c3",
+    "combo": "#e0e0e0",
+    "list_bg": "#e1e1e1",
+    "nav_bg": "#ededed",
+    "tooltip": "#e0e0e0",
+    "auto_sync": "#d3d3d3",
+    "auto_sync_text": "#555555",
+    "label": "#1f1f1f",
+    "badge_bg": "#e0e0e0",
+    "badge_text": "#1f1f1f",
+    "badge_border": "#a3a3a3",
+    "log_bg": "#ffffff",
+    "log_border": "#c3c3c3",
+    "segment_container": "#dcdcdc",
+    "segment_button": "#ededed",
+    "segment_border": "#a3a3a3",
+    "segment_selected": "#a0a0a0",
+    "segment_selected_text": "#000000",
+    "row_bg": "#f0f0f0",
+    "row_alt": "#e5e5e5",
+    "row_border": "#dcdcdc",
+    "description": "#666",
+    "action_bg": "#e0e0e0",
+    "action_button": "#f5f5f0",
+    "action_border": "#b0b0b0",
+    "action_text": "#1f1f1f",
+    "delete_text": "#cc0000",
+    "profile_help": "#666",
+}
 
 _TEMPLATE = """
 QWidget {{ background-color: @window@; color: @text@; }}
@@ -203,10 +153,10 @@ QFrame#drop-indicator {{ background-color: @accent@; }}
 """
 
 
-def _render(palette: _Palette, *, dark: bool) -> str:
+def _render(palette: dict[str, str], *, dark: bool) -> str:
     stylesheet = _TEMPLATE.replace("{{", "{").replace("}}", "}")
-    for field in palette.__dataclass_fields__:
-        stylesheet = stylesheet.replace(f"@{field}@", getattr(palette, field))
+    for field, color in palette.items():
+        stylesheet = stylesheet.replace(f"@{field}@", color)
     if dark:
         stylesheet = (
             "QPushButton#secondary { background-color: transparent; border: 1px solid #3c3c3c; }\n" + stylesheet
