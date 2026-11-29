@@ -16,7 +16,6 @@ dependencies = [
   "pywin32; sys_platform == 'win32'",
   "pyyaml",
   "rapidfuzz",
-  "ruamel-yaml",
   "selenium",
 ]
 dynamic = ["version"]

@@ -22,14 +22,21 @@ def test_load_derives_profile_name_from_file_stem(tmp_path: Path) -> None:
 
 def test_save_new_normalizes_file_name_and_owns_yaml_format(tmp_path: Path) -> None:
     store = ProfileDocumentStore(profiles_dir=tmp_path / "profiles", full_dump=False)
-    profile = ProfileModel(name="display name", AspectUpgrades=["snowveiled", "accelerating"])
+    profile = ProfileModel(
+        name="display name",
+        Affixes=[{"On": {"item_type": ["ring"], "affix_pool": [{"count": [{"name": "strength"}]}]}}],
+        AspectUpgrades=["snowveiled", "accelerating"],
+    )
 
     saved = store.save_new(file_name="Rob's Cpt. America", profile=profile, source="https://example.invalid")
 
     assert saved.file_name == "Robs_Cpt_America"
     assert saved.path == tmp_path / "profiles" / "Robs_Cpt_America.yaml"
-    assert "# https://example.invalid\n" in saved.path.read_text(encoding="utf-8")
-    assert "aspect_upgrades:\n- accelerating\n- snowveiled\n" in saved.path.read_text(encoding="utf-8")
+    saved_yaml = saved.path.read_text(encoding="utf-8")
+    assert "# https://example.invalid\n" in saved_yaml
+    assert "{name: strength}" in saved_yaml
+    assert "aspect_upgrades:\n- accelerating\n- snowveiled\n" in saved_yaml
+    assert store.load(saved.path).profile.affixes == profile.affixes
 
 
 def test_save_existing_writes_loaded_path_and_preserves_original_backup_once(tmp_path: Path) -> None:
