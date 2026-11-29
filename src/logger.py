@@ -5,10 +5,12 @@ import threading
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, ClassVar, override
 
-import colorama
-
 from src import __version__
 from src.settings import BASE_DIR
+
+if sys.platform == "win32":
+    from pywintypes import error as win32_error
+    from win32console import ENABLE_PROCESSED_OUTPUT, STD_OUTPUT_HANDLE, GetStdHandle
 
 if TYPE_CHECKING:
     from src.settings import AdvancedOptionsModel
@@ -26,18 +28,36 @@ _STARTUP_BUFFER.set_name("D4LF_STARTUP_BUFFER")
 
 
 class ColoredFormatter(logging.Formatter):
-    COLORS: ClassVar[dict[str, str | int]] = {
-        "DEBUG": colorama.Fore.LIGHTCYAN_EX,
-        "INFO": colorama.Fore.GREEN,
-        "WARNING": colorama.Fore.YELLOW,
-        "ERROR": colorama.Fore.RED,
-        "CRITICAL": colorama.Fore.MAGENTA + colorama.Back.YELLOW,
+    COLORS: ClassVar[dict[str, str]] = {
+        "DEBUG": "\x1b[96m",
+        "INFO": "\x1b[32m",
+        "WARNING": "\x1b[33m",
+        "ERROR": "\x1b[31m",
+        "CRITICAL": "\x1b[35m\x1b[43m",
     }
 
     @override
     def format(self, record: logging.LogRecord) -> str:
         log_message = super().format(record)
-        return str(self.COLORS.get(record.levelname, "")) + log_message + str(colorama.Style.RESET_ALL)
+        color = self.COLORS.get(record.levelname)
+        return f"{color}{log_message}\x1b[0m" if color is not None else log_message
+
+
+def _console_supports_color() -> bool:
+    if sys.stdout is None or not sys.stdout.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    try:
+        console = GetStdHandle(STD_OUTPUT_HANDLE)
+        if console is None:
+            return False
+        enable_virtual_terminal_processing = 0x0004
+        mode = console.GetConsoleMode()
+        console.SetConsoleMode(mode | ENABLE_PROCESSED_OUTPUT | enable_virtual_terminal_processing)
+    except win32_error:
+        return False
+    return True
 
 
 def create_formatter(colored: bool = False, technical: bool = False, timestamp: bool = False) -> logging.Formatter:
@@ -48,23 +68,24 @@ def create_formatter(colored: bool = False, technical: bool = False, timestamp: 
         parts.extend(["%(threadName)s", "%(levelname)s", "%(name)s:%(lineno)d"])
 
     fmt = " | ".join(parts) + " | %(message)s" if parts else "%(message)s"
-    if colored:
-        colorama.just_fix_windows_console()
-        return ColoredFormatter(fmt)
-    return logging.Formatter(fmt)
+    return ColoredFormatter(fmt) if colored else logging.Formatter(fmt)
 
 
 def apply_settings(advanced_options: AdvancedOptionsModel) -> None:
     """Apply the configured level and format to every root handler except the log file."""
-    formatter = create_formatter(
-        colored=True, technical=advanced_options.technical_log_info, timestamp=advanced_options.log_timestamp
-    )
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.DEBUG)
     for handler in root_logger.handlers:
         if handler.name != "D4LF_FILE":
+            colored = handler.name != "D4LF_CONSOLE" or isinstance(handler.formatter, ColoredFormatter)
             handler.setLevel(advanced_options.log_lvl.value.upper())
-            handler.setFormatter(formatter)
+            handler.setFormatter(
+                create_formatter(
+                    colored=colored,
+                    technical=advanced_options.technical_log_info,
+                    timestamp=advanced_options.log_timestamp,
+                )
+            )
 
 
 def is_configured() -> bool:
@@ -110,7 +131,9 @@ def setup(
         stream_handler = logging.StreamHandler(stream=sys.stdout)
         stream_handler.set_name("D4LF_CONSOLE")
         stream_handler.setLevel(log_level.upper())
-        stream_handler.setFormatter(create_formatter(colored=True, technical=technical, timestamp=timestamp))
+        stream_handler.setFormatter(
+            create_formatter(colored=_console_supports_color(), technical=technical, timestamp=timestamp)
+        )
         logger.addHandler(stream_handler)
 
     # Set default log level for root logger

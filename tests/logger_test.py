@@ -1,5 +1,7 @@
 import logging
+import sys
 import threading
+from io import StringIO
 
 import pytest
 
@@ -48,7 +50,25 @@ def test_apply_settings_updates_root_and_all_but_file_handler(isolated_root_logg
     assert file_handler.formatter is None
     assert console_handler.level == logging.WARNING
     assert console_handler.formatter is not None
-    assert " | INFO | src.item.filter.engine:1 | item marked junk" in console_handler.formatter.format(_record())
+    formatted = console_handler.formatter.format(_record())
+    assert formatted.startswith("\x1b[32m")
+    assert formatted.endswith(" | INFO | src.item.filter.engine:1 | item marked junk\x1b[0m")
+
+
+def test_redirected_console_remains_plain_after_applying_settings(isolated_root_logger, monkeypatch, tmp_path) -> None:
+    output = StringIO()
+    monkeypatch.setattr(sys, "stdout", output)
+    monkeypatch.setattr("src.logger.LOG_DIR", tmp_path)
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
+    setup()
+    try:
+        apply_settings(AdvancedOptionsModel(log_lvl=LogLevels.warning))
+        logging.getLogger("d4lf.test").warning("redirected warning")
+        assert output.getvalue().splitlines()[-1] == "redirected warning"
+        assert "\x1b[" not in output.getvalue()
+    finally:
+        for handler in isolated_root_logger.handlers:
+            handler.close()
 
 
 def test_is_configured_requires_file_handler(isolated_root_logger) -> None:
