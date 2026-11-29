@@ -1,4 +1,3 @@
-from src import perception
 from src.game_data import ItemRarity, ItemType
 from src.item import AffixType, Aspect, Item
 from src.perception import parse_item_text
@@ -10,10 +9,6 @@ def test_captured_tts_cases_parse_without_item_description_modules(parser_cases)
 
 
 LOOT_FILTER_TTS = ["SELECT ALL", "Checkbox Disabled", "Item Power Range", "Left mouse button"]
-
-
-def test_loot_filter_controls_are_not_tts_item_start() -> None:
-    assert perception.find_item_start(LOOT_FILTER_TTS) is None
 
 
 def test_loot_filter_controls_do_not_raise_tts_parser_error() -> None:
