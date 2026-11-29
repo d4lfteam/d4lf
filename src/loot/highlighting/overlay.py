@@ -7,15 +7,9 @@ from threading import Event
 from tkinter.font import Font
 from typing import TYPE_CHECKING, override
 
-from src.item import ASPECT_UPGRADES_LABEL
+from src.item import ASPECT_UPGRADES_LABEL, SeasonalAttribute
 from src.loot.colors import get_filter_colors, reset_canvas, visible_missing_affixes
-from src.loot.highlighting.pipeline import (
-    CodexUpgradeCommand,
-    EmptyOutlineCommand,
-    MatchCommand,
-    NoMatchCommand,
-    RenderingCommand,
-)
+from src.loot.highlighting.pipeline import FilterOutcome, RenderCommand
 from src.loot.highlighting.worker import HighlightingWorker
 from src.loot.vision_mode import VisionMode
 from src.settings import get_settings, get_ui_coordinates
@@ -45,7 +39,7 @@ class ClearCommand:
     done: Event
 
 
-type OverlayCommand = RenderingCommand | ClearCommand
+type OverlayCommand = RenderCommand | ClearCommand
 
 
 def draw_text(canvas: tk.Canvas, text: str, color: str, previous_text_y: int, canvas_center_x: int) -> int:
@@ -132,17 +126,18 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
         reset_canvas(self.root, self.canvas)
         x, y, w, h, off = outline_geometry(command.item_roi)
         self.canvas.config(height=h, width=w)
-        match command:
-            case EmptyOutlineCommand(color=color, text=text):
-                self._draw_signal_rect(w, color)
-                if text is not None:
-                    draw_text(self.canvas, text, color, h, w // 2)
-            case MatchCommand(filter_result=result, locator_result=locator_result):
-                self._draw_match(w, h, off, result, locator_result)
-            case NoMatchCommand():
-                self._draw_signal_rect(w, get_filter_colors().no_match)
-            case CodexUpgradeCommand(filter_result=result):
-                self._draw_codex_upgrade(w, h, result)
+        evaluation = command.evaluation
+        if evaluation is None:
+            color = get_filter_colors().unhandled
+            self._draw_signal_rect(w, color)
+            if command.item.seasonal_attribute == SeasonalAttribute.sanctified:
+                draw_text(self.canvas, "Sanctified (Not Supported)", color, h, w // 2)
+        elif evaluation.outcome is FilterOutcome.NO_MATCH:
+            self._draw_signal_rect(w, get_filter_colors().no_match)
+        elif evaluation.filter_result is not None and evaluation.outcome is FilterOutcome.MATCH:
+            self._draw_match(w, h, off, evaluation.filter_result, command.locator_result)
+        elif evaluation.filter_result is not None and evaluation.outcome is FilterOutcome.CODEX_UPGRADE:
+            self._draw_codex_upgrade(w, h, evaluation.filter_result)
 
         self.root.geometry(f"{w}x{h}+{x + self.screen_offset[0]}+{y + self.screen_offset[1]}")
         self.root.update_idletasks()

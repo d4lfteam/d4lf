@@ -148,72 +148,13 @@ def classify_filter_outcome(
 
 
 @dataclass(frozen=True)
-class EmptyOutlineCommand:
-    """Queue an outline for an ignored item."""
+class RenderCommand:
+    """Draw an item outline; ``evaluation`` is None for items the filter does not handle."""
 
     item: Item
     item_roi: ItemRoi
-    color: str
-    text: str | None
-
-
-@dataclass(frozen=True)
-class MatchCommand:
-    """Queue a normal match outline and optional affix markers."""
-
-    item: Item
-    item_roi: ItemRoi
-    filter_result: FilterResult
-    locator_result: LocatorResult | None
-
-
-@dataclass(frozen=True)
-class NoMatchCommand:
-    """Queue an outline for an item that did not match a filter."""
-
-    item: Item
-    item_roi: ItemRoi
-
-
-@dataclass(frozen=True)
-class CodexUpgradeCommand:
-    """Queue the special codex-upgrade outline."""
-
-    item: Item
-    item_roi: ItemRoi
-    filter_result: FilterResult
-
-
-RenderingCommand = EmptyOutlineCommand | MatchCommand | NoMatchCommand | CodexUpgradeCommand
-
-
-def select_rendering_command(
-    item: Item,
-    item_roi: ItemRoi,
-    *,
-    ignored_item: bool,
-    ignored_color: str = "",
-    sanctified: bool,
-    filter_evaluation: FilterEvaluation | None,
-    locator_result: LocatorResult | None = None,
-) -> RenderingCommand | None:
-    """Select a queue command from classified item state."""
-    if ignored_item:
-        text = "Sanctified (Not Supported)" if sanctified else None
-        return EmptyOutlineCommand(item, item_roi, ignored_color, text)
-    if filter_evaluation is None:
-        return None
-    if filter_evaluation.outcome is FilterOutcome.CODEX_UPGRADE:
-        if filter_evaluation.filter_result is None:
-            return None
-        return CodexUpgradeCommand(item, item_roi, filter_evaluation.filter_result)
-    if filter_evaluation.outcome is FilterOutcome.MATCH:
-        if filter_evaluation.filter_result is None:
-            return None
-        return MatchCommand(item, item_roi, filter_evaluation.filter_result, locator_result)
-    if filter_evaluation.outcome is FilterOutcome.NO_MATCH:
-        return NoMatchCommand(item, item_roi)
-    return None
+    evaluation: FilterEvaluation | None = None
+    locator_result: LocatorResult | None = None
 
 
 @dataclass(frozen=True)

@@ -1,16 +1,12 @@
 """Pure stages used by the highlighting worker."""
 
 from src.loot.highlighting.pipeline.pipeline import (
-    CodexUpgradeCommand,
-    EmptyOutlineCommand,
     FilterEvaluation,
     FilterOutcome,
     ItemRoi,
     MarkerLocationResult,
-    MatchCommand,
-    NoMatchCommand,
     Point,
-    RenderingCommand,
+    RenderCommand,
     TargetCenterSelection,
     TooltipConfirmation,
     TooltipConfirmationStatus,
@@ -18,21 +14,16 @@ from src.loot.highlighting.pipeline.pipeline import (
     classify_filter_outcome,
     confirm_stable_tooltip,
     locate_markers_with_retry,
-    select_rendering_command,
     select_target_center,
 )
 
 __all__ = [
-    "CodexUpgradeCommand",
-    "EmptyOutlineCommand",
     "FilterEvaluation",
     "FilterOutcome",
     "ItemRoi",
     "MarkerLocationResult",
-    "MatchCommand",
-    "NoMatchCommand",
     "Point",
-    "RenderingCommand",
+    "RenderCommand",
     "TargetCenterSelection",
     "TooltipConfirmation",
     "TooltipConfirmationStatus",
@@ -40,6 +31,5 @@ __all__ = [
     "classify_filter_outcome",
     "confirm_stable_tooltip",
     "locate_markers_with_retry",
-    "select_rendering_command",
     "select_target_center",
 ]

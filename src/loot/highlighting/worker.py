@@ -10,16 +10,15 @@ from typing import TYPE_CHECKING
 import src.perception
 from src.automation import pointer_position
 from src.game_data import is_sigil
-from src.item import SeasonalAttribute
 from src.item.filter import Filter
-from src.loot.colors import get_filter_colors, is_ignored_item
+from src.loot.colors import is_ignored_item
 from src.loot.highlighting.pipeline import (
     FilterOutcome,
+    RenderCommand,
     TooltipConfirmationStatus,
     classify_filter_outcome,
     confirm_stable_tooltip,
     locate_markers_with_retry,
-    select_rendering_command,
     select_target_center,
 )
 from src.perception import (
@@ -185,16 +184,7 @@ class HighlightingWorker:
         ignored_item = is_ignored_item(item_descr)
         # Make the canvas blue for ignored items. Other items wait for the final result.
         if ignored_item:
-            command = select_rendering_command(
-                item_descr,
-                item_roi,
-                ignored_item=True,
-                ignored_color=get_filter_colors().unhandled,
-                sanctified=item_descr.seasonal_attribute == SeasonalAttribute.sanctified,
-                filter_evaluation=None,
-            )
-            if command is not None:
-                self._overlay.submit(command)
+            self._overlay.submit(RenderCommand(item_descr, item_roi))
 
         check_for_thread_cancellation(cancel_event)
         # Since we've now drawn something we kick off a thread to remove the drawing
@@ -212,7 +202,7 @@ class HighlightingWorker:
         if ignored_item or item_descr != self._overlay.current_item:
             return
         evaluation = classify_filter_outcome(item_descr, self._overlay.current_item, Filter().should_keep(item_descr))
-        if evaluation.outcome is FilterOutcome.SKIPPED:
+        if evaluation.outcome in {FilterOutcome.STALE, FilterOutcome.SKIPPED}:
             return
 
         locator_result = None
@@ -253,16 +243,7 @@ class HighlightingWorker:
                 if marker_location.item_roi is not None:
                     item_roi = marker_location.item_roi
 
-        command = select_rendering_command(
-            item_descr,
-            item_roi,
-            ignored_item=False,
-            sanctified=False,
-            filter_evaluation=evaluation,
-            locator_result=locator_result,
-        )
-        if command is not None:
-            self._overlay.submit(command)
+        self._overlay.submit(RenderCommand(item_descr, item_roi, evaluation, locator_result))
 
     def check_for_item_still_selected(self, item_center: tuple[int, int], cancel_event: Event) -> None:
         with suppress(CancellationRequestedError):
