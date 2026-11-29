@@ -1,15 +1,16 @@
 import logging
 import re
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
-import jsonpath
 import lxml.html
 from lxml import etree
 from selenium.common.exceptions import NoSuchElementException, WebDriverException
 from selenium.webdriver.common.by import By
 
 from src.game_data import GameCatalog, ItemType
+from src.importing.conversion import as_string_keyed_mapping as _as_mapping
+from src.importing.conversion import as_text as _as_text
 from src.importing.filters import fix_weapon_type, match_affix_name
 from src.importing.web import hover_and_get_tooltip_html
 from src.item import Affix, AffixType
@@ -52,13 +53,6 @@ def _fix_input_url(url: str) -> str:
     return unquote(url)
 
 
-def _first_jsonpath_result(path: str, value: JsonValue) -> JsonValue | None:
-    results = jsonpath.findall(path, value)
-    if not results:
-        return None
-    return cast("JsonValue", results[0])
-
-
 def _log_mobalytics_page_diagnostics(driver: WebDriver, page_source: str, script_count: int) -> None:
     page_source_casefold = page_source.casefold()
     matched_markers = [marker for marker in PAGE_DIAGNOSTIC_MARKERS if marker.casefold() in page_source_casefold]
@@ -80,10 +74,9 @@ def _read_mobalytics_driver_value(driver: WebDriver, value_name: str) -> str:
     return str(value)
 
 
-def _extract_mobalytics_season_number(full_script_data_json: Mapping[str, JsonValue]) -> str:
-    tag_names = jsonpath.findall("$..userGeneratedDocumentBySlug.data.tags.data[*].name", full_script_data_json)
-    for tag_name in tag_names:
-        if season_match := re.search(r"\bSeason\s+(\d+)\b", str(tag_name), flags=re.IGNORECASE):
+def _extract_mobalytics_season_number(tags: Sequence[Mapping[str, JsonValue]]) -> str:
+    for tag in tags:
+        if season_match := re.search(r"\bSeason\s+(\d+)\b", _as_text(tag.get("name")), flags=re.IGNORECASE):
             return str(season_match.group(1))
     return ""
 
@@ -143,8 +136,8 @@ def _get_legendary_aspect(name: str) -> str:
 
 
 def _extract_mobalytics_charm_set_name(item: Mapping[str, JsonValue]) -> str | None:
-    icon_url = (jsonpath.findall(".gameEntity.iconUrl", item) or [""])[0]
-    match = CHARM_ICON_SET_SLUG_REGEX.search(str(icon_url))
+    icon_url = _as_text(_as_mapping(item.get("gameEntity")).get("iconUrl"))
+    match = CHARM_ICON_SET_SLUG_REGEX.search(icon_url)
     if not match:
         return None
     set_candidate = correct_name(match.group("slug").replace("-", " "))

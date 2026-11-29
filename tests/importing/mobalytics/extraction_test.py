@@ -15,7 +15,6 @@ from src.importing.mobalytics import extract_mobalytics_paragon_steps
 from src.importing.mobalytics.extraction import (
     _convert_raw_to_affixes,
     _extract_mobalytics_charm_set_name,
-    _first_jsonpath_result,
     _get_weapon_slot_trigger,
     _get_weapon_type_from_slot_tooltip,
     _log_mobalytics_page_diagnostics,
@@ -148,10 +147,6 @@ def test_extract_mobalytics_paragon_steps_normalizes_warlock_starting_board() ->
 @pytest.mark.parametrize("value", [None, 7, False])
 def test_as_text_rejects_non_string_remote_values(value: JsonValue) -> None:
     assert not _as_text(value)
-
-
-def test_first_jsonpath_result_returns_none_for_missing_data() -> None:
-    assert _first_jsonpath_result("$.missing", {"present": True}) is None
 
 
 @pytest.mark.parametrize(("rotation", "expected_index"), [(0, 283), (90, 217), (180, 157), (270, 223)])

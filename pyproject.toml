@@ -13,7 +13,6 @@ dependencies = [
   "pydantic",
   "pynput",
   "pyqt6",
-  "python-jsonpath",
   "pywin32; sys_platform == 'win32'",
   "pyyaml",
   "rapidfuzz",

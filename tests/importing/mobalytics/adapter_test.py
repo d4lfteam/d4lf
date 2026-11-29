@@ -6,7 +6,7 @@ import pytest
 
 from src.game_data import GameCatalog
 from src.importing import FilenamePart, ImportOptions, ImportRequest
-from src.importing.mobalytics import import_mobalytics
+from src.importing.mobalytics import fetch_variants_mobalytics, import_mobalytics
 
 if typing.TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -269,6 +269,35 @@ def test_import_mobalytics_returns_none_for_archived_build(mock_ini_loader, mock
 
     assert result is None
     assert driver.page_source_reads == 1
+
+
+def test_mobalytics_discovers_and_imports_selected_nested_variant(mocker: MockerFixture) -> None:
+    slots = [_mobalytics_slot("ring-1", "items", "Vulpine's Aspect", {"gearStats": [{"id": "willpower"}]})]
+    variants = [{"id": vid, "genericBuilder": {"slots": slots}} for vid in ("first", "second")]
+    tags = [{"groupSlug": "class", "name": "Druid"}, {"groupSlug": "season", "name": "Season 14"}]
+    build = {"name": "Pulverize", "buildVariants": {"values": variants}}
+    state = {
+        "cache": [
+            {"userGeneratedDocumentBySlug": {"data": {"data": build, "tags": {"data": tags}}}},
+            {"childrenVariants": [{"id": "first", "title": "Starter"}, {"id": "second", "title": "Endgame"}]},
+        ]
+    }
+    driver = _MobalyticsImportDriver(f"<script>window.__PRELOADED_STATE__={json.dumps(state)};</script>")
+    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+    profile_store = mocker.patch("src.profiles.ProfileDocumentStore.default").return_value
+    profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
+    request = ImportRequest(
+        url="https://mobalytics.gg/diablo-4/builds/druid-zaior-pulverize-druid", options=ImportOptions(multi_build=True)
+    ).with_variant_selection(("second",))
+
+    assert [(variant.id, variant.name) for variant in fetch_variants_mobalytics(request)] == [
+        ("first", "Starter"),
+        ("second", "Endgame"),
+    ]
+    result = import_mobalytics(request)
+    assert result is not None
+    assert result.selected_variant == "Endgame"
+    assert result.saved_file_names == ("mobalytics_s14_druid_pulverize_endgame",)
 
 
 @pytest.mark.parametrize("url", URLS)
