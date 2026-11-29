@@ -1,9 +1,10 @@
+from src.overlay.settings import InfoSettings
 from src.overlay.widget.widget import BossTimerOverlay
 
 
 def test_boss_timer_overlay_composes_actions_and_timer_behavior(monkeypatch) -> None:
     overlay = object.__new__(BossTimerOverlay)
-    overlay.locked = False
+    overlay.settings = InfoSettings()
     lock_changed_calls: list[bool] = []
     saved: list[bool] = []
 
@@ -18,6 +19,6 @@ def test_boss_timer_overlay_composes_actions_and_timer_behavior(monkeypatch) -> 
 
     overlay._toggle_lock()
 
-    assert overlay.locked
+    assert overlay.settings.locked
     assert lock_changed_calls == [True]
     assert saved == [True]

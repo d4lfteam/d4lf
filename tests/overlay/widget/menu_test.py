@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from src.overlay.settings import InfoSettings
 from src.overlay.widget import menu as _widget_menu
 from src.overlay.widget.widget import BossTimerOverlay
 
@@ -104,15 +105,8 @@ def context_menu(monkeypatch) -> tuple[BossTimerOverlay, dict[str, _FakeButton],
     monkeypatch.setattr(BossTimerOverlay, "_open_submenu", open_submenu)
 
     overlay = object.__new__(BossTimerOverlay)
-    overlay.font_family = "Consolas"
-    overlay.font_size = 14
-    overlay.orientation = "horizontal"
-    overlay.locked = False
-    overlay.settings = {"exp_bar_pos": None, "exp_age_before_refresh": 5}
-    overlay.show_wb = overlay.show_legion = overlay.show_ht = True
-    overlay.capture_gold_stats = overlay.capture_exp_stats = False
-    overlay.show_gph = overlay.show_total_gold = True
-    overlay.show_eph = overlay.show_total_exp = overlay.show_t2l = overlay.show_next_scan = True
+    overlay.settings = InfoSettings()
+    monkeypatch.setattr(BossTimerOverlay, "FONT_CHOICES", ("Consolas",), raising=False)
     overlay._last_menu_pos = (100, 100)
     overlay._settings_popup = None
     overlay._open_submenus = {}
@@ -130,7 +124,7 @@ def test_context_menu_records_pointer_position(context_menu) -> None:
 
 def test_context_menu_action_closes_settings_and_submenus(context_menu, monkeypatch) -> None:
     overlay, buttons, events = context_menu
-    overlay.capture_exp_stats = True
+    overlay.settings.capture_exp_stats = True
     monkeypatch.setattr(BossTimerOverlay, "_pick_exp_bar_pos", lambda _self: events.append("pick EXP bar position"))
     overlay._show_context_menu(_PointerEvent(x_root=320, y_root=240))
     buttons["Exp Config ▶"].click()
@@ -146,14 +140,16 @@ def test_context_menu_action_closes_settings_and_submenus(context_menu, monkeypa
 def test_context_menu_action_reopens_at_last_position(context_menu, monkeypatch) -> None:
     overlay, buttons, events = context_menu
     overlay.labels_to_resize = []
-    monkeypatch.setattr(BossTimerOverlay, "_save_settings", lambda self: events.append(f"save size {self.font_size}"))
+    monkeypatch.setattr(
+        BossTimerOverlay, "_save_settings", lambda self: events.append(f"save size {self.settings.font_size}")
+    )
     overlay._show_context_menu(_PointerEvent(x_root=320, y_root=240))
     original_popup = overlay._settings_popup
     events.clear()
 
     buttons["Increase Size (+)"].click()
 
-    assert overlay.font_size == 16
+    assert overlay.settings.font_size == 16
     assert events == ["save size 16", "destroy settings", "open settings"]
     assert overlay._settings_popup is not original_popup
     assert cast("_FakePopup", overlay._settings_popup).geometry_value == "+320+240"

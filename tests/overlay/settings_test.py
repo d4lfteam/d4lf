@@ -1,36 +1,39 @@
-from src.overlay.settings import (
-    BOOL_DEFAULTS,
-    INT_DEFAULTS,
-    STR_DEFAULTS,
-    STRING_INT_DEFAULTS,
-    WB_REFERENCE_DEFAULT,
-    InfoSettingValue,
-    setting_bool,
-    setting_int,
-    setting_position,
-    setting_str,
-    wb_reference,
-)
+from typing import TYPE_CHECKING
+
+import pytest
+from PyQt6.QtCore import QSettings
+
+from src.overlay import settings as _settings
+from src.overlay.settings import WB_REFERENCE_DEFAULT, InfoSettings, load_settings, save_settings
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
-def test_setting_helpers_fall_back_to_shared_defaults_for_wrong_types() -> None:
-    values: dict[str, InfoSettingValue] = {
-        "font_size": "1",
-        "exp_age_before_refresh": None,
-        "locked": 1,
-        "font_family": 2,
-        "wb_reference": "now",
-    }
-    assert setting_int(values, "font_size") == INT_DEFAULTS["font_size"]
-    assert setting_int(values, "exp_age_before_refresh") == STRING_INT_DEFAULTS["exp_age_before_refresh"]
-    assert setting_bool(values, "locked") is BOOL_DEFAULTS["locked"]
-    assert setting_str(values, "font_family") == STR_DEFAULTS["font_family"]
-    assert wb_reference(values) is WB_REFERENCE_DEFAULT
-    assert setting_position("(1, 2)") == (1, 2)
+@pytest.fixture
+def ini_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "overlay.ini"
+    monkeypatch.setattr(_settings, "QSettings", lambda *_args: QSettings(str(path), QSettings.Format.IniFormat))
+    return path
 
 
-def test_setting_helpers_return_stored_values() -> None:
-    values: dict[str, InfoSettingValue] = {"x": 7, "show_wb": False, "orientation": "vertical"}
-    assert setting_int(values, "x") == 7
-    assert setting_bool(values, "show_wb") is False
-    assert setting_str(values, "orientation") == "vertical"
+def test_load_settings_falls_back_to_defaults_for_unparsable_values(ini_path: Path) -> None:
+    store = QSettings(str(ini_path), QSettings.Format.IniFormat)
+    store.setValue("exp_age_before_refresh", "x")
+    store.setValue("exp_bar_pos", "(1, nope)")
+    store.setValue("wb_reference", "now")
+    store.sync()
+
+    loaded = load_settings()
+
+    assert loaded == InfoSettings()
+    assert loaded.wb_reference is WB_REFERENCE_DEFAULT
+
+
+def test_save_settings_round_trips_only_requested_keys(ini_path: Path) -> None:
+    save_settings(InfoSettings(x=7, show_wb=False, exp_bar_pos=(1, 2, 3, 4)), "x", "show_wb", "exp_bar_pos")
+
+    store = QSettings(str(ini_path), QSettings.Format.IniFormat)
+    assert sorted(store.allKeys()) == ["exp_bar_pos", "show_wb", "x"]
+    assert store.value("exp_bar_pos") == "(1, 2, 3, 4)"
+    assert load_settings() == InfoSettings(x=7, show_wb=False, exp_bar_pos=(1, 2, 3, 4))

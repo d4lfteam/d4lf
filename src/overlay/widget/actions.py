@@ -20,12 +20,12 @@ class _OverlayActions(BossTimerContract):
             del self._open_submenus[key]
 
     def _toggle_lock(self) -> None:
-        self.locked = not self.locked
+        self.settings.locked = not self.settings.locked
         self._on_lock_changed()
         self._save_settings()
 
     def _on_lock_changed(self) -> None:
-        if self.locked:
+        if self.settings.locked:
             self.config(cursor="")
 
     def _reset_gold_stats(self) -> None:
@@ -35,9 +35,9 @@ class _OverlayActions(BossTimerContract):
         self._repack()
 
     def _change_font_family(self, new_font_family: str) -> None:
-        self.font_family = new_font_family
+        self.settings.font_family = new_font_family
         for lbl in self.labels_to_resize:
-            lbl.config(font=(self.font_family, self.font_size, "bold"))
+            lbl.config(font=self._bold_font)
         self._save_settings()
 
     def _reset_exp_stats(self) -> None:
@@ -62,7 +62,7 @@ class _OverlayActions(BossTimerContract):
             picker.winfo_screenwidth() // 2,
             picker.winfo_screenheight() // 2,
             text=msg,
-            font=(self.font_family, 20, "bold"),
+            font=(self.settings.font_family, 20, "bold"),
             fill=ACTIVE_GREEN,
         )
 
@@ -83,9 +83,9 @@ class _OverlayActions(BossTimerContract):
                 return
             win_start = monitor_to_window(start)
             win_end = monitor_to_window((event.x_root, event.y_root))
-            val = f"({int(win_start[0])}, {int(win_start[1])}, {int(win_end[0])}, {int(win_end[1])})"
-            save_info_settings({"exp_bar_pos": val})
-            self.settings["exp_bar_pos"] = val
+            val = (int(win_start[0]), int(win_start[1]), int(win_end[0]), int(win_end[1]))
+            self.settings.exp_bar_pos = val
+            save_info_settings(self.settings, "exp_bar_pos")
             picker.destroy()
             LOGGER.info(f"Custom EXP bar selection set to {val}")
 
@@ -96,8 +96,8 @@ class _OverlayActions(BossTimerContract):
 
     def _reset_exp_bar_pos(self) -> None:
         """Reset the custom experience bar position to default."""
-        save_info_settings({"exp_bar_pos": "None"})
-        self.settings["exp_bar_pos"] = None
+        self.settings.exp_bar_pos = None
+        save_info_settings(self.settings, "exp_bar_pos")
         LOGGER.info("Experience bar position reset to default calculation")
 
     def _destroy_settings_popup(self) -> None:
@@ -119,13 +119,13 @@ class _OverlayActions(BossTimerContract):
             self._recursive_bind_drag(child)
 
     def _change_size(self, delta: int) -> None:
-        self.font_size = max(8, min(48, self.font_size + delta))
+        self.settings.font_size = max(8, min(48, self.settings.font_size + delta))
         for lbl in self.labels_to_resize:
-            lbl.config(font=(self.font_family, self.font_size, "bold"))
+            lbl.config(font=self._bold_font)
         self._save_settings()
 
     def _start_drag(self, event: tk.Event) -> None:
-        if self.locked:
+        if self.settings.locked:
             return
         self._is_dragging = True
         self.config(cursor="fleur")
@@ -134,7 +134,7 @@ class _OverlayActions(BossTimerContract):
         self._drag_offset_y = event.y_root - self.winfo_y()
 
     def _do_drag(self, event: tk.Event) -> None:
-        if self.locked or not hasattr(self, "_drag_offset_x"):
+        if self.settings.locked or not hasattr(self, "_drag_offset_x"):
             return
         # Set the geometry based on current mouse position minus the original offset
         x = int(event.x_root - self._drag_offset_x)

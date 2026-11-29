@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
+from src.overlay.settings import InfoSettings
 from src.overlay.widget.widget import BossTimerOverlay
 
 if TYPE_CHECKING:
@@ -46,8 +47,9 @@ def test_fetch_schedule_selects_next_world_boss(monkeypatch) -> None:
     monkeypatch.setattr("src.overlay.widget.timers.httpx.Client", lambda **_kwargs: Client())
 
     overlay = object.__new__(BossTimerOverlay)
+    overlay.settings = InfoSettings()
     overlay._fetch_schedule()
 
-    assert overlay.next_boss_name == "Ashava"
+    assert overlay.settings.next_boss_name == "Ashava"
     assert overlay.synced_wb is not None
     assert overlay.synced_wb[1] == "Ashava"
