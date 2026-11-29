@@ -124,7 +124,7 @@ class FilterEvaluation:
     """Filter result plus the information needed by marker and render stages."""
 
     outcome: FilterOutcome
-    filter_result: FilterResult | None
+    filter_result: FilterResult
     matched_affixes: tuple[Affix, ...] = ()
     aspect_matched: bool = False
 
@@ -134,7 +134,7 @@ def classify_filter_outcome(
 ) -> FilterEvaluation:
     """Classify a filter result without queueing or otherwise mutating state."""
     if current_item is None or item_descr != current_item:
-        return FilterEvaluation(FilterOutcome.STALE, None)
+        return FilterEvaluation(FilterOutcome.STALE, filter_result)
     if filter_result.skipped:
         return FilterEvaluation(FilterOutcome.SKIPPED, filter_result)
 

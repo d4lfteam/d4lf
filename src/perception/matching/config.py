@@ -47,7 +47,7 @@ class SearchConfig:
             if any(not isinstance(value, (int, float, np.number)) for value in values):
                 message = "roi must contain numeric values"
                 raise ValueError(message)
-            numeric_values = tuple(float(value) for value in values if isinstance(value, (int, float, np.number)))
+            numeric_values = tuple(float(value) for value in values)
             if not all(isfinite(value) for value in numeric_values):
                 message = "roi must contain finite values"
                 raise ValueError(message)

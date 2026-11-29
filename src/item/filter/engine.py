@@ -61,7 +61,6 @@ class Filter(FilterEvaluator):
         """Load changed profiles and evaluate an item with one settings snapshot."""
         if not self.files_loaded or self._repository.did_files_change():
             self.load_files()
-        self._rules = self._repository.rules
         self.evaluation_settings = EvaluationSettings.from_settings(self._current_settings())
         return super().should_keep(item)
 

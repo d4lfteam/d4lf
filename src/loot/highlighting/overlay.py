@@ -134,9 +134,9 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
                 draw_text(self.canvas, "Sanctified (Not Supported)", color, h, w // 2)
         elif evaluation.outcome is FilterOutcome.NO_MATCH:
             self._draw_signal_rect(w, get_filter_colors().no_match)
-        elif evaluation.filter_result is not None and evaluation.outcome is FilterOutcome.MATCH:
+        elif evaluation.outcome is FilterOutcome.MATCH:
             self._draw_match(w, h, off, evaluation.filter_result, command.locator_result)
-        elif evaluation.filter_result is not None and evaluation.outcome is FilterOutcome.CODEX_UPGRADE:
+        elif evaluation.outcome is FilterOutcome.CODEX_UPGRADE:
             self._draw_codex_upgrade(w, h, evaluation.filter_result)
 
         self.root.geometry(f"{w}x{h}+{x + self.screen_offset[0]}+{y + self.screen_offset[1]}")

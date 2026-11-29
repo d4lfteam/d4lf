@@ -73,7 +73,6 @@ def test_classify_filter_outcome_keeps_only_the_current_item() -> None:
     current = classify_filter_outcome(item, item, result)
 
     assert stale.outcome is FilterOutcome.STALE
-    assert stale.filter_result is None
     assert current.outcome is FilterOutcome.MATCH
     assert current.filter_result is result
 
