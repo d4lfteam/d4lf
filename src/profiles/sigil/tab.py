@@ -137,7 +137,7 @@ class SigilsTab(QWidget):
     def edit_rarities(self) -> None:
         picker = RarityPicker(self, self.sigil_model.rarities)
         if picker.exec() == QDialog.DialogCode.Accepted:
-            self.sigil_model.rarities = picker.get_selected_rarities()
+            self.sigil_model.rarities = picker.get_selected()
             self.refresh_rarity_summary()
 
     def on_dungeon_changed(self, sigil_widget: SigilWidget) -> None:

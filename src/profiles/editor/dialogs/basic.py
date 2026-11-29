@@ -41,13 +41,15 @@ def ok_cancel_buttons(dialog: QDialog) -> QDialogButtonBox:
     return button_box
 
 
-class NameDialog[InputT: QLineEdit | QComboBox](QDialog):
-    """Fixed-size OK/Cancel dialog around a single labelled name input."""
+class NameDialog[InputT: QLineEdit | QComboBox | QSpinBox](QDialog):
+    """Fixed-size OK/Cancel dialog around a single labelled input."""
 
-    def __init__(self, title: str, label: str, name_input: InputT, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, title: str, label: str, name_input: InputT, parent: QWidget | None = None, width: int = 300
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
-        self.setFixedSize(300, 150)
+        self.setFixedSize(width, 150)
         self.name_input = name_input
         form = QFormLayout()
         form.addRow(QLabel(label), name_input)
@@ -80,7 +82,7 @@ class NewNameDialog(NameDialog[QLineEdit]):
         super().accept()
 
 
-class _SpinDialog(QDialog):
+class _SpinDialog(NameDialog[IgnoreScrollWheelSpinBox]):
     title = ""
     label = ""
     minimum = 0
@@ -88,20 +90,12 @@ class _SpinDialog(QDialog):
     default = 0
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setWindowTitle(self.title)
-        self.setFixedSize(250, 150)
-        form = QFormLayout()
-        self.spinBox = IgnoreScrollWheelSpinBox()
-        self.spinBox.setRange(self.minimum, self.maximum)
-        self.spinBox.setValue(self.default)
-        form.addRow(QLabel(self.label), self.spinBox)
-        layout = QVBoxLayout(self)
-        layout.addLayout(form)
-        layout.addWidget(ok_cancel_buttons(self))
+        super().__init__(self.title, self.label, IgnoreScrollWheelSpinBox(), parent, width=250)
+        self.name_input.setRange(self.minimum, self.maximum)
+        self.name_input.setValue(self.default)
 
     def get_value(self) -> int:
-        return self.spinBox.value()
+        return self.name_input.value()
 
 
 class MinPowerDialog(_SpinDialog):

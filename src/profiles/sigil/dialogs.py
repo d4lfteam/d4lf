@@ -61,11 +61,12 @@ class CreateSigil(QDialog):
         target = SigilRules.default().target(
             self.name_input.currentText(), target_type=_selected_sigil_target_type(self.kind_input), display=True
         )
-        if self.type_input.currentText() == "whitelist" and target.name in self.whitelist_sigils:
-            QMessageBox.warning(self, "Warning", "Sigil already exist in whitelist. You can modify the existing one.")
-            return
-        if self.type_input.currentText() == "blacklist" and target.name in self.blacklist_sigils:
-            QMessageBox.warning(self, "Warning", "Sigil already exist in blacklist. You can modify the existing one.")
+        list_type = self.type_input.currentText()
+        existing = {"whitelist": self.whitelist_sigils, "blacklist": self.blacklist_sigils}.get(list_type, [])
+        if target.name in existing:
+            QMessageBox.warning(
+                self, "Warning", f"Sigil already exist in {list_type}. You can modify the existing one."
+            )
             return
         super().accept()
 

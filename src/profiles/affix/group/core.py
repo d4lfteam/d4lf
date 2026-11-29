@@ -44,7 +44,7 @@ class AffixGroupEditor(GroupEditor[ItemFilterModel]):
     def edit_item_types(self) -> None:
         item_type_picker = ItemTypePicker(self, EDITABLE_ITEM_TYPES, self.config.item_type)
         if item_type_picker.exec() == QDialog.DialogCode.Accepted:
-            self.config.item_type = item_type_picker.get_selected_item_types()
+            self.config.item_type = item_type_picker.get_selected()
             self.refresh_item_type_summary()
 
     def update_min_power(self) -> None:

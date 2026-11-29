@@ -31,7 +31,7 @@ class _AcceptedRarityPicker(QDialog):
     def exec(self) -> int:
         return QDialog.DialogCode.Accepted
 
-    def get_selected_rarities(self) -> list[ItemRarity]:
+    def get_selected(self) -> list[ItemRarity]:
         return self._selected_rarities
 
 
