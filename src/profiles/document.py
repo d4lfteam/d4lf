@@ -4,31 +4,37 @@ import re
 import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Protocol, cast, override
+from typing import TYPE_CHECKING, cast, override
 
 import yaml
 from pydantic import ValidationError
-from ruamel.yaml import YAML, StringIO
-from yaml import MappingNode, MarkedYAMLError
+from yaml import MappingNode, MarkedYAMLError, SafeDumper, ScalarNode, SequenceNode
 
 from src import __version__
 from src.profiles.profile import ProfileModel
 from src.settings import get_settings
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from src.type_aliases import YamlScalar, YamlValue
 
 LOGGER = logging.getLogger(__name__)
 
 
-class _FlowStyle(Protocol):
-    _flow_style: bool | None
-
-    def set_block_style(self) -> None: ...
-
-
-class _HasFlowStyle(Protocol):
-    fa: _FlowStyle
+class _ProfileDumper(SafeDumper):
+    @override
+    def represent_mapping(
+        self,
+        tag: str,
+        mapping: Mapping[YamlScalar, YamlValue] | list[tuple[YamlScalar, YamlValue]],
+        flow_style: bool | None = None,
+    ) -> MappingNode:
+        node = cast("MappingNode", super().represent_mapping(tag, mapping, flow_style))
+        for key, value in node.value:
+            if isinstance(key, ScalarNode) and key.value == "aspect_upgrades" and isinstance(value, SequenceNode):
+                value.flow_style = False
+        return node
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -154,21 +160,16 @@ def normalize_profile_file_name(file_name: str) -> str:
 
 
 def to_yaml_str(profile: ProfileModel, exclude_defaults: bool, exclude: set[str]) -> str:
-    str_val = profile.model_dump_json(
-        by_alias=False, exclude_defaults=exclude_defaults, exclude_none=True, exclude=exclude
+    data = profile.model_dump(
+        mode="json", by_alias=False, exclude_defaults=exclude_defaults, exclude_none=True, exclude=exclude
     )
-    yaml_writer = YAML()
-    yaml_writer.default_flow_style = None
-    dict_val = yaml_writer.load(str_val)
-    if "paragon" in dict_val:
-        dict_val["Paragon"] = dict_val.pop("paragon")
-    _sort_profile_sections(dict_val)
-    _rm_style_info(dict_val)
-    _use_block_style(dict_val)
-    stream = StringIO()
-    yaml_writer.dump(dict_val, stream)
-    stream.seek(0)
-    return stream.read()
+    if "paragon" in data:
+        data["Paragon"] = data.pop("paragon")
+    if "aspect_upgrades" in data:
+        data["aspect_upgrades"].sort(key=str.casefold)
+    return cast(
+        "str", yaml.dump(data, Dumper=_ProfileDumper, allow_unicode=True, default_flow_style=None, sort_keys=False)
+    )
 
 
 def _profile_validation_error(profile_path: pathlib.Path, exc: ValidationError) -> ProfileValidationError:
@@ -206,37 +207,3 @@ def _legacy_min_greater_affix_count_guidance(profile_path: pathlib.Path) -> str:
         "      # NO minGreaterAffixCount here anymore!\n\n"
         f"ACTION REQUIRED: Please make the above adjustments in:\n{profile_path}"
     )
-
-
-def _sort_profile_sections(d: YamlValue) -> None:
-    if not isinstance(d, dict):
-        return
-
-    for key in ("aspect_upgrades", "AspectUpgrades"):
-        values = d.get(key)
-        if isinstance(values, list):
-            values.sort(key=lambda value: str(value).casefold())
-            break
-
-
-def _use_block_style(d: YamlValue) -> None:
-    if not isinstance(d, dict):
-        return
-
-    for key in ("aspect_upgrades", "AspectUpgrades"):
-        value = d.get(key)
-        if hasattr(value, "fa"):
-            cast("_HasFlowStyle", value).fa.set_block_style()
-            break
-
-
-def _rm_style_info(d: YamlValue) -> None:
-    if isinstance(d, dict):
-        cast("_HasFlowStyle", d).fa._flow_style = None
-        for k, v in d.items():
-            _rm_style_info(k)
-            _rm_style_info(v)
-    elif isinstance(d, list):
-        cast("_HasFlowStyle", d).fa._flow_style = None
-        for elem in d:
-            _rm_style_info(elem)
