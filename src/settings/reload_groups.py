@@ -8,7 +8,7 @@ the app (the script handler, the main window) can react to the same setting chan
 from typing import TYPE_CHECKING, cast
 
 from src.settings.models import GeneralModel
-from src.settings.models.core import IS_HOTKEY_KEY, LIVE_RELOAD_GROUP_KEY, AdvancedOptionsModel
+from src.settings.models.core import IS_HOTKEY_KEY, LIVE_RELOAD_GROUP_KEY, AdvancedOptionsModel, CharModel
 
 if TYPE_CHECKING:
     from collections.abc import Set as AbstractSet
@@ -35,10 +35,16 @@ def _collect_reload_group_keys(section: str, model_class: type[BaseModel], group
 
 
 def _collect_hotkey_setting_keys() -> set[str]:
+    section_models: dict[str, type[BaseModel]] = {
+        "advanced_options": AdvancedOptionsModel,
+        "char": CharModel,
+        "general": GeneralModel,
+    }
     hotkey_keys = {
-        _setting_key("advanced_options", field_name)
-        for field_name in AdvancedOptionsModel.model_fields
-        if _field_metadata(AdvancedOptionsModel, field_name).get(IS_HOTKEY_KEY) == "True"
+        _setting_key(section, field_name)
+        for section, model_class in section_models.items()
+        for field_name in model_class.model_fields
+        if _field_metadata(model_class, field_name).get(IS_HOTKEY_KEY) == "True"
     }
     hotkey_keys.update(_collect_reload_group_keys("advanced_options", AdvancedOptionsModel, "hotkeys"))
     return hotkey_keys
