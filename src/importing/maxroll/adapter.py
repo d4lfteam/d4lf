@@ -23,7 +23,6 @@ from src.importing.maxroll.planner import (
     find_item_type,
     find_legendary_aspect,
     load_planner,
-    resolve_visible_profile_index,
     unique_name_special_handling,
 )
 from src.importing.pipeline import ExtractedBuild, Variant, save_build
@@ -214,7 +213,7 @@ def import_maxroll(request: ImportRequest) -> ImportResult | None:
     except ConnectionError:
         LOGGER.error("Couldn't get planner")
         return None
-    all_data, build_data, build_id = planner.all_data, planner.build_data, planner.profile_index
+    all_data, build_data = planner.all_data, planner.build_data
     guide_season = str(all_data.get("season", "") or "")
     profiles = cast("list[PlannerObject]", build_data["profiles"])
     items = cast("dict[str, PlannerObject]", build_data["items"])
@@ -237,9 +236,7 @@ def import_maxroll(request: ImportRequest) -> ImportResult | None:
             if selection is None or str(profile_id) in selection
         ]
     else:
-        if planner.profile_index_is_visible_position:
-            build_id = resolve_visible_profile_index(profiles, build_id)
-        profiles_to_extract = [profiles[build_id]]
+        profiles_to_extract = [profiles[planner.profile_index]]
     finished_variants = [
         _extract_profile_variant(
             profile_data=profile_data,
