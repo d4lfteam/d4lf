@@ -1,10 +1,11 @@
 import tkinter as tk
 from typing import TYPE_CHECKING
 
+from src.desktop import is_descendant
 from src.loot import get_filter_colors
 from src.overlay.settings import InfoSettingValue
 from src.overlay.settings import save_settings as save_info_settings
-from src.overlay.widget.shared import ACCENT, CARD_BG, MUTED, TEXT, BossTimerContract
+from src.overlay.widget.shared import ACCENT, CARD_BG, MUTED, TEXT, BossTimerContract, create_popup
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -26,6 +27,7 @@ class _OverlayControls(BossTimerContract):
         *,
         active_bg: str = ACCENT,
         padx: int = 10,
+        bold: bool = True,
     ) -> tk.Button:
         """Creates and packs a menu button whose click handler receives the button itself."""
         btn = tk.Button(
@@ -33,7 +35,7 @@ class _OverlayControls(BossTimerContract):
             text=text,
             bg=CARD_BG,
             fg=fg,
-            font=(self.font_family, self.font_size, "bold"),
+            font=(self.font_family, self.font_size, "bold") if bold else (self.font_family, self.font_size),
             activebackground=active_bg,
             activeforeground=CARD_BG,
             bd=0,
@@ -148,11 +150,11 @@ class _OverlayControls(BossTimerContract):
         focus = self.focus_get()
         if focus:
             # Check if focus is in main popup
-            if self._is_descendant(focus, self._settings_popup):
+            if is_descendant(focus, self._settings_popup):
                 return
             # Check if focus is in any open submenu
             for sub in self._open_submenus.values():
-                if self._is_descendant(focus, sub):
+                if is_descendant(focus, sub):
                     return
 
         # Focus is truly gone, cleanup everything
@@ -176,10 +178,7 @@ class _OverlayControls(BossTimerContract):
             return
 
         # Create the submenu
-        submenu_popup = tk.Toplevel(parent_btn.master)
-        submenu_popup.overrideredirect(boolean=True)
-        submenu_popup.attributes("-topmost", 1)
-        submenu_popup.configure(bg=CARD_BG, highlightthickness=1, highlightbackground=ACCENT)
+        submenu_popup = create_popup(parent_btn.master)
 
         # Build content inside the submenu_popup
         content_builder(submenu_popup)

@@ -1,4 +1,5 @@
 import logging
+import tkinter as tk
 from typing import TYPE_CHECKING
 
 from src.desktop import OverlayContract, OverlaySlot
@@ -20,6 +21,15 @@ ACCENT_BLUE = "#56B4E9"
 
 
 BOSS_TIMER_SLOT: OverlaySlot[BossTimerOverlay] = OverlaySlot()
+
+
+def create_popup(master: tk.Misc) -> tk.Toplevel:
+    """Create a borderless, topmost settings popup with the accent outline."""
+    popup = tk.Toplevel(master)
+    popup.overrideredirect(boolean=True)
+    popup.attributes("-topmost", 1)
+    popup.configure(bg=CARD_BG, highlightthickness=1, highlightbackground=ACCENT_GOLD)
+    return popup
 
 
 class BossTimerContract(OverlayContract):
