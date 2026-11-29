@@ -75,7 +75,7 @@ class CreateSigil(QDialog):
             QMessageBox.warning(self, "Warning", "Sigil already exist in whitelist. You can modify the existing one.")
             return
         if self.type_input.currentText() == "blacklist" and target.name in self.blacklist_sigils:
-            QMessageBox.warning(self, "Warning", "Sigil already exist in whitelist. You can modify the existing one.")
+            QMessageBox.warning(self, "Warning", "Sigil already exist in blacklist. You can modify the existing one.")
             return
         super().accept()
 
