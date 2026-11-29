@@ -101,9 +101,6 @@ class RarityPicker(CheckboxListDialog[ItemRarity]):
             option_text=lambda rarity: rarity.value,
         )
 
-    def get_selected_rarities(self) -> list[ItemRarity]:
-        return self.get_selected()
-
 
 class SelectToDeleteDialog[ValueT](CheckboxListDialog[ValueT]):
     """Checkbox list with OK/Cancel that returns the values of the checked entries."""

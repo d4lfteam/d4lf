@@ -19,6 +19,3 @@ class ItemTypePicker(CheckboxListDialog[ItemType]):
             option_text=GameCatalog().item_type_label,
         )
         self.resize(650, 500)
-
-    def get_selected_item_types(self) -> list[ItemType]:
-        return self.get_selected()

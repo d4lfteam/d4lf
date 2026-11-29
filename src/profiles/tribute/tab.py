@@ -68,5 +68,5 @@ class TributesTab(RuleListTab[str]):
     def edit_rarities(self) -> None:
         picker = RarityPicker(self, self.tributes.rarities)
         if picker.exec() == QDialog.DialogCode.Accepted:
-            self.tributes.rarities = picker.get_selected_rarities()
+            self.tributes.rarities = picker.get_selected()
             self.refresh_rarity_summary()

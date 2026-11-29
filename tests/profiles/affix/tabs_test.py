@@ -15,11 +15,11 @@ def test_item_type_picker_selection_and_clear(qapp, mock_ini_loader) -> None:
     item_types = [ItemType.Sword, ItemType.Helm]
     picker = ItemTypePicker(None, item_types, [ItemType.Sword])
 
-    assert picker.get_selected_item_types() == [ItemType.Sword]
+    assert picker.get_selected() == [ItemType.Sword]
     picker.checkboxes[ItemType.Helm].setChecked(True)
-    assert set(picker.get_selected_item_types()) == set(item_types)
+    assert set(picker.get_selected()) == set(item_types)
     picker.clear_selection()
-    assert picker.get_selected_item_types() == []
+    assert picker.get_selected() == []
 
 
 def test_affix_group_editor_updates_power_and_greater_count(qapp, mock_ini_loader) -> None:

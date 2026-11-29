@@ -120,8 +120,8 @@ def test_charms_ui_edit_rarities(qapp, mock_ini_loader, mocker) -> None:
 
     # Mock RarityPicker dialog execution
     mock_exec = mocker.patch("src.profiles.pool_controls.group_editor.RarityPicker.exec", return_value=1)
-    mock_get_selected_rarities = mocker.patch(
-        "src.profiles.pool_controls.group_editor.RarityPicker.get_selected_rarities",
+    mock_get_selected = mocker.patch(
+        "src.profiles.pool_controls.group_editor.RarityPicker.get_selected",
         return_value=[ItemRarity.Rare, ItemRarity.Legendary],
     )
 
@@ -132,7 +132,7 @@ def test_charms_ui_edit_rarities(qapp, mock_ini_loader, mocker) -> None:
     charm_editor.edit_rarities()
 
     assert mock_exec.called
-    assert mock_get_selected_rarities.called
+    assert mock_get_selected.called
     assert charm_editor.config.rarities == [ItemRarity.Rare, ItemRarity.Legendary]
 
 

@@ -104,7 +104,7 @@ class GroupEditor[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterModel]
     def edit_rarities(self) -> None:
         dialog = RarityPicker(self, self.config.rarities)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.config.rarities = dialog.get_selected_rarities()
+            self.config.rarities = dialog.get_selected()
             self.refresh_rarity_summary()
 
     def refresh_rarity_summary(self) -> None:
