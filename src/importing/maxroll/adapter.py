@@ -50,15 +50,15 @@ def fetch_variants_maxroll(request: ImportRequest) -> list[VariantMetadata]:
     except ConnectionError:
         LOGGER.error("Couldn't get planner")
         return []
-    variants: list[VariantMetadata] = []
-    profiles = cast("list[PlannerObject]", planner.build_data["profiles"])
-    for profile_id, profile_data in enumerate(profiles):
-        if bool(profile_data.get("hidden")):
-            continue
-        variants.append(
-            VariantMetadata(id=str(profile_id), name=str(profile_data.get("name") or f"Profile {profile_id + 1}"))
-        )
-    return variants
+    return [
+        VariantMetadata(id=str(profile_id), name=str(profile_data.get("name") or f"Profile {profile_id + 1}"))
+        for profile_id, profile_data in _visible_profiles(planner.build_data)
+    ]
+
+
+def _visible_profiles(build_data: JsonObject) -> list[tuple[int, PlannerObject]]:
+    profiles = cast("list[PlannerObject]", build_data["profiles"])
+    return [(profile_id, profile) for profile_id, profile in enumerate(profiles) if not bool(profile.get("hidden"))]
 
 
 def _extract_profile_variant(
@@ -229,41 +229,28 @@ def import_maxroll(request: ImportRequest) -> ImportResult | None:
     mapping_data["attributeDescriptions"] = {k.lower(): v for k, v in attribute_descriptions.items()}
     class_name = str(all_data.get("class", "") or "")
     build_header = str(all_data.get("name", "") or class_name)
-    finished_variants: list[Variant] = []
     selection = request.variant_selection
-
-    profiles_to_extract = []
     if request.options.multi_build:
-        for profile_id, profile_data in enumerate(profiles):
-            if bool(profile_data.get("hidden")):
-                continue
-            if selection is None or str(profile_id) in selection:
-                profiles_to_extract.append((profile_id, profile_data))
+        profiles_to_extract = [
+            profile_data
+            for profile_id, profile_data in _visible_profiles(build_data)
+            if selection is None or str(profile_id) in selection
+        ]
     else:
         if planner.profile_index_is_visible_position:
             build_id = resolve_visible_profile_index(profiles, build_id)
-        profiles_to_extract.append((build_id, profiles[build_id]))
-
-    for _profile_key, profile_data in profiles_to_extract:
-        finished_variants.append(
-            _extract_profile_variant(
-                profile_data=profile_data,
-                items=items,
-                mapping_data=mapping_data,
-                class_name=class_name,
-                build_header=build_header,
-                request=request,
-            )
-        )
-
-    return save_build(
-        build=ExtractedBuild(
-            source_name="maxroll",
+        profiles_to_extract = [profiles[build_id]]
+    finished_variants = [
+        _extract_profile_variant(
+            profile_data=profile_data,
+            items=items,
+            mapping_data=mapping_data,
             class_name=class_name,
             build_header=build_header,
-            season_number=guide_season,
-            variants=finished_variants,
-        ),
-        request=request,
-        source_url=url,
+            request=request,
+        )
+        for profile_data in profiles_to_extract
+    ]
+    return save_build(
+        ExtractedBuild("maxroll", class_name, build_header, guide_season, finished_variants), request, url
     )

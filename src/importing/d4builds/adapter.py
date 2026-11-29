@@ -92,26 +92,14 @@ def import_d4builds(request: ImportRequest, driver: WebDriver) -> ImportResult |
     if (url := validated_url(request, BASE_URL, hint="a d4builds url")) is None:
         return None
     variants = []
-    final_class_name = ""
-    final_build_header = ""
-    final_season_number = ""
-
+    final_page = None
     if request.options.multi_build:
         pages = _iter_variant_pages(url, driver, selection=request.variant_selection, wait_for_paperdoll=True)
     else:
         pages = iter(((0, _load_variant_page(url, driver, wait_for_paperdoll=True)),))
 
-    for _var_index, loaded_page in pages:
-        data = loaded_page.data
-        class_name = loaded_page.class_name
-        build_header = loaded_page.build_header
-        season_number = loaded_page.season_number
-        variant_name = loaded_page.variant_name
-
-        final_class_name = class_name
-        final_build_header = build_header
-        final_season_number = season_number
-        if not data.xpath(BUILD_OVERVIEW_XPATH):
+    for _var_index, final_page in pages:
+        if not final_page.data.xpath(BUILD_OVERVIEW_XPATH):
             message = "No items found"
             LOGGER.error(message)
             if not request.options.multi_build:
@@ -119,12 +107,12 @@ def import_d4builds(request: ImportRequest, driver: WebDriver) -> ImportResult |
             continue
         variants.append(
             extract_variant(
-                data=data,
+                data=final_page.data,
                 driver=driver,
                 request=request,
-                class_name=class_name,
-                build_header=build_header,
-                variant_name=variant_name,
+                class_name=final_page.class_name,
+                build_header=final_page.build_header,
+                variant_name=final_page.variant_name,
             )
         )
 
@@ -134,18 +122,10 @@ def import_d4builds(request: ImportRequest, driver: WebDriver) -> ImportResult |
     if request.options.multi_build and len(variants) == MAX_VARIANTS:
         LOGGER.warning("Stopped D4Builds import after %s variants", MAX_VARIANTS)
 
-    if not variants:
+    if not variants or final_page is None:
         message = "No variants could be extracted"
         raise D4BuildsError(message)
-
-    return save_build(
-        build=ExtractedBuild(
-            source_name="d4builds",
-            class_name=final_class_name,
-            build_header=final_build_header,
-            season_number=final_season_number,
-            variants=variants,
-        ),
-        request=request,
-        source_url=url,
+    build = ExtractedBuild(
+        "d4builds", final_page.class_name, final_page.build_header, final_page.season_number, variants
     )
+    return save_build(build, request, url)
