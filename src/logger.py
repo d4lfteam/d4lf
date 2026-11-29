@@ -13,7 +13,7 @@ from src.settings import BASE_DIR
 if TYPE_CHECKING:
     from src.settings import AdvancedOptionsModel
 
-for _library in ("httpcore", "httpx", "selenium", "urllib3"):
+for _library in ("httpcore2", "httpx2", "selenium", "urllib3"):
     logging.getLogger(_library).setLevel(logging.WARNING)
 
 LOGGER = logging.getLogger(__name__)

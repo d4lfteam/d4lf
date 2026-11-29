@@ -10,8 +10,11 @@ from src.game_data import GameCatalog, ItemType
 from src.importing import ImportOptions, ImportRequest, VariantSelection
 from src.importing.maxroll import extract_maxroll_paragon_steps
 from src.importing.maxroll.adapter import _extract_profile_variant, _find_item_affixes, import_maxroll
+from src.profiles import ProfileDocumentStore
 
 if typing.TYPE_CHECKING:
+    from pathlib import Path
+
     from pytest_mock import MockerFixture
 URLS = [
     "https://maxroll.gg/d4/build-guides/auradin-guide",
@@ -28,9 +31,8 @@ URLS = [
 
 
 @pytest.mark.parametrize("url", URLS)
-def test_import_maxroll(url: str, mock_ini_loader: MockerFixture, mocker: MockerFixture) -> None:
-    GameCatalog()  # need to load data first or the mock will make it impossible
-    mocker.patch("builtins.open", new=mocker.mock_open())
+def test_import_maxroll(url: str, mock_ini_loader: MockerFixture, mocker: MockerFixture, tmp_path: Path) -> None:
+    mocker.patch.object(ProfileDocumentStore, "default", return_value=ProfileDocumentStore(tmp_path, full_dump=False))
     request = ImportRequest(
         url=url,
         options=ImportOptions(

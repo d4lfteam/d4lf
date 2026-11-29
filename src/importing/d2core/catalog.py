@@ -8,7 +8,7 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 
-import httpx
+import httpx2
 
 from src.importing.d2core.errors import EQUIPMENT_CATALOG, D2CoreCatalogError
 from src.item import Affix, AffixType
@@ -32,7 +32,7 @@ CATALOG_VERSION_MISSING = "catalog version missing"
 
 
 def fetch_catalog(url: str) -> JsonValue:
-    response = httpx.get(url, timeout=CATALOG_TIMEOUT)
+    response = httpx2.get(url, timeout=CATALOG_TIMEOUT)
     response.raise_for_status()
     return cast("JsonValue", response.json())
 
@@ -57,7 +57,7 @@ class CatalogStore:
         for attempt in range(CATALOG_ATTEMPTS):
             try:
                 checked = validate_catalog(kind, self.fetch(url))
-            except (httpx.HTTPError, OSError, TimeoutError, ValueError) as error:
+            except (httpx2.HTTPError, OSError, TimeoutError, ValueError) as error:
                 last_error = error
                 if not _retryable(error):
                     break
@@ -169,7 +169,7 @@ def _valid_paragon_class(value: JsonValue) -> bool:
 def _retryable(error: Exception) -> bool:
     if isinstance(error, ValueError):
         return False
-    if isinstance(error, httpx.HTTPStatusError):
+    if isinstance(error, httpx2.HTTPStatusError):
         status = error.response.status_code
         return status in {408, 429} or status >= HTTPStatus.INTERNAL_SERVER_ERROR
     return True
