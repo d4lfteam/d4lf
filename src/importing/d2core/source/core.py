@@ -8,14 +8,7 @@ from threading import Lock
 from typing import TYPE_CHECKING, cast
 
 from src.importing.contracts import ImportRequest, ImportResult, VariantMetadata
-from src.importing.d2core.browser import (
-    BrowserAcquirer,
-    BrowserFactory,
-    BrowserSnapshot,
-    NetworkObserver,
-    SeleniumBrowserFactory,
-    SeleniumNetworkObserver,
-)
+from src.importing.d2core.browser import BrowserSnapshot, acquire_snapshot
 from src.importing.d2core.catalog import CatalogStore, CatalogTransport, HttpCatalogTransport, observed_catalog_version
 from src.importing.d2core.envelope import decode_build_envelope
 from src.importing.d2core.errors import NO_USABLE_VARIANT, SCHEMA_DRIFT, D2CoreImportError
@@ -57,13 +50,9 @@ class D2CoreImportSource:
     def __init__(
         self,
         *,
-        browser_factory: BrowserFactory | None = None,
-        network_observer: NetworkObserver | None = None,
         catalog_transport: CatalogTransport | None = None,
         snapshot: BrowserSnapshot | PlannerSnapshot | None = None,
     ) -> None:
-        self._browser_factory = browser_factory or SeleniumBrowserFactory()
-        self._observer = network_observer or SeleniumNetworkObserver()
         self._catalog_transport = catalog_transport or HttpCatalogTransport()
         self._snapshot = self._as_snapshot(snapshot)
         self._catalogs: CatalogStore | None = None
@@ -155,7 +144,7 @@ class D2CoreImportSource:
             self._planner = planner
             snapshot = self._snapshot
         if snapshot is None:
-            acquired = BrowserAcquirer(self._browser_factory, self._observer).acquire(planner)
+            acquired = acquire_snapshot(planner)
             candidate = self._as_snapshot(acquired)
             with self._state_lock:
                 if self._closed:
