@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QCheckBox, QLineEdit, QMessageBox, QSpinBox, QWidget
 
 from src.desktop.widgets import CheckmarkCheckBox, IgnoreScrollWheelComboBox
 from src.settings import GeneralModel, MoveItemsType
-from src.settings.widgets import MultiSegmentedControl, QChestTabWidget, QHotkeyWidget, SaveSetting, SegmentedControl
+from src.settings.widgets import QChestTabWidget, QHotkeyWidget, SaveSetting, SegmentedControl
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
@@ -17,7 +17,6 @@ if TYPE_CHECKING:
     from src.settings.types import SettingValue
 
 MAX_SEGMENTED_CONTROL_OPTIONS = 3
-MOVE_ITEMS_MAP = {"Favorites": MoveItemsType.favorites, "Junk": MoveItemsType.junk, "Unmarked": MoveItemsType.unmarked}
 
 
 def create_control(
@@ -31,18 +30,18 @@ def create_control(
     if key == "check_chest_tabs" and isinstance(model, GeneralModel):
         return QChestTabWidget(model, section, key, model.check_chest_tabs, save)
     if key == "max_stash_tabs":
-        return SegmentedControl(["6", "7"], str(value), save_value)
+        return SegmentedControl({"6": "6", "7": "7"}, value, save_value)
     if key in {"move_to_inv_item_type", "move_to_stash_item_type"}:
-        return MultiSegmentedControl(MOVE_ITEMS_MAP, cast("list[MoveItemsType]", value), save_value)
+        return SegmentedControl({item.title(): item for item in MoveItemsType}, value, save_value, multi=True)
     if is_hotkey:
         return QHotkeyWidget(model, section, key, str(value), save)
     if isinstance(value, enum.StrEnum):
-        options: list[SettingValue] = [str(option) for option in type(value)]
+        options = [str(option) for option in type(value)]
         if len(options) <= MAX_SEGMENTED_CONTROL_OPTIONS:
-            return SegmentedControl(options, value, save_value)
+            return SegmentedControl({option: option for option in options}, value, save_value)
         combo = IgnoreScrollWheelComboBox()
         with QSignalBlocker(combo):
-            combo.addItems([str(option) for option in options])
+            combo.addItems(options)
             combo.setCurrentText(value)
         combo.currentTextChanged.connect(save_value)
         return combo
@@ -73,8 +72,6 @@ def reset_control(control: QWidget, value: SettingValue) -> None:
     elif isinstance(control, IgnoreScrollWheelComboBox):
         with QSignalBlocker(control):
             control.setCurrentText(str(value))
-    elif isinstance(control, MultiSegmentedControl):
-        control.reset_values(cast("list[MoveItemsType]", value))
     elif isinstance(control, QCheckBox):
         if isinstance(value, bool):
             control.setChecked(value)
