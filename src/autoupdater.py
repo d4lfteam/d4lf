@@ -9,7 +9,7 @@ from json import JSONDecodeError
 from pathlib import Path
 from typing import TypedDict, cast
 
-import httpx2
+from httpx2 import HTTPError, get, stream
 
 import src.logger
 from src import __version__
@@ -52,12 +52,10 @@ def get_latest_release() -> ReleaseData | None:
     """Fetch latest release info from GitHub API; alpha and beta builds also consider pre-releases."""
     include_prereleases = any(marker in _current_version().lower() for marker in ("-alpha", "-beta"))
     try:
-        response = httpx2.get(
-            _RELEASES_URL if include_prereleases else _LATEST_RELEASE_URL, timeout=10, follow_redirects=True
-        )
+        response = get(_RELEASES_URL if include_prereleases else _LATEST_RELEASE_URL, timeout=10, follow_redirects=True)
         response.raise_for_status()
         release_data = response.json()
-    except (httpx2.HTTPError, JSONDecodeError) as e:
+    except (HTTPError, JSONDecodeError) as e:
         LOGGER.error(f"Error fetching release info: {e}")
         return None
     return cast("ReleaseData | None", next(iter(release_data), None) if include_prereleases else release_data)
@@ -65,7 +63,7 @@ def get_latest_release() -> ReleaseData | None:
 
 def _print_changes_between_releases(current_version: str, latest_version: str) -> None:
     try:
-        response = httpx2.get(
+        response = get(
             f"{_REPO_API_URL}/compare/{current_version}...{latest_version}", timeout=10, follow_redirects=True
         )
         response.raise_for_status()
@@ -73,7 +71,7 @@ def _print_changes_between_releases(current_version: str, latest_version: str) -
         LOGGER.info("Changes since last update:")
         for commit in response.json()["commits"]:
             LOGGER.info(f"- {commit['commit']['message']}")
-    except (httpx2.HTTPError, JSONDecodeError) as e:
+    except (HTTPError, JSONDecodeError) as e:
         LOGGER.error(f"Error fetching changes since last update: {e}")
 
 
@@ -81,7 +79,7 @@ def download_file(url: str, filename: Path) -> bool:
     """Download file with progress indication."""
     LOGGER.info(f"Downloading {filename}...")
     try:
-        with httpx2.stream("GET", url, timeout=30, follow_redirects=True) as response:
+        with stream("GET", url, timeout=30, follow_redirects=True) as response:
             response.raise_for_status()
             total_size = int(response.headers.get("content-length", 0))
             downloaded = 0
@@ -92,7 +90,7 @@ def download_file(url: str, filename: Path) -> bool:
                     if total_size > 0:
                         print(f"\rProgress: {downloaded / total_size * 100:.1f}%", end="")
             print("\n")
-    except httpx2.HTTPError as e:
+    except HTTPError as e:
         LOGGER.error(f"\nError downloading file: {e}")
         return False
     LOGGER.info("Download complete!")
