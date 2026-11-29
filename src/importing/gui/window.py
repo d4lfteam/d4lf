@@ -2,7 +2,7 @@ import logging
 from typing import override
 
 from PyQt6.QtCore import QPoint, QSettings, QSize, Qt, QThreadPool, pyqtSignal
-from PyQt6.QtGui import QAction, QCloseEvent, QIcon
+from PyQt6.QtGui import QCloseEvent, QIcon
 from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -11,7 +11,6 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
-    QMenu,
     QPushButton,
     QTextEdit,
     QVBoxLayout,
@@ -22,8 +21,6 @@ from src.desktop import ICON_PATH
 from src.desktop.activity import QtLogHandler
 from src.desktop.widgets import CheckmarkCheckBox
 from src.importing.contracts import (
-    DEFAULT_FILENAME_PARTS,
-    FilenamePart,
     ImportOptions,
     ImportRequest,
     ImportSession,
@@ -33,11 +30,11 @@ from src.importing.contracts import (
 )
 from src.importing.gui.constants import (
     _CHECKBOX_CONFIGS,
-    FILENAME_PART_LABELS,
     GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP,
     IMPORTER_WINDOW_LOGGERS,
     INSTRUCTIONS_TEXT,
 )
+from src.importing.gui.filename import FilenameControls
 from src.importing.gui.support import LOGGER as SUPPORT_LOGGER
 from src.importing.gui.support import fetch_variants_worker, import_worker
 from src.importing.service import UnsupportedImportSourceError, open_session
@@ -111,7 +108,8 @@ class ImporterWindow(QMainWindow):
         self.setCentralWidget(main_widget)
         layout = QVBoxLayout(main_widget)
         self._build_url_row(layout)
-        self._build_filename_row(layout)
+        self.filename_controls = FilenameControls(layout, self.settings, self._update_generate_button_state)
+        self._update_generate_button_state()
         self._build_options(layout)
         layout.addWidget(QLabel("Log:"))
         self.log_output = QTextEdit()
@@ -136,49 +134,6 @@ class ImporterWindow(QMainWindow):
         self.generate_button.clicked.connect(self._generate_button_click)
         row.addWidget(self.generate_button)
         layout.addLayout(row)
-
-    def _build_filename_row(self, layout: QVBoxLayout) -> None:
-        row = QHBoxLayout()
-        row.addWidget(QLabel("Custom file name:"))
-        self.filename_input_box = QLineEdit()
-        self.filename_input_box.setPlaceholderText("Leave blank for default filename")
-        self.filename_input_box.textChanged.connect(self._update_generate_button_state)
-        row.addWidget(self.filename_input_box)
-        self.filename_parts_button = QPushButton("Default filename includes...")
-        menu = QMenu(self.filename_parts_button)
-        self.filename_part_actions = {
-            part: QAction(FILENAME_PART_LABELS[part], menu) for part in DEFAULT_FILENAME_PARTS
-        }
-        for part, action in self.filename_part_actions.items():
-            action.setCheckable(True)
-            action.setChecked(self._filename_part_setting(part))
-            action.toggled.connect(lambda checked, part=part: self._handle_filename_part_toggled(part, checked))
-            menu.addAction(action)
-        self.filename_parts_button.setMenu(menu)
-        row.addWidget(self.filename_parts_button)
-        layout.addLayout(row)
-        self.filename_parts_summary_label = QLabel()
-        layout.addWidget(self.filename_parts_summary_label)
-        self._update_filename_parts_summary()
-        self._update_generate_button_state()
-
-    def _filename_part_setting(self, part: FilenamePart) -> bool:
-        value = self.settings.value(f"filename_part_{part.value}", "true")
-        return value is True or str(value).strip().casefold() == "true"
-
-    def _handle_filename_part_toggled(self, part: FilenamePart, checked: bool) -> None:
-        self.settings.setValue(f"filename_part_{part.value}", checked)
-        self._update_filename_parts_summary()
-        self._update_generate_button_state()
-
-    def _selected_filename_parts(self) -> tuple[FilenamePart, ...]:
-        return tuple(part for part in DEFAULT_FILENAME_PARTS if self.filename_part_actions[part].isChecked())
-
-    def _update_filename_parts_summary(self) -> None:
-        labels = [FILENAME_PART_LABELS[part] for part in self._selected_filename_parts()]
-        self.filename_parts_summary_label.setText(
-            f"Default file name: {'_'.join(labels) + '.yaml' if labels else 'none'}"
-        )
 
     def _build_options(self, layout: QVBoxLayout) -> None:
         for config in _CHECKBOX_CONFIGS:
@@ -224,7 +179,9 @@ class ImporterWindow(QMainWindow):
             self.generate_button.setEnabled(False)
             return
         url_ready = bool(self.input_box.text().strip())
-        filename_ready = bool(self.filename_input_box.text().strip()) or bool(self._selected_filename_parts())
+        filename_ready = bool(self.filename_controls.input_box.text().strip()) or bool(
+            self.filename_controls.selected_parts()
+        )
         self.generate_button.setEnabled(url_ready and filename_ready)
         if url_ready and not filename_ready:
             self.generate_button.setToolTip(GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP)
@@ -237,7 +194,7 @@ class ImporterWindow(QMainWindow):
         if not self.generate_button.isEnabled():
             return
         self.log_output.clear()
-        custom_filename = self.filename_input_box.text().split(".", 1)[0].strip() or None
+        custom_filename = self.filename_controls.input_box.text().split(".", 1)[0].strip() or None
         request = ImportRequest(
             url=self.input_box.text().strip(),
             options=ImportOptions(
@@ -250,7 +207,7 @@ class ImporterWindow(QMainWindow):
                 export_paragon=self.export_paragon_checkbox.isChecked(),
                 multi_build=self.multi_build_checkbox.isChecked(),
                 custom_file_name=custom_filename,
-                filename_parts=self._selected_filename_parts(),
+                filename_parts=self.filename_controls.selected_parts(),
             ),
         )
         self._current_request = request
@@ -284,7 +241,7 @@ class ImporterWindow(QMainWindow):
         self._release_import_session()
         self.is_generating = False
         self.generate_button.setText("Generate")
-        self.filename_input_box.clear()
+        self.filename_controls.input_box.clear()
         self._update_generate_button_state()
         self.import_completed.emit()
 

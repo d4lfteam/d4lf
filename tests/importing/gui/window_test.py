@@ -83,9 +83,10 @@ def importer_settings(monkeypatch):
 
 def test_filename_part_selector_defaults_to_all_parts(qapp, importer_settings) -> None:
     window = ImporterWindow()
-    assert window._selected_filename_parts() == DEFAULT_FILENAME_PARTS
+    assert window.filename_controls.selected_parts() == DEFAULT_FILENAME_PARTS
     assert (
-        window.filename_parts_summary_label.text() == "Default file name: Source_Season_Class_Build title_Variant.yaml"
+        window.filename_controls.summary_label.text()
+        == "Default file name: Source_Season_Class_Build title_Variant.yaml"
     )
 
     window.close()
@@ -108,25 +109,25 @@ def test_importer_window_is_exposed_by_importing_gui_facade() -> None:
 
 def test_filename_part_selection_persists(qapp, importer_settings) -> None:
     window = ImporterWindow()
-    window.filename_part_actions[FilenamePart.CLASS].setChecked(False)
+    window.filename_controls.part_actions[FilenamePart.CLASS].setChecked(False)
     window.close()
     restored = ImporterWindow()
 
-    assert FilenamePart.CLASS not in restored._selected_filename_parts()
+    assert FilenamePart.CLASS not in restored.filename_controls.selected_parts()
 
     restored.close()
 
 
 def test_generate_requires_url_and_filename_parts_or_custom_name(qapp, importer_settings) -> None:
     window = ImporterWindow()
-    for action in window.filename_part_actions.values():
+    for action in window.filename_controls.part_actions.values():
         action.setChecked(False)
 
     window.input_box.setText("https://maxroll.gg/d4/build-guides/example")
     assert not window.generate_button.isEnabled()
     assert window.generate_button.toolTip() == GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP
 
-    window.filename_input_box.setText("my profile")
+    window.filename_controls.input_box.setText("my profile")
 
     assert window.generate_button.isEnabled()
 
@@ -139,8 +140,8 @@ def test_generate_passes_selected_filename_parts(qapp, importer_settings, monkey
     monkeypatch.setattr(importer_window_module, "THREADPOOL", RunningThreadPool())
 
     window = ImporterWindow()
-    window.filename_part_actions[FilenamePart.SEASON].setChecked(False)
-    window.filename_part_actions[FilenamePart.VARIANT].setChecked(False)
+    window.filename_controls.part_actions[FilenamePart.SEASON].setChecked(False)
+    window.filename_controls.part_actions[FilenamePart.VARIANT].setChecked(False)
     window.input_box.setText("https://maxroll.gg/d4/build-guides/example")
 
     window._generate_button_click()
