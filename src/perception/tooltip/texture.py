@@ -4,10 +4,12 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from src.perception.matching.config import SearchConfig
 from src.perception.matching.engine import search
 from src.settings import get_ui_coordinates
 
 if TYPE_CHECKING:
+    from src.perception.matching.config import SearchMode
     from src.perception.matching.models import TemplateMatch
 
 _LONG_SEPARATOR_TEMPLATE_REFS = [
@@ -38,7 +40,7 @@ class BulletSearchTrace:
 
 
 def find_seperator_short(
-    img_item_descr: np.ndarray, *, roi: list[int] | None = None, mode: str = "all"
+    img_item_descr: np.ndarray, *, roi: list[int] | None = None, mode: SearchMode = "all"
 ) -> TemplateMatch | None:
     if roi is None:
         roi = [
@@ -51,11 +53,9 @@ def find_seperator_short(
         sep_short := search(
             ref=_SHORT_SEPARATOR_TEMPLATE_REFS,
             inp_img=img_item_descr,
-            threshold=ITEM_SEP_SHORT_THRESHOLD,
-            roi=roi,
-            use_grayscale=True,
-            mode=mode,
-            do_multi_process=False,
+            config=SearchConfig(
+                threshold=ITEM_SEP_SHORT_THRESHOLD, roi=roi, use_grayscale=True, mode=mode, use_parallel=False
+            ),
         )
     ).success:
         return None
@@ -77,11 +77,9 @@ def find_seperator_long(
         long_separator := search(
             ref=_LONG_SEPARATOR_TEMPLATE_REFS,
             inp_img=img_item_descr,
-            threshold=ITEM_SEP_LONG_THRESHOLD,
-            roi=roi,
-            use_grayscale=True,
-            mode="all",
-            do_multi_process=False,
+            config=SearchConfig(
+                threshold=ITEM_SEP_LONG_THRESHOLD, roi=roi, use_grayscale=True, mode="all", use_parallel=False
+            ),
         )
     ).success:
         return None
@@ -178,11 +176,13 @@ def _find_bullets_for_templates(
     all_bullets = search(
         ref=template_list,
         inp_img=img_item_descr,
-        threshold=BULLET_THRESHOLD,
-        roi=roi_bullets,
-        use_grayscale=True,
-        mode="all",
-        stop_condition=has_expected_bullet_rows if expected_count is not None else None,
+        config=SearchConfig(
+            threshold=BULLET_THRESHOLD,
+            roi=roi_bullets,
+            use_grayscale=True,
+            mode="all",
+            stop_condition=has_expected_bullet_rows if expected_count is not None else None,
+        ),
     )
     if not all_bullets.success:
         return [], BulletSearchTrace() if collect_trace else None

@@ -1,14 +1,16 @@
 import logging
 import threading
 import time
-from typing import ClassVar, Self, TypedDict
+from typing import TYPE_CHECKING, ClassVar, Self, TypedDict
 
 import mss
 import mss.windows
 import numpy as np
 
-from src.perception.capture.helpers import convert_args_to_numpy
 from src.settings import get_ui_coordinates
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 LOGGER = logging.getLogger(__name__)
 CACHED_FRAME_MAX_AGE_SECONDS = 0.04
@@ -135,20 +137,13 @@ class Cam:
 
     # Conversions
     # ============================================================================
-    @convert_args_to_numpy
-    def monitor_to_window(self, monitor_coord: np.ndarray) -> np.ndarray:
-        return monitor_coord[:] - np.array([self.window_roi["left"], self.window_roi["top"]])
+    def monitor_to_window(self, monitor_coord: Sequence[int | float] | np.ndarray) -> np.ndarray:
+        return np.asarray(monitor_coord) - np.array([self.window_roi["left"], self.window_roi["top"]])
 
-    @convert_args_to_numpy
-    def window_to_monitor(self, window_coord: np.ndarray) -> np.ndarray:
+    def window_to_monitor(self, window_coord: Sequence[int | float] | np.ndarray) -> np.ndarray:
         # TODO: clip by monitor ranges
-        return window_coord[:] + np.array([self.window_roi["left"], self.window_roi["top"]])
+        return np.asarray(window_coord) + np.array([self.window_roi["left"], self.window_roi["top"]])
 
-    @convert_args_to_numpy
-    def abs_window_to_window(self, abs_window_coord: np.ndarray) -> np.ndarray:
-        return abs_window_coord[:] + np.array([self.window_roi["width"] // 2, self.window_roi["height"] // 2])
-
-    @convert_args_to_numpy
-    def abs_window_to_monitor(self, abs_window_coord: np.ndarray) -> np.ndarray:
-        window_coord = self.abs_window_to_window(abs_window_coord)
-        return self.window_to_monitor(window_coord)
+    def abs_window_to_monitor(self, abs_window_coord: Sequence[int | float] | np.ndarray) -> np.ndarray:
+        center = np.array([self.window_roi["width"] // 2, self.window_roi["height"] // 2])
+        return self.window_to_monitor(np.asarray(abs_window_coord) + center)

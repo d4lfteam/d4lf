@@ -1,6 +1,5 @@
 import logging
 import time
-from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from src.perception import run_until_condition
@@ -9,7 +8,7 @@ from src.settings.hotkeys import send
 if TYPE_CHECKING:
     import numpy as np
 
-    from src.perception import SearchArgs, SearchResult
+    from src.perception import SearchArgs
 
 
 LOGGER = logging.getLogger(__name__)
@@ -39,25 +38,6 @@ class Menu:
             LOGGER.debug(f"{self.menu_name} already open")
         return is_open or self.wait_until_open()
 
-    def _check_match(self, res: SearchResult) -> bool:
-        """Checks if the given TemplateMatch is a match for the menu.
-
-        :param res: The TemplateMatch to check.
-        """
-        search_args = self.is_open_search_args
-        if search_args is None:
-            message = f"{self.menu_name} has no open search configuration"
-            raise RuntimeError(message)
-        if search_args.mode == "best":
-            if not res.matches:
-                return False
-            match_name = res.matches[0].name
-            ref = search_args.ref
-            if isinstance(ref, str) or not isinstance(ref, Sequence) or not ref or not isinstance(ref[0], str):
-                return False
-            return match_name.lower() == ref[0].lower()
-        return True
-
     def is_open(self, img: np.ndarray | None = None) -> bool:
         """Checks if the menu is open.
 
@@ -67,10 +47,7 @@ class Menu:
         if search_args is None:
             message = f"{self.menu_name} has no open search configuration"
             raise RuntimeError(message)
-        res = search_args.detect(img)
-        if res.success:
-            return self._check_match(res)
-        return False
+        return search_args.detect(img).success
 
     def wait_until_open(self, timeout: float = 10) -> bool:
         """Waits until the menu is open.

@@ -5,7 +5,7 @@ import numpy as np
 
 from src.automation.menu import Menu
 from src.automation.mouse import Mouse
-from src.perception import capture, crop, get_center, search, to_grid, window_to_monitor
+from src.perception import SearchConfig, capture, crop, get_center, search, to_grid, window_to_monitor
 from src.settings import get_ui_coordinates
 
 FAVORITE_FLAG_MIN_MEAN_VALUE = 212
@@ -71,7 +71,7 @@ class InventoryBase(Menu):
             fav_flag_crop = crop(hsv_img, fav_roi)
             mean_value_fav = cv2.mean(fav_flag_crop)[2]
 
-            res_junk = search(self.junk_template, slot_img, threshold=0.65, use_grayscale=True)
+            res_junk = search(self.junk_template, slot_img, SearchConfig(threshold=0.65, use_grayscale=True))
 
             if mean_value_fav > FAVORITE_FLAG_MIN_MEAN_VALUE:
                 item_slot.is_fav = True

@@ -35,9 +35,7 @@ def use_tooltip_fixture_resolution():
 
 def _make_tm(name: str, cx: int, cy: int, score: float = 0.9) -> TemplateMatch:
     region = [cx - 4, cy - 4, 8, 8]
-    return TemplateMatch(
-        name=name, center=(cx, cy), center_monitor=(cx, cy), region=region, region_monitor=region.copy(), score=score
-    )
+    return TemplateMatch(name=name, center=(cx, cy), region=region, score=score)
 
 
 def _realistic_tooltip_image() -> np.ndarray:

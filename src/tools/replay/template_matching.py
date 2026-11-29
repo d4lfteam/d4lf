@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import cv2
 
-from src.perception import TemplateMatch, search
+from src.perception import SearchConfig, TemplateMatch, search
 from src.tools.replay.common import draw_legend, game_resolution, load_replay_image, run_replay_main, save_replay_output
 from src.tools.replay.common import font_scale as _font_scale
 from src.tools.replay.common import parse_resolution as _parse_resolution
@@ -131,7 +131,9 @@ def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
     )
     with game_resolution(config.game_resolution):
         search_result = search(
-            templates, inp_img=image, threshold=config.threshold, use_grayscale=True, mode="all", do_multi_process=False
+            templates,
+            image,
+            SearchConfig(threshold=config.threshold, use_grayscale=True, mode="all", use_parallel=False),
         )
     matches = search_result.matches
     _log_matches(matches)

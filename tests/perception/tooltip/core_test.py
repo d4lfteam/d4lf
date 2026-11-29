@@ -17,14 +17,7 @@ def _make_match(
     center: tuple[int, int], score: float, name: str = "", region: list[int] | None = None
 ) -> TemplateMatch:
     resolved_region = region if region is not None else [center[0], center[1], 1, 1]
-    return TemplateMatch(
-        center=center,
-        center_monitor=center,
-        name=name,
-        region=resolved_region,
-        region_monitor=resolved_region.copy(),
-        score=score,
-    )
+    return TemplateMatch(center=center, name=name, region=resolved_region, score=score)
 
 
 def test_find_descr_ignores_successful_search_without_matches(monkeypatch) -> None:

@@ -1,18 +1,11 @@
 from typing import TYPE_CHECKING
 
 import numpy as np
-import pytest
 
 from src.perception.matching import SearchArgs, SearchResult
 
 if TYPE_CHECKING:
     from src.type_aliases import JsonValue
-
-
-def test_search_args_accepts_numpy_images() -> None:
-    query = SearchArgs(ref=np.zeros((2, 2, 3), dtype=np.uint8), threshold=0.8)
-
-    assert query.as_dict()["threshold"] == pytest.approx(0.8)
 
 
 def test_search_args_detects_through_the_matching_facade(monkeypatch) -> None:

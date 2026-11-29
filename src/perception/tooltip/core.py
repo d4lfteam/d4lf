@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from src.perception.image import crop
+from src.perception.matching.config import SearchConfig
 from src.perception.matching.engine import search
 from src.perception.matching.models import SearchResult, TemplateMatch
 from src.perception.roi import fit_roi_to_window_size, intersect
@@ -52,9 +53,7 @@ def _choose_best_match(result: SearchResult, anchor_x: int) -> TemplateMatch | N
     return min(result.matches, key=lambda candidate: (abs(candidate.center[0] - anchor_x), -candidate.score))
 
 
-def _template_search(
-    img: np.ndarray, anchor: int, roi: np.ndarray, take_debug_screenshot: bool = False
-) -> SearchResult:
+def _template_search(img: np.ndarray, anchor: int, roi: np.ndarray) -> SearchResult:
     roi_copy = copy(roi)
     roi_copy[0] += anchor
     ok, roi_left = fit_roi_to_window_size(roi_copy, get_ui_coordinates().pos.window_dimensions)
@@ -62,10 +61,7 @@ def _template_search(
         return search(
             ref=list(ITEM_TOP_LEFT_TEMPLATES),
             inp_img=img,
-            roi=roi_left,
-            threshold=ITEM_TOP_LEFT_THRESHOLD,
-            mode="all",
-            take_debug_screenshot=take_debug_screenshot,
+            config=SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=roi_left, mode="all"),
         )
     return SearchResult(success=False)
 
@@ -104,9 +100,7 @@ def get_separator_match_in_crop(detection: DescrDetection) -> TemplateMatch | No
     region_x, region_y, region_width, region_height = match.region
     return TemplateMatch(
         center=(match.center[0] - crop_x, match.center[1] - crop_y),
-        center_monitor=match.center_monitor,
         region=[region_x - crop_x, region_y - crop_y, region_width, region_height],
-        region_monitor=match.region_monitor,
         name=match.name,
         score=match.score,
     )
@@ -140,10 +134,7 @@ def _find_descr_core(img: np.ndarray, anchor: tuple[int, int], *, collect_diagno
                 res_bottom := search(
                     ref=["item_bottom_edge"],
                     inp_img=img,
-                    roi=roi,
-                    threshold=ITEM_BOTTOM_EDGE_THRESHOLD,
-                    use_grayscale=True,
-                    mode="all",
+                    config=SearchConfig(threshold=ITEM_BOTTOM_EDGE_THRESHOLD, roi=roi, use_grayscale=True, mode="all"),
                 )
             ).success:
                 bottom_match = res_bottom.matches[0]
