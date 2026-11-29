@@ -71,9 +71,8 @@ def test_import_maxroll_keeps_mythic_item_without_affixes(mock_ini_loader, mocke
         "attributeDescriptions": {"test_attribute": "Localized description"},
         "affixes": {"test_affix": {"prefix": "Localized prefix"}},
     }
-    mocker.patch(
-        "src.importing.maxroll.adapter.get_with_retry", side_effect=[planner_response, mapping_response, names_response]
-    )
+    mocker.patch("src.importing.maxroll.planner.get_with_retry", return_value=planner_response)
+    mocker.patch("src.importing.maxroll.adapter.get_with_retry", side_effect=[mapping_response, names_response])
 
     captured_profile = {}
 
@@ -169,9 +168,8 @@ def test_import_maxroll_extracts_the_selected_profile(mock_ini_loader, mocker: M
     }
     names_response = mocker.Mock()
     names_response.json.return_value = {"items": {}}
-    mocker.patch(
-        "src.importing.maxroll.adapter.get_with_retry", side_effect=[planner_response, mapping_response, names_response]
-    )
+    mocker.patch("src.importing.maxroll.planner.get_with_retry", return_value=planner_response)
+    mocker.patch("src.importing.maxroll.adapter.get_with_retry", side_effect=[mapping_response, names_response])
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda *, file_name, **_: SimpleNamespace(file_name=file_name)
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
