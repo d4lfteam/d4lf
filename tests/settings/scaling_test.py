@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-from natsort import natsorted
 
 from src.settings.scaling import ResManager, _ResTransformer
 
@@ -20,7 +19,7 @@ _TESTS = [
 ]
 
 
-@pytest.mark.parametrize("res", natsorted([x[0] for x in _TESTS]), ids=natsorted([x[0] for x in _TESTS]))
+@pytest.mark.parametrize("res", [res for res, _ in _TESTS])
 def test_set_resolution(res) -> None:
     ResManager().set_resolution(res)
     assert ResManager().pos
