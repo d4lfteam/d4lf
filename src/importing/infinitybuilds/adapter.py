@@ -25,7 +25,7 @@ from src.importing.infinitybuilds.paragon import (
     extract_infinitybuilds_paragon_steps,
     fetch_infinitybuilds_paragon_catalog,
 )
-from src.importing.pipeline import ExtractedBuild, ImportPipeline, Variant
+from src.importing.pipeline import ExtractedBuild, Variant, save_build
 from src.importing.web import load_page, retry_browser_importer, validated_url
 from src.profiles import AspectUniqueFilterModel, CharmFilterModel, ItemFilterModel, SealFilterModel
 
@@ -127,7 +127,7 @@ def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportRe
             )
         extracted_variant.paragon_build_name = build_header or extracted_variant.name
         extracted_variants.append(extracted_variant)
-    return ImportPipeline.run_result(
+    return save_build(
         build=ExtractedBuild(
             source_name="infinitybuilds", class_name=class_name, build_header=build_header, variants=extracted_variants
         ),

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from src.game_data import GameCatalog, ItemType
 from src.importing import FilenamePart, ImportOptions, ImportRequest
-from src.importing.pipeline import ExtractedBuild, ImportPipeline, Variant
+from src.importing.pipeline import ExtractedBuild, Variant, save_build
 from src.profiles import CharmFilterModel, ItemFilterModel, SealFilterModel
 
 if TYPE_CHECKING:
@@ -61,7 +61,7 @@ def test_run_saves_single_variant_and_attaches_paragon(mock_ini_loader, mocker) 
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     saved_file_names = [
-        *ImportPipeline.run_result(
+        *save_build(
             _build(
                 variants=[
                     Variant(
@@ -95,7 +95,7 @@ def test_run_saves_multiple_variants_and_adds_profiles(mock_ini_loader, mocker) 
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     saved_file_names = [
-        *ImportPipeline.run_result(
+        *save_build(
             _build(
                 variants=[
                     Variant(name="Variant One", affix_filters=[_item_filter(ItemType.Ring)]),
@@ -122,7 +122,7 @@ def test_run_disambiguates_duplicate_generated_variant_names(mock_ini_loader, mo
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     saved_file_names = [
-        *ImportPipeline.run_result(
+        *save_build(
             _build(
                 variants=[
                     Variant(name="Pit Push", affix_filters=[_item_filter(ItemType.Ring)]),
@@ -149,7 +149,7 @@ def test_run_suffixes_custom_filename_for_multiple_variants(mock_ini_loader, moc
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     saved_file_names = [
-        *ImportPipeline.run_result(
+        *save_build(
             _build(
                 variants=[
                     Variant(name="Variant One", affix_filters=[_item_filter(ItemType.Ring)]),
@@ -173,7 +173,7 @@ def test_run_uses_selected_filename_parts(mock_ini_loader, mocker) -> None:
     )
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
-    ImportPipeline.run_result(_build(), _config(filename_parts=(FilenamePart.SOURCE, FilenamePart.BUILD_TITLE)), URL)
+    save_build(_build(), _config(filename_parts=(FilenamePart.SOURCE, FilenamePart.BUILD_TITLE)), URL)
 
     assert saved["file_name"] == "maxroll_touch_of_death"
 
@@ -185,7 +185,7 @@ def test_run_warns_when_paragon_export_enabled_without_steps(mock_ini_loader, mo
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     with caplog.at_level("WARNING"):
-        ImportPipeline.run_result(_build(), _config(export_paragon=True), URL)
+        save_build(_build(), _config(export_paragon=True), URL)
 
     assert "Paragon export enabled, but no paragon data was found" in caplog.text
 
@@ -199,7 +199,7 @@ def test_run_deduplicates_identical_affix_filters(mock_ini_loader, mocker) -> No
     )
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
-    ImportPipeline.run_result(
+    save_build(
         _build(
             variants=[
                 Variant(name="Pit Push", affix_filters=[_item_filter(ItemType.Ring), _item_filter(ItemType.Ring)])
@@ -222,7 +222,7 @@ def test_run_excludes_disabled_charm_and_seal_filters_for_each_variant(mock_ini_
     )
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
-    ImportPipeline.run_result(
+    save_build(
         _build(
             variants=[
                 Variant(name="One", charm_filters=[_charm_filter()], seal_filters=[_seal_filter()]),
@@ -246,7 +246,7 @@ def test_run_maps_import_categories_from_config_fallback(mock_ini_loader, mocker
     )
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
-    ImportPipeline.run_result(
+    save_build(
         _build(variants=[Variant(charm_filters=[_charm_filter()], seal_filters=[_seal_filter()])]),
         _config(import_charms=False, import_seals=True),
         URL,

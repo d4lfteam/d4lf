@@ -296,3 +296,14 @@ def test_supported_module_fixture_imports_its_matrix_offline(mocker) -> None:
     assert profiles["matrix_6"].affixes[0].root["Helm"].affix_pool[0].count[0].want_greater
     assert profiles["matrix_7"].paragon.paragon_boards_list[0][0].board_id == "fixture-board"
     assert source.closed
+
+
+def test_source_warnings_deduplicate_by_current_variant_but_log_display_name(caplog) -> None:
+    source = D2CoreImportSource()
+    source._set_warning_variant("2")
+    caplog.set_level("WARNING", logger="src.importing.d2core.source.core")
+
+    source._warn("D2C-W110", "Readable Variant", "equipment", "affix-key")
+    source._warn("D2C-W110", "Another Label", "equipment", "affix-key")
+
+    assert caplog.messages == ["D2C-W110 d2core import degraded (Readable Variant equipment affix-key)"]

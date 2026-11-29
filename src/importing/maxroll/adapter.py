@@ -28,7 +28,7 @@ from src.importing.maxroll.planner import (
     resolve_visible_profile_index,
     unique_name_special_handling,
 )
-from src.importing.pipeline import ExtractedBuild, ImportPipeline, Variant
+from src.importing.pipeline import ExtractedBuild, Variant, save_build
 from src.importing.web import get_with_retry, retry_importer, validated_url
 from src.perception import correct_name
 from src.profiles import AspectUniqueFilterModel, CharmFilterModel, ItemFilterModel, SealFilterModel
@@ -275,7 +275,7 @@ def import_maxroll(request: ImportRequest) -> ImportResult | None:
             )
         )
 
-    return ImportPipeline.run_result(
+    return save_build(
         build=ExtractedBuild(
             source_name="maxroll",
             class_name=class_name,

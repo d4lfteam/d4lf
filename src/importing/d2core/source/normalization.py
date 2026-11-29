@@ -1,21 +1,24 @@
-"""Build normalization for the d2core source workflow."""
+"""Variant selection, optional catalogs, and build normalization for the d2core source workflow."""
 
+import json
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from src.importing.d2core.equipment import normalize_variant
 from src.importing.d2core.errors import (
     EQUIPMENT_CATALOG,
     NO_USABLE_VARIANT,
+    OPTIONAL_CATALOG,
     OPTIONAL_NO_OUTPUT,
+    SCHEMA_DRIFT,
+    UNKNOWN_SELECTION,
     UNUSABLE_VARIANT,
     D2CoreCatalogError,
     D2CoreImportError,
 )
 from src.importing.d2core.optional import has_talisman_category, normalize_talismans
 from src.importing.d2core.paragon import normalize_paragon
-from src.importing.d2core.source.helpers import class_name, has_type, select_variant_name
-from src.importing.d2core.source.workflow import load_optional_catalog
+from src.importing.filters import PLAYER_CLASSES
 from src.importing.pipeline import ExtractedBuild
 
 if TYPE_CHECKING:
@@ -131,3 +134,77 @@ def _has_base_aspect_attempt(raw_variant: Mapping[str, JsonValue]) -> bool:
         and not any(item.get(field) for field in ("transfiguredAspect", "transfiguredAspectName"))
         for item in gear.values()
     )
+
+
+def select_variant_name(value: JsonValue, index: int) -> str:
+    name = value.get("name", "") if isinstance(value, Mapping) else ""
+    return str(name).strip() or f"Variant {index}"
+
+
+def class_name(value: JsonValue) -> str:
+    raw = str(value or "")
+    lowered = raw.casefold()
+    for known_class in PLAYER_CLASSES:
+        if known_class in lowered:
+            return known_class.title()
+    return "Unknown"
+
+
+def has_type(selected: list[tuple[int, Mapping[str, JsonValue]]], item_type: str) -> bool:
+    return any(
+        isinstance(item, Mapping) and str(item.get("type", "")).casefold() == item_type
+        for _, variant in selected
+        for item in (
+            cast("Mapping[str, JsonValue]", variant["gear"]).values()
+            if isinstance(variant.get("gear"), Mapping)
+            else []
+        )
+    )
+
+
+def decode_body(value: str | Mapping[str, JsonValue]) -> Mapping[str, JsonValue]:
+    parsed: JsonValue = value
+    if isinstance(value, str):
+        try:
+            parsed = cast("JsonValue", json.loads(value))
+        except json.JSONDecodeError as error:
+            raise D2CoreImportError(SCHEMA_DRIFT, "The d2core response body was not valid JSON") from error
+    if not isinstance(parsed, Mapping):
+        raise D2CoreImportError(SCHEMA_DRIFT, "The d2core response body was not an object")
+    return cast("Mapping[str, JsonValue]", parsed)
+
+
+def resolve_variants(
+    variants: JsonValue, planner_variant: int | None, request: ImportRequest, warn: Warn
+) -> list[tuple[int, Mapping[str, JsonValue]]]:
+    if not isinstance(variants, list):
+        raise D2CoreImportError(SCHEMA_DRIFT, "The d2core Variant list was malformed")
+    available = [
+        (index, cast("Mapping[str, JsonValue]", value))
+        for index, value in enumerate(variants, start=1)
+        if isinstance(value, Mapping)
+    ]
+    if request.options.multi_build:
+        wanted = None if request.variant_selection is None else tuple(request.variant_selection.ids)
+        if wanted is None:
+            return available
+        wanted_set = set(wanted)
+        for value in wanted_set - {str(index) for index, _ in available}:
+            warn(UNKNOWN_SELECTION, "", "selection", value)
+        return [(index, value) for index, value in available if str(index) in wanted_set]
+    selected_index = planner_variant if planner_variant in {index for index, _ in available} else 1
+    return [(index, value) for index, value in available if index == selected_index]
+
+
+def load_optional_catalog(
+    catalogs: CatalogStore, kind: str, enabled: bool, selected: list[tuple[int, Mapping[str, JsonValue]]], warn: Warn
+) -> bool:
+    if not enabled:
+        return False
+    try:
+        catalogs.load(kind)
+    except D2CoreCatalogError:
+        for index, raw_variant in selected:
+            warn(OPTIONAL_CATALOG, f"{index}:{select_variant_name(raw_variant, index)}", kind, "")
+        return False
+    return True
