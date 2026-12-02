@@ -2,9 +2,13 @@ import json
 import typing
 from types import SimpleNamespace
 
+import pytest
+from selenium.webdriver.support.wait import WebDriverWait
+
 from src.game_data import GameCatalog
 from src.importing import FilenamePart, ImportOptions, ImportRequest
 from src.importing.infinitybuilds import (
+    InfinityBuildsError,
     InfinityBuildsParagonCatalog,
     fetch_variants_infinitybuilds,
     import_infinitybuilds,
@@ -85,10 +89,35 @@ def test_fetch_variants_assigns_fallback_ids_after_skipping_empty_variants(mocke
         )
     )
 
-    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+    mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
     variants = fetch_variants_infinitybuilds(ImportRequest("https://infinitybuilds.gg/en/builds/barbarian-example"))
 
     assert [(variant.id, variant.name) for variant in variants] == [("0", "Unnamed")]
+
+
+@pytest.mark.parametrize("importer", [fetch_variants_infinitybuilds, import_infinitybuilds])
+@pytest.mark.parametrize(
+    ("page_source", "message"),
+    [
+        (
+            '<html><body><h1 data-translate="block_headline">Sorry, you have been blocked</h1></body></html>',
+            "Cloudflare blocked access to InfinityBuilds",
+        ),
+        (
+            (
+                "<html><head><title>Just a moment...</title></head><body>"
+                '<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></body></html>'
+            ),
+            "InfinityBuilds stayed on a Cloudflare security check",
+        ),
+    ],
+)
+def test_infinitybuilds_reports_cloudflare_access_failures(importer, page_source, message, mocker) -> None:
+    mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=_ImportDriver(page_source))
+    mocker.patch("src.importing.web.WebDriverWait", side_effect=lambda driver, _timeout: WebDriverWait(driver, 0))
+
+    with pytest.raises(InfinityBuildsError, match=message):
+        importer(ImportRequest("https://infinitybuilds.gg/en/builds/barbarian-example"))
 
 
 def test_import_infinitybuilds_saves_one_profile_per_variant_and_resolves_gear_once(
@@ -126,7 +155,7 @@ def test_import_infinitybuilds_saves_one_profile_per_variant_and_resolves_gear_o
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
-    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+    mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
     result = import_infinitybuilds(
         _request(url="https://infinitybuilds.gg/en/builds/barbarian-example", export_paragon=True)
     )
@@ -174,7 +203,7 @@ def test_import_infinitybuilds_skips_runeword_unique_aspect_but_keeps_supported_
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     with caplog.at_level("WARNING", logger="src.importing.infinitybuilds.adapter"):
-        mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+        mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
         result = import_infinitybuilds(
             _request(url="https://infinitybuilds.gg/en/builds/virgories-rain-of-arrows-s15-rogue-LnwzHMu4qg")
         )
@@ -246,7 +275,7 @@ def test_import_infinitybuilds_imports_talisman_charms_and_seal(mock_ini_loader,
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
-    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+    mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
     result = import_infinitybuilds(_request(url="https://infinitybuilds.gg/en/builds/barbarian-example"))
 
     assert result is not None

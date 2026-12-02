@@ -119,6 +119,9 @@ It contains navigation buttons to get to the Profile Importer, Settings, and Pro
 
 Import profiles from the following popular build sites: Maxroll, Mobalytics, D4Builds, InfinityBuilds.
 
+InfinityBuilds imports always use Google Chrome, regardless of the browser setting, because getting past the
+site's Cloudflare protection only works with Chrome. Chrome must be installed to import from InfinityBuilds.
+
 The importer should be fairly self-documented. Hover over any option for more information on that option.
 
 ### Settings Window

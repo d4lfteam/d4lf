@@ -1,6 +1,8 @@
 import logging
 from typing import TYPE_CHECKING
 
+from selenium.common.exceptions import TimeoutException
+
 from src.game_data import GameCatalog, ItemRarity, ItemType
 from src.importing.contracts import ImportRequest, ImportResult, ImportSourceError, VariantMetadata
 from src.importing.filters import (
@@ -26,7 +28,7 @@ from src.importing.infinitybuilds.paragon import (
     fetch_infinitybuilds_paragon_catalog,
 )
 from src.importing.pipeline import ExtractedBuild, Variant, save_build
-from src.importing.web import load_page, retry_browser_importer, validated_url
+from src.importing.web import load_page, retry_undetected_browser_importer, validated_url
 from src.profiles import AspectUniqueFilterModel, CharmFilterModel, ItemFilterModel, SealFilterModel
 
 if TYPE_CHECKING:
@@ -40,7 +42,6 @@ LOGGER = logging.getLogger(__name__)
 LOGGER.propagate = True
 BUILD_GUIDE_BASE_URL = "https://infinitybuilds.gg/"
 URL_HINT = "an infinitybuilds.gg build link"
-SCRIPT_XPATH = "//script"
 ASPECT_UPGRADE_RARITIES = {"legendary"}
 RUNEWORD_CATALOG_ID_PREFIX = "item-runeword-"
 
@@ -49,28 +50,35 @@ class InfinityBuildsError(ImportSourceError):
     pass
 
 
-def _load_build_page(url: str, driver: WebDriver) -> tuple[etree._Element, BuildData]:
-    raw_html_data = load_page(
-        driver,
-        url,
-        wait_xpaths=(SCRIPT_XPATH,),
-        timeout=15,
-        ready=lambda d: "classId" in d.page_source and "variants" in d.page_source,
-    )
-    if (build_data := _extract_build_data(raw_html_data)) is None:
-        message = "No build data found in the InfinityBuilds page"
+def _build_page_ready(driver: WebDriver) -> bool:
+    source = driver.page_source
+    if 'data-translate="block_headline"' in source:
+        message = "Cloudflare blocked access to InfinityBuilds. Open the build in your browser to check access."
         raise InfinityBuildsError(message)
-    return raw_html_data, build_data
+    return "classId" in source and "variants" in source
 
 
-@retry_browser_importer
+def _load_build_page(url: str, driver: WebDriver) -> tuple[etree._Element, BuildData | None]:
+    try:
+        raw_html_data = load_page(driver, url, wait_xpaths=(), timeout=15, ready=_build_page_ready)
+    except TimeoutException as error:
+        source = driver.page_source
+        if "<title>Just a moment...</title>" in source and "/cdn-cgi/challenge-platform/" in source:
+            message = (
+                "InfinityBuilds stayed on a Cloudflare security check. Open the build in your browser to check access."
+            )
+            raise InfinityBuildsError(message) from error
+        raise
+    return raw_html_data, _extract_build_data(raw_html_data)
+
+
+@retry_undetected_browser_importer
 def fetch_variants_infinitybuilds(request: ImportRequest, driver: WebDriver) -> list[VariantMetadata]:
     if (url := validated_url(request, BUILD_GUIDE_BASE_URL, hint=URL_HINT)) is None:
         return []
     LOGGER.info(f"Loading {url} for variants")
-    try:
-        _raw_html_data, build_data = _load_build_page(url, driver)
-    except InfinityBuildsError:
+    _raw_html_data, build_data = _load_build_page(url, driver)
+    if build_data is None:
         return []
     return [
         VariantMetadata(id=variant_id, name=variant.get("name") or f"Variant {variant_id}")
@@ -83,14 +91,15 @@ def _gear_variants(build_data: BuildData) -> list[tuple[str, _VariantData]]:
     return [(str(variant.get("id") or index), variant) for index, variant in enumerate(variants)]
 
 
-@retry_browser_importer
+@retry_undetected_browser_importer
 def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportResult | None:
     if (url := validated_url(request, BUILD_GUIDE_BASE_URL, hint=URL_HINT)) is None:
         return None
     LOGGER.info(f"Loading {url}")
-    # The build data is streamed in via React Server Components after initial hydration; the
-    # shared loader waits for the hydrated payload before parsing it.
     raw_html_data, build_data = _load_build_page(url, driver)
+    if build_data is None:
+        message = "No build data found in the InfinityBuilds page"
+        raise InfinityBuildsError(message)
     build_header = _extract_build_title(raw_html_data)
     class_name = build_data.get("classId", "")
     if not class_name:
