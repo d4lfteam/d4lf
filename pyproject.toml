@@ -15,6 +15,7 @@ dependencies = [
   "pyyaml",
   "rapidfuzz",
   "selenium",
+  "seleniumbase",
 ]
 dynamic = ["version"]
 

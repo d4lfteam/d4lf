@@ -230,7 +230,7 @@ def test_import_infinitybuilds_maps_gear_and_aspect_upgrades(mock_ini_loader, mo
     profile_store.save_new.side_effect = fake_save_new
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
-    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+    mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
     import_infinitybuilds(
         _request(
             url="https://infinitybuilds.gg/en/builds/barbarian-fL8P6vVSqI",

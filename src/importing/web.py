@@ -13,6 +13,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as ec
 from selenium.webdriver.support.wait import WebDriverWait
+from seleniumbase import Driver
 
 from src.settings import BrowserType, get_settings
 
@@ -111,16 +112,28 @@ def retry_importer[R](func: Callable[[ImportRequest], R]) -> Callable[[ImportReq
     return wrapper
 
 
-def retry_browser_importer[R](func: Callable[[ImportRequest, WebDriver], R]) -> Callable[[ImportRequest], R]:
+def _with_browser[R](
+    func: Callable[[ImportRequest, WebDriver], R], *, undetected: bool
+) -> Callable[[ImportRequest], R]:
     @functools.wraps(func)
     def wrapper(request: ImportRequest) -> R:
-        driver = setup_webdriver()
+        driver = setup_undetected_webdriver() if undetected else setup_webdriver()
         try:
             return _retry_twice(lambda: func(request, driver))
         finally:
             driver.quit()
 
     return wrapper
+
+
+def retry_browser_importer[R](func: Callable[[ImportRequest, WebDriver], R]) -> Callable[[ImportRequest], R]:
+    return _with_browser(func, undetected=False)
+
+
+# For sites behind Cloudflare bot protection, which blocks plain Selenium. Always uses Chrome, because
+# SeleniumBase UC mode does not support the other browsers.
+def retry_undetected_browser_importer[R](func: Callable[[ImportRequest, WebDriver], R]) -> Callable[[ImportRequest], R]:
+    return _with_browser(func, undetected=True)
 
 
 def _chromium_options[O: ChromiumOptions](options: O) -> O:
@@ -145,3 +158,7 @@ def setup_webdriver() -> WebDriver:
             return webdriver.Firefox(options=options)
     msg = "Unsupported browser configured for profile importer"
     raise ValueError(msg)
+
+
+def setup_undetected_webdriver() -> WebDriver:
+    return Driver(uc=True, headless=True)

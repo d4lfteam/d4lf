@@ -3,7 +3,13 @@ from typing import Never
 import pytest
 
 from src.importing.contracts import ImportRequest
-from src.importing.web import load_page, retry_browser_importer, retry_importer, validated_url
+from src.importing.web import (
+    load_page,
+    retry_browser_importer,
+    retry_importer,
+    retry_undetected_browser_importer,
+    validated_url,
+)
 
 
 def test_retry_browser_importer_closes_its_browser_after_exhausting_retries(mocker) -> None:
@@ -23,6 +29,20 @@ def test_retry_browser_importer_closes_its_browser_after_exhausting_retries(mock
 
     assert exc_info.value is errors[-1]
     assert calls == [(request, driver), (request, driver)]
+    setup.assert_called_once_with()
+    driver.quit.assert_called_once_with()
+
+
+def test_retry_undetected_browser_importer_uses_undetected_browser(mocker) -> None:
+    driver = mocker.Mock()
+    setup = mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
+    request = ImportRequest("https://example.invalid")
+
+    @retry_undetected_browser_importer
+    def importer(_request: ImportRequest, received_driver) -> object:
+        return received_driver
+
+    assert importer(request) is driver
     setup.assert_called_once_with()
     driver.quit.assert_called_once_with()
 
