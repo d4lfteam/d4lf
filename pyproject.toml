@@ -3,7 +3,7 @@ name = "d4lf"
 requires-python = ">=3.15"
 dependencies = [
   "httpx2",
-  "lxml==6.2.0",  # Unpin when newer CPython 3.15 Windows wheels are available (issue #965).
+  "lxml",
   "mss",
   "numpy",
   "opencv-python",
