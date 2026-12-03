@@ -63,8 +63,11 @@ def _extract_build_data(raw_html_data: lxml.html.HtmlElement) -> BuildData | Non
 
 def _parse_variant_data(variant: JsonObject) -> _VariantData:
     parsed = cast("_VariantData", variant)
-    if (talisman := variant.get("talisman")) is not None:
+    # The build page emits the $undefined marker for fields the build doesn't use, e.g. "talisman":"$undefined".
+    if isinstance(talisman := variant.get("talisman"), dict):
         parsed["talisman"] = _parse_talisman_gear(cast("RawTalisman", talisman))
+    else:
+        parsed["talisman"] = []
     return parsed
 
 
