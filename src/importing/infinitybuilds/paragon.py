@@ -2,15 +2,18 @@ import dataclasses
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
+from src.importing.conversion import as_string_keyed_mapping, as_string_keyed_mapping_list, as_text
 from src.importing.paragon import class_prefixed_slug
-from src.importing.web import get_with_retry
+from src.importing.web import get_json_in_browser
 from src.paragon import NODES_LEN
 from src.paragon import class_slug_from_name as _class_slug_from_name
 from src.paragon import rotation_info_quarter_turn as _rotation_info_quarter_turn
 from src.paragon import transform_flat_index as _transform_flat_index
 
 if TYPE_CHECKING:
-    from src.type_aliases import JsonObject
+    from selenium.webdriver.remote.webdriver import WebDriver
+
+    from src.type_aliases import JsonObject, JsonValue
 
 INFINITYBUILDS_DATASETS_BASE_URL = "https://tools.infinitybuilds.gg/datasets/diablo4/en"
 
@@ -21,14 +24,18 @@ class InfinityBuildsParagonCatalog:
     glyph_labels: dict[str, str]
 
 
-def fetch_infinitybuilds_paragon_catalog() -> InfinityBuildsParagonCatalog:
-    boards_response = get_with_retry(f"{INFINITYBUILDS_DATASETS_BASE_URL}/paragon-boards.json")
-    glyphs_response = get_with_retry(f"{INFINITYBUILDS_DATASETS_BASE_URL}/glyphs.json")
-    boards = boards_response.json().get("paragon", {}).get("boards", [])
-    glyphs = glyphs_response.json().get("paragon", {}).get("glyphs", [])
+def _labels_by_id(data: JsonValue, key: str) -> dict[str, str]:
+    entries = as_string_keyed_mapping_list(
+        as_string_keyed_mapping(as_string_keyed_mapping(data).get("paragon")).get(key)
+    )
+    return {entry_id: as_text(entry.get("label")) for entry in entries if (entry_id := as_text(entry.get("id")))}
+
+
+def fetch_infinitybuilds_paragon_catalog(driver: WebDriver) -> InfinityBuildsParagonCatalog:
+    boards_data = get_json_in_browser(driver, f"{INFINITYBUILDS_DATASETS_BASE_URL}/paragon-boards.json")
+    glyphs_data = get_json_in_browser(driver, f"{INFINITYBUILDS_DATASETS_BASE_URL}/glyphs.json")
     return InfinityBuildsParagonCatalog(
-        board_labels={board["id"]: board.get("label", "") for board in boards if board.get("id")},
-        glyph_labels={glyph["id"]: glyph.get("label", "") for glyph in glyphs if glyph.get("id")},
+        board_labels=_labels_by_id(boards_data, "boards"), glyph_labels=_labels_by_id(glyphs_data, "glyphs")
     )
 
 

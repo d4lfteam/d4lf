@@ -1,8 +1,9 @@
 import functools
+import json
 import logging
 import time
 from http import HTTPStatus
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import httpx2
 from lxml.html import HTMLParser, fromstring
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from selenium.webdriver.remote.webelement import WebElement
 
     from src.importing.contracts import ImportRequest
+    from src.type_aliases import JsonValue
 
 LOGGER = logging.getLogger(__name__)
 # Own child logger so the importer window can show URL hints without the retry noise of LOGGER.
@@ -44,6 +46,23 @@ def get_with_retry(url: str) -> httpx2.Response:
             continue
         return response
     LOGGER.error(msg := f"Failed to get a successful response after 10 attempts: {url=}")
+    raise ConnectionError(msg)
+
+
+_FETCH_SCRIPT = """
+const done = arguments[arguments.length - 1];
+fetch(arguments[0]).then(async (r) => done([r.status, await r.text()])).catch((e) => done([0, String(e)]));
+"""
+
+
+# Runs the request inside the browser so it carries the session's Cloudflare clearance.
+def get_json_in_browser(driver: WebDriver, url: str) -> JsonValue:
+    for _ in range(3):
+        status, body = driver.execute_async_script(_FETCH_SCRIPT, url)
+        if status == HTTPStatus.OK:
+            return cast("JsonValue", json.loads(body))
+        LOGGER.debug(f"Browser request {url} failed with status code {status}, retrying...")
+    LOGGER.error(msg := f"Failed to get a successful browser response after 3 attempts: {url=}")
     raise ConnectionError(msg)
 
 

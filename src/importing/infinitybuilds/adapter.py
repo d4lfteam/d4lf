@@ -1,4 +1,5 @@
 import logging
+import re
 from typing import TYPE_CHECKING
 
 from selenium.common.exceptions import TimeoutException
@@ -44,6 +45,8 @@ BUILD_GUIDE_BASE_URL = "https://infinitybuilds.gg/"
 URL_HINT = "an infinitybuilds.gg build link"
 ASPECT_UPGRADE_RARITIES = {"legendary"}
 RUNEWORD_CATALOG_ID_PREFIX = "item-runeword-"
+# Catalog slots can carry a qualifier, e.g. "Tome (Off-Hand)".
+SLOT_QUALIFIER_REGEX = re.compile(r"\s*\(.*\)\s*$")
 
 
 class InfinityBuildsError(ImportSourceError):
@@ -111,12 +114,12 @@ def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportRe
     selection = request.variant_selection if request.options.multi_build else None
     variants = [variant for variant_id, variant in gear_variants if selection is None or variant_id in selection]
     variant_gear = [variant["gear"] + variant.get("talisman", []) for variant in variants]
-    resolved = _resolve_gear_data(class_name, [piece for gear in variant_gear for piece in gear])
+    resolved = _resolve_gear_data(driver, class_name, [piece for gear in variant_gear for piece in gear])
     paragon_catalog: InfinityBuildsParagonCatalog | None = None
     if request.options.export_paragon:
         try:
-            paragon_catalog = fetch_infinitybuilds_paragon_catalog()
-        except TypeError, ValueError:
+            paragon_catalog = fetch_infinitybuilds_paragon_catalog(driver)
+        except TypeError, ValueError, ConnectionError:
             LOGGER.warning(
                 "Could not fetch InfinityBuilds paragon catalog data, skipping paragon export.", exc_info=True
             )
@@ -154,7 +157,7 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
         # Use the resolved catalog slot name (e.g. "Sword", "Ring", "Chest Armor") rather than the
         # build's internal slot key (e.g. "mainhand", "ring1", "chest") which doesn't map 1:1.
         catalog_slot = item.get("slot", "")
-        item_type = match_to_enum(ItemType, catalog_slot)
+        item_type = match_to_enum(ItemType, SLOT_QUALIFIER_REGEX.sub("", catalog_slot))
         if item_type is None:
             LOGGER.warning(f"Couldn't match item_type for slot {catalog_slot!r}. Please edit manually")
         aspect_id = _canonical_catalog_id(gear_piece.get("aspectId"))

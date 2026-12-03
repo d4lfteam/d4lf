@@ -8,7 +8,7 @@ from src.importing.conversion import as_string_keyed_mapping as _as_object
 from src.importing.filters import affix_dict_for_item_type
 from src.importing.infinitybuilds._talisman import _catalog_items_by_id, _parse_talisman_gear
 from src.importing.infinitybuilds.models import _ResolvedGearData
-from src.importing.web import get_with_retry
+from src.importing.web import get_json_in_browser
 from src.item import Affix, AffixType
 from src.perception import clean_str, closest_match, correct_name
 
@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     import lxml.html
+    from selenium.webdriver.remote.webdriver import WebDriver
 
     from src.game_data import ItemType
     from src.importing.infinitybuilds.models import (
@@ -81,17 +82,21 @@ def _canonical_catalog_id(raw_id: str | None) -> str | None:
     return None if raw_id is None else CATALOG_ID_INSTANCE_PREFIX.sub(r"\1-", raw_id)
 
 
-def _resolve_gear_data(class_name: str, gear: Sequence[_GearPiece]) -> _ResolvedGearData:
+def _resolve_gear_data(driver: WebDriver, class_name: str, gear: Sequence[_GearPiece]) -> _ResolvedGearData:
     normalized_gear = list(gear)
     item_ids = sorted(
-        item_id
-        for gear_piece in normalized_gear
-        if (item_id := _canonical_catalog_id(gear_piece.get("itemId"))) is not None
+        {
+            item_id
+            for gear_piece in normalized_gear
+            if (item_id := _canonical_catalog_id(gear_piece.get("itemId"))) is not None
+        }
     )
     aspect_ids = sorted(
-        aspect_id
-        for gear_piece in normalized_gear
-        if (aspect_id := _canonical_catalog_id(gear_piece.get("aspectId"))) is not None
+        {
+            aspect_id
+            for gear_piece in normalized_gear
+            if (aspect_id := _canonical_catalog_id(gear_piece.get("aspectId"))) is not None
+        }
     )
     affix_ids = sorted(
         {affix["affixId"] for g in normalized_gear for affix in (g.get("affixes") or []) if affix.get("affixId", "")}
@@ -103,8 +108,8 @@ def _resolve_gear_data(class_name: str, gear: Sequence[_GearPiece]) -> _Resolved
         params["aspectIds"] = ",".join(aspect_ids)
     if affix_ids:
         params["affixIds"] = ",".join(affix_ids)
-    response = get_with_retry(f"{TOOLS_API_BASE_URL}?{urlencode(params)}")
-    dataset = _as_object(_as_object(response.json()).get("dataset"))
+    response = get_json_in_browser(driver, f"{TOOLS_API_BASE_URL}?{urlencode(params)}")
+    dataset = _as_object(_as_object(response).get("dataset"))
     gear_data = _as_object(dataset.get("gear"))
     return _ResolvedGearData(
         items=_catalog_items_by_id(_parse_catalog_items(gear_data.get("items"))),

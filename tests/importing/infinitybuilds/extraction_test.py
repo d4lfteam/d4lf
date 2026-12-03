@@ -144,8 +144,7 @@ def test_resolve_gear_data_queries_view_endpoint_with_unique_sorted_ids(mocker: 
         _gear_piece("helm", "item-1", ["affix-1", "affix-2"], aspect_id="aspect-1"),
         _gear_piece("chest", "item-2", ["affix-1"]),
     ]
-    response = mocker.Mock()
-    response.json.return_value = {
+    response = {
         "dataset": {
             "gear": {
                 "items": [{"id": "item-1", "label": "Item One"}, {"id": "item-2", "label": "Item Two"}],
@@ -154,11 +153,13 @@ def test_resolve_gear_data_queries_view_endpoint_with_unique_sorted_ids(mocker: 
             }
         }
     }
-    get_with_retry = mocker.patch("src.importing.infinitybuilds.extraction.get_with_retry", return_value=response)
+    get_json_in_browser = mocker.patch(
+        "src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response
+    )
 
-    resolved = _resolve_gear_data("barbarian", gear)
+    resolved = _resolve_gear_data(mocker.Mock(), "barbarian", gear)
 
-    called_url = get_with_retry.call_args[0][0]
+    called_url = get_json_in_browser.call_args[0][1]
     assert "classId=barbarian" in called_url
     assert "mode=view" in called_url
     assert "itemIds=item-1%2Citem-2" in called_url
@@ -190,8 +191,7 @@ def test_import_infinitybuilds_maps_gear_and_aspect_upgrades(mock_ini_loader, mo
     ]
     driver = _InfinityBuildsImportDriver(page_source=_infinitybuilds_page_source("barbarian", variants))
 
-    response = mocker.Mock()
-    response.json.return_value = {
+    response = {
         "dataset": {
             "gear": {
                 "items": [
@@ -218,7 +218,7 @@ def test_import_infinitybuilds_maps_gear_and_aspect_upgrades(mock_ini_loader, mo
             }
         }
     }
-    mocker.patch("src.importing.infinitybuilds.extraction.get_with_retry", return_value=response)
+    mocker.patch("src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response)
 
     captured_profile = {}
 

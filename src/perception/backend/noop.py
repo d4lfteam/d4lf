@@ -5,6 +5,8 @@ if TYPE_CHECKING:
     import queue
     from collections.abc import Callable
 
+    from pywintypes import HANDLEType
+
 
 def create_pipe(_logger: logging.Logger) -> Never:
     message = "TTS named pipes are only supported on Windows."
@@ -12,7 +14,7 @@ def create_pipe(_logger: logging.Logger) -> Never:
 
 
 def read_pipe(
-    _create_pipe: Callable[[], int],
+    _create_pipe: Callable[[], HANDLEType],
     _data_queue: queue.Queue[str],
     _logger: logging.Logger,
     _set_connected: Callable[[bool], None],

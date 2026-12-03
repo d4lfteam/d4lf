@@ -4,12 +4,30 @@ import pytest
 
 from src.importing.contracts import ImportRequest
 from src.importing.web import (
+    get_json_in_browser,
     load_page,
     retry_browser_importer,
     retry_importer,
     retry_undetected_browser_importer,
     validated_url,
 )
+
+
+def test_get_json_in_browser_retries_until_ok_and_parses_body(mocker) -> None:
+    driver = mocker.Mock()
+    driver.execute_async_script.side_effect = [[403, "<html>blocked</html>"], [200, '{"dataset": {"a": 1}}']]
+
+    assert get_json_in_browser(driver, "https://example.test/api") == {"dataset": {"a": 1}}
+    assert driver.execute_async_script.call_count == 2
+    assert driver.execute_async_script.call_args.args[1] == "https://example.test/api"
+
+
+def test_get_json_in_browser_raises_after_exhausting_retries(mocker) -> None:
+    driver = mocker.Mock()
+    driver.execute_async_script.return_value = [403, ""]
+
+    with pytest.raises(ConnectionError):
+        get_json_in_browser(driver, "https://example.test/api")
 
 
 def test_retry_browser_importer_closes_its_browser_after_exhausting_retries(mocker) -> None:

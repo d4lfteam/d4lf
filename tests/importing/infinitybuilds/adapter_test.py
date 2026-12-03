@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from selenium.webdriver.support.wait import WebDriverWait
 
-from src.game_data import GameCatalog
+from src.game_data import GameCatalog, ItemType
 from src.importing import FilenamePart, ImportOptions, ImportRequest
 from src.importing.infinitybuilds import (
     InfinityBuildsError,
@@ -134,8 +134,7 @@ def test_import_infinitybuilds_saves_one_profile_per_variant_and_resolves_gear_o
         {"id": "v-2", "name": "Variant Two", "gear": [_gear_piece("chest", "item-chest-2", ["affix-armor"])]},
     ]
     driver = _ImportDriver(_page_source("barbarian", variants))
-    response = mocker.Mock()
-    response.json.return_value = {
+    response = {
         "dataset": {
             "gear": {
                 "items": [
@@ -147,7 +146,9 @@ def test_import_infinitybuilds_saves_one_profile_per_variant_and_resolves_gear_o
             }
         }
     }
-    get_with_retry = mocker.patch("src.importing.infinitybuilds.extraction.get_with_retry", return_value=response)
+    get_json_in_browser = mocker.patch(
+        "src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response
+    )
     mocker.patch(
         "src.importing.infinitybuilds.adapter.fetch_infinitybuilds_paragon_catalog",
         return_value=InfinityBuildsParagonCatalog(board_labels={}, glyph_labels={}),
@@ -164,8 +165,8 @@ def test_import_infinitybuilds_saves_one_profile_per_variant_and_resolves_gear_o
     assert result.selected_variant == "Variant One"
     assert result.saved_file_names == ("infinitybuilds_variant_one", "infinitybuilds_variant_two")
     assert result.paragon is not None
-    assert get_with_retry.call_count == 1
-    assert "itemIds=item-chest-1%2Citem-chest-2" in get_with_retry.call_args[0][0]
+    assert get_json_in_browser.call_count == 1
+    assert "itemIds=item-chest-1%2Citem-chest-2" in get_json_in_browser.call_args[0][1]
     assert profile_store.save_new.call_count == 2
 
 
@@ -184,8 +185,7 @@ def test_import_infinitybuilds_skips_runeword_unique_aspect_but_keeps_supported_
         }
     ]
     driver = _ImportDriver(_page_source("rogue", variants))
-    response = mocker.Mock()
-    response.json.return_value = {
+    response = {
         "dataset": {
             "gear": {
                 "items": [
@@ -197,7 +197,7 @@ def test_import_infinitybuilds_skips_runeword_unique_aspect_but_keeps_supported_
             }
         }
     }
-    mocker.patch("src.importing.infinitybuilds.extraction.get_with_retry", return_value=response)
+    mocker.patch("src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response)
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
@@ -234,8 +234,7 @@ def test_import_infinitybuilds_imports_talisman_charms_and_seal(mock_ini_loader,
         }
     ]
     driver = _ImportDriver(_page_source("barbarian", variants))
-    response = mocker.Mock()
-    response.json.return_value = {
+    response = {
         "dataset": {
             "gear": {
                 "items": [
@@ -270,7 +269,9 @@ def test_import_infinitybuilds_imports_talisman_charms_and_seal(mock_ini_loader,
             }
         }
     }
-    get_with_retry = mocker.patch("src.importing.infinitybuilds.extraction.get_with_retry", return_value=response)
+    get_json_in_browser = mocker.patch(
+        "src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response
+    )
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
@@ -289,6 +290,33 @@ def test_import_infinitybuilds_imports_talisman_charms_and_seal(mock_ini_loader,
     seals = [seal for group in profile.seals for seal in group.root.values()]
     assert len(seals) == 1
     assert [rarity.value for rarity in seals[0].rarities] == ["legendary"]
-    called_url = get_with_retry.call_args.args[0]
+    called_url = get_json_in_browser.call_args.args[1]
     assert "Talisman_Charm_Set_Barb_01_03" in called_url
     assert "item-talisman-seal-qst-skovos-atanos-mephisto-itm" in called_url
+
+
+def test_import_infinitybuilds_matches_item_type_for_qualified_slot(mock_ini_loader, mocker: MockerFixture) -> None:
+    GameCatalog()
+    variants = [{"id": "v-1", "name": "Tome", "gear": [_gear_piece("offhand", "item-tome", ["affix-armor"])]}]
+    response = {
+        "dataset": {
+            "gear": {
+                "items": [{"id": "item-tome", "label": "Tome", "rarity": "legendary", "slot": "Tome (Off-Hand)"}],
+                "aspects": [],
+                "affixes": [{"id": "affix-armor", "label": "Armor", "greaterAffixEligible": False}],
+            }
+        }
+    }
+    mocker.patch("src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response)
+    profile_store = mocker.Mock()
+    profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
+    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
+    mocker.patch(
+        "src.importing.web.setup_undetected_webdriver", return_value=_ImportDriver(_page_source("sorcerer", variants))
+    )
+
+    result = import_infinitybuilds(_request(url="https://infinitybuilds.gg/en/builds/sorcerer-example"))
+
+    assert result is not None
+    [item_filter] = [next(iter(entry.root.values())) for entry in result.profile.affixes]
+    assert item_filter.item_type == [ItemType.Tome]
