@@ -78,6 +78,7 @@ def _mock_store(mocker: MockerFixture):
 
 def _request(
     *,
+    url: str = BUILD_URL,
     multi_build: bool = False,
     selection: tuple[str, ...] | None = None,
     export_paragon: bool = False,
@@ -85,7 +86,7 @@ def _request(
     import_seals: bool = False,
 ) -> ImportRequest:
     return ImportRequest(
-        BUILD_URL,
+        url,
         options=ImportOptions(
             multi_build=multi_build,
             export_paragon=export_paragon,
@@ -168,6 +169,8 @@ def test_import_selected_endgame_variant_keeps_uniques_talisman_and_paragon(
         ItemType.Mace,
         ItemType.Shield,
     }
+    shield = next(item for item in filters if item.item_type == [ItemType.Shield])
+    assert shield.affix_pool == []
     assert {charm.unique_aspect[0].name for charm in charms if charm.unique_aspect} == {"endurant_faith"}
     assert {charm.set[0] for charm in charms if charm.set} == {"sescherons_fury"}
     assert seals[0].unique_aspect[0].name == "doombringer"
@@ -180,20 +183,17 @@ def test_import_selected_endgame_variant_keeps_uniques_talisman_and_paragon(
     ]
 
 
-def test_import_unknown_unique_keeps_supported_affixes_without_new_unique(
+def test_import_single_variant_from_url_skips_unknown_unique(
     mock_ini_loader, mocker: MockerFixture, d4guides_payloads: dict[str, JsonObject]
 ) -> None:
     GameCatalog()
     _mock_source_requests(mocker, d4guides_payloads, "endgame")
     _mock_store(mocker)
 
-    result = D4GuidesImportSource().import_build(_request(multi_build=True, selection=("midgame",)))
+    result = D4GuidesImportSource().import_build(_request(url=f"{BUILD_URL}?v=midgame"))
 
-    item = next(iter(_filters_by_name(result.profile).values()))
-    assert item.unique_aspect == []
-    assert item.item_type == [ItemType.Helm]
-    assert item.rarities == [ItemRarity.Unique]
-    assert item.affix_pool[0].count[0].name == "armor"
+    assert result.selected_variant == "Midgame"
+    assert set(_filters_by_name(result.profile)) == {"ChestArmor"}
 
 
 def test_import_without_talisman_options_does_not_fetch_catalog(

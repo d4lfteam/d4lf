@@ -95,15 +95,16 @@ def add_talisman(
         rarity = browser_seal.rarity if browser_seal is not None else _rarity(str(seal.get("rarity") or ""))
         name = browser_seal.name if browser_seal is not None else _entry_name(seal)
         unique_name = _known_unique(name) if rarity in {ItemRarity.Unique, ItemRarity.Mythic} else None
-        raw_seal_affixes = (
-            browser_seal.tooltip_lines
-            if browser_seal is not None
-            else seal.get("affixes") or seal.get("stats") or setup.get("seal_affixes")
-        )
+        raw_seal_affixes = setup.get("seal_affixes")
+        if not _has_affixes(raw_seal_affixes):
+            raw_seal_affixes = (
+                browser_seal.tooltip_lines if browser_seal is not None else seal.get("affixes") or seal.get("stats")
+            )
         affixes = _affixes(
             raw_seal_affixes, GameCatalog().seal_affix_dict, request, log_unsupported=browser_seal is None
         )
-        if unique_name is not None or rarity is not None or affixes:
+        supported_unique = rarity not in {ItemRarity.Unique, ItemRarity.Mythic} or unique_name is not None
+        if supported_unique and (unique_name is not None or rarity is not None or affixes):
             seal_filter = create_seal_filter(affixes, request.options.require_greater_affixes, unique_name)
             seal_filter.rarities = [rarity] if rarity is not None else []
             result.seal_filters.append(seal_filter)
@@ -122,6 +123,8 @@ def add_talisman(
         rarity = browser_charm.rarity if browser_charm is not None else _rarity(str(charm.get("rarity") or ""))
         name = browser_charm.name if browser_charm is not None else _entry_name(charm)
         unique_name = _known_unique(name) if rarity in {ItemRarity.Unique, ItemRarity.Mythic} else None
+        if rarity in {ItemRarity.Unique, ItemRarity.Mythic} and unique_name is None:
+            continue
         set_name = browser_charm.set_name if browser_charm is not None else _known_set(charm, catalogs.resource("sets"))
         raw_charm_affixes = _charm_affixes(raw_affixes, index)
         if not _has_affixes(raw_charm_affixes) and browser_charm is not None:

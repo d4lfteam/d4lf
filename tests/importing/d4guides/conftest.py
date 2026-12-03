@@ -61,19 +61,26 @@ def d4guides_payloads() -> dict[str, JsonObject]:
                 "variants": [
                     {
                         "id": "midgame",
+                        "slug": "midgame",
                         "name": "Midgame",
                         "gear_setup": {
                             "1": {
                                 "itemName": "Unknown Seasonal Crown",
                                 "itemRarity": "unique",
                                 "stats": [{"ga": False, "text": "Armor"}],
-                            }
+                            },
+                            "2": {
+                                "itemName": "Rare Chest Armor",
+                                "itemRarity": "rare",
+                                "stats": [{"ga": False, "text": "Maximum Life"}],
+                            },
                         },
                         "paragon_setup": {},
                         "talisman_setup": {},
                     },
                     {
                         "id": "endgame",
+                        "slug": "default",
                         "name": "Endgame",
                         "gear_setup": {
                             "10": {

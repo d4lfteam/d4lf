@@ -2,7 +2,7 @@ import logging
 import re
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, cast
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.options import PageLoadStrategy
@@ -13,7 +13,15 @@ from src.importing.conversion import as_string_keyed_mapping
 from src.importing.d4guides.browser import BrowserTalismanSnapshot, extract_talisman_snapshot, variant_url
 from src.importing.d4guides.catalog import D4GuidesCatalogs
 from src.importing.d4guides.paragon import extract_paragon_steps
-from src.importing.d4guides.stats import GEAR_SLOT_TYPES, primary_core_stat
+from src.importing.d4guides.stats import (
+    GEAR_SLOT_TYPES,
+    known_aspect,
+    known_name,
+    known_unique,
+    normalized,
+    primary_core_stat,
+    rarity,
+)
 from src.importing.d4guides.talisman import add_talisman
 from src.importing.filters import (
     fix_offhand_type,
@@ -43,35 +51,6 @@ def _objects(value: JsonValue) -> list[JsonObject]:
     if not isinstance(value, Sequence) or isinstance(value, str):
         return []
     return [as_string_keyed_mapping(item) for item in value if isinstance(item, Mapping)]
-
-
-def _normalized(value: str) -> str:
-    value = value.casefold().replace("\u2019", "").replace("'", "")
-    value = re.sub(r"^[+\-\d.,\[\]\s%x\u00d7]+", "", value)
-    value = re.sub(r"^(?:skill\s+)?ranks?\s+to\s+", "to ", value)
-    return re.sub(r"[^a-z0-9]+", " ", value).strip()
-
-
-def _known_name(value: str, names: Mapping[str, str]) -> str | None:
-    target = _normalized(value)
-    return next((key for key, label in names.items() if target in {_normalized(key), _normalized(label)}), None)
-
-
-def _known_aspect(value: str) -> str | None:
-    normalized = value.casefold().replace("'", "").replace(",", "").replace(" ", "_")
-    catalog = GameCatalog()
-    if normalized in catalog.aspect_unique_dict:
-        return normalized
-    return next((name for name in catalog.aspect_list if _normalized(name) == _normalized(value)), None)
-
-
-def _known_unique(value: str) -> str | None:
-    normalized = value.casefold().replace("'", "").replace(",", "").replace(" ", "_")
-    return normalized if normalized in GameCatalog().aspect_unique_dict else None
-
-
-def _rarity(value: str) -> ItemRarity | None:
-    return match_to_enum(ItemRarity, value.replace("_unique", ""), check_keys=True)
 
 
 def _catalog_item_type(entry: JsonObject, item_name: str, class_name: str) -> ItemType | None:
@@ -106,8 +85,8 @@ def _affixes(stats: JsonValue, request: ImportRequest, class_name: str) -> list[
         text = str(stat.get("text") or "")
         name = (
             primary_core_stat(class_name)
-            if _normalized(text) == "primary core stat"
-            else _known_name(text, GameCatalog().affix_dict)
+            if normalized(text) == "primary core stat"
+            else known_name(text, GameCatalog().affix_dict)
         )
         if name is None:
             LOGGER.info("Skipping unsupported D4Guides affix: %s", text)
@@ -146,14 +125,20 @@ def _gear_variant(
         item_name = str(piece.get("itemName") or "")
         raw_item_id = piece.get("itemId")
         item_id = str(raw_item_id) if raw_item_id is not None else None
-        rarity = _rarity(str(piece.get("itemRarity") or ""))
-        unique_name = _known_unique(item_name) if rarity in {ItemRarity.Unique, ItemRarity.Mythic} else None
-        affixes = _affixes(piece.get("stats"), request, class_name)
+        item_rarity = rarity(str(piece.get("itemRarity") or ""))
+        unique_name = known_unique(item_name) if item_rarity in {ItemRarity.Unique, ItemRarity.Mythic} else None
+        if item_rarity in {ItemRarity.Unique, ItemRarity.Mythic} and unique_name is None:
+            continue
         item_types = _item_type(slot, item_name, item_id, piece.get("stats"), class_name, catalogs)
+        affixes = [
+            affix
+            for affix in _affixes(piece.get("stats"), request, class_name)
+            if item_types != [ItemType.Shield] or affix.name != "block_chance"
+        ]
         item_filter = ItemFilterModel(
             affix_pool=_affix_pool(affixes, unique_name is not None),
             item_type=item_types,
-            rarities=[rarity] if rarity is not None else [],
+            rarities=[item_rarity] if item_rarity is not None else [],
             unique_aspect=[AspectUniqueFilterModel(name=unique_name)] if unique_name is not None else [],
         )
         if item_filter.affix_pool:
@@ -162,7 +147,7 @@ def _gear_variant(
             result.affix_filters.append(item_filter)
             result.affix_filter_name_hints.append("Weapon" if item_filter.item_type == WEAPON_TYPES else None)
         aspect_name = str(piece.get("aspectName") or "")
-        if aspect_name and (aspect := _known_aspect(aspect_name)) is not None:
+        if aspect_name and (aspect := known_aspect(aspect_name)) is not None:
             result.aspect_upgrade_filters.append(aspect)
     if request.options.export_paragon:
         result.paragon_steps = extract_paragon_steps(raw.get("paragon_setup"), class_name)
@@ -245,8 +230,7 @@ class D4GuidesImportSource:
 
     @staticmethod
     def _variants(build: JsonObject) -> list[JsonObject]:
-        variants = _objects(build.get("variants"))
-        return variants or [build | {"id": "default", "name": "Default"}]
+        return _objects(build.get("variants")) or [build | {"id": "default", "name": "Default"}]
 
     def fetch_variants(self, request: ImportRequest) -> list[VariantMetadata]:
         return [
@@ -260,33 +244,44 @@ class D4GuidesImportSource:
         class_id = str(build.get("class_id") or "")
         if self._catalogs is None:
             self._catalogs = D4GuidesCatalogs(class_id)
-        selected = request.variant_selection if request.options.multi_build else None
-        raw_variants = [
-            variant
-            for index, variant in enumerate(self._variants(build))
-            if selected is None or str(variant.get("id") or index) in selected
-        ]
+        variants = self._variants(build)
+        if request.options.multi_build:
+            selected = request.variant_selection
+            raw_variants = [
+                variant
+                for index, variant in enumerate(variants)
+                if selected is None or str(variant.get("id") or index) in selected
+            ]
+        else:
+            slug = parse_qs(urlparse(request.url).query).get("v", ["default"])[0]
+            variant = next(
+                (variant for variant in variants if slug in {str(variant.get("slug")), str(variant.get("id"))}),
+                variants[0],
+            )
+            raw_variants = [variant]
         browser_talismans = _browser_talismans(request.url, raw_variants, request)
-        variants = [
+        extracted_variants = [
             _gear_variant(
                 variant, request, class_name, self._catalogs, browser_talismans.get(str(variant.get("id") or ""))
             )
             for variant in raw_variants
         ]
-        variants = [
+        extracted_variants = [
             variant
-            for variant in variants
+            for variant in extracted_variants
             if variant.affix_filters
             or variant.charm_filters
             or variant.seal_filters
             or variant.aspect_upgrade_filters
             or variant.paragon_steps
         ]
-        if not variants:
+        if not extracted_variants:
             msg = "No supported D4LF data found in the selected D4Guides variants"
             raise D4GuidesError(msg)
         title = str(build.get("title") or build.get("name") or "")
-        for variant in variants:
+        for variant in extracted_variants:
             variant.paragon_build_name = title or variant.name
         season = str(build.get("season") or "")
-        return save_build(ExtractedBuild(self.name, class_name, title, season, variants), request, request.url)
+        return save_build(
+            ExtractedBuild(self.name, class_name, title, season, extracted_variants), request, request.url
+        )
