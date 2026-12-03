@@ -81,7 +81,7 @@ class ImporterWindow(QMainWindow):
         self._closing = False
         self._waiting_for_user_selection = False
         self._active_import_session: ImportSession | None = None
-        self.setWindowTitle("Profile Importer - d2core / Maxroll / D4Builds / Mobalytics / InfinityBuilds")
+        self.setWindowTitle("Profile Importer - d2core / Maxroll / D4Builds / D4Guides / Mobalytics / InfinityBuilds")
         self.setMinimumSize(700, 600)
         self.resize(self.settings.value("size", QSize(700, 600)))
         self.move(self.settings.value("pos", QPoint(100, 100)))

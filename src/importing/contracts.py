@@ -158,6 +158,7 @@ def assemble_profile_file_name(
 
 _SOURCE_TITLE_SUFFIXES = {
     "d4builds": ("D4Builds", "D4 Builds"),
+    "d4guides": ("D4Guides", "D4 Guides"),
     "infinitybuilds": ("InfinityBuilds", "Infinity Builds"),
     "maxroll": ("Maxroll",),
     "mobalytics": ("Mobalytics",),

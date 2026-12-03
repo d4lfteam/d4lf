@@ -78,6 +78,7 @@ INSTRUCTIONS_TEXT = (
     "or\nhttps://d4builds.gg/builds/ef414fbd-81cd-49d1-9c8d-4938b278e2ee\n"
     "or\nhttps://mobalytics.gg/diablo-4/builds/barbarian/bash\n"
     "or\nhttps://infinitybuilds.gg/en/builds/barbarian-fL8P6vVSqI\n\n"
+    "or\nhttps://d4guides.gg/en/build/necromancer-golem\n\n"
     "It will create a file based on the label of the build in the planner in: "
     "{user_dir}\\profiles\n\n"
 )
@@ -95,6 +96,7 @@ IMPORTER_WINDOW_LOGGERS = (
     "src.importing.mobalytics",
     "src.importing.maxroll",
     "src.importing.d4builds",
+    "src.importing.d4guides",
     "src.importing.infinitybuilds",
     "src.importing.gui.support",
     "src.importing.pipeline",

@@ -8,7 +8,7 @@ ACCENT_BLUE = "#56B4E9"
 SELECT_BG = "#1f1f1f"
 FS_GRID_COLOR = "#3f3f3f"
 PLAYER_CLASSES = ["barbarian", "druid", "necromancer", "rogue", "sorcerer", "spiritborn", "paladin", "warlock"]
-BUILD_SOURCES = ["d4builds", "infinitybuilds", "maxroll", "mobalytics"]
+BUILD_SOURCES = ["d4builds", "d4guides", "infinitybuilds", "maxroll", "mobalytics"]
 
 GOLD = ACCENT_GOLD
 NODE_GREEN = ACCENT_GREEN
