@@ -119,6 +119,7 @@ def generate_aspects(d4data_dir: Path, language: str) -> int:
         core_affix_file = d4data_dir / f"json/{language}_Text/meta/StringList/Affix_{affix_name}.stl.json"
         if not core_affix_file.exists():
             print(f"WARNING: Could not find file named {core_affix_file} in d4data.")
+            continue
         aspect_name_clean = get_string_list_name(core_affix_file)
         if aspect_name_clean is None or is_placeholder_or_test_name(aspect_name_clean):
             continue

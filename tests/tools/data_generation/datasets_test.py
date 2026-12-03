@@ -1,7 +1,7 @@
 import json
 
 from src.tools.data_generation.affixes import generate_affixes
-from src.tools.data_generation.datasets import generate_uniques, main, string_list_value
+from src.tools.data_generation.datasets import generate_aspects, generate_uniques, main, string_list_value
 
 
 def test_get_string_list_name_returns_a_stable_name() -> None:
@@ -246,3 +246,25 @@ def test_generate_uniques_includes_unique_charms_and_seals(tmp_path, monkeypatch
     assert output["annihilus"] == {"num_inherents": 0}
     assert "hellfire_torch" in output
     assert output["hellfire_torch"] == {"num_inherents": 0}
+
+
+def test_generate_aspects_skips_aspect_without_string_list(tmp_path, monkeypatch) -> None:
+    d4data = tmp_path / "d4data"
+    aspect_dir = d4data / "json/base/meta/Aspect"
+    string_dir = d4data / "json/enUS_Text/meta/StringList"
+    aspect_dir.mkdir(parents=True)
+    string_dir.mkdir(parents=True)
+    for aspect in ("Present", "Missing"):
+        (aspect_dir / f"{aspect}.asp.json").write_text(
+            json.dumps({"snoAffix": {"name": f"legendary_{aspect}"}}), encoding="utf-8"
+        )
+    (string_dir / "Affix_legendary_Present.stl.json").write_text(
+        json.dumps({"arStrings": [{"szLabel": "Name", "szText": "Aspect of Presence"}]}), encoding="utf-8"
+    )
+    output_dir = tmp_path / "assets/lang/enUS"
+    output_dir.mkdir(parents=True)
+    monkeypatch.setattr("src.tools.data_generation.datasets.D4LF_BASE_DIR", tmp_path)
+
+    assert generate_aspects(d4data, "enUS") == 2
+
+    assert json.loads((output_dir / "aspects.json").read_text(encoding="utf-8")) == ["aspect_of_presence"]
