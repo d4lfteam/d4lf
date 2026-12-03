@@ -38,7 +38,7 @@ def test_add_talismans_maps_seal_and_charms(mock_ini_loader, talisman_catalog: T
         result,
         {
             "seal_id": 8,
-            "charms": [261, 66, None, 999],
+            "charms": [261, 66, None, 999, 67],
             "charm_affixes": {"1": [{"name": "Ranks to Minion Skills"}, {"name": "Cold Resistance"}]},
         },
         talisman_catalog,

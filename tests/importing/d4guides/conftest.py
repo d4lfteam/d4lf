@@ -81,6 +81,7 @@ def talisman_catalog() -> TalismanCatalog:
         },
         charms={
             66: {"id": 66, "name": "Phoba of the Black Shroud", "rarity": "set", "set_id": 14},
+            67: {"id": 67, "name": "Unknown Seasonal Set Charm", "rarity": "set", "set_id": 99},
             261: {"id": 261, "name": "Bloodless Scream", "rarity": "unique", "set_id": None},
             999: {"id": 999, "name": "Unknown Seasonal Charm", "rarity": "unique", "set_id": None},
         },

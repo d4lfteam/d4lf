@@ -99,13 +99,16 @@ def add_talismans(result: Variant, setup: TalismanSetup, catalog: TalismanCatalo
         charm = catalog.charms.get(charm_id)
         if charm is None or (parsed := _rarity_and_unique(charm)) is None:
             continue
+        set_id = charm.get("set_id")
+        if set_id is not None and set_id not in catalog.sets:
+            continue
         affixes = [
             affix
             for raw in slot_affixes.get(str(index), [])
             if (affix := to_affix(raw["name"], GameCatalog().charm_affix_dict)) is not None
         ]
         charm_filter = create_charm_filter(
-            affixes, options.require_greater_affixes, parsed[1], catalog.sets.get(charm.get("set_id"))
+            affixes, options.require_greater_affixes, parsed[1], catalog.sets.get(set_id)
         )
         charm_filter.rarities = [parsed[0]]
         result.charm_filters.append(charm_filter)
