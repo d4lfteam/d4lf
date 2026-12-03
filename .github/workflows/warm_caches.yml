@@ -15,7 +15,6 @@ jobs:
   warm-caches:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7.0.1
       - name: Setup env
         uses: $/.github/actions/setup_env
       - name: Run prek

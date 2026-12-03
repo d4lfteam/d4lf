@@ -20,7 +20,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7.0.1
       - name: Setup env
         uses: $/.github/actions/setup_env
       - name: Build & Zip exe
