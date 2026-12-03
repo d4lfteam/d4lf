@@ -25,8 +25,6 @@ class OverlayLifecycleMixin(ParagonOverlayContract):
         _save_overlay_settings(
             {
                 "cell_size": self._cfg.cell_size,
-                # Persist both the stable build identity and numeric index so old
-                # settings continue to restore sensibly.
                 "profile": build["profile"],
                 "build_name": build["name"],
                 "build_idx": self.current_build_idx,

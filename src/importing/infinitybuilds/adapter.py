@@ -151,8 +151,7 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
         rarity = item.get("rarity", "")
         is_unique_like = is_unique_like_rarity(rarity)
         is_runeword = item_id.startswith(RUNEWORD_CATALOG_ID_PREFIX)
-        # Use the resolved catalog slot name (e.g. "Sword", "Ring", "Chest Armor") rather than the
-        # build's internal slot key (e.g. "mainhand", "ring1", "chest") which doesn't map 1:1.
+        # The build's slot keys ("mainhand", "ring1") don't map 1:1 to item types; the catalog slot does.
         catalog_slot = item.get("slot", "")
         item_type = match_to_enum(ItemType, SLOT_QUALIFIER_REGEX.sub("", catalog_slot))
         if item_type is None:

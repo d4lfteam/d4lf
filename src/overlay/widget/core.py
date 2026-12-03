@@ -78,12 +78,9 @@ class _OverlayCore(BossTimerContract):
             return
         self._closing = True
 
-        # Cancel the pending timer to avoid Tcl_AsyncDelete errors
         self.after_cancel(self._timer_id)
         self._session_stats.unsubscribe()
 
-        # The root is the shared UI thread's root, not ours to tear down —
-        # only destroy this Toplevel.
         super().destroy()
         self._on_closed(cast("BossTimerOverlay", self))
 
