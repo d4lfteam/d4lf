@@ -6,6 +6,7 @@ import pywintypes
 import win32file
 import win32pipe
 import win32security
+from pywintypes import HANDLEType
 
 if TYPE_CHECKING:
     import logging
@@ -29,7 +30,7 @@ def _require_message_bytes(value: bytes | str | None) -> bytes:
     return value
 
 
-def _create_named_pipe() -> int:
+def _create_named_pipe() -> HANDLEType:
     return win32pipe.CreateNamedPipe(
         r"\\.\pipe\d4lf",
         win32pipe.PIPE_ACCESS_DUPLEX,
@@ -42,7 +43,7 @@ def _create_named_pipe() -> int:
     )
 
 
-def create_pipe(logger: logging.Logger) -> int:
+def create_pipe(logger: logging.Logger) -> HANDLEType:
     try:
         return _create_named_pipe()
     except pywintypes.error as error:
@@ -61,7 +62,7 @@ def create_pipe(logger: logging.Logger) -> int:
 
 
 def read_pipe(
-    create_pipe: Callable[[], int],
+    create_pipe: Callable[[], HANDLEType],
     data_queue: queue.Queue[str],
     logger: logging.Logger,
     set_connected: Callable[[bool], None],
@@ -74,10 +75,10 @@ def read_pipe(
         set_connected(True)
         while True:
             try:
-                win32file.ReadFile(handle, 0)
+                win32file.ReadFile(int(handle), 0)
                 _, _, message_size = win32pipe.PeekNamedPipe(handle, 0)
                 message_size = _require_message_size(message_size)
-                _, raw_data = win32file.ReadFile(handle, message_size)
+                _, raw_data = win32file.ReadFile(int(handle), message_size)
                 data = _require_message_bytes(raw_data).decode().replace("\x00", "")
                 if data and "DISCONNECTED" not in data:
                     data_queue.put(data)
@@ -85,7 +86,7 @@ def read_pipe(
                     break
             except Exception:
                 logger.exception("Error while reading data")
-        win32file.CloseHandle(handle)
+        handle.Close()
         logger.info("TTS client disconnected")
         set_connected(False)
 

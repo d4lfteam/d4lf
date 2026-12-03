@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, ClassVar, Self
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from pywintypes import HANDLEType
+
 from src.perception import backend
 
 
@@ -113,7 +115,7 @@ def set_connected(value: bool) -> None:
     STATE.connected = value
 
 
-def create_pipe() -> int:
+def create_pipe() -> HANDLEType:
     return backend.create_pipe(LOGGER)
 
 
