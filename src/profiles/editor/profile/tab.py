@@ -191,6 +191,7 @@ class ProfileTab(QWidget):
             save_result = self.session.save(model, force=True)
         if isinstance(save_result, Saved):
             QMessageBox.information(self, "Info", f"Profile saved successfully to {save_result.saved.path.name}")
+            self.model_editor.mark_saved()
             if forced:
                 self.loaded_profile = LoadedProfile(
                     path=self.loaded_profile.path, name=self.loaded_profile.name, profile=model

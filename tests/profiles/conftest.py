@@ -33,9 +33,13 @@ class FakeEditor(QWidget):
     def __init__(self, loaded_profile: LoadedProfile, parent: QWidget | None = None) -> None:
         super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
         self._model: ProfileModel = loaded_profile.profile
+        self.saved_marks = 0
 
     def get_current_model(self) -> ProfileModel:
         return self._model
+
+    def mark_saved(self) -> None:
+        self.saved_marks += 1
 
 
 @pytest.fixture

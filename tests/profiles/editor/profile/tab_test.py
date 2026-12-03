@@ -1,5 +1,5 @@
 import importlib
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from PyQt6.QtWidgets import QApplication, QMessageBox
@@ -22,6 +22,8 @@ from src.profiles.editor.profile import ProfileTab
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from tests.profiles.conftest import FakeEditor
 
 
 @pytest.fixture(scope="module")
@@ -168,6 +170,7 @@ def test_save_saved_shows_info_and_emits_signal(qapp, monkeypatch, tmp_path: Pat
 
     assert emitted == ["alpha"]
     assert info_calls == [("Info", "Profile saved successfully to alpha.yaml")]
+    assert cast("FakeEditor", tab.model_editor).saved_marks == 1
 
 
 def test_save_failed_shows_critical(qapp, monkeypatch, tmp_path: Path) -> None:
