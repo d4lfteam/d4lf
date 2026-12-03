@@ -17,6 +17,8 @@ jobs:
           contains(github.event.pull_request.labels.*.name, 'release')
         )
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Setup env
@@ -42,12 +44,11 @@ jobs:
           name: "v${{ steps.build_zip.outputs.version }}"
           prerelease: ${{ env.IS_BETA == 'true' }}
           tag_name: "v${{ steps.build_zip.outputs.version }}"
-          token: "${{ secrets.RELEASE_TOKEN }}"
       - name: Fetch release meta data
         uses: actions/github-script@v9.0.0
         id: release_metadata
         with:
-          github-token: ${{ secrets.RELEASE_TOKEN }}
+          github-token: ${{ github.token }}
           script: |
             const { data } = await github.rest.repos.getReleaseByTag({
               owner: context.repo.owner,
