@@ -29,7 +29,7 @@ Import rules, applying to production code, tests, patch targets, build configura
 - Every package and subpackage exposes its interface from `__init__.py`; callers never import implementation paths.
 - Across capabilities, only the capability root facade may be imported, except for these documented subpackage seams:
   `src.item.filter`, `src.profiles.ui`, `src.settings.hotkeys`, `src.settings.ui`, `src.desktop.widgets`,
-  `src.desktop.activity`, and `src.desktop.themes`.
+  `src.desktop.activity`, `src.desktop.themes`, and `src.paragon.overlay`.
 - Application composition wires capability facades together. Cross-capability integration tests may compose facades;
   focused unit tests may import implementation modules only within the capability under test.
 - Root facades export behavior and domain result types, not widgets, implementation classes, or service locators. A

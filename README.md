@@ -178,7 +178,8 @@ them `want_greater: true` (the "Greater" checkbox in the editor; "Include GAs" i
 applies when `minGreaterAffixCount` is above 0:
 
 - If `minGreaterAffixCount` is at most the number of `want_greater` affixes, at least that many of them must be greater.
-- If it is higher, all `want_greater` affixes must be greater.
+- If it is higher, all matched `want_greater` affixes must be greater; flagged affixes may still be absent if
+  `minCount` allows it.
 
 ```yaml
 Affixes:
@@ -228,10 +229,11 @@ AspectUpgrades: [of_singed_extremities, snowveiled]
 ### Sigils
 
 `Sigils` has `blacklist` and `whitelist` lists of locations or affixes, an optional `priority` (`blacklist` by default),
-and an optional `rarity`. A sigil is kept when its rarity is listed or it matches the whitelist, unless the blacklist
-discards it. With `priority: whitelist`, whitelist matches win over the blacklist. A `[location, affix]` entry matches
-only that location with that affix. Sigil rarity is derived from its affixes; if it cannot be derived, only the
-whitelist can match.
+and an optional `rarity`. Without a rarity, a blacklist-only profile keeps every non-blacklisted sigil and a whitelist
+limits keeps to matching sigils. With a non-empty `rarity`, a listed rarity or a whitelist match keeps a sigil. Blacklist
+matches still discard it, unless `priority: whitelist` lets whitelist matches win. A `[location, affix]` entry matches
+only that location with that affix. Sigil rarity is derived from its affixes; with a rarity set, a sigil whose rarity
+cannot be derived needs a whitelist match.
 
 ```yaml
 Sigils:
