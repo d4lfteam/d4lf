@@ -78,7 +78,7 @@ def test_import_maxroll_keeps_mythic_item_without_affixes(mock_ini_loader, mocke
 
     captured_profile = {}
 
-    def fake_save_new(*, file_name, profile, source):
+    def fake_save_new(*, file_name, profile, **_kwargs):
         captured_profile["profile"] = profile
         return SimpleNamespace(file_name=file_name)
 

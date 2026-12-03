@@ -4,6 +4,7 @@ import re
 import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import count
 from typing import TYPE_CHECKING, cast, override
 
 import yaml
@@ -16,6 +17,7 @@ from src.settings import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from typing import Literal
 
     from src.type_aliases import YamlScalar, YamlValue
 
@@ -127,21 +129,36 @@ class ProfileDocumentStore:
                 shutil.copyfile(save_path, backup_path)
         return self._write_profile(save_path=save_path, profile=profile, source=source, exclude={"name"})
 
-    def save_new(self, *, file_name: str, profile: ProfileModel, source: str) -> SavedProfile:
+    def save_new(self, *, file_name: str, profile: ProfileModel, source: str, overwrite: bool = True) -> SavedProfile:
         normalized_file_name = normalize_profile_file_name(file_name)
         save_path = self.profiles_dir / f"{normalized_file_name}.yaml"
-        return self._write_profile(save_path=save_path, profile=profile, source=source, exclude={"name", "Sigils"})
+        return self._write_profile(
+            save_path=save_path, profile=profile, source=source, exclude={"name", "Sigils"}, overwrite=overwrite
+        )
 
     def _write_profile(
-        self, *, save_path: pathlib.Path, profile: ProfileModel, source: str, exclude: set[str]
+        self, *, save_path: pathlib.Path, profile: ProfileModel, source: str, exclude: set[str], overwrite: bool = True
     ) -> SavedProfile:
         save_path.parent.mkdir(parents=True, exist_ok=True)
-        with save_path.open("w", encoding="utf-8") as file:
+        contents = to_yaml_str(profile, exclude_defaults=not self.full_dump, exclude=exclude)
+        mode: Literal["w", "x"] = "w" if overwrite else "x"
+        candidate = save_path
+        suffixes = count(2)
+        while True:
+            try:
+                file = candidate.open(mode, encoding="utf-8")
+            except FileExistsError:
+                if overwrite:
+                    raise
+                candidate = save_path.with_stem(f"{save_path.stem}_{next(suffixes)}")
+            else:
+                break
+        with file:
             file.write(f"# {source}\n")
             file.write(f"# {datetime.now(tz=UTC).strftime('%Y-%m-%d %H:%M:%S')} (v{__version__})\n")
-            file.write(to_yaml_str(profile, exclude_defaults=not self.full_dump, exclude=exclude))
-        LOGGER.info(f"Created profile {save_path}")
-        return SavedProfile(path=save_path, file_name=save_path.stem)
+            file.write(contents)
+        LOGGER.info(f"Created profile {candidate}")
+        return SavedProfile(path=candidate, file_name=candidate.stem)
 
 
 def normalize_profile_file_name(file_name: str) -> str:

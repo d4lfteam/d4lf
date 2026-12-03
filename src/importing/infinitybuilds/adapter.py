@@ -142,6 +142,7 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
     charm_filters: list[CharmFilterModel] = []
     seal_filters: list[SealFilterModel] = []
     aspect_upgrade_filters: list[str] = []
+    omitted_unknown_unique = False
     for gear_piece in gear:
         item_id = _canonical_catalog_id(gear_piece.get("itemId", ""))
         item = resolved.items.get(item_id, {})
@@ -200,7 +201,14 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
         item_filter = ItemFilterModel()
         item_filter.item_type = [item_type] if item_type else []
         if is_unique_like and not is_runeword:
-            item_filter.unique_aspect = [AspectUniqueFilterModel(name=item_name)]
+            try:
+                item_filter.unique_aspect = [AspectUniqueFilterModel(name=item_name)]
+            except ValueError:
+                omitted_unknown_unique = True
+                LOGGER.warning(
+                    f"Unknown unique aspect {item_name!r} for catalog item {item_id!r}, please report a bug; "
+                    "preserving supported affixes."
+                )
         elif is_unique_like:
             LOGGER.warning(
                 f"Skipping unsupported runeword unique aspect for catalog item {item_id!r} ({item_name!r}); "
@@ -220,4 +228,5 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
         charm_filters=charm_filters,
         seal_filters=seal_filters,
         aspect_upgrade_filters=aspect_upgrade_filters,
+        omitted_unknown_unique=omitted_unknown_unique,
     )

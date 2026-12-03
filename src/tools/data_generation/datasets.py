@@ -1,3 +1,4 @@
+from json import JSONDecodeError
 from pathlib import Path
 from time import perf_counter
 from typing import TYPE_CHECKING, cast
@@ -198,14 +199,35 @@ def string_list_value(data: JsonObject, label: str) -> str:
     return ""
 
 
+MAGIC_TYPE_MYTHIC = 4
+
+
+def _unique_item_files(d4data_dir: Path) -> list[Path]:
+    item_dir = d4data_dir / "json/base/meta/Item"
+    unique_files = set(item_dir.glob("*nique*.itm.json", case_sensitive=False)) | set(
+        item_dir.glob("Runeword_*.itm.json", case_sensitive=False)
+    )
+    for core_item_file in item_dir.glob("*.itm.json", case_sensitive=False):
+        if core_item_file in unique_files:
+            continue
+        try:
+            item_data = load_json_file(core_item_file)
+        except (OSError, JSONDecodeError, UnicodeDecodeError) as error:
+            print(f"WARNING: Could not inspect item definition {core_item_file}: {error}")
+            continue
+        if not isinstance(item_data, dict):
+            print(f"WARNING: Expected a JSON object in item definition {core_item_file}.")
+            continue
+        if item_data.get("eMagicType") == MAGIC_TYPE_MYTHIC:
+            unique_files.add(core_item_file)
+    return sorted(unique_files)
+
+
 def generate_uniques(d4data_dir: Path, language: str) -> int:
     items_to_ignore = ["halo", "pact_amulet", "wilted_potential", "mythic_unique_horadric_seal"]
     print(f"Gen Uniques for {language}")
     unique_dict: dict[str, dict[str, int]] = {}
-    unique_files = sorted(
-        set(d4data_dir.glob("json/base/meta/Item/*nique*.itm.json", case_sensitive=False))
-        | set(d4data_dir.glob("json/base/meta/Item/Runeword_*.itm.json", case_sensitive=False))
-    )
+    unique_files = _unique_item_files(d4data_dir)
 
     for core_unique_file in unique_files:
         if core_unique_file.name.startswith("S10_"):

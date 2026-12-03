@@ -53,8 +53,8 @@ def test_run_saves_single_variant_and_attaches_paragon(mock_ini_loader, mocker) 
     GameCatalog()
     saved = {}
     profile_store = mocker.Mock()
-    profile_store.save_new.side_effect = lambda *, file_name, profile, source: (
-        saved.update({"file_name": file_name, "profile": profile, "source": source})
+    profile_store.save_new.side_effect = lambda *, file_name, profile, source, overwrite: (
+        saved.update({"file_name": file_name, "profile": profile, "source": source, "overwrite": overwrite})
         or SimpleNamespace(file_name=file_name)
     )
     add_to_profiles = mocker.patch("src.importing.pipeline.add_to_profiles")
@@ -80,6 +80,7 @@ def test_run_saves_single_variant_and_attaches_paragon(mock_ini_loader, mocker) 
 
     assert saved_file_names == ["maxroll_s12_spiritborn_touch_of_death_pit_push"]
     assert saved["source"] == "https://example.invalid/build"
+    assert saved["overwrite"] is True
     assert saved["file_name"] == "maxroll_s12_spiritborn_touch_of_death_pit_push"
     assert saved["profile"].aspect_upgrades == ["accelerating"]
     assert saved["profile"].paragon is not None
