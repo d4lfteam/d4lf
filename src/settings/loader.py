@@ -32,6 +32,10 @@ def _changed_keys(previous_snapshot: StateSnapshot, current_snapshot: StateSnaps
     }
 
 
+def _ini_value(value: SettingValue) -> str:
+    return ",".join(map(str, value)) if isinstance(value, list) else str(value)
+
+
 def _format_value_for_log(value: SettingValue) -> str:
     if isinstance(value, bool):
         return "on" if value else "off"
@@ -194,10 +198,11 @@ class _IniConfigLoader:
         with self._lock:
             parser = self._parser
             previous_snapshot = self._state_snapshot.copy()
-            setattr(self._models[section], key, value)
+            model = self._models[section]
+            setattr(model, key, value)
             if not parser.has_section(section):
                 parser.add_section(section)
-            new_serialized_value = str(value)
+            new_serialized_value = _ini_value(model.model_dump(mode="json", include={key})[key])
             if parser.get(section, key, fallback=None) == new_serialized_value:
                 return
             parser.set(section, key, new_serialized_value)

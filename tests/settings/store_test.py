@@ -62,6 +62,23 @@ def test_reset_category_resets_only_requested_settings(isolated_ini_loader: IniC
     assert isolated_ini_loader.general.run_vision_mode_on_startup is False
 
 
+def test_reset_persists_list_defaults_in_ini_format(isolated_ini_loader: IniConfigLoaderType) -> None:
+    store = SettingsStore()
+    general = isolated_ini_loader.general
+    store.set_value(general, "general", "check_chest_tabs", "3")
+    store.set_value(general, "general", "move_to_inv_item_type", "junk")
+
+    store.reset_field(general, "general", "check_chest_tabs")
+    store.reset_field(general, "general", "move_to_inv_item_type")
+
+    config_text = (isolated_ini_loader.user_dir / PARAMS_INI).read_text(encoding="utf-8")
+    assert "check_chest_tabs = 1,2" in config_text
+    assert "move_to_inv_item_type = favorites,junk,unmarked" in config_text
+    isolated_ini_loader.load(notify=False)
+    assert isolated_ini_loader.general.check_chest_tabs == [0, 1]
+    assert len(isolated_ini_loader.general.move_to_inv_item_type) == 3
+
+
 def test_reset_field_restores_single_setting_default(isolated_ini_loader: IniConfigLoaderType) -> None:
     store = SettingsStore()
     general = isolated_ini_loader.general
