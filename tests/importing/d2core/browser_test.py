@@ -132,6 +132,7 @@ def test_bidi_observer_captures_body(network) -> None:
 class FakeDriver:
     number: int
     page_load_timeout: bool = False
+    quit_fails: bool = False
     closed: bool = False
 
     def set_page_load_timeout(self, timeout: float) -> None:
@@ -143,16 +144,21 @@ class FakeDriver:
         self.url = url
 
     def quit(self) -> None:
+        if self.quit_fails:
+            raise WebDriverException
         self.closed = True
 
 
 class FakeFactory:
-    def __init__(self, *, page_load_timeout: bool = False) -> None:
+    def __init__(self, *, page_load_timeout: bool = False, quit_fails: bool = False) -> None:
         self.drivers: list[FakeDriver] = []
         self.page_load_timeout = page_load_timeout
+        self.quit_fails = quit_fails
 
     def __call__(self) -> WebDriver:
-        self.drivers.append(FakeDriver(len(self.drivers) + 1, page_load_timeout=self.page_load_timeout))
+        self.drivers.append(
+            FakeDriver(len(self.drivers) + 1, page_load_timeout=self.page_load_timeout, quit_fails=self.quit_fails)
+        )
         return cast("WebDriver", self.drivers[-1])
 
 
@@ -194,6 +200,16 @@ def test_acquirer_retries_once_with_fresh_driver_and_cleans_both_attempts() -> N
     assert all(driver.closed for driver in factory.drivers)
     assert observer.attached == [1, 2]
     assert observer.detached == [1, 2]
+
+
+def test_acquirer_retries_when_closing_a_dead_browser_fails() -> None:
+    factory = FakeFactory(quit_fails=True)
+    observer = FakeObserver(fail_once=True)
+
+    result = acquire_snapshot(PLANNER, create_driver=factory, observer=observer)
+
+    assert result.catalog_url == CATALOG_URL
+    assert [driver.number for driver in factory.drivers] == [1, 2]
 
 
 def test_acquirer_gives_up_after_two_transient_failures() -> None:

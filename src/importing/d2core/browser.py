@@ -77,7 +77,10 @@ def acquire_snapshot(
         finally:
             observer.detach()
             if driver is not None:
-                driver.quit()
+                try:
+                    driver.quit()
+                except OSError, WebDriverException:
+                    LOGGER.debug("Could not close d2core browser", exc_info=True)
     raise D2CoreBrowserError(INITIALIZATION_TIMEOUT, "d2core browser acquisition failed")
 
 
