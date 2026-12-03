@@ -1,5 +1,6 @@
 import inspect
 import typing
+from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
@@ -15,9 +16,10 @@ from src.settings.hotkeys import runtime as hotkeys
 class _FakeListener:
     instances: ClassVar[list[_FakeListener]] = []
 
-    def __init__(self, on_press, on_release) -> None:
+    def __init__(self, on_press, on_release, win32_event_filter=None) -> None:
         self._on_press = on_press
         self._on_release = on_release
+        self._win32_event_filter = win32_event_filter
         self.started = False
         self.stopped = False
         self.canonicalized_keys = []
@@ -51,6 +53,16 @@ class _FakeListener:
     def release(self, key) -> None:
         self._on_release(key)
 
+    def windows_event(self, message: int, vk: int, scan_code: int, flags: int = 0) -> None:
+        if self._win32_event_filter is not None:
+            data = SimpleNamespace(vkCode=vk, scanCode=scan_code, flags=flags)
+            assert self._win32_event_filter(message, data)
+        key = keyboard.KeyCode.from_vk(vk)
+        if message == 0x0100:
+            self.press(key)
+        else:
+            self.release(key)
+
 
 @pytest.mark.usefixtures("setup")
 class TestGlobalHotkeyRegistry:
@@ -78,6 +90,38 @@ class TestGlobalHotkeyRegistry:
         self.listener.press(self.f11_key())
 
         assert self.dispatched == ["f11"]
+
+    @pytest.mark.parametrize(("press_vk", "release_vk"), [(0x61, 0x23), (0x23, 0x61)])
+    def test_hotkey_dispatches_after_keypad_release_across_num_lock_toggle(
+        self, press_vk: int, release_vk: int
+    ) -> None:
+        self.add_hotkey("f11")
+        listener = self.listener
+        f11_vk = self.f11_key().vk
+
+        listener.windows_event(0x0100, press_vk, 0x4F)
+        listener.windows_event(0x0100, 0x90, 0x45)
+        listener.windows_event(0x0101, 0x90, 0x45)
+        listener.windows_event(0x0100, f11_vk, 0x57)
+        listener.windows_event(0x0101, f11_vk, 0x57)
+        assert self.dispatched == []
+
+        listener.windows_event(0x0101, release_vk, 0x4F)
+        listener.windows_event(0x0100, f11_vk, 0x57)
+
+        assert self.dispatched == ["f11"]
+
+    def test_dedicated_end_release_keeps_keypad_end_held(self) -> None:
+        self.add_hotkey("f11")
+        listener = self.listener
+        f11_vk = self.f11_key().vk
+
+        listener.windows_event(0x0100, 0x23, 0x4F)
+        listener.windows_event(0x0100, 0x23, 0x4F, flags=0x01)
+        listener.windows_event(0x0101, 0x23, 0x4F, flags=0x01)
+        listener.windows_event(0x0100, f11_vk, 0x57)
+
+        assert self.dispatched == []
 
     def test_modified_hotkey_does_not_dispatch_unmodified_hotkey(self) -> None:
         self.add_hotkey("f11")
@@ -186,7 +230,7 @@ class TestGlobalHotkeyRegistry:
 
         self.add_hotkey("ctrl+f11")
 
-        assert self.registry._pressed_keys == set()
+        assert self.registry._pressed_keys == {}
         assert self.registry._active_hotkeys == set()
 
 
@@ -208,7 +252,11 @@ def test_controller_is_constructed_on_first_key_action(mocker: MockerFixture, un
 
 
 @pytest.mark.parametrize("handler_name", ["_on_press", "_on_release"])
-def test_listener_handler_signature_is_inspectable(handler_name: str) -> None:
-    handler = getattr(hotkeys._GlobalHotkeyRegistry(), handler_name)
+def test_listener_handler_signature_is_inspectable(handler_name: str, mocker: MockerFixture) -> None:
+    mocker.patch.object(hotkeys.keyboard, "Listener", _FakeListener)
+    registry = hotkeys._GlobalHotkeyRegistry()
+    registry.add_hotkey("f11", mocker.stub())
+    handler = getattr(registry._listener, handler_name)
 
     inspect.getfullargspec(handler)
+    assert tuple(inspect.signature(handler).parameters) == ("key",)
