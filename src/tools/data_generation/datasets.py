@@ -1,3 +1,4 @@
+from json import JSONDecodeError
 from pathlib import Path
 from time import perf_counter
 from typing import TYPE_CHECKING, cast
@@ -209,7 +210,14 @@ def _unique_item_files(d4data_dir: Path) -> list[Path]:
     for core_item_file in item_dir.glob("*.itm.json", case_sensitive=False):
         if core_item_file in unique_files:
             continue
-        item_data = cast("dict[str, JsonValue]", load_json_file(core_item_file))
+        try:
+            item_data = load_json_file(core_item_file)
+        except (OSError, JSONDecodeError, UnicodeDecodeError) as error:
+            print(f"WARNING: Could not inspect item definition {core_item_file}: {error}")
+            continue
+        if not isinstance(item_data, dict):
+            print(f"WARNING: Expected a JSON object in item definition {core_item_file}.")
+            continue
         if item_data.get("eMagicType") == MAGIC_TYPE_MYTHIC:
             unique_files.add(core_item_file)
     return sorted(unique_files)

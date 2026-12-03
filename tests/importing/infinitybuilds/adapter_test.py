@@ -13,6 +13,7 @@ from src.importing.infinitybuilds import (
     fetch_variants_infinitybuilds,
     import_infinitybuilds,
 )
+from src.profiles import ProfileDocumentStore
 
 if typing.TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -218,7 +219,7 @@ def test_import_infinitybuilds_skips_runeword_unique_aspect_but_keeps_supported_
 
 
 def test_import_infinitybuilds_skips_unknown_unique_aspect_but_keeps_supported_affixes(
-    mock_ini_loader, mocker: MockerFixture, caplog
+    mock_ini_loader, mocker: MockerFixture, caplog, tmp_path, unknown_unique_catalog
 ) -> None:
     GameCatalog()
     variants = [
@@ -232,33 +233,23 @@ def test_import_infinitybuilds_skips_unknown_unique_aspect_but_keeps_supported_a
         }
     ]
     driver = _ImportDriver(_page_source("necromancer", variants))
-    response = {
-        "dataset": {
-            "gear": {
-                "items": [
-                    {
-                        "id": "item-unknown-unique-helm",
-                        "label": "Mythic Helm Of The Unreleased Season",
-                        "rarity": "mythic",
-                        "slot": "Helm",
-                    },
-                    {"id": "item-known-unique-ring", "label": "Stone of Jordan", "rarity": "unique", "slot": "Ring"},
-                ],
-                "aspects": [],
-                "affixes": [{"id": "affix-damage", "label": "Damage", "greaterAffixEligible": False}],
-            }
-        }
-    }
-    mocker.patch("src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response)
-    profile_store = mocker.Mock()
-    profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
+    mocker.patch("src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=unknown_unique_catalog)
+    profile_store = ProfileDocumentStore(profiles_dir=tmp_path, full_dump=False)
+    original_profile = tmp_path / "Cow_King.yaml"
+    original_contents = "AspectUpgrades: [accelerating]\n"
+    original_profile.write_text(original_contents, encoding="utf-8")
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
     with caplog.at_level("WARNING", logger="src.importing.infinitybuilds.adapter"):
         mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
-        result = import_infinitybuilds(_request(url="https://infinitybuilds.gg/en/builds/necromancer-cow-king-build"))
+        result = import_infinitybuilds(
+            _request(url="https://infinitybuilds.gg/en/builds/necromancer-cow-king-build", custom_file_name="Cow King")
+        )
 
     assert result is not None
+    assert result.saved_file_name == "Cow_King_2"
+    assert original_profile.read_text(encoding="utf-8") == original_contents
+    assert profile_store.load(tmp_path / "Cow_King_2.yaml").profile.affixes == result.profile.affixes
     filters = {next(iter(entry.root)): next(iter(entry.root.values())) for entry in result.profile.affixes}
     unknown_filter = filters["Helm"]
     assert unknown_filter.unique_aspect == []
@@ -268,7 +259,9 @@ def test_import_infinitybuilds_skips_unknown_unique_aspect_but_keeps_supported_a
     assert "unknown unique aspect" in caplog.text.lower()
 
 
-def test_import_infinitybuilds_imports_talisman_charms_and_seal(mock_ini_loader, mocker: MockerFixture) -> None:
+def test_import_infinitybuilds_imports_talisman_charms_and_seal(
+    mock_ini_loader, mocker: MockerFixture, talisman_catalog
+) -> None:
     GameCatalog()
     variants = [
         {
@@ -291,43 +284,8 @@ def test_import_infinitybuilds_imports_talisman_charms_and_seal(mock_ini_loader,
         },
     ]
     driver = _ImportDriver(_page_source("barbarian", variants))
-    response = {
-        "dataset": {
-            "gear": {
-                "items": [
-                    {"id": "item-chest", "label": "Chest", "rarity": "legendary", "slot": "Chest Armor"},
-                    {
-                        "id": "item-talisman-charm-set-barb-01-03-itm",
-                        "sourceId": "Talisman_Charm_Set_Barb_01_03.itm",
-                        "label": "Mlor of Sescheron's Fury",
-                        "rarity": "normal",
-                        "slot": "Charm",
-                    },
-                    {
-                        "id": "item-talisman-charm-unique-s05-bsk-gloves-unique-generic-001-itm",
-                        "sourceId": "Talisman_Charm_Unique_S05_BSK_Gloves_Unique_Generic_001.itm",
-                        "label": "Endurant Faith",
-                        "rarity": "unique",
-                        "slot": "Charm",
-                    },
-                    {
-                        "id": "item-talisman-seal-qst-skovos-atanos-mephisto-itm",
-                        "sourceId": "Talisman_Seal_QST_Skovos_Atanos_Mephisto.itm",
-                        "label": "Legendary Horadric Seal",
-                        "rarity": "legendary",
-                        "slot": "Horadric Seal",
-                    },
-                ],
-                "aspects": [],
-                "affixes": [
-                    {"id": "affix-armor", "label": "Armor", "greaterAffixEligible": False},
-                    {"id": "affix-charm-all-stats", "label": "All Stats", "greaterAffixEligible": False},
-                ],
-            }
-        }
-    }
     get_json_in_browser = mocker.patch(
-        "src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response
+        "src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=talisman_catalog
     )
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])

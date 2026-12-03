@@ -248,7 +248,7 @@ def test_generate_uniques_includes_unique_charms_and_seals(tmp_path, monkeypatch
     assert output["hellfire_torch"] == {"num_inherents": 0}
 
 
-def test_generate_uniques_includes_mythic_item_without_unique_in_file_name(tmp_path, monkeypatch) -> None:
+def test_generate_uniques_includes_mythic_item_without_unique_in_file_name(tmp_path, monkeypatch, capsys) -> None:
     d4data = tmp_path / "d4data"
     item_dir = d4data / "json/base/meta/Item"
     string_dir = d4data / "json/enUS_Text/meta/StringList"
@@ -282,6 +282,8 @@ def test_generate_uniques_includes_mythic_item_without_unique_in_file_name(tmp_p
     (string_dir / "Item_Helm_Legendary_Generic.stl.json").write_text(
         json.dumps({"arStrings": [{"szLabel": "Name", "szText": "Helm of Legends"}]}), encoding="utf-8"
     )
+    (item_dir / "Invalid_JSON.itm.json").write_text("{", encoding="utf-8")
+    (item_dir / "Invalid_Shape.itm.json").write_text("[]", encoding="utf-8")
     output_dir = tmp_path / "assets/lang/enUS"
     output_dir.mkdir(parents=True)
     monkeypatch.setattr("src.tools.data_generation.datasets.D4LF_BASE_DIR", tmp_path)
@@ -290,6 +292,11 @@ def test_generate_uniques_includes_mythic_item_without_unique_in_file_name(tmp_p
 
     output = json.loads((output_dir / "uniques.json").read_text(encoding="utf-8"))
     assert output == {"the_cow_kings_crown": {"num_inherents": 0}}
+    messages = capsys.readouterr().out
+    assert "WARNING: Could not inspect item definition " in messages
+    assert "Invalid_JSON.itm.json" in messages
+    assert "WARNING: Expected a JSON object in item definition " in messages
+    assert "Invalid_Shape.itm.json" in messages
 
 
 def test_generate_aspects_skips_aspect_without_string_list(tmp_path, monkeypatch) -> None:

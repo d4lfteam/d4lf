@@ -261,7 +261,7 @@ def test_import_infinitybuilds_maps_gear_and_aspect_upgrades(mock_ini_loader, mo
 
     captured_profile = {}
 
-    def fake_save_new(*, file_name, profile, source):
+    def fake_save_new(*, file_name, profile, **_kwargs):
         captured_profile["profile"] = profile
         return SimpleNamespace(file_name=file_name)
 

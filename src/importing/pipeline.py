@@ -24,6 +24,7 @@ class Variant:
     aspect_upgrade_filters: list[str] = dataclasses.field(default_factory=list)
     paragon_steps: list[list[JsonObject]] = dataclasses.field(default_factory=list)
     paragon_build_name: str = ""
+    omitted_unknown_unique: bool = False
 
 
 @dataclasses.dataclass(slots=True)
@@ -48,6 +49,7 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
     selected_profile = ProfileModel(name="imported profile")
     selected_variant = ""
     selected_paragon = None
+    overwrite = not any(variant.omitted_unknown_unique for variant in build.variants)
 
     for index, variant in enumerate(build.variants):
         profile = ProfileModel(
@@ -95,7 +97,9 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
                 )
 
         corrected_file_name = (
-            ProfileDocumentStore.default().save_new(file_name=file_name, profile=profile, source=source_url).file_name
+            ProfileDocumentStore.default()
+            .save_new(file_name=file_name, profile=profile, source=source_url, overwrite=overwrite)
+            .file_name
         )
         saved_file_names.append(corrected_file_name)
         used_file_names.add(corrected_file_name)
