@@ -7,17 +7,11 @@ from typing import TYPE_CHECKING, cast
 
 import httpx2
 from lxml.html import HTMLParser, fromstring
+from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
-from selenium.webdriver.chrome.options import Options as ChromeOptions
-from selenium.webdriver.chrome.webdriver import WebDriver as Chrome
 from selenium.webdriver.chromium.options import ChromiumOptions
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
-from selenium.webdriver.common.options import PageLoadStrategy
-from selenium.webdriver.edge.options import Options as EdgeOptions
-from selenium.webdriver.edge.webdriver import WebDriver as Edge
-from selenium.webdriver.firefox.options import Options as FirefoxOptions
-from selenium.webdriver.firefox.webdriver import WebDriver as Firefox
 from selenium.webdriver.support import expected_conditions as ec
 from selenium.webdriver.support.wait import WebDriverWait
 from seleniumbase import Driver
@@ -165,8 +159,7 @@ def retry_undetected_browser_importer[R](func: Callable[[ImportRequest, WebDrive
     return _with_browser(func, undetected=True)
 
 
-def _chromium_options[O: ChromiumOptions](options: O, page_load_strategy: PageLoadStrategy) -> O:
-    options.page_load_strategy = page_load_strategy
+def _chromium_options[O: ChromiumOptions](options: O) -> O:
     options.enable_bidi = True
     options.add_argument("--headless=new")
     options.add_argument("log-level=3")
@@ -174,19 +167,18 @@ def _chromium_options[O: ChromiumOptions](options: O, page_load_strategy: PageLo
     return options
 
 
-def setup_webdriver(page_load_strategy: PageLoadStrategy = PageLoadStrategy.normal) -> WebDriver:
+def setup_webdriver() -> WebDriver:
     match get_settings().general.browser:
         case BrowserType.edge:
-            return Edge(options=_chromium_options(EdgeOptions(), page_load_strategy))
+            return webdriver.Edge(options=_chromium_options(webdriver.EdgeOptions()))
         case BrowserType.chrome:
-            return Chrome(options=_chromium_options(ChromeOptions(), page_load_strategy))
+            return webdriver.Chrome(options=_chromium_options(webdriver.ChromeOptions()))
         case BrowserType.firefox:
-            options = FirefoxOptions()
-            options.page_load_strategy = page_load_strategy
+            options = webdriver.FirefoxOptions()
             options.enable_bidi = True
             options.add_argument("--headless")
             options.set_preference("general.useragent.override", HEADERS["User-Agent"])
-            return Firefox(options=options)
+            return webdriver.Firefox(options=options)
 
 
 def setup_undetected_webdriver() -> WebDriver:

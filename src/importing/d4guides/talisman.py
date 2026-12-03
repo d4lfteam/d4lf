@@ -1,139 +1,111 @@
-import logging
-import re
-from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, cast
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 
 from src.game_data import GameCatalog, ItemRarity
-from src.importing.conversion import as_string_keyed_mapping
-from src.importing.filters import create_charm_filter, create_seal_filter, match_to_enum
-from src.item import Affix, AffixType
+from src.importing.d4guides.affixes import to_affix
+from src.importing.filters import create_charm_filter, create_seal_filter, is_unique_like_rarity, match_to_enum
+from src.importing.web import get_json_in_browser, setup_webdriver
+from src.perception import correct_name
 
 if TYPE_CHECKING:
-    from src.importing.contracts import ImportRequest
-    from src.importing.d4guides.browser import BrowserTalismanSnapshot
-    from src.importing.d4guides.catalog import D4GuidesCatalogs
+    from src.importing.contracts import ImportOptions
     from src.importing.pipeline import Variant
-    from src.type_aliases import JsonObject, JsonValue
 
-LOGGER = logging.getLogger(__name__)
-
-
-def _normalized(value: str) -> str:
-    value = value.casefold().replace("\u2019", "").replace("'", "")
-    value = re.sub(r"^[+\-\d.,\[\]\s%x\u00d7]+", "", value)
-    value = re.sub(r"^(?:skill\s+)?ranks?\s+to\s+", "to ", value)
-    return re.sub(r"[^a-z0-9]+", " ", value).strip()
+CATALOG_URL = "https://d4guides.gg/api/v1/talisman.php?resource=all"
 
 
-def _known_name(value: str, names: Mapping[str, str]) -> str | None:
-    target = _normalized(value)
-    return next((key for key, label in names.items() if target in {_normalized(key), _normalized(label)}), None)
+class CharmAffix(TypedDict):
+    name: str
 
 
-def _known_unique(value: str) -> str | None:
-    normalized = value.casefold().replace("'", "").replace(",", "").replace(" ", "_")
-    return normalized if normalized in GameCatalog().aspect_unique_dict else None
+class TalismanSetup(TypedDict):
+    seal_id: int | None
+    charms: list[int | None]
+    # D4Guides sends a sparse charm slot list as an object keyed by slot index.
+    charm_affixes: list[list[CharmAffix]] | dict[str, list[CharmAffix]]
 
 
-def _rarity(value: str) -> ItemRarity | None:
-    return match_to_enum(ItemRarity, value.replace("_unique", ""), check_keys=True)
+class _Entry(TypedDict):
+    id: int
+    name: str
+    rarity: str
+    set_id: NotRequired[int | None]
 
 
-def _entry_name(entry: JsonObject) -> str:
-    return str(entry.get("name") or entry.get("name_en") or entry.get("label") or "")
+class _Set(TypedDict):
+    id: int
+    name: str
 
 
-def _affixes(
-    value: JsonValue, names: Mapping[str, str], request: ImportRequest, *, log_unsupported: bool = True
-) -> list[Affix]:
-    if not isinstance(value, Sequence) or isinstance(value, str):
-        return []
-    result: list[Affix] = []
-    for raw_affix in value:
-        affix = as_string_keyed_mapping(raw_affix) if isinstance(raw_affix, Mapping) else {}
-        text = str(affix.get("text") or affix.get("name") or raw_affix or "")
-        name = _known_name(text, names)
-        if name is None:
-            if log_unsupported:
-                LOGGER.info("Skipping unsupported D4Guides talisman affix: %s", text)
-            continue
-        greater = bool(affix.get("ga")) and request.options.import_greater_affixes
-        result.append(Affix(name=name, text=text, type=AffixType.greater if greater else AffixType.normal))
-    return result
+class _CatalogData(TypedDict):
+    seals: list[_Entry]
+    charms: list[_Entry]
+    sets: list[_Set]
 
 
-def _charm_affixes(value: JsonValue, index: int) -> JsonValue:
-    if isinstance(value, Sequence) and not isinstance(value, str):
-        return cast("JsonValue", value[index]) if index < len(value) else None
-    if isinstance(value, Mapping):
-        return cast("JsonValue", value.get(str(index)))
-    return None
+class _CatalogResponse(TypedDict):
+    data: _CatalogData
 
 
-def _has_affixes(value: JsonValue) -> bool:
-    return isinstance(value, Sequence) and not isinstance(value, str) and bool(value)
+@dataclass(frozen=True, slots=True)
+class TalismanCatalog:
+    seals: dict[int | None, _Entry]
+    charms: dict[int | None, _Entry]
+    sets: dict[int | None, str]
 
 
-def _known_set(entry: JsonObject, sets: Mapping[str, JsonObject]) -> str | None:
-    set_entry = sets.get(str(entry.get("set_id")), {})
-    set_name = _entry_name(set_entry)
-    return next((name for name in GameCatalog().set_list if _normalized(name) == _normalized(set_name)), None)
+def load_talisman_catalog(url: str) -> TalismanCatalog:
+    driver = setup_webdriver()
+    try:
+        # Cloudflare blocks the catalog API for plain HTTP clients, so request it from a loaded D4Guides page.
+        driver.get(url)
+        data = cast("_CatalogResponse", get_json_in_browser(driver, CATALOG_URL))["data"]
+    finally:
+        driver.quit()
+    return TalismanCatalog(
+        seals={entry["id"]: entry for entry in data["seals"]},
+        charms={entry["id"]: entry for entry in data["charms"]},
+        sets={
+            entry["id"]: name
+            for entry in data["sets"]
+            if (name := correct_name(entry["name"])) in GameCatalog().set_list
+        },
+    )
 
 
-def add_talisman(
-    result: Variant,
-    raw: JsonObject,
-    catalogs: D4GuidesCatalogs,
-    request: ImportRequest,
-    browser: BrowserTalismanSnapshot | None = None,
-) -> None:
-    setup = as_string_keyed_mapping(raw.get("talisman_setup"))
-    if request.options.import_seals and (seal_id := setup.get("seal_id")) is not None:
-        identifier = str(seal_id)
-        browser_seal = browser.seals.get(identifier) if browser is not None else None
-        seal = {} if browser_seal is not None else catalogs.resource("seals").get(identifier, {})
-        rarity = browser_seal.rarity if browser_seal is not None else _rarity(str(seal.get("rarity") or ""))
-        name = browser_seal.name if browser_seal is not None else _entry_name(seal)
-        unique_name = _known_unique(name) if rarity in {ItemRarity.Unique, ItemRarity.Mythic} else None
-        raw_seal_affixes = setup.get("seal_affixes")
-        if not _has_affixes(raw_seal_affixes):
-            raw_seal_affixes = (
-                browser_seal.tooltip_lines if browser_seal is not None else seal.get("affixes") or seal.get("stats")
-            )
-        affixes = _affixes(
-            raw_seal_affixes, GameCatalog().seal_affix_dict, request, log_unsupported=browser_seal is None
-        )
-        supported_unique = rarity not in {ItemRarity.Unique, ItemRarity.Mythic} or unique_name is not None
-        if supported_unique and (unique_name is not None or rarity is not None or affixes):
-            seal_filter = create_seal_filter(affixes, request.options.require_greater_affixes, unique_name)
-            seal_filter.rarities = [rarity] if rarity is not None else []
-            result.seal_filters.append(seal_filter)
+def _rarity_and_unique(entry: _Entry) -> tuple[ItemRarity, str | None] | None:
+    rarity = match_to_enum(ItemRarity, entry["rarity"].removesuffix("_unique"))
+    if rarity is None:
+        return None
+    if not is_unique_like_rarity(rarity):
+        return rarity, None
+    unique_name = correct_name(entry["name"])
+    return (rarity, unique_name) if unique_name in GameCatalog().aspect_unique_dict else None
 
-    raw_charms = setup.get("charms")
-    if not request.options.import_charms or not isinstance(raw_charms, Sequence) or isinstance(raw_charms, str):
+
+def add_talismans(result: Variant, setup: TalismanSetup, catalog: TalismanCatalog, options: ImportOptions) -> None:
+    seal = catalog.seals.get(setup["seal_id"])
+    if options.import_seals and seal is not None and (parsed := _rarity_and_unique(seal)) is not None:
+        seal_filter = create_seal_filter([], options.require_greater_affixes, parsed[1])
+        seal_filter.rarities = [parsed[0]]
+        result.seal_filters.append(seal_filter)
+    if not options.import_charms:
         return
-    raw_affixes = setup.get("charm_affixes")
-    for index, raw_charm in enumerate(raw_charms):
-        charm_id = raw_charm.get("id") if isinstance(raw_charm, Mapping) else raw_charm
-        if charm_id is None:
+    raw_affixes = setup["charm_affixes"]
+    slot_affixes = (
+        raw_affixes if isinstance(raw_affixes, dict) else {str(i): affixes for i, affixes in enumerate(raw_affixes)}
+    )
+    for index, charm_id in enumerate(setup["charms"]):
+        charm = catalog.charms.get(charm_id)
+        if charm is None or (parsed := _rarity_and_unique(charm)) is None:
             continue
-        identifier = str(charm_id)
-        browser_charm = browser.charms.get(identifier) if browser is not None else None
-        charm = catalogs.resource("charms").get(identifier, {}) if browser_charm is None else {}
-        rarity = browser_charm.rarity if browser_charm is not None else _rarity(str(charm.get("rarity") or ""))
-        name = browser_charm.name if browser_charm is not None else _entry_name(charm)
-        unique_name = _known_unique(name) if rarity in {ItemRarity.Unique, ItemRarity.Mythic} else None
-        if rarity in {ItemRarity.Unique, ItemRarity.Mythic} and unique_name is None:
-            continue
-        set_name = browser_charm.set_name if browser_charm is not None else _known_set(charm, catalogs.resource("sets"))
-        raw_charm_affixes = _charm_affixes(raw_affixes, index)
-        if not _has_affixes(raw_charm_affixes) and browser_charm is not None:
-            raw_charm_affixes = browser_charm.tooltip_lines
-        affixes = _affixes(
-            raw_charm_affixes, GameCatalog().charm_affix_dict, request, log_unsupported=browser_charm is None
+        affixes = [
+            affix
+            for raw in slot_affixes.get(str(index), [])
+            if (affix := to_affix(raw["name"], GameCatalog().charm_affix_dict)) is not None
+        ]
+        charm_filter = create_charm_filter(
+            affixes, options.require_greater_affixes, parsed[1], catalog.sets.get(charm.get("set_id"))
         )
-        if unique_name is None and set_name is None and rarity is None and not affixes:
-            continue
-        charm_filter = create_charm_filter(affixes, request.options.require_greater_affixes, unique_name, set_name)
-        charm_filter.rarities = [rarity] if rarity is not None else []
+        charm_filter.rarities = [parsed[0]]
         result.charm_filters.append(charm_filter)

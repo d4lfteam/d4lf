@@ -43,7 +43,7 @@ def select_source(url: str) -> ImportSource:
     if host in {"d2core.com", "www.d2core.com"}:
         parse_d2core_url(url)
         return D2CoreImportSource()
-    if host in {"d4guides.gg", "www.d4guides.gg"}:
+    if host == "d4guides.gg":
         return D4GuidesImportSource()
     if host == "maxroll.gg" or host.endswith(".maxroll.gg"):
         return _SelectedSource("maxroll", import_maxroll, fetch_variants_maxroll)
