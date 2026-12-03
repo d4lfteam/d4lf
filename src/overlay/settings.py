@@ -49,8 +49,11 @@ def load_settings() -> InfoSettings:
     settings = InfoSettings()
     for field in fields(InfoSettings):
         default = getattr(settings, field.name)
-        if isinstance(default, int | str):
+        if isinstance(default, bool | str):
             setattr(settings, field.name, store.value(field.name, default, type=type(default)))
+        elif isinstance(default, int):
+            # QSettings narrows type=int to 32 bits, which wraps the unbounded session totals.
+            setattr(settings, field.name, int(store.value(field.name, str(default), type=str)))
     settings.exp_bar_pos = _parse_position(store.value("exp_bar_pos", "None", type=str))
     raw_reference = store.value("wb_reference", WB_REFERENCE_DEFAULT.strftime(_DATETIME_FORMAT), type=str)
     settings.wb_reference = datetime.strptime(raw_reference, _DATETIME_FORMAT).replace(tzinfo=UTC)

@@ -76,11 +76,11 @@ class _IniConfigLoader:
 
     def _remove_defunct_entries(self, parser: configparser.ConfigParser) -> bool:
         cleaned = False
-        for section, model in self._models.items():
+        for section, model in SECTION_MODELS.items():
             if section not in parser:
                 continue
             for key in list(parser[section]):
-                if key in type(model).model_fields:
+                if key in model.model_fields:
                     continue
                 self._log_cleanup("Deprecated key=%s found in [%s]. Removing it from %s.", (key, section, PARAMS_INI))
                 parser.remove_option(section, key)
