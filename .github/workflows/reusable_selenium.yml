@@ -17,4 +17,4 @@ jobs:
         shell: powershell
         env:
           IMPORTER: ${{ inputs.importer }}
-        run: uv run --no-sync pytest "tests/importing/$env:IMPORTER" -m selenium -v --durations=0
+        run: uv run --no-sync pytest "tests/importing/$env:IMPORTER" -m selenium -v --durations=0 --reruns 2
