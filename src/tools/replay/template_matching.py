@@ -6,14 +6,18 @@ from typing import TYPE_CHECKING
 import cv2
 
 from src.perception import SearchConfig, TemplateMatch, search
-from src.tools.replay.common import draw_legend, game_resolution, load_replay_image, run_replay_main, save_replay_output
-from src.tools.replay.common import font_scale as _font_scale
-from src.tools.replay.common import parse_resolution as _parse_resolution
-from src.tools.replay.common import raise_configuration_error as _raise_configuration_error
+from src.tools.replay.common import (
+    draw_legend,
+    font_scale,
+    game_resolution,
+    load_replay_image,
+    parse_resolution,
+    raise_configuration_error,
+    run_replay_main,
+    save_replay_output,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     import numpy as np
 
 
@@ -30,7 +34,7 @@ TEMPLATES = [
 class ReplayConfig:
     game_resolution: str
     image_path: Path | str
-    templates: Sequence[str | int]
+    templates: list[str]
     threshold: float
 
 
@@ -55,17 +59,11 @@ REPLAY_CONFIG = ReplayConfig(
 def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:
     image_path, image = load_replay_image(config.image_path, label="Screen image")
 
-    if not isinstance(config.templates, list) or not config.templates:
-        _raise_configuration_error("Templates must be a non-empty list of template names.")
-    if any(not isinstance(template, str) or not template for template in config.templates):
-        _raise_configuration_error("Every template must be a non-empty string.")
-    if (
-        isinstance(config.threshold, bool)
-        or not isinstance(config.threshold, (int, float))
-        or not 0 <= config.threshold <= 1
-    ):
-        _raise_configuration_error("Minimum threshold must be a number between 0 and 1.")
-    _parse_resolution(config.game_resolution)
+    if not config.templates:
+        raise_configuration_error("Templates must be a non-empty list of template names.")
+    if not 0 <= config.threshold <= 1:
+        raise_configuration_error("Minimum threshold must be a number between 0 and 1.")
+    parse_resolution(config.game_resolution)
     return image_path, image
 
 
@@ -83,14 +81,13 @@ def _log_matches(matches: list[TemplateMatch]) -> None:
 
 def _draw_match(image: np.ndarray, match: TemplateMatch) -> None:
     x, y, width, height = match.region
-    font_scale = _font_scale(image)
     cv2.rectangle(image, (x, y), (x + width, y + height), MATCH_COLOR, 3)
     cv2.putText(
         image,
         f"{match.name} ({match.score:.2f})",
         (max(0, x), max(18, y - 6)),
         cv2.FONT_HERSHEY_SIMPLEX,
-        font_scale,
+        font_scale(image),
         MATCH_COLOR,
         2,
         cv2.LINE_AA,
@@ -116,17 +113,16 @@ def _annotate(image: np.ndarray, matches: list[TemplateMatch], template_count: i
 
 def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
     image_path, image = validate_replay_config(config)
-    templates = [template for template in config.templates if isinstance(template, str)]
     LOGGER.info(
         "Template matching inputs: image=%s resolution=%s templates=%s threshold=%.4f",
         image_path,
         config.game_resolution,
-        templates,
+        config.templates,
         config.threshold,
     )
     with game_resolution(config.game_resolution):
         search_result = search(
-            templates,
+            config.templates,
             image,
             SearchConfig(threshold=config.threshold, use_grayscale=True, mode="all", use_parallel=False),
         )
@@ -134,7 +130,7 @@ def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
     _log_matches(matches)
 
     output_path = image_path.with_name(f"{image_path.stem}_all_template_matches.png")
-    annotated = _annotate(image, matches, len(templates), config.threshold)
+    annotated = _annotate(image, matches, len(config.templates), config.threshold)
     LOGGER.info("Template matching output: %s", output_path)
     save_replay_output(output_path, annotated, window_name="D4LF template matching replay", display=display)
     return ReplayResult(output_path=output_path, matches=matches)

@@ -112,7 +112,7 @@ def hover_and_get_tooltip_html(
         if warn_on_timeout:
             LOGGER.warning("Unable to read tooltip for selector %s.", tooltip_css)
         return ""
-    return str(tooltip.get_attribute("outerHTML") or "")
+    return tooltip.get_attribute("outerHTML") or ""
 
 
 def _retry_twice[R](call: Callable[[], R]) -> R:
@@ -179,8 +179,6 @@ def setup_webdriver() -> WebDriver:
             options.add_argument("--headless")
             options.set_preference("general.useragent.override", HEADERS["User-Agent"])
             return webdriver.Firefox(options=options)
-    msg = "Unsupported browser configured for profile importer"
-    raise ValueError(msg)
 
 
 def setup_undetected_webdriver() -> WebDriver:

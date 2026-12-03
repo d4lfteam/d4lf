@@ -1,6 +1,5 @@
 import ctypes
 import tkinter as tk
-from contextlib import suppress
 from typing import TYPE_CHECKING
 
 from src.paragon.overlay.theme import CARD_BG, GOLD, SELECT_BG, TEXT
@@ -36,11 +35,7 @@ def tk_lbl(parent: tk.Misc, text: str = "", **kw: TkOption) -> tk.Label:
 
 
 def dpi_scale_for_widget(widget: tk.Misc) -> float:
-    with suppress(Exception):
-        return float(ctypes.windll.user32.GetDpiForWindow(int(widget.winfo_id()))) / 96.0
-    with suppress(Exception):
-        return float(widget.tk.call("tk", "scaling")) * 72 / 96.0
-    return 1.0
+    return int(ctypes.windll.user32.GetDpiForWindow(widget.winfo_id())) / 96
 
 
 def measure_build_popup_width(popup: tk.Misc, scale: float) -> int:
@@ -53,24 +48,18 @@ def measure_build_popup_width(popup: tk.Misc, scale: float) -> int:
         widget = stack.pop()
         stack.extend(widget.winfo_children())
 
-        with suppress(Exception):
-            if isinstance(widget, tk.Scrollbar):
-                scrollbar_width = max(scrollbar_width, int(widget.winfo_reqwidth()))
-                continue
+        if isinstance(widget, tk.Scrollbar):
+            scrollbar_width = max(scrollbar_width, widget.winfo_reqwidth())
+            continue
+        if not isinstance(widget, tk.Button | tk.Label) or not (text := widget.cget("text")):
+            continue
 
-            if not isinstance(widget, tk.Button | tk.Label):
-                continue
+        measured = int(widget.tk.call("font", "measure", widget.cget("font"), text))
+        padx = int(widget.cget("padx"))
+        border = int(widget.cget("bd")) + int(widget.cget("highlightthickness"))
 
-            raw_text = str(widget.cget("text") or "")
-            if not raw_text:
-                continue
-
-            measured = int(widget.tk.call("font", "measure", widget.cget("font"), raw_text))
-            padx = int(widget.cget("padx"))
-            border = int(widget.cget("bd")) + int(widget.cget("highlightthickness"))
-
-            # Allow for bold glyphs that extend past their measured width.
-            text_width = max(text_width, measured + (padx * 2) + (border * 2) + int(18 * scale))
+        # Allow for bold glyphs that extend past their measured width.
+        text_width = max(text_width, measured + (padx * 2) + (border * 2) + int(18 * scale))
 
     outer_padding = int(24 * scale)
     scrollbar_gap = int(8 * scale) if scrollbar_width else 0

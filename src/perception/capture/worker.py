@@ -7,7 +7,7 @@ from threading import Lock, Thread
 from typing import TYPE_CHECKING
 
 import numpy as np
-from mss import MSS, ScreenShotError
+from mss import MSS
 
 if TYPE_CHECKING:
     from .core import WindowROI
@@ -62,9 +62,6 @@ class CaptureWorker:
                     LOGGER.debug("Screen capture failed", exc_info=True)
                     result.set_exception(error)
                     capture = None
-                    try:
-                        stack.close()
-                    except OSError, ScreenShotError:
-                        LOGGER.exception("Failed to release screen capture resources")
+                    stack.close()
                 else:
                     result.set_result(image)

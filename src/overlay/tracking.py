@@ -14,8 +14,6 @@ from src.singleton import singleton
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-EXP_BAR_POS_VALUE_COUNT = 4
-
 
 def _not_busy() -> bool:
     return False
@@ -34,15 +32,14 @@ def set_busy_checker(checker: Callable[[], bool]) -> None:
 
 
 def _hover_experience_balance(config: InfoSettings) -> None:
-    position = config.exp_bar_pos
-    if position is not None and len(position) == EXP_BAR_POS_VALUE_COUNT:
-        move_pointer(*window_to_monitor((position[0], position[1])))
+    if config.exp_bar_pos is not None:
+        x1, y1, x2, y2 = config.exp_bar_pos
+        move_pointer(*window_to_monitor((x1, y1)))
         time.sleep(0.1)
-        move_pointer(*window_to_monitor((position[2], position[3])))
+        move_pointer(*window_to_monitor((x2, y2)))
         return
     roi = game_window_roi()
-    if roi:
-        move_pointer(*window_to_monitor((roi["width"] // 2, roi["height"] - 10)))
+    move_pointer(*window_to_monitor((roi["width"] // 2, roi["height"] - 10)))
 
 
 @singleton
@@ -52,9 +49,7 @@ class InventoryExpTracker:
         self.hover_active = False
 
     def on_inventory_open(self) -> None:
-        if self.hover_active or _STATE.busy_checker():
-            return
-        if not BOSS_TIMER_SLOT.is_open():
+        if self.hover_active or _STATE.busy_checker() or not BOSS_TIMER_SLOT.is_open():
             return
         config = load_settings()
         if not config.capture_exp_stats or not config.check_exp_on_inventory_open:

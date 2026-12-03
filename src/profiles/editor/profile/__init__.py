@@ -1,4 +1,4 @@
-from .core import ProfileEditor, _to_editor_tribute_filter
+from .core import ProfileEditor
 from .tab import PROFILE_TABNAME, ProfileTab
 
-__all__ = ["PROFILE_TABNAME", "ProfileEditor", "ProfileTab", "_to_editor_tribute_filter"]
+__all__ = ["PROFILE_TABNAME", "ProfileEditor", "ProfileTab"]

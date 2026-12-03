@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -16,14 +16,13 @@ from PyQt6.QtWidgets import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-ItemType = TypeVar("ItemType")
 type DialogFactory = Callable[[], QDialog]
 
 
 class RuleListTab[ItemType](QWidget):
-    def __init__(self, items: list[ItemType] | None, parent: QWidget | None = None) -> None:
+    def __init__(self, items: list[ItemType], parent: QWidget | None = None) -> None:
         super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
-        self.items = items if items is not None else []
+        self.items = items
         self.list_widget = QListWidget()
         self.loaded = False
 

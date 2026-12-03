@@ -39,9 +39,6 @@ class GroupEditor[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterModel]
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
-        if len(dynamic_filter.root) != 1:
-            msg = "GroupEditor requires a single-key dynamic filter model."
-            raise ValueError(msg)
         self.item_name, self.config = next(iter(dynamic_filter.root.items()))
         self.setSizePolicy(QSizePolicy.Policy.MinimumExpanding, QSizePolicy.Policy.MinimumExpanding)
 

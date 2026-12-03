@@ -2,30 +2,21 @@ import re
 
 GRID = 21
 NODES_LEN = GRID * GRID
-QUARTER_TURN_DEGREES = 90
-HALF_TURN_DEGREES = 180
-THREE_QUARTER_TURN_DEGREES = 270
 
 
 def slugify(s: str) -> str:
-    s = (s or "").strip().lower()
-    s = re.sub(r"[^a-z0-9]+", "-", s)
-    return s.strip("-")
+    return re.sub(r"[^a-z0-9]+", "-", s.strip().lower()).strip("-")
 
 
 def class_slug_from_name(class_name: str) -> str:
-    class_name = (class_name or "").strip().lower()
-    if not class_name or class_name == "unknown":
+    class_name = class_name.strip().lower()
+    if class_name == "unknown":
         return ""
     return re.sub(r"[^a-z0-9\-]", "", re.sub(r"[\s_]+", "-", class_name))
 
 
 def prefix_with_class_slug(slug: str, class_slug: str) -> str:
-    if not slug:
-        return slug
-    if not class_slug:
-        return slug
-    if slug.startswith(class_slug + "-"):
+    if not slug or not class_slug or slug.startswith(f"{class_slug}-"):
         return slug
     return f"{class_slug}-{slug}"
 
@@ -35,71 +26,43 @@ def rotation_info_quarter_turn(rot: int) -> str:
 
 
 def rotation_info_degrees(rot: int) -> str:
-    rot = rot % 360
-    return {0: "0°", 90: "90°", 180: "180°", 270: "270°"}.get(rot, "?°")
+    return {0: "0°", 90: "90°", 180: "180°", 270: "270°"}.get(rot % 360, "?°")
 
 
 def parse_rotation(rot_str: str) -> int:
-    m = re.search(r"(\d+)", rot_str or "")
+    m = re.search(r"(\d+)", rot_str)
     deg = int(m.group(1)) % 360 if m else 0
     return deg if deg in (0, 90, 180, 270) else 0
 
 
 def transform_flat_index(loc: int, rotation: int) -> int:
     # Maxroll and InfinityBuilds use the same zero-based 21x21 grid and quarter-turn rotation as Diablo4Companion.
-    x = loc % GRID
-    y = loc // GRID
-    xt = x
-    yt = y
-
+    x, y = loc % GRID, loc // GRID
     match rotation:
-        case 0:
-            return loc
         case 1:
-            xt = GRID - y
-            yt = x
-            xt -= 1
-            return yt * GRID + xt
+            return x * GRID + GRID - 1 - y
         case 2:
-            xt = GRID - x
-            yt = GRID - y
-            xt -= 1
-            yt -= 1
-            return yt * GRID + xt
+            return (GRID - 1 - y) * GRID + GRID - 1 - x
         case 3:
-            xt = y
-            yt = GRID - x
-            yt -= 1
-            return yt * GRID + xt
+            return (GRID - 1 - x) * GRID + y
         case _:
             return loc
 
 
-def transform_xy(x: int, y: int, rotation_deg: int, base: str) -> int:
+def transform_xy(x: int, y: int, rotation_deg: int) -> int:
     # D4Builds uses 1-based r/c coordinates and Mobalytics uses 1-based x/y coordinates.
-    rotation_deg = rotation_deg % 360
-
-    xt = x
-    yt = y
-
-    if base in {"d4builds", "mobalytics"}:
-        if rotation_deg in {0, 360}:
-            xt -= 1
-            yt -= 1
-        elif rotation_deg == QUARTER_TURN_DEGREES:
-            xt = GRID - y
-            yt = x
-            yt -= 1
-        elif rotation_deg == HALF_TURN_DEGREES:
-            xt = GRID - x
-            yt = GRID - y
-        elif rotation_deg == THREE_QUARTER_TURN_DEGREES:
-            xt = y
-            yt = GRID - x
-            xt -= 1
-
-    return yt * GRID + xt
+    match rotation_deg % 360:
+        case 0:
+            return (y - 1) * GRID + x - 1
+        case 90:
+            return (x - 1) * GRID + GRID - y
+        case 180:
+            return (GRID - y) * GRID + GRID - x
+        case 270:
+            return (GRID - x) * GRID + y - 1
+        case _:
+            return y * GRID + x
 
 
-def nodes_to_grid(nodes: list[int] | list[bool]) -> list[list[bool]]:
-    return [[bool(nodes[y * GRID + x]) for x in range(GRID)] for y in range(GRID)]
+def nodes_to_grid(nodes: list[bool]) -> list[list[bool]]:
+    return [nodes[y * GRID : (y + 1) * GRID] for y in range(GRID)]

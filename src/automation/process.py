@@ -6,12 +6,8 @@ from typing import TYPE_CHECKING
 
 import psutil
 
-from src.automation.window import get_window_spec_id
-
 if TYPE_CHECKING:
     import threading
-
-    from src.automation.window import WindowSpec
 
 LOGGER = logging.getLogger(__name__)
 
@@ -26,42 +22,19 @@ def kill_thread(thread: threading.Thread) -> None:
 
 def safe_exit(error_code: int = 0) -> None:
     current_pid = os.getpid()
-    processes_to_kill = []
-
-    try:
-        for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+    for proc in psutil.process_iter(["name", "cmdline"]):
+        cmdline = proc.info["cmdline"]
+        if (
+            cmdline
+            and proc.pid != current_pid
+            and "python" in proc.info["name"].lower()
+            and ("main.py" in " ".join(cmdline) or "d4lf" in " ".join(cmdline).lower())
+        ):
             try:
-                if not proc.info["cmdline"]:
-                    continue
-
-                cmdline_str = " ".join(proc.info["cmdline"])
-
-                if (
-                    "python" in proc.info["name"].lower()
-                    and ("main.py" in cmdline_str or "d4lf" in cmdline_str.lower())
-                    and proc.pid != current_pid
-                ):
-                    processes_to_kill.append(proc)
-            except (psutil.NoSuchProcess, psutil.AccessDenied) as e:
-                LOGGER.debug(f"Error accessing process: {e}")
-    except psutil.Error as e:
-        LOGGER.debug(f"Error iterating processes: {e}")
-
-    for proc in processes_to_kill:
-        try:
-            proc.kill()
-            proc.wait(timeout=2)
-        except psutil.Error as e:
-            LOGGER.debug(f"Error killing process {proc.pid}: {e}")
+                proc.kill()
+                proc.wait(timeout=2)
+            except psutil.Error as e:
+                LOGGER.debug(f"Error killing process {proc.pid}: {e}")
 
     time.sleep(0.3)
     os._exit(error_code)
-
-
-def set_process_name(name: str, window_spec: WindowSpec) -> None:
-    try:
-        hwnd = get_window_spec_id(window_spec)
-        kernel32 = ctypes.WinDLL("kernel32")
-        kernel32.SetConsoleTitleW(hwnd, name)
-    except AttributeError, OSError:
-        LOGGER.exception("Failed to set process name")

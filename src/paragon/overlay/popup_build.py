@@ -1,6 +1,5 @@
 import tkinter as tk
-from contextlib import suppress
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from src.paragon.overlay.contracts import BuildRow, ParagonOverlayContract
 from src.paragon.overlay.helpers import tk_btn, tk_lbl
@@ -15,15 +14,16 @@ from src.paragon.overlay.theme import (
     MUTED,
     SELECT_BG,
     TEXT,
-    TK_IMAGE_ATTRIBUTE,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from src.paragon.overlay.contracts import TkOption
+
 
 class OverlayPopupBuildMixin(ParagonOverlayContract):
-    def _build_build_popup(self, host: tk.Misc) -> Callable[[], None]:
+    def _build_build_popup(self, host: tk.Misc) -> None:
         scale = self._cfg.ui_scale
         c = tk.Frame(host, bg=CARD_BG, padx=int(12 * scale), pady=int(10 * scale))
         c.pack(fill="both", expand=True)
@@ -36,85 +36,54 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
         cv.configure(yscrollcommand=sb.set)
         lf = tk.Frame(cv, bg=CARD_BG)
         wid = cv.create_window((0, 0), window=lf, anchor="nw")
+        lf.bind("<Configure>", lambda *_: cv.configure(scrollregion=cv.bbox("all")))
+        cv.bind("<Configure>", lambda e: cv.itemconfigure(wid, width=int(e.width)))
 
         def _select_and_close(idx: int) -> None:
             self._select_build(idx)
             self._close_build_dropdown()
 
-        lf.bind("<Configure>", lambda *_: cv.configure(scrollregion=cv.bbox("all")))
-        cv.bind("<Configure>", lambda e: cv.itemconfigure(wid, width=int(e.width)))
+        grps: dict[str, list[tuple[int, BuildRow]]] = {}
+        for i, b in enumerate(self.builds):
+            grps.setdefault(b["profile"], []).append((i, b))
+        mul = len(grps) > 1
 
-        def _ref() -> None:
-            for w in lf.winfo_children():
-                w.destroy()
-            grps: dict[str, list[tuple[int, BuildRow]]] = {}
-            for i, b in enumerate(self.builds):
-                grps.setdefault(str(b.get("profile") or "Ungrouped"), []).append((i, b))
-            mul = len(grps) > 1
+        for p in sorted(grps):
+            if mul:
+                tk_lbl(
+                    lf,
+                    text=p,
+                    fg=MUTED,
+                    font=("Segoe UI", int(FS_BUILDS_MENU * scale), "bold"),
+                    anchor="w",
+                    padx=int(6 * scale),
+                    pady=int(6 * scale),
+                ).pack(fill="x", pady=(int(4 * scale), int(2 * scale)))
+            for i, b in grps[p]:
+                act = i == self.current_build_idx
+                tk_btn(
+                    lf,
+                    text=b["name"],
+                    cmd=lambda idx=i: _select_and_close(idx),
+                    bg=SELECT_BG if act else CARD_BG,
+                    fg=GOLD if act else TEXT,
+                    anchor="w",
+                    padx=int(10 * scale),
+                    pady=int(6 * scale),
+                    font=("Segoe UI", int(FS_BUILDS_MENU * scale), "bold" if act else "normal"),
+                ).pack(fill="x", pady=int(2 * scale))
+            if mul:
+                tk.Frame(lf, bg=MUTED, height=1).pack(fill="x", pady=int(6 * scale))
 
-            for p in sorted(grps):
-                if mul:
-                    tk_lbl(
-                        lf,
-                        text=p,
-                        fg=MUTED,
-                        font=("Segoe UI", int(FS_BUILDS_MENU * scale), "bold"),
-                        anchor="w",
-                        padx=int(6 * scale),
-                        pady=int(6 * scale),
-                    ).pack(fill="x", pady=(int(4 * scale), int(2 * scale)))
-                for i, b in grps[p]:
-                    act = i == self.current_build_idx
-                    tk_btn(
-                        lf,
-                        text=str(b.get("name") or "Unknown Build"),
-                        cmd=lambda idx=i: _select_and_close(idx),
-                        bg=SELECT_BG if act else CARD_BG,
-                        fg=GOLD if act else TEXT,
-                        anchor="w",
-                        padx=int(10 * scale),
-                        pady=int(6 * scale),
-                        font=("Segoe UI", int(FS_BUILDS_MENU * scale), "bold" if act else "normal"),
-                    ).pack(fill="x", pady=int(2 * scale))
-                if mul:
-                    tk.Frame(lf, bg=MUTED, height=1).pack(fill="x", pady=int(6 * scale))
-
-            with suppress(Exception):
-                host.update_idletasks()
-                cv.configure(height=min(max_h, max(int(120 * scale), lf.winfo_reqheight())))
-                cv.yview_moveto(0.0)
-
-        return _ref
+        host.update_idletasks()
+        cv.configure(height=min(max_h, max(int(120 * scale), lf.winfo_reqheight())))
 
     def _build_settings_popup(self, host: tk.Frame) -> Callable[[], None]:
         s = self._cfg.ui_scale
         c = tk.Frame(host, bg=CARD_BG, padx=int(14 * s), pady=int(10 * s))
         c.pack(fill="both", expand=True)
-        imgs = cast("dict[bool, tk.PhotoImage | None]", getattr(self, "_lock_img_cache", {}))
-
-        def _row(
-            txt: str, img: tk.PhotoImage | None, lbl_txt: str, cmd: Callable[[], None]
-        ) -> tuple[tk.Button, tk.Label]:
-            r = tk.Frame(c, bg=CARD_BG)
-            r.pack(fill="x", pady=int(3 * s))
-            b = (
-                tk_btn(r, image=img, cmd=cmd, padx=int(6 * s), pady=int(4 * s))
-                if img
-                else tk_btn(
-                    r,
-                    text=txt,
-                    cmd=cmd,
-                    font=("Segoe UI", int(FS_SETTINGS_ICON * s), "bold"),
-                    padx=int(6 * s),
-                    pady=int(4 * s),
-                )
-            )
-            if img:
-                setattr(b, TK_IMAGE_ATTRIBUTE, img)
-            b.pack(side="left")
-            lbl = tk_lbl(r, text=lbl_txt, font=("Segoe UI", int(FS_SETTINGS_LABEL * s)), anchor="w")
-            lbl.pack(side="left", padx=(int(8 * s), int(24 * s)))
-            return b, lbl
+        imgs = self._lock_img_cache
+        icon_font = ("Segoe UI", int(FS_SETTINGS_ICON * s), "bold")
 
         def _run_and_refresh(action: Callable[[], None]) -> Callable[[], None]:
             def _run() -> None:
@@ -123,40 +92,45 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
 
             return _run
 
+        def _row(
+            lbl_txt: str, cmd: Callable[[], None], text: str = "", **btn_opts: TkOption
+        ) -> tuple[tk.Button, tk.Label]:
+            r = tk.Frame(c, bg=CARD_BG)
+            r.pack(fill="x", pady=int(3 * s))
+            b = tk_btn(r, text, cmd, padx=int(6 * s), pady=int(4 * s), **btn_opts)
+            b.pack(side="left")
+            lbl = tk_lbl(r, text=lbl_txt, font=("Segoe UI", int(FS_SETTINGS_LABEL * s)), anchor="w")
+            lbl.pack(side="left", padx=(int(8 * s), int(24 * s)))
+            return b, lbl
+
         btn_lock, lbl_lock = _row(
-            "🔒" if self._cfg.grid_locked else "🔓",
-            imgs.get(self._cfg.grid_locked),
-            "Grid locked",
-            _run_and_refresh(self._toggle_grid_lock),
+            "Grid locked", _run_and_refresh(self._toggle_grid_lock), image=imgs[self._cfg.grid_locked]
         )
-        btn_gold, lbl_gold = _row("★", None, "Golden frames", _run_and_refresh(self._toggle_gold_frames))
-        _row("↻", None, "Reload profiles", self._reload_profiles)
-        _row("↺", None, "Reset grid defaults", _run_and_refresh(self._reset_grid_defaults))
+        btn_gold, lbl_gold = _row("Golden frames", _run_and_refresh(self._toggle_gold_frames), text="★", font=icon_font)
+        _row("Reload profiles", self._reload_profiles, text="↻", font=icon_font)
+        _row("Reset grid defaults", _run_and_refresh(self._reset_grid_defaults), text="↺", font=icon_font)
 
         tk.Frame(c, bg=MUTED, height=1).pack(fill="x", pady=int(6 * s))
 
         zr = tk.Frame(c, bg=CARD_BG)
         zr.pack(fill="x", pady=int(3 * s))
-        btn_zm = tk_btn(
-            zr,
-            text="-",
-            cmd=_run_and_refresh(lambda: self._zoom_grid(-1)),
-            font=("Segoe UI", int(FS_ZOOM_BTN * s), "bold"),
-            padx=int(8 * s),
-            pady=int(2 * s),
-        )
-        btn_zm.pack(side="left")
+
+        def _zoom_btn(text: str, delta: int) -> tk.Button:
+            b = tk_btn(
+                zr,
+                text=text,
+                cmd=_run_and_refresh(lambda: self._zoom_grid(delta)),
+                font=("Segoe UI", int(FS_ZOOM_BTN * s), "bold"),
+                padx=int(8 * s),
+                pady=int(2 * s),
+            )
+            b.pack(side="left")
+            return b
+
+        btn_zm = _zoom_btn("-", -1)
         lbl_cell = tk_lbl(zr, font=("Segoe UI", int(FS_SETTINGS_LABEL * s), "bold"), width=5, anchor="center")
         lbl_cell.pack(side="left")
-        btn_zp = tk_btn(
-            zr,
-            text="+",
-            cmd=_run_and_refresh(lambda: self._zoom_grid(1)),
-            font=("Segoe UI", int(FS_ZOOM_BTN * s), "bold"),
-            padx=int(8 * s),
-            pady=int(2 * s),
-        )
-        btn_zp.pack(side="left")
+        btn_zp = _zoom_btn("+", 1)
         tk_lbl(zr, text="Grid Zoom", fg=MUTED, font=("Segoe UI", int(FS_SETTINGS_LABEL * s)), anchor="w").pack(
             side="left", padx=(int(8 * s), 0)
         )
@@ -169,51 +143,34 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
         dc.pack(side="left")
         sp = int(30 * s)
 
-        r0 = tk.Frame(dc, bg=CARD_BG)
-        r0.pack()
-        tk.Frame(r0, bg=CARD_BG, width=sp, height=1).pack(side="left")
-        tk_btn(
-            r0,
-            text="↑",
-            cmd=_run_and_refresh(lambda: self._move_grid(0, -1)),
-            font=("Segoe UI", int(FS_SETTINGS_ICON * s), "bold"),
-            width=2,
-            pady=int(2 * s),
-        ).pack(side="left", padx=1, pady=1)
-        tk.Frame(r0, bg=CARD_BG, width=sp, height=1).pack(side="left")
+        def _spacer(row: tk.Frame) -> None:
+            tk.Frame(row, bg=CARD_BG, width=sp, height=1).pack(side="left")
 
-        r1 = tk.Frame(dc, bg=CARD_BG)
-        r1.pack()
-        tk_btn(
-            r1,
-            text="←",
-            cmd=_run_and_refresh(lambda: self._move_grid(-1, 0)),
-            font=("Segoe UI", int(FS_SETTINGS_ICON * s), "bold"),
-            width=2,
-            pady=int(2 * s),
-        ).pack(side="left", padx=1, pady=1)
-        tk.Frame(r1, bg=CARD_BG, width=sp, height=1).pack(side="left")
-        tk_btn(
-            r1,
-            text="→",
-            cmd=_run_and_refresh(lambda: self._move_grid(1, 0)),
-            font=("Segoe UI", int(FS_SETTINGS_ICON * s), "bold"),
-            width=2,
-            pady=int(2 * s),
-        ).pack(side="left", padx=1, pady=1)
+        def _arrow(row: tk.Frame, text: str, dx: int, dy: int) -> tk.Button:
+            b = tk_btn(
+                row,
+                text=text,
+                cmd=_run_and_refresh(lambda: self._move_grid(dx, dy)),
+                font=icon_font,
+                width=2,
+                pady=int(2 * s),
+            )
+            b.pack(side="left", padx=1, pady=1)
+            return b
 
-        r2 = tk.Frame(dc, bg=CARD_BG)
-        r2.pack()
-        tk.Frame(r2, bg=CARD_BG, width=sp, height=1).pack(side="left")
-        tk_btn(
-            r2,
-            text="↓",
-            cmd=_run_and_refresh(lambda: self._move_grid(0, 1)),
-            font=("Segoe UI", int(FS_SETTINGS_ICON * s), "bold"),
-            width=2,
-            pady=int(2 * s),
-        ).pack(side="left", padx=1, pady=1)
-        tk.Frame(r2, bg=CARD_BG, width=sp, height=1).pack(side="left")
+        r0, r1, r2 = (tk.Frame(dc, bg=CARD_BG) for _ in range(3))
+        for r in (r0, r1, r2):
+            r.pack()
+        _spacer(r0)
+        btn_up = _arrow(r0, "↑", 0, -1)
+        _spacer(r0)
+        btn_left = _arrow(r1, "←", -1, 0)
+        _spacer(r1)
+        btn_right = _arrow(r1, "→", 1, 0)
+        _spacer(r2)
+        btn_down = _arrow(r2, "↓", 0, 1)
+        _spacer(r2)
+        lockable = (btn_zm, btn_zp, btn_up, btn_left, btn_right, btn_down)
 
         tk_lbl(dp, text="Move\nGrid", fg=MUTED, font=("Segoe UI", int(FS_HINT * s)), anchor="w", justify="left").pack(
             side="left", padx=(int(8 * s), 0)
@@ -231,30 +188,14 @@ class OverlayPopupBuildMixin(ParagonOverlayContract):
         ).pack(fill="x")
 
         def _ref() -> None:
-            lk, gd = self._cfg.grid_locked, getattr(self._cfg, "gold_frames", False)
-            lock_image = imgs.get(lk)
-            if lock_image is not None:
-                btn_lock.configure(image=lock_image)
-                setattr(btn_lock, TK_IMAGE_ATTRIBUTE, lock_image)
-            else:
-                btn_lock.configure(text="🔒" if lk else "🔓", fg=GOLD if lk else TEXT)
+            lk, gd = self._cfg.grid_locked, self._cfg.gold_frames
+            btn_lock.configure(image=imgs[lk])
             lbl_lock.configure(text="Grid locked" if lk else "Grid unlocked", fg=GOLD if lk else TEXT)
             btn_gold.configure(fg=GOLD if gd else TEXT)
             lbl_gold.configure(text="Golden frames (on)" if gd else "Golden frames (off)", fg=GOLD if gd else TEXT)
+            for b in lockable:
+                b.configure({"state": tk.DISABLED if lk else tk.NORMAL, "fg": MUTED if lk else TEXT})
+            cell_size = self._cfg.cell_size_collapsed if self._cfg.is_collapsed else self._cfg.cell_size
+            lbl_cell.configure(text=f"{cell_size}px", fg=MUTED if lk else TEXT)
 
-            for w in (btn_zm, btn_zp, *tuple(dc.winfo_children())):
-                for child in w.winfo_children():
-                    if isinstance(child, tk.Button):
-                        child.configure({"state": tk.DISABLED if lk else tk.NORMAL, "fg": MUTED if lk else TEXT})
-
-            lbl_cell.configure(
-                text=f"{int(self._cfg.cell_size_collapsed if self._cfg.is_collapsed else self._cfg.cell_size)}px",
-                fg=MUTED if lk else TEXT,
-            )
-            with suppress(Exception):
-                host.update_idletasks()
-                host.lift()
-                host.configure({"bg": CARD_BG})
-
-        _ref()
         return _ref

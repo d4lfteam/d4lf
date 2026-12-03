@@ -1,4 +1,3 @@
-from contextlib import suppress
 from dataclasses import dataclass, fields
 from datetime import UTC, datetime
 from typing import Final
@@ -7,8 +6,6 @@ from PyQt6.QtCore import QSettings
 
 _DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 WB_REFERENCE_DEFAULT: Final = datetime(2024, 1, 1, tzinfo=UTC)
-# These integers are read through ``str``, matching how they have always been loaded.
-_STRING_INT_KEYS: Final = frozenset({"exp_age_before_refresh", "session_total_gold", "session_total_exp"})
 
 
 @dataclass(slots=True)
@@ -41,13 +38,10 @@ class InfoSettings:
     wb_reference: datetime = WB_REFERENCE_DEFAULT
 
 
-def _parse_position(raw: str | None) -> tuple[int, ...] | None:
-    if raw is None or not raw or raw.lower() == "none":
+def _parse_position(raw: str) -> tuple[int, ...] | None:
+    if raw.lower() in {"", "none"}:
         return None
-    try:
-        return tuple(int(part.strip()) for part in raw.strip("()").replace(",", " ").split())
-    except ValueError:
-        return None
+    return tuple(int(part) for part in raw.strip("()").replace(",", " ").split())
 
 
 def load_settings() -> InfoSettings:
@@ -55,16 +49,14 @@ def load_settings() -> InfoSettings:
     settings = InfoSettings()
     for field in fields(InfoSettings):
         default = getattr(settings, field.name)
-        if field.name in _STRING_INT_KEYS:
-            with suppress(TypeError, ValueError):
-                setattr(settings, field.name, int(store.value(field.name, str(default), type=str)))
-        elif isinstance(default, int | str):
-            value = store.value(field.name, default, type=type(default))
-            setattr(settings, field.name, value if isinstance(value, type(default)) else default)
-    settings.exp_bar_pos = _parse_position(store.value("exp_bar_pos", None, type=str))
+        if isinstance(default, bool | str):
+            setattr(settings, field.name, store.value(field.name, default, type=type(default)))
+        elif isinstance(default, int):
+            # QSettings narrows type=int to 32 bits, which wraps the unbounded session totals.
+            setattr(settings, field.name, int(store.value(field.name, str(default), type=str)))
+    settings.exp_bar_pos = _parse_position(store.value("exp_bar_pos", "None", type=str))
     raw_reference = store.value("wb_reference", WB_REFERENCE_DEFAULT.strftime(_DATETIME_FORMAT), type=str)
-    with suppress(TypeError, ValueError):
-        settings.wb_reference = datetime.strptime(raw_reference, _DATETIME_FORMAT).replace(tzinfo=UTC)
+    settings.wb_reference = datetime.strptime(raw_reference, _DATETIME_FORMAT).replace(tzinfo=UTC)
     return settings
 
 
@@ -76,5 +68,5 @@ def save_settings(settings: InfoSettings, *keys: str) -> None:
         if isinstance(value, datetime):
             value = value.strftime(_DATETIME_FORMAT)
         elif key == "exp_bar_pos":
-            value = str(value) if value is not None else "None"
+            value = str(value)
         store.setValue(key, value)

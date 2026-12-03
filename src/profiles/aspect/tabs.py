@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 from src.profiles.aspect.dialogs import AddAspectUpgrade
 from src.profiles.editor.rule_list import DialogFactory, RuleListTab
@@ -12,7 +12,6 @@ ASPECT_UPGRADES_TABNAME = "Aspect Upgrades"
 class AspectUpgradesTab(RuleListTab[str]):
     def __init__(self, aspect_upgrades: list[str], parent: QWidget | None = None) -> None:
         super().__init__(aspect_upgrades, parent)
-        self.aspect_upgrades = self.items
 
     @override
     def description_text(self) -> str:
@@ -23,15 +22,12 @@ class AspectUpgradesTab(RuleListTab[str]):
 
     @override
     def add_actions(self) -> list[tuple[str, DialogFactory]]:
-        return [("Add Aspect", lambda: AddAspectUpgrade(self.aspect_upgrades))]
+        return [("Add Aspect", lambda: AddAspectUpgrade(self.items))]
 
     @override
     def on_add_accepted(self, dialog: QDialog) -> str:
-        if not isinstance(dialog, AddAspectUpgrade):
-            msg = "Aspect upgrades require an AddAspectUpgrade dialog."
-            raise TypeError(msg)
-        aspect_upgrade = dialog.get_value()
-        self.aspect_upgrades.append(aspect_upgrade)
+        aspect_upgrade = cast("AddAspectUpgrade", dialog).get_value()
+        self.items.append(aspect_upgrade)
         return aspect_upgrade
 
     @override

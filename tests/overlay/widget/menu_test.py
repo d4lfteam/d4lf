@@ -131,7 +131,7 @@ def test_context_menu_action_closes_settings_and_submenus(context_menu, monkeypa
 
     buttons["Configure EXP Bar Position"].click()
 
-    assert events == ["pick EXP bar position", "destroy settings", "destroy exp_stats_submenu"]
+    assert events == ["pick EXP bar position", "destroy settings"]
     assert overlay._settings_popup is None
     assert not overlay._open_submenus
 

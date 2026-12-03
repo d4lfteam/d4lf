@@ -184,29 +184,14 @@ class GeneralModel(_IniBaseModel):
 
     @field_validator("check_chest_tabs", mode="before")
     @classmethod
-    def check_chest_tabs_index(cls, v: SettingInput) -> list[int]:
+    def check_chest_tabs_index(cls, v: SettingInput) -> SettingInput:
         if isinstance(v, str):
-            return sorted([int(x.strip()) - 1 for x in v.split(",") if x.strip()])
-        if isinstance(v, list):
-            # Subtract 1 only if the element is a string (external 1-based format)
-            result = []
-            for item in v:
-                if isinstance(item, str):
-                    result.append(int(item) - 1)
-                elif isinstance(item, int) and not isinstance(item, bool):
-                    result.append(item)
-                else:
-                    msg = "list entries must be strings or integers"
-                    raise ValueError(msg)
-            return sorted(result)
-        msg = "must be a list or a string"
-        raise ValueError(msg)
+            return [int(x) - 1 for x in v.split(",") if x.strip()]
+        return v
 
     @model_validator(mode="after")
     def validate_stash_tabs(self) -> GeneralModel:
-        new_tabs = sorted({t for t in self.check_chest_tabs if 0 <= t < self.max_stash_tabs})
-        if new_tabs != self.check_chest_tabs:
-            self.__dict__["check_chest_tabs"] = new_tabs
+        self.__dict__["check_chest_tabs"] = sorted({t for t in self.check_chest_tabs if 0 <= t < self.max_stash_tabs})
         return self
 
     @field_validator("max_stash_tabs")
@@ -219,19 +204,9 @@ class GeneralModel(_IniBaseModel):
 
     @field_validator("profiles", mode="before")
     @classmethod
-    def check_profiles_is_list(cls, v: SettingInput) -> list[str]:
-        if isinstance(v, str):
-            values = v.split(",")
-        elif isinstance(v, list):
-            values = v
-        else:
-            msg = "must be a list or a string"
-            raise ValueError(msg)
-        if not all(isinstance(item, str) for item in values):
-            msg = "profiles must contain only strings"
-            raise ValueError(msg)
-        profile_names = [item.strip() for item in values if isinstance(item, str)]
-        return [profile_name for profile_name in profile_names if profile_name]
+    def check_profiles_is_list(cls, v: str | list[str]) -> list[str]:
+        names = v.split(",") if isinstance(v, str) else v
+        return [name.strip() for name in names if name.strip()]
 
     @field_validator("language")
     @classmethod
@@ -251,24 +226,15 @@ class GeneralModel(_IniBaseModel):
 
     @field_validator("move_to_inv_item_type", "move_to_stash_item_type", mode="before")
     @classmethod
-    def convert_move_item_type(cls, v: SettingInput) -> list[MoveItemsType]:
-        if isinstance(v, str):
-            values = v.split(",")
-        elif isinstance(v, list):
-            values = v
-        else:
-            msg = "must be a list or a string"
-            raise ValueError(msg)
+    def convert_move_item_type(cls, v: str | list[MoveItemsType]) -> list[MoveItemsType]:
+        if not isinstance(v, str):
+            return v
         out = []
-        for x in values:
-            if isinstance(x, MoveItemsType):
-                out.append(x)
-            elif isinstance(x, str) and (s := x.strip()):
-                if s.lower() == "everything":
-                    out.extend([MoveItemsType.favorites, MoveItemsType.junk, MoveItemsType.unmarked])
-                else:
-                    try:
-                        out.append(MoveItemsType(s.lower()))
-                    except ValueError:
-                        MODULE_LOGGER.error("Invalid move item type: %s", s)
-        return list(dict.fromkeys(out))
+        for name in v.split(","):
+            if not (name := name.strip().lower()):
+                continue
+            try:
+                out.append(MoveItemsType(name))
+            except ValueError:
+                MODULE_LOGGER.error("Invalid move item type: %s", name)
+        return out

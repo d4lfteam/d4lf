@@ -1,14 +1,11 @@
-import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, cast
 
 from src.importing.d2core.equipment import normalize_variant
 from src.importing.d2core.errors import (
-    EQUIPMENT_CATALOG,
     NO_USABLE_VARIANT,
     OPTIONAL_CATALOG,
     OPTIONAL_NO_OUTPUT,
-    SCHEMA_DRIFT,
     UNKNOWN_SELECTION,
     UNUSABLE_VARIANT,
     D2CoreCatalogError,
@@ -25,11 +22,12 @@ if TYPE_CHECKING:
     from src.type_aliases import JsonValue
 
 Warn = Callable[[str, str, str, str], None]
+type Selected = list[tuple[int, Mapping[str, JsonValue]]]
 
 
 def normalize_build(
     raw_build: Mapping[str, JsonValue],
-    selected: list[tuple[int, Mapping[str, JsonValue]]],
+    selected: Selected,
     request: ImportRequest,
     catalogs: CatalogStore,
     *,
@@ -39,13 +37,10 @@ def normalize_build(
     set_variant: Callable[[str], None],
 ) -> ExtractedBuild:
     ensure_open()
-    try:
-        catalogs.load("affix")
-        if has_type(selected, "uniqueitem"):
-            catalogs.load("uniqueItem")
-        ensure_open()
-    except D2CoreCatalogError as error:
-        raise D2CoreImportError(EQUIPMENT_CATALOG, error.detail, context=error.context) from error
+    catalogs.load("affix")
+    if has_type(selected, "uniqueitem"):
+        catalogs.load("uniqueItem")
+    ensure_open()
     aspect_selected = [item for item in selected if _has_base_aspect_attempt(item[1])]
     talisman_selected = [
         item
@@ -53,9 +48,7 @@ def normalize_build(
         if (request.options.import_charms and has_talisman_category(item[1], "charm"))
         or (request.options.import_seals and has_talisman_category(item[1], "seal"))
     ]
-    paragon_selected = [
-        item for item in selected if isinstance(item[1].get("paragon"), Mapping) and bool(item[1].get("paragon"))
-    ]
+    paragon_selected = [item for item in selected if bool(item[1].get("paragon"))]
     aspect_enabled = load_optional_catalog(
         catalogs, "aspect", bool(aspect_selected) and request.options.import_aspect_upgrades, aspect_selected, warn
     )
@@ -122,66 +115,36 @@ def normalize_build(
 
 
 def _has_base_aspect_attempt(raw_variant: Mapping[str, JsonValue]) -> bool:
-    gear = raw_variant.get("gear")
-    if not isinstance(gear, Mapping):
-        return False
     return any(
         isinstance(item, Mapping)
         and str(item.get("type", "")).casefold() == "legendary"
         and bool(item.get("key"))
         and not any(item.get(field) for field in ("transfiguredAspect", "transfiguredAspectName"))
-        for item in gear.values()
+        for item in cast("Mapping[str, JsonValue]", raw_variant.get("gear", {})).values()
     )
 
 
-def select_variant_name(value: JsonValue, index: int) -> str:
-    name = value.get("name", "") if isinstance(value, Mapping) else ""
-    return str(name).strip() or f"Variant {index}"
+def select_variant_name(value: Mapping[str, JsonValue], index: int) -> str:
+    return str(value.get("name", "")).strip() or f"Variant {index}"
 
 
 def class_name(value: JsonValue) -> str:
-    raw = str(value or "")
-    lowered = raw.casefold()
-    for known_class in PLAYER_CLASSES:
-        if known_class in lowered:
-            return known_class.title()
-    return "Unknown"
+    lowered = str(value).casefold()
+    return next((known.title() for known in PLAYER_CLASSES if known in lowered), "Unknown")
 
 
-def has_type(selected: list[tuple[int, Mapping[str, JsonValue]]], item_type: str) -> bool:
+def has_type(selected: Selected, item_type: str) -> bool:
     return any(
         isinstance(item, Mapping) and str(item.get("type", "")).casefold() == item_type
         for _, variant in selected
-        for item in (
-            cast("Mapping[str, JsonValue]", variant["gear"]).values()
-            if isinstance(variant.get("gear"), Mapping)
-            else []
-        )
+        for item in cast("Mapping[str, JsonValue]", variant.get("gear", {})).values()
     )
 
 
-def decode_body(value: str | Mapping[str, JsonValue]) -> Mapping[str, JsonValue]:
-    parsed: JsonValue = value
-    if isinstance(value, str):
-        try:
-            parsed = cast("JsonValue", json.loads(value))
-        except json.JSONDecodeError as error:
-            raise D2CoreImportError(SCHEMA_DRIFT, "The d2core response body was not valid JSON") from error
-    if not isinstance(parsed, Mapping):
-        raise D2CoreImportError(SCHEMA_DRIFT, "The d2core response body was not an object")
-    return cast("Mapping[str, JsonValue]", parsed)
-
-
 def resolve_variants(
-    variants: JsonValue, planner_variant: int | None, request: ImportRequest, warn: Warn
-) -> list[tuple[int, Mapping[str, JsonValue]]]:
-    if not isinstance(variants, list):
-        raise D2CoreImportError(SCHEMA_DRIFT, "The d2core Variant list was malformed")
-    available = [
-        (index, cast("Mapping[str, JsonValue]", value))
-        for index, value in enumerate(variants, start=1)
-        if isinstance(value, Mapping)
-    ]
+    variants: Sequence[Mapping[str, JsonValue]], planner_variant: int | None, request: ImportRequest, warn: Warn
+) -> Selected:
+    available = list(enumerate(variants, start=1))
     if request.options.multi_build and request.variant_selection is not None:
         wanted = set(request.variant_selection.ids)
         for value in wanted - {str(index) for index, _ in available}:
@@ -197,9 +160,7 @@ def resolve_variants(
     return selected
 
 
-def load_optional_catalog(
-    catalogs: CatalogStore, kind: str, enabled: bool, selected: list[tuple[int, Mapping[str, JsonValue]]], warn: Warn
-) -> bool:
+def load_optional_catalog(catalogs: CatalogStore, kind: str, enabled: bool, selected: Selected, warn: Warn) -> bool:
     if not enabled:
         return False
     try:

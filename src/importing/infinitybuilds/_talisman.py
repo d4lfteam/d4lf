@@ -1,60 +1,55 @@
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from src.game_data import GameCatalog
-from src.importing.conversion import as_string_keyed_mapping as _as_object
 from src.perception import correct_name
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from src.importing.infinitybuilds.models import _CatalogItem, _GearPiece, _RawAffix
-    from src.type_aliases import JsonObject, JsonValue
+    from src.importing.infinitybuilds.models import RawTalisman, _CatalogItem, _GearPiece, _RawAffix
 
 
-def _parse_talisman_gear(value: JsonValue) -> list[_GearPiece]:
-    raw = _as_object(value)
+def _parse_talisman_gear(talisman: RawTalisman) -> list[_GearPiece]:
     gear: list[_GearPiece] = []
-    seal = raw.get("seal")
-    if isinstance(seal, str):
+    if (seal := talisman.get("seal")) is not None:
         gear.append({"kind": "talisman", "slot": "seal", "itemId": seal})
-    charms = raw.get("charms")
-    for index, charm_id in enumerate(charms if isinstance(charms, list) else []):
-        if not isinstance(charm_id, str):
-            continue
-        gear.append(
-            {
-                "kind": "talisman",
-                "slot": f"charm{index + 1}",
-                "itemId": charm_id,
-                "affixes": _parse_charm_affixes(raw, index),
-            }
-        )
+    for index, charm_id in enumerate(talisman.get("charms", [])):
+        if charm_id is not None:
+            gear.append(
+                {
+                    "kind": "talisman",
+                    "slot": f"charm{index + 1}",
+                    "itemId": charm_id,
+                    "affixes": _parse_charm_affixes(talisman, index),
+                }
+            )
     return gear
 
 
-def _parse_charm_affixes(raw: JsonObject, charm_index: int) -> list[_RawAffix]:
+def _parse_charm_affixes(talisman: RawTalisman, index: int) -> list[_RawAffix]:
+    rows = zip(
+        talisman["charmAffixes"][index],
+        talisman["charmAffixValues"][index],
+        talisman["charmAffixGreater"][index],
+        strict=True,
+    )
     result: list[_RawAffix] = []
-    affix_ids = _nested_row(raw.get("charmAffixes"), charm_index)
-    values = _nested_row(raw.get("charmAffixValues"), charm_index)
-    greater_flags = _nested_row(raw.get("charmAffixGreater"), charm_index)
-    for affix_index, affix_id in enumerate(affix_ids):
-        if not isinstance(affix_id, str):
+    for affix_id, value, greater in rows:
+        if affix_id is None:
             continue
         affix: _RawAffix = {"affixId": affix_id}
-        value = _optional_value_at(values, affix_index)
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if value is not None:
             affix["value"] = value
-        if _optional_value_at(greater_flags, affix_index) is True:
+        if greater is True:
             affix["greater"] = True
         result.append(affix)
     return result
 
 
 def _catalog_items_by_id(items: Sequence[_CatalogItem]) -> dict[str, _CatalogItem]:
-    result = {item["id"]: item for item in items if "id" in item}
+    result = {item["id"]: item for item in items}
     for item in items:
-        source_id = item.get("sourceId", "")
-        if source_id:
+        if (source_id := item.get("sourceId")) is not None:
             result[source_id.removesuffix(".itm")] = item
     return result
 
@@ -63,14 +58,3 @@ def _charm_set_name(label: str) -> str | None:
     _, separator, suffix = label.partition(" of ")
     candidate = correct_name(suffix) if separator else None
     return candidate if candidate in GameCatalog().set_list else None
-
-
-def _nested_row(rows: JsonValue, index: int) -> list[JsonValue]:
-    if not isinstance(rows, list) or index >= len(rows):
-        return []
-    row = rows[index]
-    return [cast("JsonValue", value) for value in row] if isinstance(row, list) else []
-
-
-def _optional_value_at(row: list[JsonValue], index: int) -> JsonValue:
-    return row[index] if index < len(row) else None

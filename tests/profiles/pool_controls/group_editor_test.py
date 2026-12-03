@@ -30,10 +30,3 @@ def test_seal_filters_only_get_affix_pool_buttons(qapp, mock_ini_loader) -> None
 
     assert _pool_button_texts(editor) == ["Add Affix Pool", "Remove Affix Pool"]
     assert not hasattr(editor, "inherent_pools")
-
-
-def test_group_editor_rejects_multi_key_dynamic_model(qapp, mock_ini_loader) -> None:
-    model = DynamicSealFilterModel(root={"a": SealFilterModel(), "b": SealFilterModel()})
-
-    with pytest.raises(ValueError, match="single-key"):
-        GroupEditor(model, "seal", "")

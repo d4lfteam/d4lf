@@ -7,7 +7,6 @@ import numpy as np
 Rectangle = tuple[int, int, int, int]
 TemplateReference = str | np.ndarray
 TemplateReferences = TemplateReference | Sequence[TemplateReference]
-ColorMatch = list[np.ndarray] | str | None
 
 
 @dataclass(frozen=True, slots=True)

@@ -82,7 +82,6 @@ def test_load_reports_legacy_validation_guidance_with_stable_code(tmp_path: Path
     with pytest.raises(ProfileValidationError) as exc_info:
         ProfileDocumentStore(profiles_dir=tmp_path / "profiles", full_dump=False).load(profile_path)
 
-    assert exc_info.value.code == "pool_min_greater_affix_count_legacy"
     assert "DELETE THIS LINE" in exc_info.value.guidance
     assert str(profile_path) in exc_info.value.guidance
 
@@ -95,7 +94,6 @@ def test_load_rejects_non_mapping_yaml_as_document_error(tmp_path: Path) -> None
     with pytest.raises(ProfileValidationError) as exc_info:
         ProfileDocumentStore(profiles_dir=tmp_path / "profiles", full_dump=False).load(profile_path)
 
-    assert exc_info.value.code == "profile_validation_error"
     assert str(profile_path) in str(exc_info.value)
 
 

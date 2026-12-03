@@ -1,5 +1,4 @@
 import time
-from contextlib import suppress
 from dataclasses import fields
 from typing import TYPE_CHECKING, cast, override
 
@@ -8,7 +7,7 @@ from src.overlay.settings import InfoSettings
 from src.overlay.settings import load_settings as load_info_settings
 from src.overlay.settings import save_settings as save_info_settings
 from src.overlay.statistics import SessionStats
-from src.overlay.widget.shared import BOSS_TIMER_SLOT, TRANSPARENT_KEY, BossTimerContract
+from src.overlay.widget.shared import TRANSPARENT_KEY, BossTimerContract
 from src.perception import game_window_roi
 from src.settings import get_settings
 
@@ -29,19 +28,18 @@ _OVERLAY_KEYS = tuple(field.name for field in fields(InfoSettings) if field.name
 
 def _window_offset() -> tuple[int, int]:
     roi = game_window_roi()
-    return (roi.get("left", 0), roi.get("top", 0)) if roi else (0, 0)
+    return roi["left"], roi["top"]
 
 
 class _OverlayCore(BossTimerContract):
-    def __init__(self, parent: tk.Misc, on_closed: Callable[[BossTimerOverlay | None], None] | None = None) -> None:
+    def __init__(self, parent: tk.Misc, on_closed: Callable[[BossTimerOverlay], None]) -> None:
         super().__init__(parent)
         self._on_closed = on_closed
-        self._after_ids: list[str] = []
+        self._timer_id: str
         self._closing: bool = False
         self._gold_initialized: bool = False
         self._exp_initialized: bool = False
         self._is_dragging: bool = False
-        self._menu_vars: list[tk.Variable] = []
         self._settings_popup: tk.Toplevel | None = None
         self._last_focus_time: float = time.time()
         self._last_menu_pos: tuple[int, int] = (100, 100)
@@ -80,26 +78,14 @@ class _OverlayCore(BossTimerContract):
             return
         self._closing = True
 
-        # Cancel all pending after calls to avoid Tcl_AsyncDelete errors
-        for after_id in self._after_ids:
-            with suppress(Exception):
-                self.after_cancel(after_id)
-        self._after_ids.clear()
-
-        self._destroy_settings_popup()
-        self._close_all_submenus()
-
+        # Cancel the pending timer to avoid Tcl_AsyncDelete errors
+        self.after_cancel(self._timer_id)
         self._session_stats.unsubscribe()
-        self._menu_vars.clear()
 
         # The root is the shared UI thread's root, not ours to tear down —
         # only destroy this Toplevel.
         super().destroy()
-
-        if self._on_closed is not None:
-            self._on_closed(cast("BossTimerOverlay", self))
-        else:
-            BOSS_TIMER_SLOT.clear(cast("BossTimerOverlay", self))
+        self._on_closed(cast("BossTimerOverlay", self))
 
     @property
     def _bold_font(self) -> tuple[str, int, str]:

@@ -38,7 +38,7 @@ def _extract_build_metadata(data: etree._Element) -> tuple[str, str, str, str]:
     if description_nodes := _xpath_elements(data, BUILD_DESCRIPTION_XPATH):
         build_header = " ".join(etree.tostring(description_nodes[0], method="text", encoding="unicode").split())
     elif input_nodes := _xpath_elements(data, BUILD_HEADER_INPUT_XPATH):
-        build_header = str(input_nodes[0].get("value") or "").strip()
+        build_header = (input_nodes[0].get("value") or "").strip()
     season_number = _extract_d4builds_season_number(data=data)
     variant_name = _extract_variant_name(data=data)
     return class_name, build_header, season_number, variant_name
@@ -46,7 +46,7 @@ def _extract_build_metadata(data: etree._Element) -> tuple[str, str, str, str]:
 
 def _extract_variant_name(data: etree._Element) -> str:
     if variant_nodes := _xpath_elements(data, VARIANT_INPUT_XPATH):
-        if variant_value := str(variant_nodes[0].get("value") or "").strip():
+        if variant_value := (variant_nodes[0].get("value") or "").strip():
             return variant_value
         return " ".join(etree.tostring(variant_nodes[0], method="text", encoding="unicode").split())
     return ""
@@ -91,13 +91,9 @@ def _get_legendary_aspects(data: etree._Element) -> list[str]:
 
     aspects = _xpath_elements(paperdoll[0], PAPERDOLL_LEGENDARY_ASPECT_XPATH)
     for aspect in aspects:
-        aspect_text = aspect.text or ""
-        if not aspect_text:
+        if not aspect.text:
             continue
-        aspect_name = correct_name(aspect_text.lower().replace("aspect", "").strip())
-        if aspect_name is None:
-            continue
-
+        aspect_name = correct_name(aspect.text.lower().replace("aspect", "").strip())
         if aspect_name not in GameCatalog().aspect_list:
             LOGGER.warning(
                 f"Legendary aspect '{aspect_name}' that is not in our aspect data, unable to add to AspectUpgrades."

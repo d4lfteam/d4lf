@@ -14,19 +14,18 @@ if TYPE_CHECKING:
     from src.type_aliases import JsonValue
 
 
+CATEGORY_TYPES = {"charm": frozenset({"charm", "horadriccharm"}), "seal": frozenset({"horadricseal", "seal"})}
+
+
 def has_talisman_category(raw_variant: Mapping[str, JsonValue], category: str) -> bool:
-    entries = raw_variant.get("charms")
-    if not isinstance(entries, list):
-        return False
-    for entry in entries:
-        if not isinstance(entry, Mapping) or not entry:
-            continue
-        source_type = str(entry.get("type", "")).casefold()
-        if category == "seal" and source_type in {"horadricseal", "seal"}:
-            return True
-        if category == "charm" and source_type in {"charm", "horadriccharm"}:
-            return True
-    return False
+    return any(
+        isinstance(entry, Mapping) and str(entry.get("type", "")).casefold() in CATEGORY_TYPES[category]
+        for entry in _charms(raw_variant)
+    )
+
+
+def _charms(raw_variant: Mapping[str, JsonValue]) -> list[JsonValue]:
+    return cast("list[JsonValue]", raw_variant.get("charms", []))
 
 
 def normalize_talismans(
@@ -43,31 +42,25 @@ def normalize_talismans(
     charm_filters: list[CharmFilterModel] = []
     seal_filters: list[SealFilterModel] = []
     catalog = catalogs.data.get("talisman", {})
-    raw_entries = raw_variant.get("charms")
-    raw_entry_list = raw_entries if isinstance(raw_entries, list) else []
-    for raw_entry in raw_entry_list:
+    for raw_entry in _charms(raw_variant):
         if not isinstance(raw_entry, Mapping) or not raw_entry:
             continue
         source_entry = cast("Mapping[str, JsonValue]", raw_entry)
         source_type = str(source_entry.get("type", "")).casefold()
-        if source_type in {"charm", "horadriccharm"}:
-            is_seal = False
-        elif source_type in {"horadricseal", "seal"}:
-            is_seal = True
-        else:
+        category = next((name for name, types in CATEGORY_TYPES.items() if source_type in types), None)
+        if category is None:
             warn(OPTIONAL_ENTRY_JOIN, variant_name, "talisman", source_type)
             continue
-        category = "seal" if is_seal else "charm"
-        if (is_seal and not import_seals) or (not is_seal and not import_charms):
+        is_seal = category == "seal"
+        if not (import_seals if is_seal else import_charms):
             continue
-        category_entries = catalog.get(category, {})
-        record = category_entries.get(str(source_entry.get("key"))) if isinstance(category_entries, Mapping) else None
+        record = cast("Mapping[str, JsonValue]", catalog.get(category, {})).get(str(source_entry.get("key")))
         if not isinstance(record, Mapping):
             warn(OPTIONAL_ENTRY_JOIN, variant_name, category, str(source_entry.get("key", "unknown")))
             continue
         quality = str(source_entry.get("itemQuality", record.get("quality", ""))).casefold()
         set_key = source_entry.get("set") or record.get("set")
-        if category == "charm" and set_key and quality in {"unique", "mythic"}:
+        if category == "charm" and bool(set_key) and quality in {"unique", "mythic"}:
             warn(OPTIONAL_ENTRY_JOIN, variant_name, category, str(source_entry.get("key", "unknown")))
             continue
         filter_model = _normalize_talisman(
@@ -107,15 +100,15 @@ def _normalize_talisman(
     set_name = None
     set_key = raw_entry.get("set") or record.get("set")
     if category == "charm" and bool(set_key):
-        sets = catalog.get("itemSets", {})
-        set_record = sets.get(str(set_key)) if isinstance(sets, Mapping) else None
+        set_record = cast("Mapping[str, JsonValue]", catalog.get("itemSets", {})).get(str(set_key))
         if isinstance(set_record, Mapping):
             set_name = _canonical_set(str(set_record.get("name", set_record.get("engName", ""))))
         else:
             warn(OPTIONAL_ENTRY_JOIN, variant_name, "charm", str(set_key))
-    affix_records_value = catalog.get("affixes", {})
-    affix_records = affix_records_value.get(category, {}) if isinstance(affix_records_value, Mapping) else {}
-    affix_records = cast("Mapping[str, JsonValue]", affix_records) if isinstance(affix_records, Mapping) else {}
+    affix_records = cast("Mapping[str, Mapping[str, Mapping[str, JsonValue]]]", catalog.get("affixes", {})).get(
+        category, {}
+    )
+    mapping = GameCatalog().seal_affix_dict if category == "seal" else GameCatalog().charm_affix_dict
     affixes: list[Affix] = []
     raw_mods = raw_entry.get("mods", [])
     if isinstance(raw_mods, list):
@@ -123,12 +116,7 @@ def _normalize_talisman(
             if not isinstance(raw_mod, Mapping):
                 continue
             key = str(raw_mod.get("name", ""))
-            raw_record = affix_records.get(key)
-            record: Mapping[str, JsonValue] | None = (
-                cast("Mapping[str, JsonValue]", raw_record) if isinstance(raw_record, Mapping) else None
-            )
-            mapping = GameCatalog().seal_affix_dict if category == "seal" else GameCatalog().charm_affix_dict
-            affix = build_mod_affix(raw_mod, record, mapping, import_greater_affixes)
+            affix = build_mod_affix(raw_mod, affix_records.get(key), mapping, import_greater_affixes)
             if affix is None:
                 warn(OPTIONAL_ENTRY_JOIN, variant_name, category, key or "unknown")
                 continue
@@ -152,7 +140,7 @@ def _canonical_unique(raw_name: str) -> str | None:
 
 
 def _canonical_set(raw_name: str) -> str | None:
-    normalized = correct_name(raw_name) or ""
+    normalized = correct_name(raw_name)
     return normalized if normalized in GameCatalog().set_list else None
 
 

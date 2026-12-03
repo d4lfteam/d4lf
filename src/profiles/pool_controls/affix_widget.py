@@ -7,7 +7,12 @@ from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import GameCatalog
 from src.profiles import AffixFilterModel, SealFilterModel
 from src.profiles.editor import refresh_widget_style, searchable_combo
-from src.profiles.pool_controls.helpers import affix_dict_for_widget, get_affixes_for_set, get_set_and_base_for_key
+from src.profiles.pool_controls.helpers import (
+    affix_dict_for_widget,
+    get_affixes_for_set,
+    get_set_and_base_for_key,
+    parent_config,
+)
 from src.profiles.pool_controls.threshold import ThresholdWidget
 
 
@@ -21,25 +26,15 @@ class AffixWidget(ThresholdWidget):
         super().__init__(affix, parent)
         self.affix = affix
         self.filtered_affixes: dict[str, str] = {}
+        self.is_seal = isinstance(parent_config(self), SealFilterModel)
         self.setup_ui()
-
-    def get_parent_seal_config(self) -> SealFilterModel | None:
-        curr = self
-        while curr:
-            config = getattr(curr, "config", None)
-            if isinstance(config, SealFilterModel):
-                return config
-            curr = curr.parent()
-        return None
 
     def setup_ui(self) -> None:
         layout = QHBoxLayout()
         layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
         layout.setSpacing(50)
 
-        is_seal = self.get_parent_seal_config() is not None
-
-        if is_seal:
+        if self.is_seal:
             self.create_set_name_combobox()
             layout.addWidget(self.set_combo)
 
@@ -62,44 +57,23 @@ class AffixWidget(ThresholdWidget):
         self.set_combo.addItems(["(No Set Selected)", *sorted(GameCatalog().set_list)])
 
         curr_set, _ = get_set_and_base_for_key(self.affix.name, GameCatalog().set_list)
-        if curr_set is not None:
-            self.set_combo.setCurrentText(curr_set)
-        else:
-            self.set_combo.setCurrentText("(No Set Selected)")
-
-        self.set_combo.currentTextChanged.connect(self.on_set_changed)
-
-    def on_set_changed(self) -> None:
-        self.populate_affix_combo()
-        if self.name_combo.count() > 0:
-            self.name_combo.setCurrentIndex(0)
-            self.update_name()
+        self.set_combo.setCurrentText(curr_set or "(No Set Selected)")
+        self.set_combo.currentTextChanged.connect(self.populate_affix_combo)
 
     def populate_affix_combo(self) -> None:
         _blocker = QSignalBlocker(self.name_combo)
         self.name_combo.clear()
-
-        is_seal = self.get_parent_seal_config() is not None
         affix_dict = self.get_affix_dict()
 
-        if is_seal:
+        if self.is_seal:
             selected_set = self.set_combo.currentText()
             target_set = None if selected_set == "(No Set Selected)" else selected_set
-
             self.filtered_affixes = get_affixes_for_set(affix_dict, GameCatalog().set_list, target_set)
             self.name_combo.addItems(sorted(self.filtered_affixes.values()))
-
-            curr_set, _ = get_set_and_base_for_key(self.affix.name, GameCatalog().set_list)
-            if curr_set == target_set and self.affix.name in self.filtered_affixes:
+            if self.affix.name in self.filtered_affixes:
                 self.name_combo.setCurrentText(self.filtered_affixes[self.affix.name])
             else:
-                if self.filtered_affixes:
-                    first_text = min(self.filtered_affixes.values())
-                    self.name_combo.setCurrentText(first_text)
-                else:
-                    self.name_combo.setCurrentText("")
-                reverse_dict = {v: k for k, v in self.filtered_affixes.items()}
-                self.affix.name = reverse_dict.get(self.name_combo.currentText(), "")
+                self.update_name()
         else:
             self.name_combo.addItems(sorted(affix_dict.values()))
             if self.affix.name in affix_dict:
@@ -114,7 +88,7 @@ class AffixWidget(ThresholdWidget):
 
     def create_greater_checkbox(self) -> None:
         self.greater_checkbox = QCheckBox("Greater")
-        self.greater_checkbox.setChecked(getattr(self.affix, "want_greater", False))
+        self.greater_checkbox.setChecked(self.affix.want_greater)
         self.greater_checkbox.setFixedWidth(80)
         self.greater_checkbox.setProperty("greaterCheckbox", True)  # ruff:ignore[FBT003]
         refresh_widget_style(self.greater_checkbox)
@@ -130,16 +104,9 @@ class AffixWidget(ThresholdWidget):
             parent = parent.parent()
 
     def update_name(self, current_text: str | None = None) -> None:
-        is_seal = self.get_parent_seal_config() is not None
-        affix_dict = self.get_affix_dict()
-        text = current_text or self.name_combo.currentText()
-
-        if is_seal:
-            reverse_dict = {v: k for k, v in self.filtered_affixes.items()}
-            self.affix.name = reverse_dict.get(text, "")
-        else:
-            reverse_dict = {v: k for k, v in affix_dict.items()}
-            self.affix.name = reverse_dict.get(text, "")
+        affixes = self.filtered_affixes if self.is_seal else self.get_affix_dict()
+        reverse_dict = {v: k for k, v in affixes.items()}
+        self.affix.name = reverse_dict.get(current_text or self.name_combo.currentText(), "")
 
     def update_greater(self) -> None:
         self.affix.want_greater = self.greater_checkbox.isChecked()

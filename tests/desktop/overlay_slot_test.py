@@ -27,12 +27,3 @@ def test_slot_does_not_clear_a_replacement_overlay() -> None:
 
     slot.clear()
     assert slot.get() is None
-
-
-def test_slot_close_request_is_reset_when_published() -> None:
-    slot: OverlaySlot[object] = OverlaySlot()
-    slot.request_close()
-    assert slot.close_requested.is_set()
-
-    slot.set(object())
-    assert not slot.close_requested.is_set()

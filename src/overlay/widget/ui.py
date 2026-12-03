@@ -1,5 +1,4 @@
 import tkinter as tk
-from contextlib import suppress
 from typing import Literal
 
 from src.loot import get_filter_colors
@@ -22,9 +21,7 @@ class _OverlayUI(BossTimerContract):
         self.labels_to_resize = []
         stats = SessionStats()
         colors = get_filter_colors()
-        is_colorblind = False
-        with suppress(Exception):
-            is_colorblind = get_settings().general.colorblind_mode
+        is_colorblind = get_settings().general.colorblind_mode
         title_fg = colors.matched if is_colorblind else LEGION_BLUE
         gold_fg = colors.matched if is_colorblind else ACCENT
         gold, exp = self.settings.capture_gold_stats, self.settings.capture_exp_stats
@@ -87,14 +84,12 @@ class _OverlayUI(BossTimerContract):
         self.exp_group.pack_forget()
         self.t2l_group.pack_forget()
 
-        side: Literal["top", "left"] = "top" if self.settings.orientation == "vertical" else "left"
-        anchor: Literal["w"] | None = "w" if self.settings.orientation == "vertical" else None
+        vertical = self.settings.orientation == "vertical"
+        side: Literal["top", "left"] = "top" if vertical else "left"
+        anchor: Literal["w", "center"] = "w" if vertical else "center"
 
         def pack_group(group: tk.Frame) -> None:
-            if anchor is None:
-                group.pack(side=side, padx=2)
-            else:
-                group.pack(side=side, anchor=anchor, padx=2)
+            group.pack(side=side, anchor=anchor, padx=2)
 
         if self.settings.show_wb:
             pack_group(self.wb_group)

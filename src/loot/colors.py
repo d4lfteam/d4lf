@@ -35,16 +35,11 @@ FILTER_COLORS_COLORBLIND = FilterColors(ACCENT_BLUE, "#D55E00", "#E69F00", "#888
 
 
 def get_filter_colors() -> FilterColors:
-    try:
-        return FILTER_COLORS_COLORBLIND if get_settings().general.colorblind_mode else FILTER_COLORS_DEFAULT
-    except Exception:
-        LOGGER.debug("Config unavailable; using default loot colors", exc_info=True)
-        return FILTER_COLORS_DEFAULT
+    return FILTER_COLORS_COLORBLIND if get_settings().general.colorblind_mode else FILTER_COLORS_DEFAULT
 
 
 def visible_missing_affixes(missing_affixes: list[str]) -> list[str]:
-    limit = get_settings().advanced_options.max_missing_affixes_shown
-    return missing_affixes[:limit]
+    return missing_affixes[: get_settings().advanced_options.max_missing_affixes_shown]
 
 
 def is_ignored_item(item_descr: Item) -> bool:

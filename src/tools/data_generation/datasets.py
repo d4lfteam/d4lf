@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 def _run_stage(name: str, function: Callable[..., int], *args: JsonValue | Path, **kwargs: JsonValue | Path) -> int:
     print(f"START {name}")
     started = perf_counter()
-    count = function(*args, **kwargs) or 0
+    count = function(*args, **kwargs)
     print(f"FINISH {name}: {count} files, elapsed={perf_counter() - started:.3f}s")
     return count
 

@@ -152,14 +152,6 @@ def test_create_sigil_remembers_size(qapp, monkeypatch) -> None:
     assert restored.size() == QSize(640, 360)
 
 
-def test_create_sigil_rejects_unknown_target_kind(qapp, mocker) -> None:
-    dialog = CreateSigil([], [])
-    mocker.patch.object(dialog.kind_input, "currentText", return_value="unknown")
-
-    with pytest.raises(ValueError, match="Unknown sigil rule target type"):
-        dialog.get_value()
-
-
 def test_create_sigil_detects_duplicate_canonical_target(qapp, mocker) -> None:
     name = _first_dungeon_key()
     display = SigilRules.default().target(name, target_type="dungeon").display

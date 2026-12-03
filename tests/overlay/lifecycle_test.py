@@ -15,15 +15,12 @@ if TYPE_CHECKING:
 class _FakeOverlay:
     instances_created = 0
 
-    def __init__(self, _parent, **_kwargs) -> None:
+    def __init__(self, _parent, *, on_closed) -> None:
         type(self).instances_created += 1
-        self.destroyed = False
-
-    def winfo_exists(self) -> bool:
-        return not self.destroyed
+        self._on_closed = on_closed
 
     def destroy(self) -> None:
-        self.destroyed = True
+        self._on_closed(self)
 
 
 def test_close_clears_shared_instance_and_allows_reopen(monkeypatch) -> None:
@@ -60,7 +57,6 @@ def fake_windows_overlay(monkeypatch):
     monkeypatch.setattr(_lifecycle, "BossTimerOverlay", _WindowsFakeOverlay)
     yield
     _lifecycle.request_close()
-    _lifecycle._forget(None)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows-only overlay test")

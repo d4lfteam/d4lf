@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Literal
 from src.item import ASPECT_UPGRADES_LABEL
 from src.item.filter.rules import LoadedRules
 from src.profiles import ProfileDocumentError, ProfileDocumentStore
-from src.settings import get_settings
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -27,16 +26,6 @@ LOGGER = logging.getLogger(__name__)
 MISSING_PROFILE_CHECK_LIMIT = 2
 
 
-def _contained_profile_path(profiles_dir: Path, profile_name: str) -> Path | None:
-    try:
-        resolved_profiles_dir = profiles_dir.resolve()
-        resolved_profile_path = (profiles_dir / f"{profile_name}.yaml").resolve()
-        resolved_profile_path.relative_to(resolved_profiles_dir)
-    except OSError, RuntimeError, ValueError:
-        return None
-    return resolved_profile_path
-
-
 @dataclass(frozen=True)
 class ProfileLoadReport:
     skipped: tuple[str, ...]
@@ -54,8 +43,8 @@ class ProfileLoadFailure:
 
 
 class ProfileRulesRepository:
-    def __init__(self, settings_provider: Callable[[], IniConfigLoaderType] | None = None) -> None:
-        self._settings_provider = settings_provider or get_settings
+    def __init__(self, settings_provider: Callable[[], IniConfigLoaderType]) -> None:
+        self._settings_provider = settings_provider
         self._rules = LoadedRules.empty()
         self._files_loaded = False
         self._last_loaded: float | None = None
@@ -95,14 +84,10 @@ class ProfileRulesRepository:
             self._missing_recheck_pending = False
             return True
         profiles_dir = settings.user_dir / "profiles"
-        for profile_name in current_profiles:
-            profile_path = _contained_profile_path(profiles_dir, profile_name)
-            if profile_path is None:
-                continue
-            signature = self.profile_signature(profile_path)
-            if signature != self._profile_signatures.get(profile_path):
-                return True
-        return False
+        return any(
+            self.profile_signature(path) != self._profile_signatures.get(path)
+            for path in (profiles_dir / f"{name}.yaml" for name in current_profiles)
+        )
 
     def register_profile_failure_listener(self, listener: ProfileLoadListener) -> None:
         if listener not in self._failure_listeners:
@@ -122,11 +107,8 @@ class ProfileRulesRepository:
             message += " Filtering is running without profile rules."
         report = ProfileLoadReport(skipped=tuple(failure.name for failure in failure_state), message=message)
         LOGGER.warning(message)
-        for listener in list(self._failure_listeners):
-            try:
-                listener(report)
-            except Exception:
-                LOGGER.exception("Failed to notify profile load listener")
+        for listener in self._failure_listeners:
+            listener(report)
 
     def load_files(self) -> LoadedRules:
         settings = self._settings_provider()
@@ -157,8 +139,8 @@ class ProfileRulesRepository:
         sigil_filters: dict[str, SigilFilterModel] = {}
         tribute_filters: dict[str, TributeFilterModel] = {}
         for profile_str in profiles:
-            custom_file_path = _contained_profile_path(custom_profile_path, profile_str)
-            if custom_file_path is None or not custom_file_path.is_file():
+            custom_file_path = custom_profile_path / f"{profile_str}.yaml"
+            if not custom_file_path.is_file():
                 LOGGER.error("Could not load profile %s. Checked: %s", profile_str, custom_file_path)
                 failures.append(ProfileLoadFailure(profile_str, "missing", None))
                 missing_names.append(profile_str)

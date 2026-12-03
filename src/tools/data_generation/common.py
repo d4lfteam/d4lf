@@ -76,9 +76,7 @@ def remove_content_in_braces(input_string: str) -> str:
     result = re.sub(r"(\d)[, ]+(\d)", r"\1\2", result)
     result = re.sub(r"(\+)?\d+(\.\d+)?%?", "", result)
     result = re.sub(r"[\[\]+\-:%\'\#]", "", result)
-    result = " ".join(result.split())
-    result.strip()
-    return result
+    return " ".join(result.split())
 
 
 def is_placeholder_or_test_name(name: str) -> bool:

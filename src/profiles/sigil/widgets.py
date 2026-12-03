@@ -76,8 +76,6 @@ class SigilWidget(Container):
         self.condition_list.setMinimumHeight(50)
         self.condition_list.setAlternatingRowColors(True)
         for condition in self.sigil.condition:
-            if not condition:
-                continue
             self.add_condition_to_list(SigilRules.default().target(condition, target_type="affix").display)
 
         condition_btn_layout = QHBoxLayout()
@@ -103,13 +101,9 @@ class SigilWidget(Container):
         self.condition_list.setItemWidget(widget_item, widget)
 
     def add_condition(self) -> None:
-        default_target = next(iter(SigilRules.default().targets("affix")), None)
-        if default_target is None:
-            return
-        default_val = default_target.display
-        default_key = default_target.name
-        self.add_condition_to_list(default_val)
-        self.sigil.condition.append(default_key)
+        default_target = next(iter(SigilRules.default().targets("affix")))
+        self.add_condition_to_list(default_target.display)
+        self.sigil.condition.append(default_target.name)
 
     def remove_selected(self) -> None:
         for item in self.condition_list.selectedItems():

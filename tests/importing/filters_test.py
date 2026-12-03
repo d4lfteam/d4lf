@@ -94,13 +94,7 @@ def test_build_default_profile_file_name_falls_back_when_no_parts_selected() -> 
 def test_import_config_defaults_to_all_filename_parts() -> None:
     request = ImportRequest("https://example.invalid", ImportOptions(import_greater_affixes=True))
 
-    assert request.filename_parts == DEFAULT_FILENAME_PARTS
-
-
-def test_import_config_normalizes_filename_parts() -> None:
-    request = ImportRequest("https://example.invalid", ImportOptions(filename_parts=("source", "variant")))
-
-    assert request.filename_parts == (FilenamePart.SOURCE, FilenamePart.VARIANT)
+    assert request.options.filename_parts == DEFAULT_FILENAME_PARTS
 
 
 def test_unique_filter_name_adds_suffix_for_existing_filter_names() -> None:

@@ -29,11 +29,11 @@ def test_affix_widget_parent_config(qapp, mock_ini_loader) -> None:
 
     parent_seal = MockGroupEditor(seal_config)
     widget_seal = AffixWidget(affix, parent=parent_seal)
-    assert widget_seal.get_parent_seal_config() is seal_config
+    assert widget_seal.is_seal
 
     parent_charm = MockGroupEditor(charm_config)
     widget_charm = AffixWidget(affix, parent=parent_charm)
-    assert widget_charm.get_parent_seal_config() is None
+    assert not widget_charm.is_seal
 
 
 def test_affix_widget_clears_on_empty_filter(qapp, mock_ini_loader) -> None:

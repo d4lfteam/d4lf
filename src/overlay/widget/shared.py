@@ -7,6 +7,7 @@ from src.desktop import OverlayContract, OverlaySlot
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from src.automation import WindowSpec
     from src.overlay.settings import InfoSettings
     from src.overlay.widget.widget import BossTimerOverlay
 
@@ -35,8 +36,13 @@ def create_popup(master: tk.Misc) -> tk.Toplevel:
 class BossTimerContract(OverlayContract):
     _gold_initialized: bool
     _exp_initialized: bool
+    _is_dragging: bool
+    _last_focus_time: float
+    _settings_popup: tk.Toplevel | None
+    _win_spec: WindowSpec
     settings: InfoSettings
     synced_wb: tuple[datetime, str] | None
+    synced_legion: datetime | None
 
 
 ACCENT = ACCENT_GOLD

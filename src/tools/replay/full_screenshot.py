@@ -6,11 +6,16 @@ from typing import TYPE_CHECKING
 import cv2
 
 from src.perception import DescrDetection, find_descr_with_diagnostics
-from src.tools.replay.common import draw_legend, game_resolution, load_replay_image, run_replay_main, save_replay_output
-from src.tools.replay.common import font_scale as _font_scale
-from src.tools.replay.common import parse_resolution as _parse_resolution
-from src.tools.replay.common import raise_configuration_error as _raise_configuration_error
-from src.tools.replay.common import write_image as _write_image
+from src.tools.replay.common import (
+    draw_legend,
+    font_scale,
+    game_resolution,
+    load_replay_image,
+    parse_resolution,
+    run_replay_main,
+    save_replay_output,
+    write_image,
+)
 
 if TYPE_CHECKING:
     import numpy as np
@@ -27,7 +32,6 @@ CROP_COLOR = (0, 255, 0)
 ANCHOR_COLOR = (0, 255, 255)
 TEXT_COLOR = (255, 255, 255)
 FAILURE_COLOR = (0, 0, 255)
-ITEM_ANCHOR_VALUE_COUNT = 2
 WINDOW_NAME = "D4LF full screenshot replay"
 
 
@@ -55,16 +59,7 @@ REPLAY_CONFIG = ReplayConfig(
 
 def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:
     image_path, image = load_replay_image(config.image_path, label="Full screenshot image")
-
-    _parse_resolution(config.game_resolution)
-    anchor = config.item_anchor
-    if (
-        not isinstance(anchor, (tuple, list))
-        or len(anchor) != ITEM_ANCHOR_VALUE_COUNT
-        or any(isinstance(value, bool) for value in anchor)
-        or any(value < 0 for value in anchor)
-    ):
-        _raise_configuration_error("Item anchor must be a pair of non-negative integers.")
+    parse_resolution(config.game_resolution)
     return image_path, image
 
 
@@ -91,14 +86,13 @@ def _log_detection(detection: DescrDetection) -> None:
 
 def _draw_match(image: np.ndarray, label: str, match: TemplateMatch, color: tuple[int, int, int]) -> None:
     x, y, width, height = match.region
-    font_scale = _font_scale(image)
     cv2.rectangle(image, (x, y), (x + width, y + height), color, 3)
     cv2.putText(
         image,
         f"{label}: {match.name} ({match.score:.2f})",
         (max(0, x), max(18, y - 6)),
         cv2.FONT_HERSHEY_SIMPLEX,
-        font_scale,
+        font_scale(image),
         color,
         2,
         cv2.LINE_AA,
@@ -133,7 +127,7 @@ def _annotate(image: np.ndarray, detection: DescrDetection, anchor: tuple[int, i
             "cropped tooltip region",
             (max(0, x), max(18, y - 8)),
             cv2.FONT_HERSHEY_SIMPLEX,
-            _font_scale(annotated),
+            font_scale(annotated),
             CROP_COLOR,
             2,
             cv2.LINE_AA,
@@ -148,7 +142,7 @@ def _annotate(image: np.ndarray, detection: DescrDetection, anchor: tuple[int, i
             f"FAILURE: {reason.replace('_', ' ')}",
             (8, 29),
             cv2.FONT_HERSHEY_SIMPLEX,
-            _font_scale(annotated),
+            font_scale(annotated),
             TEXT_COLOR,
             2,
             cv2.LINE_AA,
@@ -157,73 +151,31 @@ def _annotate(image: np.ndarray, detection: DescrDetection, anchor: tuple[int, i
     return annotated
 
 
-def _has_valid_crop(image: np.ndarray, detection: DescrDetection) -> bool:
-    if detection.cropped_descr is None or detection.crop_roi is None:
-        return False
-    x, y, width, height = detection.crop_roi
-    return (
-        x >= 0
-        and y >= 0
-        and width > 0
-        and height > 0
-        and x + width <= image.shape[1]
-        and y + height <= image.shape[0]
-        and detection.cropped_descr.shape[:2] == (height, width)
-    )
-
-
 def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
     image_path, image = validate_replay_config(config)
     output_path = image_path.with_name(f"{image_path.stem}_full_template_matches.png")
     crop_path = image_path.with_name(f"{image_path.stem}_cropped.png")
-    width, height = _parse_resolution(config.game_resolution)
+    width, height = parse_resolution(config.game_resolution)
     LOGGER.info(
         "Full replay inputs: image=%s resolution=%sx%s item_anchor=%s", image_path, width, height, config.item_anchor
     )
 
     with game_resolution(config.game_resolution):
-        detection = find_descr_with_diagnostics(image, tuple(config.item_anchor))
+        detection = find_descr_with_diagnostics(image, config.item_anchor)
     _log_detection(detection)
+    annotated = _annotate(image, detection, config.item_anchor)
 
-    if not detection.found:
-        annotated = _annotate(image, detection, tuple(config.item_anchor))
-        LOGGER.info("Full replay output: %s", output_path)
-        save_replay_output(output_path, annotated, window_name=WINDOW_NAME, display=display)
-        return ReplayResult(
-            output_path=output_path, crop_path=None, found=False, failure_reason=detection.failure_reason
-        )
-
-    if not _has_valid_crop(image, detection):
-        detection = DescrDetection(
-            found=False,
-            crop_roi=detection.crop_roi,
-            top_left_match=detection.top_left_match,
-            separator_match=detection.separator_match,
-            bottom_match=detection.bottom_match,
-            failure_reason="invalid_crop",
-        )
-        _log_detection(detection)
-        annotated = _annotate(image, detection, tuple(config.item_anchor))
-        save_replay_output(output_path, annotated, window_name=WINDOW_NAME, display=display)
-        return ReplayResult(
-            output_path=output_path, crop_path=None, found=False, failure_reason=detection.failure_reason
-        )
-
-    cropped_descr = detection.cropped_descr
-    if cropped_descr is None:
-        message = "A successful replay detection must include a cropped description."
-        raise RuntimeError(message)
-    _write_image(crop_path, cropped_descr)
-    annotated = _annotate(image, detection, tuple(config.item_anchor))
-    LOGGER.info(
-        "Full replay output: %s crop=%s found=%s failure_reason=%s",
-        output_path,
-        crop_path,
-        detection.found,
-        detection.failure_reason,
-    )
+    found = detection.cropped_descr is not None
+    if detection.cropped_descr is not None:
+        write_image(crop_path, detection.cropped_descr)
+    LOGGER.info("Full replay output: %s", output_path)
     save_replay_output(output_path, annotated, window_name=WINDOW_NAME, display=display)
-    return ReplayResult(output_path=output_path, crop_path=crop_path, found=True, failure_reason=None)
+    return ReplayResult(
+        output_path=output_path,
+        crop_path=crop_path if found else None,
+        found=found,
+        failure_reason=detection.failure_reason,
+    )
 
 
 def main() -> int:

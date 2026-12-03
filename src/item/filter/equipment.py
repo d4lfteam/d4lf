@@ -76,10 +76,10 @@ def check_global_unique_filter(rules: LoadedRules, settings: EvaluationSettings,
     if not rules.global_unique_filters:
         keep = settings.handle_uniques != UnfilteredUniquesType.junk
         return FilterResult(keep, [])
+    if item.aspect is None:
+        return res
     for profile_name, profile_filter in rules.global_unique_filters.items():
         for filter_item in profile_filter:
-            if item.aspect is None:
-                continue
             if not item_power_ok(filter_item.min_power, item.power):
                 continue
             if not greater_affix_count_ok(filter_item.min_greater_affix_count, item.affixes):

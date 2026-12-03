@@ -7,7 +7,7 @@ from src.settings.store import SettingsStore
 
 
 def test_set_value_validates_and_persists(isolated_ini_loader: IniConfigLoaderType) -> None:
-    store = SettingsStore(loader=isolated_ini_loader)
+    store = SettingsStore()
     model = isolated_ini_loader.general
 
     result = store.set_value(model, "general", "max_stash_tabs", 6)
@@ -22,7 +22,7 @@ def test_set_value_validates_and_persists(isolated_ini_loader: IniConfigLoaderTy
 def test_set_value_reports_validation_failure_and_preserves_previous_value(
     isolated_ini_loader: IniConfigLoaderType,
 ) -> None:
-    store = SettingsStore(loader=isolated_ini_loader)
+    store = SettingsStore()
     model = isolated_ini_loader.general
 
     result = store.set_value(model, "general", "max_stash_tabs", 8)
@@ -39,14 +39,14 @@ class _DefaultFactoryModel(BaseModel):
 
 
 def test_default_value_for_supports_default_and_default_factory(isolated_ini_loader: IniConfigLoaderType) -> None:
-    store = SettingsStore(loader=isolated_ini_loader)
+    store = SettingsStore()
 
     assert store.default_value_for(isolated_ini_loader.general, "max_stash_tabs") == 7
     assert store.default_value_for(_DefaultFactoryModel(), "values") == [1, 2, 3]
 
 
 def test_reset_category_resets_only_requested_settings(isolated_ini_loader: IniConfigLoaderType) -> None:
-    store = SettingsStore(loader=isolated_ini_loader)
+    store = SettingsStore()
     general = isolated_ini_loader.general
 
     store.set_value(general, "general", "max_stash_tabs", 6)
@@ -63,7 +63,7 @@ def test_reset_category_resets_only_requested_settings(isolated_ini_loader: IniC
 
 
 def test_reset_field_restores_single_setting_default(isolated_ini_loader: IniConfigLoaderType) -> None:
-    store = SettingsStore(loader=isolated_ini_loader)
+    store = SettingsStore()
     general = isolated_ini_loader.general
     store.set_value(general, "general", "max_stash_tabs", 6)
 
@@ -74,7 +74,7 @@ def test_reset_field_restores_single_setting_default(isolated_ini_loader: IniCon
 
 
 def test_reset_all_restores_defaults(isolated_ini_loader: IniConfigLoaderType) -> None:
-    store = SettingsStore(loader=isolated_ini_loader)
+    store = SettingsStore()
     general = isolated_ini_loader.general
     store.set_value(general, "general", "run_vision_mode_on_startup", False)
 

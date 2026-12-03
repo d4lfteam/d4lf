@@ -2,9 +2,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, ValidationError
-from pydantic_core import PydanticUndefined
 
-from src.settings.loader import IniConfigLoader, IniConfigLoaderType
+from src.settings.loader import IniConfigLoader
 from src.settings.types import SettingValue
 
 if TYPE_CHECKING:
@@ -22,8 +21,8 @@ class SetValueResult:
 
 
 class SettingsStore:
-    def __init__(self, loader: IniConfigLoaderType | None = None) -> None:
-        self._loader = loader or IniConfigLoader()
+    def __init__(self) -> None:
+        self._loader = IniConfigLoader()
 
     def section_models(self) -> dict[str, SectionModel]:
         return self._loader.section_models
@@ -41,19 +40,10 @@ class SettingsStore:
         return SetValueResult(success=True, previous_value=previous_value, validation_error=None)
 
     def default_value_for(self, model: BaseModel, key: str) -> SettingValue:
-        field = type(model).model_fields[key]
-        if field.default is not PydanticUndefined:
-            return cast("SettingValue", field.default)
-        if field.default_factory is not None:
-            validated_data = model.model_dump(mode="python")
-            return cast("SettingValue", field.get_default(call_default_factory=True, validated_data=validated_data))
-        return None
+        return cast("SettingValue", type(model).model_fields[key].get_default(call_default_factory=True))
 
     def reset_category(self, settings: list[CategorySetting]) -> list[ResetChange]:
-        reset_changes: list[ResetChange] = []
-        for model, section, key in settings:
-            reset_changes.append(self.reset_field(model, section, key))
-        return reset_changes
+        return [self.reset_field(model, section, key) for model, section, key in settings]
 
     def reset_field(self, model: BaseModel, section: str, key: str) -> ResetChange:
         default_value = self.default_value_for(model, key)

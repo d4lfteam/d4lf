@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, ClassVar, Self, cast, override
+from typing import TYPE_CHECKING, ClassVar, Self, override
 
 from src.item.filter.evaluator import FilterEvaluator
 from src.item.filter.repository import (
@@ -11,12 +11,15 @@ from src.item.filter.rules import EvaluationSettings
 from src.settings import IniConfigLoaderType, get_settings
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from src.item.models import FilterResult, Item
     from src.profiles import ParagonPayloadModel
 
 
 class Filter(FilterEvaluator):
     _instance: ClassVar[Self | None] = None
+    _initialized = False
 
     def __new__(cls) -> Self:
         if cls._instance is None:
@@ -24,7 +27,7 @@ class Filter(FilterEvaluator):
         return cls._instance
 
     def __init__(self) -> None:
-        if getattr(self, "_initialized", False):
+        if self._initialized:
             return
         self._repository = ProfileRulesRepository(self._current_settings)
         super().__init__(rules=self._repository.rules, evaluation_settings=EvaluationSettings())
@@ -46,10 +49,10 @@ class Filter(FilterEvaluator):
         self._repository.load_files()
         self._rules = self._repository.rules
 
-    def get_paragon_filters(self) -> dict[str, ParagonPayloadModel]:
+    def get_paragon_filters(self) -> Mapping[str, ParagonPayloadModel]:
         if not self.files_loaded or self._repository.did_files_change():
             self.load_files()
-        return cast("dict[str, ParagonPayloadModel]", self.rules.paragon_filters)
+        return self.rules.paragon_filters
 
     @override
     def should_keep(self, item: Item) -> FilterResult:

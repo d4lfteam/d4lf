@@ -27,13 +27,11 @@ class ActivityLogControlsMixin:
         active: list[str] = []
         for i in range(self.profile_layout.count()):
             item = self.profile_layout.itemAt(i)
-            if item is None:
+            if item is None or (widget := item.widget()) is None:
                 continue
-            widget = item.widget()
-            if widget:
-                name = widget.property("profile_name")
-                if name and self._checkboxes.get(name) and self._checkboxes[name].isChecked():
-                    active.append(name)
+            name = widget.property("profile_name")
+            if (checkbox := self._checkboxes.get(name)) and checkbox.isChecked():
+                active.append(name)
         self._save_active_list(active)
 
     def _save_active_list(self: ActivityLogWidget, active: list[str]) -> None:
@@ -42,9 +40,8 @@ class ActivityLogControlsMixin:
     def _connect_signals(self: ActivityLogWidget) -> None:
         self.splitter.splitterMoved.connect(self._on_splitter_moved)
         self.show_log_btn.clicked.connect(self._on_show_log_clicked)
-        if self._main_window:
-            self.import_btn.clicked.connect(self._main_window.open_import_dialog)
-            self.settings_btn.clicked.connect(self._main_window.open_settings_dialog)
+        self.import_btn.clicked.connect(self._main_window.open_import_dialog)
+        self.settings_btn.clicked.connect(self._main_window.open_settings_dialog)
 
     def _on_config_changed(self: ActivityLogWidget, changed_keys: Collection[str]) -> None:
         if any(k.startswith("advanced_options") for k in changed_keys):

@@ -35,8 +35,8 @@ class _FakeGridLayout:
     def __init__(self) -> None:
         self.rows: list[tuple[_FakeRowLayout, int, int]] = []
 
-    def count(self) -> int:
-        return 0
+    def takeAt(self, _index: int) -> None:  # ruff:ignore[N802]
+        pass
 
     def addLayout(self, layout: _FakeRowLayout, row: int, column: int) -> None:  # ruff:ignore[N802]
         self.rows.append((layout, row, column))
@@ -46,8 +46,9 @@ def test_hotkey_grid_builds_badges_from_hotkey_metadata(monkeypatch) -> None:
     monkeypatch.setattr(dashboard_module, "QHBoxLayout", _FakeRowLayout)
     monkeypatch.setattr(dashboard_module, "QLabel", _FakeLabel)
     options = SimpleNamespace(
-        model_fields={"toggle": SimpleNamespace(json_schema_extra={IS_HOTKEY_KEY: "True"})},
-        model_json_schema=lambda: {"properties": {"toggle": {"title": "Toggle Mode"}}},
+        model_json_schema=lambda: {
+            "properties": {"toggle": {"title": "Toggle Mode", IS_HOTKEY_KEY: "True"}, "other": {"title": "Other"}}
+        },
         toggle="f1",
     )
     dashboard = cast(

@@ -2,13 +2,13 @@ import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-import numpy as np
-
 from src.perception.matching.config import SearchConfig
 from src.perception.matching.engine import search
 from src.settings import get_ui_coordinates
 
 if TYPE_CHECKING:
+    import numpy as np
+
     from src.perception.matching.config import SearchMode
     from src.perception.matching.models import TemplateMatch
 
@@ -94,17 +94,11 @@ def find_bullets_for_templates(
     expected_count: int | None = None,
     max_y: int | None = None,
 ) -> list[TemplateMatch]:
-    matches, _ = _find_bullets_for_templates(
-        img_item_descr, sep_short_match, template_list, expected_count=expected_count, max_y=max_y, collect_trace=False
-    )
-    return matches
+    return find_bullets_for_templates_traced(img_item_descr, sep_short_match, template_list, expected_count, max_y)[0]
 
 
 def _filter_outliers(template_matches: list[TemplateMatch]) -> list[TemplateMatch]:
-    centers_x = [tm.center[0] for tm in template_matches]
-    if not centers_x:
-        return []
-    target_center_x = np.min(centers_x)
+    target_center_x = min(tm.center[0] for tm in template_matches)
     return [tm for tm in template_matches if abs(tm.center[0] - target_center_x) < 1.2 * tm.region[2]]
 
 
@@ -140,21 +134,6 @@ def find_bullets_for_templates_traced(
     expected_count: int | None = None,
     max_y: int | None = None,
 ) -> tuple[list[TemplateMatch], BulletSearchTrace]:
-    matches, trace = _find_bullets_for_templates(
-        img_item_descr, sep_short_match, template_list, expected_count=expected_count, max_y=max_y, collect_trace=True
-    )
-    assert trace is not None
-    return matches, trace
-
-
-def _find_bullets_for_templates(
-    img_item_descr: np.ndarray,
-    sep_short_match: TemplateMatch,
-    template_list: list[str],
-    expected_count: int | None,
-    max_y: int | None,
-    collect_trace: bool,
-) -> tuple[list[TemplateMatch], BulletSearchTrace | None]:
     img_height = img_item_descr.shape[0]
     bottom_y = min(max_y, img_height) if max_y is not None else img_height
     roi_bullets = [
@@ -165,12 +144,9 @@ def _find_bullets_for_templates(
     ]
 
     def has_expected_bullet_rows(matches: list[TemplateMatch]) -> bool:
-        if expected_count is None:
-            return False
-        _, accepted_matches = _filter_and_dedupe_matches(matches)
-        return len(accepted_matches) >= expected_count
+        return expected_count is not None and len(_filter_and_dedupe_matches(matches)[1]) >= expected_count
 
-    all_bullets = search(
+    raw = search(
         ref=template_list,
         inp_img=img_item_descr,
         config=SearchConfig(
@@ -180,24 +156,18 @@ def _find_bullets_for_templates(
             mode="all",
             stop_condition=has_expected_bullet_rows if expected_count is not None else None,
         ),
-    )
-    if not all_bullets.success:
-        return [], BulletSearchTrace() if collect_trace else None
+    ).matches
+    if not raw:
+        return [], BulletSearchTrace()
 
-    raw: list[TemplateMatch] = list(all_bullets.matches)
     after_outlier_filter, after_dedupe = _filter_and_dedupe_matches(raw)
     accepted = sorted(after_dedupe, key=lambda m: m.center[1])
-
-    if not collect_trace:
-        return accepted, None
-
     accepted_ids = {id(match) for match in after_outlier_filter}
-    rejected_outliers = [match for match in raw if id(match) not in accepted_ids]
-
     deduped_ids = {id(match) for match in after_dedupe}
-    rejected_duplicates = [match for match in after_outlier_filter if id(match) not in deduped_ids]
-
     trace = BulletSearchTrace(
-        raw=raw, rejected_outliers=rejected_outliers, rejected_duplicates=rejected_duplicates, accepted=accepted
+        raw=raw,
+        rejected_outliers=[match for match in raw if id(match) not in accepted_ids],
+        rejected_duplicates=[match for match in after_outlier_filter if id(match) not in deduped_ids],
+        accepted=accepted,
     )
     return accepted, trace

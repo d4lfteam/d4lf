@@ -30,65 +30,63 @@ class ActivityProfileRowsMixin:
         profiles_dir = self._config.user_dir / "profiles"
         active_list = self._config.general.profiles
 
-        if profiles_dir.exists():
-            all_files = list(profiles_dir.glob("*.yaml")) + list(profiles_dir.glob("*.yml"))
-            file_map = {p.stem: p for p in all_files}
+        file_map = {p.stem: p for p in profiles_dir.glob("*.y*ml")}
 
-            active_names = [n for n in active_list if n in file_map]
-            remaining = sorted([n for n in file_map if n not in active_names], key=lambda x: x.lower())
+        active_names = [n for n in active_list if n in file_map]
+        remaining = sorted((n for n in file_map if n not in active_names), key=str.lower)
 
-            for name in active_names + remaining:
-                p_path = file_map[name]
-                row_widget = QWidget()
-                row_widget.setObjectName("profile-row")
-                row_widget.setProperty("profile_name", name)
-                row_vbox = QVBoxLayout(row_widget)
-                row_vbox.setContentsMargins(10, 5, 10, 5)
-                row_vbox.setSpacing(0)
+        for name in active_names + remaining:
+            p_path = file_map[name]
+            row_widget = QWidget()
+            row_widget.setObjectName("profile-row")
+            row_widget.setProperty("profile_name", name)
+            row_vbox = QVBoxLayout(row_widget)
+            row_vbox.setContentsMargins(10, 5, 10, 5)
+            row_vbox.setSpacing(0)
 
-                header_container = QWidget()
-                header_hbox = QHBoxLayout(header_container)
-                header_hbox.setContentsMargins(0, 0, 0, 0)
-                header_hbox.setSpacing(5)
+            header_container = QWidget()
+            header_hbox = QHBoxLayout(header_container)
+            header_hbox.setContentsMargins(0, 0, 0, 0)
+            header_hbox.setSpacing(5)
 
-                toggle_btn = self._create_row_btn("▶")
-                drag_handle = DragHandleButton(row_widget, self._start_drag)
-                drag_handle.setCursor(Qt.CursorShape.SizeAllCursor)
+            toggle_btn = self._create_row_btn("▶")
+            drag_handle = DragHandleButton(row_widget, self._start_drag)
+            drag_handle.setCursor(Qt.CursorShape.SizeAllCursor)
 
-                cb = CheckmarkCheckBox(name.replace("_", " "))
-                cb.blockSignals(True)  # ruff:ignore[FBT003]
-                cb.setChecked(name in active_list)
-                cb.blockSignals(False)  # ruff:ignore[FBT003]
-                cb.stateChanged.connect(self._on_toggle)
+            cb = CheckmarkCheckBox(name.replace("_", " "))
+            cb.blockSignals(True)  # ruff:ignore[FBT003]
+            cb.setChecked(name in active_list)
+            cb.blockSignals(False)  # ruff:ignore[FBT003]
+            cb.stateChanged.connect(self._on_toggle)
 
-                header_hbox.addWidget(toggle_btn)
-                header_hbox.addWidget(drag_handle)
-                header_hbox.addWidget(cb)
-                header_hbox.addStretch()
+            header_hbox.addWidget(toggle_btn)
+            header_hbox.addWidget(drag_handle)
+            header_hbox.addWidget(cb)
+            header_hbox.addStretch()
 
-                edit_btn = self._create_row_btn("Edit")
-                edit_btn.setToolTip("Edit Profile")
-                edit_btn.clicked.connect(lambda _, n=name: self._edit_profile(n))
-                header_hbox.addWidget(edit_btn)
+            edit_btn = self._create_row_btn("Edit")
+            edit_btn.setToolTip("Edit Profile")
+            edit_btn.clicked.connect(lambda _, n=name: self._edit_profile(n))
+            header_hbox.addWidget(edit_btn)
 
-                delete_btn = self._create_row_btn("Delete")
-                delete_btn.setObjectName("delete-profile-btn")
-                delete_btn.setToolTip("Delete Profile")
-                delete_btn.clicked.connect(lambda _, n=name: self._delete_profile(n))
-                header_hbox.addWidget(delete_btn)
+            delete_btn = self._create_row_btn("Delete")
+            delete_btn.setObjectName("delete-profile-btn")
+            delete_btn.setToolTip("Delete Profile")
+            delete_btn.clicked.connect(lambda _, n=name: self._delete_profile(n))
+            header_hbox.addWidget(delete_btn)
 
-                summary_lbl = QLabel(self._get_profile_summary(p_path))
-                summary_lbl.setObjectName("description-label")
-                summary_lbl.setContentsMargins(30, 2, 10, 8)
-                summary_lbl.setWordWrap(True)
-                summary_lbl.setVisible(False)
-                toggle_btn.clicked.connect(lambda _, lbl=summary_lbl, btn=toggle_btn: self._toggle_row(lbl, btn))
+            summary_lbl = QLabel(self._get_profile_summary(p_path))
+            summary_lbl.setObjectName("description-label")
+            summary_lbl.setContentsMargins(30, 2, 10, 8)
+            summary_lbl.setWordWrap(True)
+            summary_lbl.setVisible(False)
+            toggle_btn.clicked.connect(lambda _, lbl=summary_lbl, btn=toggle_btn: self._toggle_row(lbl, btn))
 
-                row_vbox.addWidget(header_container)
-                row_vbox.addWidget(summary_lbl)
-                self.profile_layout.addWidget(row_widget)
-                self._checkboxes[name] = cb
-                self._rows[name] = row_widget
+            row_vbox.addWidget(header_container)
+            row_vbox.addWidget(summary_lbl)
+            self.profile_layout.addWidget(row_widget)
+            self._checkboxes[name] = cb
+            self._rows[name] = row_widget
 
         if not self._rows:
             empty_lbl = QLabel("No Profiles found. Please import a profile below.")
@@ -114,8 +112,7 @@ class ActivityProfileRowsMixin:
         button.setText("▼" if is_visible else "▶")
 
     def _edit_profile(self: ActivityLogWidget, name: str) -> None:
-        if self._main_window:
-            self._main_window.open_profile_editor(profile_name=name)
+        self._main_window.open_profile_editor(profile_name=name)
 
     def _delete_profile(self: ActivityLogWidget, name: str) -> None:
         msg = QMessageBox(self)
@@ -124,20 +121,19 @@ class ActivityProfileRowsMixin:
         msg.setText(f"Are you sure you want to permanently delete the profile '{name}'?")
         msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
 
-        if msg.exec() == QMessageBox.StandardButton.Yes:
-            profiles_dir = self._config.user_dir / "profiles"
-            for ext in [".yaml", ".yml"]:
-                p_path = profiles_dir / f"{name}{ext}"
-                if p_path.exists():
-                    try:
-                        p_path.unlink()
-                        current_active = list(self._config.general.profiles)
-                        if name in current_active:
-                            current_active.remove(name)
-                            self._save_active_list(current_active)
-                        self.refresh_profiles()
-                    except Exception:
-                        LOGGER.exception("Failed to delete profile %s", name)
+        if msg.exec() != QMessageBox.StandardButton.Yes:
+            return
+        profiles_dir = self._config.user_dir / "profiles"
+        try:
+            for ext in (".yaml", ".yml"):
+                (profiles_dir / f"{name}{ext}").unlink(missing_ok=True)
+        except OSError:
+            LOGGER.exception("Failed to delete profile %s", name)
+            return
+        active = self._config.general.profiles
+        if name in active:
+            self._save_active_list([profile for profile in active if profile != name])
+        self.refresh_profiles()
 
     def _get_profile_summary(self: ActivityLogWidget, path: Path) -> str:
         try:
@@ -147,14 +143,12 @@ class ActivityProfileRowsMixin:
             summary = [f"Last Modified: {mtime}"]
 
             if model.affixes:
-                types = set()
-                for filter_dict in model.affixes:
-                    for item_filter in filter_dict.root.values():
-                        if it := getattr(item_filter, "item_type", None):
-                            if isinstance(it, list):
-                                types.update([str(t) for t in it])
-                            else:
-                                types.add(str(it))
+                types = {
+                    str(item_type)
+                    for filter_dict in model.affixes
+                    for item_filter in filter_dict.root.values()
+                    for item_type in item_filter.item_type
+                }
                 if types:
                     summary.append(f"📦 Items: {', '.join(sorted(types))}")
                 summary.append(f"🔍 Affix Filters: {len(model.affixes)}")

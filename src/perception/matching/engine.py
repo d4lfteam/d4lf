@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from src.perception.matching.resources import process_template_refs, resolve_color_match, resolve_roi
+from src.perception.matching.resources import process_template_refs, resolve_roi
 from src.perception.roi import get_center
 
 from .executor import find_matches_for_templates
@@ -17,11 +17,7 @@ if TYPE_CHECKING:
 
 def _collect_matches(templates: list[Template], img: np.ndarray, config: SearchConfig) -> list[TemplateMatch]:
     matches: list[TemplateMatch] = []
-    if config.stop_condition is not None and config.stop_condition(matches):
-        return matches
-    image_matches = find_matches_for_templates(
-        templates, img, config, resolve_roi(config.roi), resolve_color_match(config.color_match)
-    )
+    image_matches = find_matches_for_templates(templates, img, config, resolve_roi(config.roi))
     for template, template_matches in zip(templates, image_matches, strict=True):
         for image_match in template_matches:
             region = image_match.region

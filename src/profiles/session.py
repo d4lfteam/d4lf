@@ -26,17 +26,6 @@ class ProfileLastOpenedStore(Protocol):
     def set(self, name: str) -> None: ...
 
 
-class _NoopLastOpenedStore:
-    def __init__(self) -> None:
-        self._name: str | None = None
-
-    def get(self) -> str | None:
-        return self._name
-
-    def set(self, name: str) -> None:
-        self._name = name
-
-
 @dataclass(frozen=True)
 class ProfileCatalog:
     active: list[str]
@@ -88,13 +77,10 @@ SaveResult = Saved | ValidationDiffers | Failed
 
 class ProfileSession:
     def __init__(
-        self,
-        *,
-        document_store: ProfileDocumentStore | None = None,
-        last_opened_store: ProfileLastOpenedStore | None = None,
+        self, *, last_opened_store: ProfileLastOpenedStore, document_store: ProfileDocumentStore | None = None
     ) -> None:
         self._document_store = document_store or ProfileDocumentStore.default()
-        self._last_opened_store = last_opened_store or _NoopLastOpenedStore()
+        self._last_opened_store = last_opened_store
         self._loaded_profile: LoadedProfile | None = None
         self._loaded_snapshot: ProfileModel | None = None
 

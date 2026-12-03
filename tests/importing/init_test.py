@@ -6,7 +6,7 @@ from src.profiles import ProfileModel
 
 
 def test_facade_exports_variant_selection_contract() -> None:
-    selection = VariantSelection.from_ids(("variant-1",))
+    selection = VariantSelection(("variant-1",))
 
     assert selection.ids == ("variant-1",)
 

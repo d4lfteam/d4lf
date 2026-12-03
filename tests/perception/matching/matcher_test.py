@@ -12,7 +12,7 @@ def test_find_image_matches_returns_image_coordinates_without_monitor_state() ->
     image[4:6, 5:7] = template_image
     template = Template(name="marker", img_bgr=template_image)
 
-    matches = find_image_matches(template, image, None, None, False, 0.99)
+    matches = find_image_matches(template, image, None, False, 0.99)
 
     assert matches
     assert matches[0].region == (5, 4, 2, 2)

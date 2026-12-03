@@ -8,9 +8,14 @@ import cv2  # ruff:ignore[F401]
 from src.game_data import ItemType
 from src.item import Affix, Item
 from src.perception import locate_affix_markers_with_diagnostics
-from src.tools.replay.common import game_resolution, load_replay_image, run_replay_main, save_replay_output
-from src.tools.replay.common import parse_resolution as _parse_resolution
-from src.tools.replay.common import raise_configuration_error as _raise_configuration_error
+from src.tools.replay.common import (
+    game_resolution,
+    load_replay_image,
+    parse_resolution,
+    raise_configuration_error,
+    run_replay_main,
+    save_replay_output,
+)
 from src.tools.replay.diagnostics import _log_diagnostics
 from src.tools.replay.rendering import _annotate
 
@@ -59,24 +64,16 @@ REPLAY_CONFIG = ReplayConfig(
 def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:
     image_path, image = load_replay_image(config.image_path, label="Tooltip image")
 
-    _parse_resolution(config.game_resolution)
-    if not isinstance(config.item, Item):
-        _raise_configuration_error("Replay item must be an Item.")
-    if not isinstance(config.aspect_matched, bool):
-        _raise_configuration_error("Aspect-matched flag must be true or false.")
+    parse_resolution(config.game_resolution)
     if config.aspect_matched and config.item.aspect is None:
-        _raise_configuration_error("Aspect-matched was requested, but the item has no aspect.")
+        raise_configuration_error("Aspect-matched was requested, but the item has no aspect.")
 
     row_count = len(config.item.inherent) + len(config.item.affixes)
     indices = config.matched_row_indices
-    if not isinstance(indices, list):
-        _raise_configuration_error("Matched row indices must be provided as a list.")
-    if any(isinstance(index, bool) for index in indices):
-        _raise_configuration_error("Matched row indices must be integers.")
     if len(indices) != len(set(indices)):
-        _raise_configuration_error("Matched row indices contain a duplicate.")
+        raise_configuration_error("Matched row indices contain a duplicate.")
     if any(index < 0 or index >= row_count for index in indices):
-        _raise_configuration_error(f"Matched row index is out of range; item has {row_count} inherent and affix rows.")
+        raise_configuration_error(f"Matched row index is out of range; item has {row_count} inherent and affix rows.")
     return image_path, image
 
 
@@ -85,7 +82,7 @@ def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
     output_path = image_path.with_name(f"{image_path.stem}_template_matches.png")
     rows = config.item.inherent + config.item.affixes
     matched_affixes = [rows[index] for index in config.matched_row_indices]
-    width, height = _parse_resolution(config.game_resolution)
+    width, height = parse_resolution(config.game_resolution)
     LOGGER.info(
         "Replay inputs: image=%s resolution=%sx%s matched_row_indices=%s aspect_matched=%s item=%s",
         image_path,

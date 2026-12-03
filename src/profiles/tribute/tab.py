@@ -3,21 +3,20 @@ from typing import TYPE_CHECKING, cast, override
 from PyQt6.QtWidgets import QDialog, QFormLayout, QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from src.game_data import GameCatalog
-from src.profiles import TributeFilterModel
 from src.profiles.editor.pickers import RarityPicker, rarity_summary
 from src.profiles.editor.rule_list import DialogFactory, RuleListTab
 from src.profiles.tribute.dialogs import CreateTribute
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from src.profiles import TributeFilterModel
 
 TRIBUTES_TABNAME = "Tributes"
 _TRIBUTE_PREFIX = "Tribute: "
 
 
 class TributesTab(RuleListTab[str]):
-    def __init__(self, tributes: TributeFilterModel | None, parent: QWidget | None = None) -> None:
-        self.tributes = tributes if tributes is not None else TributeFilterModel()
+    def __init__(self, tributes: TributeFilterModel, parent: QWidget | None = None) -> None:
+        self.tributes = tributes
         super().__init__(self.tributes.name, parent)
         self.rarity_line_edit = QLineEdit()
 
@@ -45,14 +44,10 @@ class TributesTab(RuleListTab[str]):
         layout.addLayout(rarity_form)
 
     @override
-    def _run_add_action(self, dialog_factory: Callable[[], QDialog]) -> None:
-        dialog = cast("CreateTribute", dialog_factory())
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
-        for tribute_name in dialog.get_value().name:
-            if tribute_name not in self.items:
-                self.items.append(tribute_name)
-                self.list_widget.addItem(self.to_display_text(tribute_name))
+    def on_add_accepted(self, dialog: QDialog) -> str:
+        tribute_name = cast("CreateTribute", dialog).get_value()
+        self.items.append(tribute_name)
+        return tribute_name
 
     @override
     def to_display_text(self, item: str) -> str:

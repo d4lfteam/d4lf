@@ -3,8 +3,8 @@ import re
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.paragon import NODES_LEN
-from src.profiles.validation.normalization import _as_string_keyed_dict
-from src.type_aliases import YamlObject, YamlValue  # ruff:ignore[TC001]
+from src.profiles.validation.normalization import _as_string_keyed_dict, _first_present_key
+from src.type_aliases import YamlValue  # ruff:ignore[TC001]
 
 
 class ParagonBoardModel(BaseModel):
@@ -54,7 +54,7 @@ class ParagonBoardModel(BaseModel):
         if len(nodes) != NODES_LEN:
             msg = f"Nodes must contain exactly {NODES_LEN} values"
             raise ValueError(msg)
-        return list(nodes)
+        return nodes
 
 
 class ParagonPayloadModel(BaseModel):
@@ -81,30 +81,13 @@ class ParagonPayloadModel(BaseModel):
         if data_dict is None:
             return data
 
-        key = (
-            "ParagonBoardsList"
-            if "ParagonBoardsList" in data_dict
-            else "paragon_boards_list"
-            if "paragon_boards_list" in data_dict
-            else None
-        )
+        key = _first_present_key(data_dict, "ParagonBoardsList", "paragon_boards_list")
         if key is None:
             return data
-
         boards_list = data_dict[key]
-        if not isinstance(boards_list, list):
+        if not isinstance(boards_list, list) or any(isinstance(step, list) for step in boards_list):
             return data
-        if not boards_list:
-            msg = "ParagonBoardsList must not be empty"
-            raise ValueError(msg)
-        if all(not isinstance(step, list) for step in boards_list):
-            normalized: YamlObject = {}
-            for normalized_key, normalized_value in data_dict.items():
-                normalized[normalized_key] = normalized_value
-            normalized.pop(key, None)
-            normalized["ParagonBoardsList"] = [boards_list]
-            return normalized
-        return data
+        return {**{k: v for k, v in data_dict.items() if k != key}, "ParagonBoardsList": [boards_list]}
 
     @model_validator(mode="after")
     def paragon_boards_list_must_not_be_empty(self) -> ParagonPayloadModel:

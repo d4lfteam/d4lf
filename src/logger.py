@@ -39,8 +39,7 @@ class ColoredFormatter(logging.Formatter):
     @override
     def format(self, record: logging.LogRecord) -> str:
         log_message = super().format(record)
-        color = self.COLORS.get(record.levelname)
-        return f"{color}{log_message}\x1b[0m" if color is not None else log_message
+        return f"{self.COLORS[record.levelname]}{log_message}\x1b[0m"
 
 
 def _console_supports_color() -> bool:
@@ -50,8 +49,6 @@ def _console_supports_color() -> bool:
         return True
     try:
         console = GetStdHandle(STD_OUTPUT_HANDLE)
-        if console is None:
-            return False
         enable_virtual_terminal_processing = 0x0004
         mode = console.GetConsoleMode()
         console.SetConsoleMode(mode | ENABLE_PROCESSED_OUTPUT | enable_virtual_terminal_processing)
@@ -87,10 +84,6 @@ def apply_settings(advanced_options: AdvancedOptionsModel) -> None:
             )
 
 
-def is_configured() -> bool:
-    return any(handler.name == "D4LF_FILE" for handler in logging.getLogger().handlers)
-
-
 def remove_transient_gui_handlers(logger: logging.Logger) -> None:
     for handler in list(logger.handlers):
         if handler.name not in PERSISTENT_GUI_HANDLER_NAMES:
@@ -107,11 +100,9 @@ def setup(
 ) -> None:
     LOG_DIR.mkdir(exist_ok=True)
 
-    first_setup = not is_configured()
     logger = logging.getLogger()
     threading.excepthook = _log_unhandled_exceptions
-    if buffer_startup and _STARTUP_BUFFER not in logger.handlers:
-        _STARTUP_BUFFER.setLevel(logging.DEBUG)
+    if buffer_startup:
         logger.addHandler(_STARTUP_BUFFER)
 
     log_timestamp = datetime.now(tz=UTC).strftime("%Y_%m_%d_%H_%M_%S")
@@ -134,9 +125,7 @@ def setup(
 
     logger.setLevel("DEBUG")
 
-    if first_setup:
-        LOGGER.info(f"Running version v{__version__}")
-
+    LOGGER.info(f"Running version v{__version__}")
     clean_up_old_log_files()
 
 
@@ -150,11 +139,8 @@ def consume_startup_log_records() -> list[logging.LogRecord]:
 def clean_up_old_log_files() -> None:
     max_to_keep = 10
 
-    files = [f for f in LOG_DIR.iterdir() if f.is_file() and f.name.startswith("log_")]
-    sorted_files = sorted(files, key=lambda f: f.stat().st_mtime)
-    files_to_delete = sorted_files[:-max_to_keep] if len(sorted_files) > max_to_keep else []
-
-    for file in files_to_delete:
+    files = sorted(LOG_DIR.glob("log_*"), key=lambda f: f.stat().st_mtime)
+    for file in files[:-max_to_keep]:
         file.unlink()
         LOGGER.debug(f"Cleaned up old log file: {file}")
 

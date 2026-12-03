@@ -29,11 +29,7 @@ def test_first_parallel_result_does_not_wait_for_a_slower_worker(mocker) -> None
     def run_search() -> None:
         result_holder.append(
             find_matches_for_templates(
-                [slow_template, fast_template],
-                np.zeros((2, 2, 3), dtype=np.uint8),
-                SearchConfig(mode="first"),
-                None,
-                None,
+                [slow_template, fast_template], np.zeros((2, 2, 3), dtype=np.uint8), SearchConfig(mode="first"), None
             )
         )
         finished.set()

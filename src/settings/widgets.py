@@ -1,4 +1,3 @@
-import sys
 from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import Qt
@@ -6,7 +5,7 @@ from PyQt6.QtGui import QKeySequence
 from PyQt6.QtWidgets import QButtonGroup, QDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from src.desktop.widgets import CheckmarkCheckBox
-from src.settings.binding import validate_hotkey
+from src.settings.binding import canonicalize_hotkey
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -113,10 +112,8 @@ class QHotkeyWidget(QWidget):
 
     def _launch_hotkey_dialog(self, model: BaseModel, section: str, key: str, current_value: str) -> None:
         hotkey_dialog = HotkeyListenerDialog(self, current_value)
-        if hotkey_dialog.exec():
-            new_hotkey = hotkey_dialog.get_hotkey()
-            if new_hotkey and self._save(model, section, key, new_hotkey):
-                self.open_picker_button.setText(new_hotkey)
+        if hotkey_dialog.exec() and self._save(model, section, key, hotkey_dialog.hotkey):
+            self.open_picker_button.setText(hotkey_dialog.hotkey)
 
 
 class HotkeyListenerDialog(QDialog):
@@ -156,31 +153,24 @@ class HotkeyListenerDialog(QDialog):
             self.reject()
             return
         modifiers = []
-        # On macOS, Qt reports Command as ControlModifier and Control as MetaModifier.
         if a0.modifiers() & Qt.KeyboardModifier.ControlModifier or key == Qt.Key.Key_Control:
-            modifiers.append("cmd" if sys.platform == "darwin" else "ctrl")
+            modifiers.append("ctrl")
         if a0.modifiers() & Qt.KeyboardModifier.ShiftModifier or key == Qt.Key.Key_Shift:
             modifiers.append("shift")
         if a0.modifiers() & Qt.KeyboardModifier.AltModifier or key == Qt.Key.Key_Alt:
             modifiers.append("alt")
         if a0.modifiers() & Qt.KeyboardModifier.MetaModifier or key == Qt.Key.Key_Meta:
-            modifiers.append("ctrl" if sys.platform == "darwin" else "cmd")
+            modifiers.append("cmd")
         non_mod_key = ""
         if key not in (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt, Qt.Key.Key_Meta):
             if Qt.Key.Key_F1 <= key <= Qt.Key.Key_F35:
                 non_mod_key = f"f{key - Qt.Key.Key_F1 + 1}"
             else:
-                key_text = QKeySequence(key).toString().lower()
-                if key_text:
-                    non_mod_key = key_text
-        parts = modifiers + ([non_mod_key] if non_mod_key else [])
-        self.hotkey = "+".join(list(dict.fromkeys(parts)))
+                non_mod_key = QKeySequence(key).toString().lower()
+        self.hotkey = "+".join([*modifiers, non_mod_key] if non_mod_key else modifiers)
         try:
-            self.hotkey = validate_hotkey(self.hotkey)
+            self.hotkey = canonicalize_hotkey(self.hotkey)
             self.save_button.setEnabled(True)
         except ValueError:
             self.save_button.setEnabled(False)
         self.hotkey_label.setText(self.hotkey)
-
-    def get_hotkey(self) -> str:
-        return self.hotkey

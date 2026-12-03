@@ -12,7 +12,6 @@ if TYPE_CHECKING:
 
     from src.item.models import Item
     from src.profiles import (
-        AffixAspectFilterModel,
         AffixFilterCountModel,
         AffixFilterModel,
         AspectUniqueFilterModel,
@@ -40,22 +39,9 @@ def keep_mythic(res: FilterResult, name: str | None, rarity: ItemRarity | None, 
 
 
 def unique_aspects_match(item: Item, unique_aspects: list[AspectUniqueFilterModel]) -> bool:
-    matched_unique_aspect = None  # model enforces aspect-name uniqueness
-    for unique_aspect in unique_aspects:
-        if aspect_or_affix_matches(expected_aspect=unique_aspect, item_aspect=item.aspect):
-            matched_unique_aspect = unique_aspect
-            break
-    if unique_aspects and not matched_unique_aspect:
-        return False
-    if item.rarity in [ItemRarity.Unique, ItemRarity.Mythic] and not matched_unique_aspect:
-        return False
-    if matched_unique_aspect is None:
-        return True
-    if item.aspect is None:
-        return False
-    return roll_in_percent_range(
-        expected_percent=matched_unique_aspect.min_percent_of_aspect, item_aspect_or_affix=item.aspect
-    )
+    if not unique_aspects:
+        return item.rarity not in [ItemRarity.Unique, ItemRarity.Mythic]
+    return any(aspect_or_affix_matches(unique_aspect, item.aspect) for unique_aspect in unique_aspects)
 
 
 def _match_count_group(
@@ -104,8 +90,7 @@ def match_affixes_count(
         if len(best_matches) < count_group.min_count:
             return []
 
-        want_greater_affixes = [a for a in count_group.count if getattr(a, "want_greater", False)]
-        want_greater_count = len(want_greater_affixes)
+        want_greater_count = sum(expected.want_greater for expected in count_group.count)
         if want_greater_count > 0 and min_greater_affix_count > 0:
             if min_greater_affix_count > want_greater_count:
                 for expected, matched_item_affix in best_matches:
@@ -169,20 +154,18 @@ def _value_threshold_ok(expected_value: float, item_aspect_or_affix: Aspect | Af
     return item_aspect_or_affix.value >= expected_value
 
 
-def aspect_or_affix_matches(expected_aspect: AffixAspectFilterModel | None, item_aspect: Aspect | Affix | None) -> bool:
-    if expected_aspect is None:
-        return True
-    if item_aspect is None or expected_aspect.name != item_aspect.name:
+def aspect_or_affix_matches(
+    expected: AffixFilterModel | AspectUniqueFilterModel, item_aspect: Aspect | Affix | None
+) -> bool:
+    if item_aspect is None or expected.name != item_aspect.name:
         return False
-    if expected_aspect.value is not None and not _value_threshold_ok(expected_aspect.value, item_aspect):
+    if expected.value is not None and not _value_threshold_ok(expected.value, item_aspect):
         return False
-    expected_affix_percent = getattr(expected_aspect, "min_percent_of_affix", 0)
-    if expected_affix_percent:
-        if isinstance(item_aspect, Affix) and item_aspect.type == AffixType.greater:
-            return True
-        if not roll_in_percent_range(expected_affix_percent, item_aspect):
-            return False
-    return True
+    return (
+        not expected.min_percent
+        or (isinstance(item_aspect, Affix) and item_aspect.type == AffixType.greater)
+        or roll_in_percent_range(expected.min_percent, item_aspect)
+    )
 
 
 def item_power_ok(min_power: int, item_power: int | None) -> bool:

@@ -1,8 +1,7 @@
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from PyQt6.QtCore import QSettings, QSignalBlocker, Qt, pyqtSignal
-from PyQt6.QtGui import QStandardItemModel
 from PyQt6.QtWidgets import (
     QComboBox,
     QGroupBox,
@@ -30,7 +29,7 @@ from src.profiles.editor.profile.core import ProfileEditor
 from src.profiles.editor.session_store import QSettingsLastOpenedStore
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from PyQt6.QtGui import QStandardItem, QStandardItemModel
 
 LOGGER = logging.getLogger(__name__)
 PROFILE_TABNAME = "edit profile (beta)"
@@ -44,12 +43,11 @@ class ProfileTab(QWidget):
         self.settings = QSettings("d4lf", "profile_editor")
         self.session = ProfileSession(last_opened_store=QSettingsLastOpenedStore(self.settings))
         self.current_profile_name = ""
-        self.file_path: Path | None = None
         self.loaded_profile: LoadedProfile | None = None
         self.profile_paths = {}
         self.active_profiles = []
         self.inactive_profiles = []
-        self.model_editor = None
+        self.model_editor: ProfileEditor | None = None
         self.main_layout = QVBoxLayout(self)
         scroll_area = QScrollArea(self)
         scroll_widget = QWidget(scroll_area)
@@ -101,32 +99,26 @@ class ProfileTab(QWidget):
         if selected_profile and selected_profile != self.current_profile_name:
             self.load_selected_profile(selected_profile)
 
-    def load_selected_profile(self, profile_name: str) -> bool:
-        file_path = self.profile_paths.get(profile_name)
-        loaded_profile = self._load_profile(file_path) if file_path else None
+    def load_selected_profile(self, profile_name: str) -> None:
+        loaded_profile = self._load_profile(profile_name)
         if loaded_profile is None:
             self.set_current_profile_combo(self.current_profile_name)
-            return False
-        self.file_path = file_path
+            return
         self.loaded_profile = loaded_profile
         self._set_model_editor(loaded_profile)
         self.current_profile_name = profile_name
         self.set_current_profile_combo(profile_name)
         LOGGER.info(f"Profile {loaded_profile.profile.name} loaded into profile editor.")
-        return True
+
+    def _add_disabled_item(self, label: str) -> None:
+        self.profile_combo.addItem(label, None)
+        model = cast("QStandardItemModel", self.profile_combo.model())
+        cast("QStandardItem", model.item(self.profile_combo.count() - 1)).setEnabled(False)
 
     def add_profile_combo_section(self, label: str, profiles: list[str]) -> None:
         if not profiles:
             return
-        self.profile_combo.addItem(label, None)
-        section_index = self.profile_combo.count() - 1
-        model = self.profile_combo.model()
-        if not isinstance(model, QStandardItemModel):
-            return
-        section_item = model.item(section_index)
-        if section_item is None:
-            return
-        section_item.setEnabled(False)
+        self._add_disabled_item(label)
         for profile_name in profiles:
             self.profile_combo.addItem(profile_name, profile_name)
 
@@ -148,12 +140,7 @@ class ProfileTab(QWidget):
 
         if not self.active_profiles and not self.inactive_profiles:
             self.current_profile_name = ""
-            self.profile_combo.addItem("No profiles found", None)
-            model = self.profile_combo.model()
-            if isinstance(model, QStandardItemModel):
-                no_profiles_item = model.item(0)
-                if no_profiles_item is not None:
-                    no_profiles_item.setEnabled(False)
+            self._add_disabled_item("No profiles found")
             self.profile_combo.setEnabled(False)
             self.save_button.setEnabled(False)
             self.refresh_button.setEnabled(False)
@@ -165,23 +152,14 @@ class ProfileTab(QWidget):
         self.select_initial_profile(initial_profile_name)
 
     def select_initial_profile(self, initial_profile_name: str | None = None) -> None:
-        if initial_profile_name is not None and initial_profile_name in self.profile_paths:
-            self.load_selected_profile(initial_profile_name)
-            return
+        for profile_name in (initial_profile_name, self.session.last_opened_profile()):
+            if profile_name is not None and profile_name in self.profile_paths:
+                self.load_selected_profile(profile_name)
+                return
+        self.load_selected_profile((self.active_profiles or self.inactive_profiles)[0])
 
-        last_opened = self.session.last_opened_profile()
-        if last_opened is not None and last_opened in self.profile_paths:
-            self.load_selected_profile(last_opened)
-            return
-
-        if self.active_profiles:
-            self.load_selected_profile(self.active_profiles[0])
-            return
-
-        self.load_selected_profile(self.inactive_profiles[0])
-
-    def _load_profile(self, file_path: Path) -> LoadedProfile | None:
-        load_result = self.session.load(file_path.stem)
+    def _load_profile(self, profile_name: str) -> LoadedProfile | None:
+        load_result = self.session.load(profile_name)
         if isinstance(load_result, (YamlError, EmptyError)):
             LOGGER.error(load_result.message)
             return None
@@ -194,7 +172,7 @@ class ProfileTab(QWidget):
         return load_result.loaded_profile
 
     def save_yaml(self) -> None:
-        if self.model_editor is None:
+        if self.model_editor is None or self.loaded_profile is None:
             return
         model = self.model_editor.get_current_model()
         save_result = self.session.save(model)
@@ -209,13 +187,11 @@ class ProfileTab(QWidget):
             if save_coerced != QMessageBox.StandardButton.Save:
                 QMessageBox.information(self, "Info", "Profile not saved.")
                 return
-            if self.loaded_profile is None:
-                return
             model = save_result.coerced_model
             save_result = self.session.save(model, force=True)
         if isinstance(save_result, Saved):
             QMessageBox.information(self, "Info", f"Profile saved successfully to {save_result.saved.path.name}")
-            if forced and self.loaded_profile is not None:
+            if forced:
                 self.loaded_profile = LoadedProfile(
                     path=self.loaded_profile.path, name=self.loaded_profile.name, profile=model
                 )
@@ -230,10 +206,10 @@ class ProfileTab(QWidget):
         return True
 
     def refresh(self) -> None:
-        if not self.file_path:
+        if not self.current_profile_name:
             LOGGER.debug("No profile loaded, cannot refresh.")
             return
-        loaded_profile = self._load_profile(self.file_path)
+        loaded_profile = self._load_profile(self.current_profile_name)
         if loaded_profile is None:
             return
         self.loaded_profile = loaded_profile

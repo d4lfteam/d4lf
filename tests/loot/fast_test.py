@@ -119,10 +119,8 @@ def test_clearing_before_next_match_does_not_leave_a_dead_textbox(mocker: Mocker
     assert mode.textbox is None
 
 
-def test_fast_match_textbox_gets_content_sized_geometry(monkeypatch, mocker: MockerFixture) -> None:
-    mode = _new_fast_mode(mocker)
+def test_fast_match_textbox_gets_content_sized_geometry(monkeypatch) -> None:
     textbox = _MeasuredText()
-    mode.textbox = typing.cast("tk.Text", textbox)
 
     class _Font:
         def metrics(self, _metric: str) -> int:
@@ -132,7 +130,7 @@ def test_fast_match_textbox_gets_content_sized_geometry(monkeypatch, mocker: Moc
             return 170 if value == "  - maximum_life" else 10
 
     monkeypatch.setattr(fast_module.font, "Font", lambda **_kwargs: _Font())
-    mode.adjust_textbox_size()
+    fast_module.adjust_textbox_size(typing.cast("tk.Text", textbox))
 
     placement = textbox.placements[-1]
     assert placement["width"] == 174

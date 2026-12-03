@@ -20,22 +20,6 @@ def _make_match(
     return TemplateMatch(center=center, name=name, region=resolved_region, score=score)
 
 
-def test_find_descr_ignores_successful_search_without_matches(monkeypatch) -> None:
-    resources = SimpleNamespace(
-        offsets=SimpleNamespace(item_descr_width=100, item_descr_pad=10),
-        pos=SimpleNamespace(window_dimensions=(3840, 2160)),
-        roi=SimpleNamespace(
-            rel_descr_search_left=np.array([0, 0, 10, 10]), rel_descr_search_right=np.array([0, 0, 10, 10])
-        ),
-    )
-    monkeypatch.setattr("src.perception.tooltip.core.get_ui_coordinates", lambda: resources)
-    monkeypatch.setattr(
-        "src.perception.tooltip.core._template_search", lambda *_args, **_kwargs: SearchResult(success=True)
-    )
-
-    assert find_descr(np.zeros((20, 20, 3), dtype=np.uint8), (0, 0)) == (False, None, None)
-
-
 def test_choose_best_match_selects_closest_match() -> None:
     closest_from_left_result = _make_match((90, 70), 0.99)
     closest_from_right_result = _make_match((125, 60), 0.70)
@@ -145,17 +129,6 @@ def test_get_separator_match_in_crop_translates_full_image_coordinates() -> None
     assert result.region == [10, 10, 20, 10]
     assert result.name == separator_match.name
     assert result.score == separator_match.score
-
-
-def test_get_separator_match_in_crop_returns_none_for_invalid_crop() -> None:
-    detection = DescrDetection(
-        found=True,
-        cropped_descr=None,
-        crop_roi=[-1, 200, 100, 100],
-        separator_match=_make_match((10, 220), 0.9, name="item_seperator_short_rare", region=[0, 210, 20, 10]),
-    )
-
-    assert get_separator_match_in_crop(detection) is None
 
 
 def test_find_descr_clips_crop_to_image_before_translating_separator(mocker) -> None:

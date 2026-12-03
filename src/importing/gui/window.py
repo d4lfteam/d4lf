@@ -20,14 +20,7 @@ from PyQt6.QtWidgets import (
 from src.desktop import ICON_PATH
 from src.desktop.activity import QtLogHandler
 from src.desktop.widgets import CheckmarkCheckBox
-from src.importing.contracts import (
-    ImportOptions,
-    ImportRequest,
-    ImportSession,
-    ImportSourceError,
-    VariantMetadata,
-    VariantSelection,
-)
+from src.importing.contracts import ImportOptions, ImportRequest, ImportSession, ImportSourceError, VariantMetadata
 from src.importing.gui.constants import (
     _CHECKBOX_CONFIGS,
     GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP,
@@ -81,12 +74,12 @@ class ImporterWindow(QMainWindow):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        if ICON_PATH.exists():
-            self.setWindowIcon(QIcon(str(ICON_PATH)))
+        self.setWindowIcon(QIcon(str(ICON_PATH)))
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.settings = QSettings("d4lf", "ImporterWindow")
         self.is_generating = False
         self._closing = False
+        self._waiting_for_user_selection = False
         self._active_import_session: ImportSession | None = None
         self.setWindowTitle("Profile Importer - d2core / Maxroll / D4Builds / Mobalytics / InfinityBuilds")
         self.setMinimumSize(700, 600)
@@ -136,9 +129,7 @@ class ImporterWindow(QMainWindow):
     def _build_options(self, layout: QVBoxLayout) -> None:
         for config in _CHECKBOX_CONFIGS:
             setattr(
-                self,
-                config.name,
-                self._generate_checkbox(config.label, config.setting, config.tooltip, config.default, config.fallbacks),
+                self, config.name, self._generate_checkbox(config.label, config.setting, config.tooltip, config.default)
             )
 
         self._update_greater_affix_dependency()
@@ -156,11 +147,9 @@ class ImporterWindow(QMainWindow):
         grid.addWidget(self.multi_build_checkbox, 2, 1)
         layout.addLayout(grid)
 
-    def _generate_checkbox(
-        self, name: str, setting: str, description: str, default: str = "true", fallbacks: tuple[str, ...] = ()
-    ) -> CheckmarkCheckBox:
+    def _generate_checkbox(self, name: str, setting: str, description: str, default: str) -> CheckmarkCheckBox:
         checkbox = CheckmarkCheckBox(name)
-        val = next((self.settings.value(k) for k in (setting, *fallbacks) if self.settings.contains(k)), default)
+        val = self.settings.value(setting, default)
         checkbox.setChecked(val is True or str(val).casefold() == "true")
         checkbox.setToolTip(description)
         checkbox.stateChanged.connect(lambda: self.settings.setValue(setting, checkbox.isChecked()))
@@ -189,10 +178,7 @@ class ImporterWindow(QMainWindow):
             self.generate_button.setToolTip("")
 
     def _generate_button_click(self) -> None:
-        if not self.generate_button.isEnabled():
-            return
         self.log_output.clear()
-        custom_filename = self.filename_controls.input_box.text().split(".", 1)[0].strip() or None
         request = ImportRequest(
             url=self.input_box.text().strip(),
             options=ImportOptions(
@@ -204,7 +190,7 @@ class ImporterWindow(QMainWindow):
                 require_greater_affixes=self.require_all_gas_checkbox.isChecked(),
                 export_paragon=self.export_paragon_checkbox.isChecked(),
                 multi_build=self.multi_build_checkbox.isChecked(),
-                custom_file_name=custom_filename,
+                custom_file_name=self.filename_controls.input_box.text(),
                 filename_parts=self.filename_controls.selected_parts(),
             ),
         )
@@ -234,7 +220,7 @@ class ImporterWindow(QMainWindow):
         return None
 
     def _on_worker_finished(self) -> None:
-        if self._closing or getattr(self, "_waiting_for_user_selection", False):
+        if self._closing or self._waiting_for_user_selection:
             return
         self._release_import_session()
         self.is_generating = False
@@ -255,8 +241,7 @@ class ImporterWindow(QMainWindow):
             return
         LOGGER.info(f"User selected {len(selected_ids)} variant(s). Generating...")
         self.generate_button.setText("Saving...")
-        selection = VariantSelection.from_ids(tuple(selected_ids))
-        request = self._current_request.with_variant_selection(selection)
+        request = self._current_request.with_variant_selection(tuple(selected_ids))
         worker = import_worker(request, self._on_persist_finished, self._active_import_session)
         THREADPOOL.start(worker)
 

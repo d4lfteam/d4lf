@@ -33,10 +33,9 @@ def test_backend_starts_tts_listener_before_waiting_for_game_window(monkeypatch)
         def run(self) -> None:
             calls.append("overlay")
 
-    perception = SimpleNamespace(start_connection=lambda: calls.append("tts"))
     monkeypatch.setattr(backend_module.sys, "platform", "win32")
     monkeypatch.setattr(backend_module, "Filter", Filter)
-    monkeypatch.setattr(backend_module, "_perception", perception)
+    monkeypatch.setattr(backend_module, "start_connection", lambda: calls.append("tts"))
     monkeypatch.setattr(backend_module, "Overlay", Overlay)
     monkeypatch.setattr(backend_module, "start_detecting_window", lambda _spec: calls.append("detect_window"))
     monkeypatch.setattr(backend_module, "game_window_ready", lambda: True)

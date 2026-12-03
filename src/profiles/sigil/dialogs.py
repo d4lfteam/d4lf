@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 from PyQt6.QtCore import QSettings, QSize
 from PyQt6.QtWidgets import QComboBox, QDialog, QFormLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
@@ -13,13 +13,7 @@ if TYPE_CHECKING:
 
 
 def _selected_sigil_target_type(combo: QComboBox) -> SigilRuleTargetType:
-    target_type = combo.currentText()
-    if target_type == "dungeon":
-        return "dungeon"
-    if target_type == "affix":
-        return "affix"
-    msg = f"Unknown sigil rule target type: {target_type}"
-    raise ValueError(msg)
+    return cast("SigilRuleTargetType", combo.currentText())
 
 
 class CreateSigil(QDialog):

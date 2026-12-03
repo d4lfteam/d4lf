@@ -12,73 +12,71 @@ from src.importing.paragon import build_paragon_profile_payload
 if typing.TYPE_CHECKING:
     from selenium.webdriver.support.relative_locator import RelativeBy
 
-    from src.type_aliases import JsonValue
+    from src.type_aliases import JsonObject, JsonValue
+
+
+class _FakeTextNode(WebElement):
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    @override
+    def get_attribute(self, name: str) -> str:
+        return self._text if name == "innerText" else ""
+
+
+class _FakeTile(WebElement):
+    def __init__(self, class_name: str) -> None:
+        self._class_name = class_name
+
+    @override
+    def get_attribute(self, name: str) -> str:
+        return self._class_name if name == "class" else ""
+
+
+class _FakeBoardElement(WebElement):
+    def __init__(self, rotation_deg: int, glyph: str | None) -> None:
+        self._rotation_deg = rotation_deg
+        self._glyph = glyph
+
+    @override
+    def find_element(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> WebElement:
+        assert value == "paragon__board__name"
+        return _FakeTextNode("Starting Board")
+
+    @override
+    def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
+        if value == "paragon__board__name__glyph":
+            return [] if self._glyph is None else [_FakeTextNode(self._glyph)]
+        assert value == "paragon__board__tile"
+        return [_FakeTile("paragon__board__tile r2 c10 active enabled")]
+
+    @override
+    def get_attribute(self, name: str) -> str:
+        return f"transform: rotate({self._rotation_deg}deg);" if name == "style" else ""
+
+
+class _FakeDriver(WebDriver):
+    def __init__(self, board: _FakeBoardElement) -> None:
+        self._board = board
+
+    @override
+    def execute_script(self, script: str, *args: JsonValue) -> JsonValue:
+        return {"data-board-id": "Paragon_Barb_00"}
+
+    @override
+    def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
+        assert value == "paragon__board"
+        return [self._board]
+
+
+def _parse_board(rotation_deg: int, glyph: str | None = None) -> JsonObject:
+    driver = _FakeDriver(_FakeBoardElement(rotation_deg, glyph))
+    [[board]] = paragon_module._parse_d4builds_paragon_boards(driver, class_slug="barbarian")
+    return board
 
 
 def test_parse_d4builds_paragon_boards_produces_valid_typed_payload_input() -> None:
-    class _FakeTextNode(WebElement):
-        def __init__(self, text: str) -> None:
-            self._text = text
-
-        @override
-        def get_attribute(self, name: str) -> str:
-            return self._text if name == "innerText" else ""
-
-    class _FakeTile(WebElement):
-        def __init__(self, class_name: str) -> None:
-            self._class_name = class_name
-
-        @override
-        def get_attribute(self, name: str) -> str:
-            return self._class_name if name == "class" else ""
-
-    class _FakeBoardElement(WebElement):
-        def __init__(self) -> None:
-            self._attrs = {"data-board-id": "Paragon_Barb_00"}
-
-        @override
-        def find_element(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> WebElement:
-            if value is None:
-                value = str(by)
-            if value == "paragon__board__name":
-                return _FakeTextNode("Starting Board")
-            msg = f"unexpected selector: {value}"
-            raise AssertionError(msg)
-
-        @override
-        def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
-            if value is None:
-                value = str(by)
-            if value == "paragon__board__name__glyph":
-                return [_FakeTextNode("Glyph Name")]
-            if value == "paragon__board__tile":
-                return [_FakeTile("paragon__board__tile r2 c10 active enabled")]
-            msg = f"unexpected selector: {value}"
-            raise AssertionError(msg)
-
-        @override
-        def get_attribute(self, name: str) -> str:
-            return "transform: rotate(90deg);" if name == "style" else ""
-
-    class _FakeDriver(WebDriver):
-        def __init__(self) -> None:
-            pass
-
-        @override
-        def execute_script(self, script: str, *args: JsonValue) -> JsonValue:
-            return {"data-board-id": "Paragon_Barb_00"}
-
-        @override
-        def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
-            if value is None:
-                value = str(by)
-            if value == "paragon__board":
-                return [_FakeBoardElement()]
-            msg = f"unexpected selector: {value}"
-            raise AssertionError(msg)
-
-    boards = paragon_module._parse_d4builds_paragon_boards(_FakeDriver(), class_slug="barbarian")
-    payload = build_paragon_profile_payload("Build Name", "https://example.invalid", boards)
+    payload = build_paragon_profile_payload("Build Name", "https://example.invalid", [[_parse_board(90, "Glyph Name")]])
 
     board = payload.paragon_boards_list[0][0]
     assert board.name == "barbarian-paragon-barb-00"
@@ -90,71 +88,7 @@ def test_parse_d4builds_paragon_boards_produces_valid_typed_payload_input() -> N
 def test_parse_d4builds_paragon_boards_keeps_supported_rotation_transform_behavior(
     rotation_deg: int, expected_index: int
 ) -> None:
-    class _FakeTextNode(WebElement):
-        def __init__(self, text: str) -> None:
-            self._text = text
-
-        @override
-        def get_attribute(self, name: str) -> str:
-            return self._text if name == "innerText" else ""
-
-    class _FakeTile(WebElement):
-        def __init__(self, class_name: str) -> None:
-            self._class_name = class_name
-
-        @override
-        def get_attribute(self, name: str) -> str:
-            return self._class_name if name == "class" else ""
-
-    class _FakeBoardElement(WebElement):
-        def __init__(self) -> None:
-            self._attrs = {"data-board-id": "Paragon_Barb_00"}
-
-        @override
-        def find_element(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> WebElement:
-            if value is None:
-                value = str(by)
-            if value == "paragon__board__name":
-                return _FakeTextNode("Starting Board")
-            msg = f"unexpected selector: {value}"
-            raise AssertionError(msg)
-
-        @override
-        def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
-            if value is None:
-                value = str(by)
-            if value == "paragon__board__name__glyph":
-                return []
-            if value == "paragon__board__tile":
-                return [_FakeTile("paragon__board__tile r2 c10 active enabled")]
-            msg = f"unexpected selector: {value}"
-            raise AssertionError(msg)
-
-        @override
-        def get_attribute(self, name: str) -> str:
-            if name == "style":
-                return f"transform: rotate({rotation_deg}deg);"
-            return ""
-
-    class _FakeDriver(WebDriver):
-        def __init__(self) -> None:
-            pass
-
-        @override
-        def execute_script(self, script: str, *args: JsonValue) -> JsonValue:
-            return {"data-board-id": "Paragon_Barb_00"}
-
-        @override
-        def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
-            if value is None:
-                value = str(by)
-            if value == "paragon__board":
-                return [_FakeBoardElement()]
-            msg = f"unexpected selector: {value}"
-            raise AssertionError(msg)
-
-    boards = paragon_module._parse_d4builds_paragon_boards(_FakeDriver(), class_slug="barbarian")
-    board = boards[0][0]
+    board = _parse_board(rotation_deg)
     nodes = cast("list[bool]", board["Nodes"])
 
     assert board["Rotation"] == f"{rotation_deg}°"
@@ -163,67 +97,4 @@ def test_parse_d4builds_paragon_boards_keeps_supported_rotation_transform_behavi
 
 
 def test_parse_d4builds_paragon_boards_uses_question_mark_fallback_for_unsupported_rotation() -> None:
-    class _FakeTextNode(WebElement):
-        def __init__(self, text: str) -> None:
-            self._text = text
-
-        @override
-        def get_attribute(self, name: str) -> str:
-            return self._text if name == "innerText" else ""
-
-    class _FakeTile(WebElement):
-        def __init__(self, class_name: str) -> None:
-            self._class_name = class_name
-
-        @override
-        def get_attribute(self, name: str) -> str:
-            return self._class_name if name == "class" else ""
-
-    class _FakeBoardElement(WebElement):
-        def __init__(self) -> None:
-            self._attrs = {"data-board-id": "Paragon_Barb_00"}
-
-        @override
-        def find_element(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> WebElement:
-            if value is None:
-                value = str(by)
-            if value == "paragon__board__name":
-                return _FakeTextNode("Starting Board")
-            msg = f"unexpected selector: {value}"
-            raise AssertionError(msg)
-
-        @override
-        def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
-            if value is None:
-                value = str(by)
-            if value == "paragon__board__name__glyph":
-                return []
-            if value == "paragon__board__tile":
-                return [_FakeTile("paragon__board__tile r2 c10 active enabled")]
-            msg = f"unexpected selector: {value}"
-            raise AssertionError(msg)
-
-        @override
-        def get_attribute(self, name: str) -> str:
-            return "transform: rotate(45deg);" if name == "style" else ""
-
-    class _FakeDriver(WebDriver):
-        def __init__(self) -> None:
-            pass
-
-        @override
-        def execute_script(self, script: str, *args: JsonValue) -> JsonValue:
-            return {"data-board-id": "Paragon_Barb_00"}
-
-        @override
-        def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
-            if value is None:
-                value = str(by)
-            if value == "paragon__board":
-                return [_FakeBoardElement()]
-            msg = f"unexpected selector: {value}"
-            raise AssertionError(msg)
-
-    boards = paragon_module._parse_d4builds_paragon_boards(_FakeDriver(), class_slug="barbarian")
-
-    assert boards[0][0]["Rotation"] == "?°"
+    assert _parse_board(45)["Rotation"] == "?°"

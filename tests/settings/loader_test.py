@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from src.settings.loader import PARAMS_INI, IniConfigLoader, IniConfigLoaderType, SettingsLoadError
+from src.settings.loader import PARAMS_INI, IniConfigLoader, IniConfigLoaderType, SettingsLoadError, _IniConfigLoader
 
 
 class TestIniConfigLoader:
@@ -62,6 +62,19 @@ class TestIniConfigLoader:
             loader.load()
 
         assert raised.value.config_path == tmp_path / PARAMS_INI
+
+    def test_startup_removes_defunct_model_keys(self, tmp_path, monkeypatch) -> None:
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        config_path = tmp_path / ".d4lf" / PARAMS_INI
+        config_path.parent.mkdir()
+        config_path.write_text(
+            "[general]\nrun_vision_mode_on_startup = false\nremoved_setting = true\n", encoding="utf-8"
+        )
+
+        loader = _IniConfigLoader()
+
+        assert loader.general.run_vision_mode_on_startup is False
+        assert "removed_setting" not in config_path.read_text(encoding="utf-8")
 
     def test_settings_open_error_is_reported(self, isolated_ini_loader: IniConfigLoaderType, monkeypatch) -> None:
         loader = isolated_ini_loader
@@ -169,20 +182,3 @@ class TestIniConfigLoader:
             "Deprecated key=removed_setting found in [general]. Removing it from params.ini."
         ]
         assert loader.consume_deferred_cleanup_log_records() == []
-
-    def test_reload_if_changed_migrates_everything_move_item_type(
-        self, isolated_ini_loader: IniConfigLoaderType
-    ) -> None:
-        loader = isolated_ini_loader
-        config_path = loader.user_dir / PARAMS_INI
-        config_path.write_text("[general]\nmove_to_inv_item_type = Everything\n", encoding="utf-8")
-
-        assert loader.reload_if_changed() is True
-
-        assert "move_to_inv_item_type = favorites,junk,unmarked" in config_path.read_text(encoding="utf-8")
-        assert len(loader.general.move_to_inv_item_type) == 3
-        [record] = loader.consume_deferred_cleanup_log_records()
-        assert record.getMessage() == (
-            "Deprecated value=Everything found in [general] move_to_inv_item_type. "
-            "Migrating it to favorites,junk,unmarked in params.ini."
-        )

@@ -90,7 +90,7 @@ class UniqueAspectSection(Container):
 
     def _add_item(self, unique_aspect: AspectUniqueFilterModel) -> None:
         item = QListWidgetItem()
-        widget = UniqueAspectWidget(unique_aspect, allowed_aspects=self._allowed_aspects)
+        widget = UniqueAspectWidget(unique_aspect, self._allowed_aspects, self.refresh_unique_aspects_title)
         item_size = widget.sizeHint()
         item_size.setWidth(850)
         item.setSizeHint(item_size)

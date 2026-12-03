@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from src.importing.d2core.envelope import decode_build_envelope, terminal_envelope_code
+from src.importing.d2core.envelope import decode_build_envelope, envelope_build_id, terminal_envelope_code
 from src.importing.d2core.errors import (
     INTERACTIVE_ACCESS,
     MISSING_PLANNER,
@@ -92,3 +92,8 @@ def test_envelope_classification_is_bounded_to_known_wrapper_levels() -> None:
     with pytest.raises(D2CoreImportError) as error:
         decode_build_envelope(body, "offline")
     assert error.value.code == PRIVATE_ACCESS
+
+
+def test_envelope_build_id_reads_nested_build() -> None:
+    assert envelope_build_id(json.dumps(_body())) == "offline"
+    assert not envelope_build_id("not-json")

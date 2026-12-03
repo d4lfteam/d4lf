@@ -28,7 +28,7 @@ class BaseGroupEditor[ConfigT: CharmFilterModel | SealFilterModel](GroupEditor[C
         type_prefix = "charm" if is_charm else "seal"
         catalog = GameCatalog()
         affix_dict = catalog.charm_affix_dict if is_charm else catalog.seal_affix_dict
-        super().__init__(dynamic_filter, type_prefix, next(iter(affix_dict), ""), f"{type_prefix}_of", parent)
+        super().__init__(dynamic_filter, type_prefix, next(iter(affix_dict)), f"{type_prefix}_of", parent)
         QTimer.singleShot(100, self.affix_pools.expand)
 
 
@@ -49,7 +49,7 @@ class CharmGroupEditor(BaseGroupEditor[CharmFilterModel]):
             return
         dialog = SetPicker(parent=self, selected_sets=self.config.set)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.config.set = dialog.get_selected_sets()
+            self.config.set = dialog.get_selected()
             self.refresh_set_summary()
 
     def refresh_set_summary(self) -> None:

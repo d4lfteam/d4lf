@@ -1,7 +1,7 @@
 import logging
 from dataclasses import dataclass
 from functools import cache
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Literal
 
 from src.game_data.catalog import GameCatalog
 from src.game_data.rarity import ItemRarity
@@ -9,30 +9,13 @@ from src.game_data.rarity import ItemRarity
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from src.item import Item
+    from src.profiles import SigilConditionModel
+
 LOGGER = logging.getLogger(__name__)
 
 SigilRuleTargetType = Literal["dungeon", "affix"]
 SIGIL_RULE_TARGET_TYPES: tuple[SigilRuleTargetType, ...] = ("dungeon", "affix")
-
-
-class SigilRuleLike(Protocol):
-    name: str
-    condition: list[str]
-
-
-class _AffixLike(Protocol):
-    name: str
-
-
-class _ItemLike(Protocol):
-    @property
-    def name(self) -> str | None: ...
-
-    @property
-    def affixes(self) -> Sequence[_AffixLike]: ...
-
-    @property
-    def inherent(self) -> Sequence[_AffixLike]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,13 +32,10 @@ class SigilItem:
     rarity: ItemRarity | None
     affix_names: frozenset[str]
 
-    def matches(self, rule: SigilRuleLike) -> bool:
-        target_name = rule.name or ""
-        if self.name != target_name and target_name not in self.affix_names:
+    def matches(self, rule: SigilConditionModel) -> bool:
+        if self.name != rule.name and rule.name not in self.affix_names:
             return False
-
-        conditions = tuple(rule.condition or [])
-        return not conditions or any(condition in self.affix_names for condition in conditions)
+        return not rule.condition or any(condition in self.affix_names for condition in rule.condition)
 
 
 class SigilRules:
@@ -83,26 +63,24 @@ class SigilRules:
     def default(cls) -> SigilRules:
         return _default_sigil_rules()
 
-    def targets(self, target_type: SigilRuleTargetType | None = None) -> tuple[SigilRuleTarget, ...]:
-        if target_type is None:
-            return self._targets_by_type["dungeon"] + self._targets_by_type["affix"]
-        self._validate_target_type(target_type)
+    def targets(self, target_type: SigilRuleTargetType) -> tuple[SigilRuleTarget, ...]:
         return self._targets_by_type[target_type]
 
     def target(
         self, value: str, *, target_type: SigilRuleTargetType | None = None, display: bool = False
     ) -> SigilRuleTarget:
-        if display:
-            return self._target_from_display(value, target_type)
-        return self._target_from_canonical(value, target_type)
+        lookup = self._display_to_target if display else self._canonical_to_target
+        candidate_types: tuple[SigilRuleTargetType, ...] = (target_type,) if target_type else SIGIL_RULE_TARGET_TYPES
+        for candidate_type in candidate_types:
+            if target := lookup.get((candidate_type, value)):
+                return target
+        return SigilRuleTarget(name=value, display=value, target_type=target_type or "affix", known=False)
 
-    def for_item(self, item: _ItemLike) -> SigilItem:
-        affix_names = tuple(affix.name for affix in tuple(item.affixes) + tuple(item.inherent))
+    def for_item(self, item: Item) -> SigilItem:
+        affix_names = [affix.name for affix in [*item.affixes, *item.inherent]]
         derived_rarity = self._derive_rarity(affix_names)
-
         if derived_rarity is None:
-            LOGGER.debug(f"Could not resolve sigil rarity from affixes: {list(affix_names)}")
-
+            LOGGER.debug(f"Could not resolve sigil rarity from affixes: {affix_names}")
         return SigilItem(name=item.name, rarity=derived_rarity, affix_names=frozenset(affix_names))
 
     @staticmethod
@@ -116,38 +94,6 @@ class SigilRules:
                 key=lambda target: target.display.casefold(),
             )
         )
-
-    @staticmethod
-    def _validate_target_type(target_type: SigilRuleTargetType) -> None:
-        if target_type not in SIGIL_RULE_TARGET_TYPES:
-            msg = f"Unknown sigil rule target type: {target_type}"
-            raise ValueError(msg)
-
-    def _target_from_canonical(self, value: str, target_type: SigilRuleTargetType | None = None) -> SigilRuleTarget:
-        if target_type is not None:
-            self._validate_target_type(target_type)
-            return self._canonical_to_target.get(
-                (target_type, value), SigilRuleTarget(name=value, display=value, target_type=target_type, known=False)
-            )
-
-        if target := self._canonical_to_target.get(("dungeon", value)):
-            return target
-        if target := self._canonical_to_target.get(("affix", value)):
-            return target
-        return SigilRuleTarget(name=value, display=value, target_type="affix", known=False)
-
-    def _target_from_display(self, value: str, target_type: SigilRuleTargetType | None = None) -> SigilRuleTarget:
-        if target_type is not None:
-            self._validate_target_type(target_type)
-            return self._display_to_target.get(
-                (target_type, value), SigilRuleTarget(name=value, display=value, target_type=target_type, known=False)
-            )
-
-        if target := self._display_to_target.get(("dungeon", value)):
-            return target
-        if target := self._display_to_target.get(("affix", value)):
-            return target
-        return SigilRuleTarget(name=value, display=value, target_type="affix", known=False)
 
     def _derive_rarity(self, affix_names: Sequence[str]) -> ItemRarity | None:
         for affix_name in affix_names:

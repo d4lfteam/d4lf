@@ -62,10 +62,6 @@ def _get_index_after_item_power(tts_section: list[str], fallback: int) -> int:
     return fallback
 
 
-def _get_affixes_from_tts_section(tts_section: list[str], start: int, length: int) -> list[str]:
-    return tts_section[start : start + length]
-
-
 def _get_aspect_or_set_from_tts_section(tts_section: list[str], item: Item, start: int, num_affixes: int) -> str | None:
     if item.item_type == ItemType.HoradricSeal and item.rarity == ItemRarity.Legendary:
         return None
@@ -103,7 +99,7 @@ def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
 
     groups: dict[str, str] = {}
     for match in _AFFIX_RE.finditer(text):
-        groups = {name: value for name, value in match.groupdict().items() if isinstance(value, str)}
+        groups = {name: value for name, value in match.groupdict().items() if value is not None}
     if not groups and _has_numbers(text):
         msg = f"Could not match affix text: {text}"
         raise Exception(msg)
@@ -116,16 +112,11 @@ def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
     if "Charm Slot" in text:  # These are never greater even if they look like they are greater
         result.type = AffixType.normal
 
-    affix_dict = _get_affix_dictionary(item_type)
-    match = rapidfuzz.process.extractOne(
+    result.name = rapidfuzz.process.extractOne(
         keep_letters_and_spaces(_REPLACE_COMPARE_RE.sub("", result.text).strip()),
-        list(affix_dict),
+        list(_get_affix_dictionary(item_type)),
         scorer=rapidfuzz.distance.Levenshtein.distance,
-    )
-    if match is None or not isinstance(match[0], str):
-        msg = f"Could not match affix name: {result.text}"
-        raise ValueError(msg)
-    result.name = match[0]
+    )[0]
     return result
 
 
@@ -163,20 +154,10 @@ def _get_aspect_from_text(text: str, name: str) -> Aspect:
     result = Aspect(text=text, name=name)
     text = _clean_value_text(text)
 
-    match = _ASPECT_RE.search(text)
-    if match:
-        matched_groups = {name: value for name, value in match.groupdict().items() if value is not None}
-        if not matched_groups:
-            msg = f"Could not match aspect text: {text}"
-            raise Exception(msg)
-
-        if matched_groups.get("minvalue") is not None:
-            result.min_value = float(matched_groups["minvalue"])
-        if matched_groups.get("maxvalue") is not None:
-            result.max_value = float(matched_groups["maxvalue"])
-        if matched_groups.get("affixvalue") is not None:
-            result.value = float(matched_groups["affixvalue"])
-
+    if match := _ASPECT_RE.search(text):
+        result.min_value = float(match["minvalue"])
+        result.max_value = float(match["maxvalue"])
+        result.value = float(match["affixvalue"])
     return result
 
 
@@ -189,12 +170,8 @@ def _get_aspect_from_name(text: str, name: str) -> Aspect | None:
     return None
 
 
-def _get_item_rarity(data: str) -> ItemRarity | None:
+def _get_item_rarity(data: str) -> ItemRarity:
     return next((rar for rar in ItemRarity if rar.value == data.lower()), ItemRarity.Common)
-
-
-def _get_item_type(data: str) -> ItemType | None:
-    return GameCatalog().item_type_from_text(data)
 
 
 def _item_type_names(item_type: ItemType) -> list[str]:

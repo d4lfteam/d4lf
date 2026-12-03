@@ -10,7 +10,6 @@ from src.logger import (
     apply_settings,
     consume_startup_log_records,
     create_formatter,
-    is_configured,
     remove_transient_gui_handlers,
     setup,
 )
@@ -109,14 +108,6 @@ def test_windows_console_sets_virtual_terminal_mode_or_falls_back_to_plain_text(
     finally:
         for handler in isolated_root_logger.handlers:
             handler.close()
-
-
-def test_is_configured_requires_file_handler(isolated_root_logger) -> None:
-    isolated_root_logger.addHandler(_make_handler("D4LF_CONSOLE", logging.INFO))
-    assert is_configured() is False
-
-    isolated_root_logger.addHandler(_make_handler("D4LF_FILE", logging.DEBUG))
-    assert is_configured() is True
 
 
 def test_remove_transient_gui_handlers_keeps_file_and_console_output(isolated_root_logger) -> None:

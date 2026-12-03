@@ -1,6 +1,6 @@
 import logging
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from src.game_data import ItemRarity, ItemType
 from src.importing.conversion import as_string_keyed_mapping as _as_mapping
@@ -25,10 +25,7 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 LOGGER.propagate = True
 
-LEGENDARY_RARITY_ID = 1
-UNIQUE_RARITY_ID = 2
-SET_RARITY_ID = 3
-MYTHIC_RARITY_ID = 4
+RARITY_BY_MAGIC_TYPE = {1: ItemRarity.Legendary, 2: ItemRarity.Unique, 3: ItemRarity.Set, 4: ItemRarity.Mythic}
 CHARM_SLOT_AFFIX_ID = 2609197
 
 
@@ -42,28 +39,15 @@ def _attribute_description_corrections(input_str: str) -> str:
 
 
 def _find_item_rarity(resolved_item_id: str, mapping_data: Mapping[str, JsonValue]) -> ItemRarity:
-    items = _as_mapping(mapping_data.get("items"))
-    item = _as_mapping(items.get(resolved_item_id))
-    if item:
-        rarity_id = item.get("magicType")
-        if rarity_id == LEGENDARY_RARITY_ID:
-            return ItemRarity.Legendary
-        if rarity_id == UNIQUE_RARITY_ID:
-            return ItemRarity.Unique
-        if rarity_id == SET_RARITY_ID:
-            return ItemRarity.Set
-        if rarity_id == MYTHIC_RARITY_ID:
-            return ItemRarity.Mythic
-
-    return ItemRarity.Common
+    magic_type = _as_mapping(_as_mapping(mapping_data.get("items")).get(resolved_item_id)).get("magicType")
+    return RARITY_BY_MAGIC_TYPE.get(cast("int", magic_type), ItemRarity.Common)
 
 
 def _as_text_mapping(value: JsonValue) -> Mapping[str, str]:
-    mapping = _as_mapping(value)
-    return {key: item for key, item in mapping.items() if isinstance(item, str)}
+    return cast("Mapping[str, str]", value or {})
 
 
-def _attr_desc_special_handling(affix_id: int | str) -> str:
+def _attr_desc_special_handling(affix_id: JsonValue) -> str:
     return "charm slot" if affix_id == CHARM_SLOT_AFFIX_ID else ""
 
 
@@ -88,8 +72,7 @@ def _find_item_affixes(
         reference_id = affix_reference.get("nid")
         for affix_key, raw_affix in affix_data.items():
             affix = _as_mapping(raw_affix)
-            affix_value = affix.get("id")
-            if affix_value != reference_id or not isinstance(affix_value, (int, str)):
+            if (affix_value := affix.get("id")) != reference_id:
                 continue
             if affix.get("magicType") in [2, 4]:
                 break
@@ -108,8 +91,8 @@ def _find_item_affixes(
                 if attribute_name == "Set_Item_Count":
                     LOGGER.info("Skipping non-filterable MaxRoll set-count attribute '%s'", attribute_name)
                     break
-                formula = attribute.get("formula")
-                if isinstance(formula, str) and formula.startswith("SancAffix_"):
+                formula = cast("str | None", attribute.get("formula"))
+                if formula is not None and formula.startswith("SancAffix_"):
                     LOGGER.info(f"Skipping Transfiguration affix for item type '{item_type.value}'")
                     break
                 if formula in [
@@ -127,7 +110,7 @@ def _find_item_affixes(
                         elif "desc" in affix:
                             # These are seal affixes and we have to get the skill from the description
                             pattern = r"\{c_important\}([^{}]+)\{/c\}\s*(.+)$"
-                            match = re.search(pattern, _as_text(affix.get("desc")))
+                            match = re.search(pattern, str(affix["desc"]))
                             if match:
                                 attr_desc = f"{match.group(1)} {match.group(2)}"
                     elif formula == "GearAffix_Resistance_Single":
@@ -165,7 +148,7 @@ def _find_item_affixes(
 
                 if "Talisman" in affix_key and "Set" in affix_key:
                     pattern = r"\{c_set\}([^{}]+)\{/c\}"
-                    match = re.search(pattern, _as_text(affix.get("desc"))) if "desc" in affix else None
+                    match = re.search(pattern, str(affix["desc"])) if "desc" in affix else None
                     if match:
                         attr_desc = match.group(1) + " " + attr_desc
                     else:
@@ -189,11 +172,7 @@ def _find_item_affixes(
                 if import_greater_affixes and affix_id.get("greater") is True:
                     affix_obj.type = AffixType.greater
                 res.append(affix_obj)
-            elif (
-                attributes_list
-                and "formula" in attributes_list[0]
-                and attributes_list[0]["formula"] == "InherentAffixAnyResist_Ring"
-            ):
+            elif attributes_list and attributes_list[0].get("formula") == "InherentAffixAnyResist_Ring":
                 LOGGER.info("Skipping InherentAffixAnyResist_Ring")
             else:
                 LOGGER.error(f"Couldn't match {affix_id=}")
@@ -229,18 +208,14 @@ def _find_skill_rank_affix_description(
 ) -> str:
     if attribute.get("formula") not in SKILL_RANK_BONUS_FORMULAS:
         return ""
-    param = attribute.get("param")
-    param_int = param if isinstance(param, int) and not isinstance(param, bool) else None
-    if (label := _find_skill_rank_label_from_descriptions(mapping_data, param_int)) or (
+    if (label := _find_skill_rank_label_from_descriptions(mapping_data, attribute.get("param"))) or (
         label := _find_skill_rank_label_from_affix_key(affix_key)
     ):
         return f"to {label} skills"
     return ""
 
 
-def _find_skill_rank_label_from_descriptions(mapping_data: Mapping[str, JsonValue], param: int | None) -> str:
-    if param is None:
-        return ""
+def _find_skill_rank_label_from_descriptions(mapping_data: Mapping[str, JsonValue], param: JsonValue) -> str:
     for raw_affix in _as_mapping(mapping_data.get("affixes")).values():
         affix = _as_mapping(raw_affix)
         if not any(
@@ -266,8 +241,8 @@ def _find_skill_rank_label_from_affix_key(affix_key: str) -> str:
     return ""
 
 
-def _allows_attribute_name_fallback(formula: JsonValue) -> bool:
-    return formula is None or (isinstance(formula, str) and bool(ATTRIBUTE_NAME_FALLBACK_FORMULA_REGEX.match(formula)))
+def _allows_attribute_name_fallback(formula: str | None) -> bool:
+    return formula is None or bool(ATTRIBUTE_NAME_FALLBACK_FORMULA_REGEX.match(formula))
 
 
 def _find_affix_description_from_attribute_name(

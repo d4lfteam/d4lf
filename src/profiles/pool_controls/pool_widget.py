@@ -89,8 +89,7 @@ class AffixPoolWidget(QWidget):
         return affix_dict_for_widget(self)
 
     def add_affix(self) -> None:
-        affix_dict = self.get_affix_dict()
-        new_affix = AffixFilterModel(name=next(iter(affix_dict.keys()), ""), value=None)
+        new_affix = AffixFilterModel(name=next(iter(self.get_affix_dict())), value=None)
         self.pool.count.append(new_affix)
         self.add_affix_item(new_affix)
 

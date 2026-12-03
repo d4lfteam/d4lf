@@ -57,7 +57,7 @@ def fetch_variants_maxroll(request: ImportRequest) -> list[VariantMetadata]:
 
 def _visible_profiles(build_data: JsonObject) -> list[tuple[int, PlannerObject]]:
     profiles = cast("list[PlannerObject]", build_data["profiles"])
-    return [(profile_id, profile) for profile_id, profile in enumerate(profiles) if not bool(profile.get("hidden"))]
+    return [(profile_id, profile) for profile_id, profile in enumerate(profiles) if profile.get("hidden") is not True]
 
 
 def _extract_profile_variant(
@@ -121,14 +121,12 @@ def _extract_profile_variant(
             charm_or_seal_unique_aspect = None
             charm_set_name = None
             if is_unique_like:
-                charm_or_seal_unique_aspect = correct_name(unique_name_special_handling(item_name)) or None
+                charm_or_seal_unique_aspect = correct_name(unique_name_special_handling(item_name))
             elif rarity == ItemRarity.Set:
                 set_key = str(item_mapping[resolved_item_id]["set"])
-                charm_set_name = correct_name(str(item_sets[set_key]["name"])) or None
+                charm_set_name = correct_name(str(item_sets[set_key]["name"]))
             if not seal_charm_affixes and charm_or_seal_unique_aspect is None and charm_set_name is None:
-                LOGGER.warning(
-                    f"Skipping {resolved_item.get('name', '(could not determine item name)')} because it had no supported affixes, unique aspect, or set name."
-                )
+                LOGGER.warning(f"Skipping {item_name} because it had no supported affixes, unique aspect, or set name.")
                 continue
             if item_type == ItemType.Charm:
                 charm_filters.append(
@@ -154,7 +152,7 @@ def _extract_profile_variant(
             legendary_aspect = find_legendary_aspect(
                 mapping_data,
                 cast(
-                    "JsonObject | list[JsonValue]",
+                    "JsonObject | list[JsonObject]",
                     resolved_item.get("legendaryPower", resolved_item.get("aspects", {})),
                 ),
             )
@@ -168,12 +166,11 @@ def _extract_profile_variant(
                     aspect_upgrade_filters.append(legendary_aspect)
 
         if is_unique_like:
-            unique_name = item_name
+            unique_name = unique_name_special_handling(item_name)
             try:
-                unique_name = unique_name_special_handling(unique_name)
                 item_filter.unique_aspect = [AspectUniqueFilterModel(name=unique_name)]
-            except Exception:
-                LOGGER.exception(f"Unexpected error adding unique aspect for {unique_name}, please report a bug.")
+            except ValueError:
+                LOGGER.exception(f"Unknown unique aspect {unique_name}, please report a bug.")
 
         affixes = _find_item_affixes(
             mapping_data=mapping_data,
@@ -214,7 +211,7 @@ def import_maxroll(request: ImportRequest) -> ImportResult | None:
         LOGGER.error("Couldn't get planner")
         return None
     all_data, build_data = planner.all_data, planner.build_data
-    guide_season = str(all_data.get("season", "") or "")
+    guide_season = str(all_data.get("season") or "")
     profiles = cast("list[PlannerObject]", build_data["profiles"])
     items = cast("dict[str, PlannerObject]", build_data["items"])
     try:
@@ -226,8 +223,8 @@ def import_maxroll(request: ImportRequest) -> ImportResult | None:
         return None
     attribute_descriptions = cast("dict[str, JsonValue]", mapping_data["attributeDescriptions"])
     mapping_data["attributeDescriptions"] = {k.lower(): v for k, v in attribute_descriptions.items()}
-    class_name = str(all_data.get("class", "") or "")
-    build_header = str(all_data.get("name", "") or class_name)
+    class_name = str(all_data.get("class") or "")
+    build_header = str(all_data.get("name") or class_name)
     selection = request.variant_selection
     if request.options.multi_build:
         profiles_to_extract = [
