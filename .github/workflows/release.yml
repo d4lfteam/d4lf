@@ -17,13 +17,15 @@ jobs:
           contains(github.event.pull_request.labels.*.name, 'release')
         )
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Setup env
-        uses: ./.github/actions/setup_env
+        uses: $/.github/actions/setup_env
       - name: Build & Zip exe
         id: build_zip
-        uses: ./.github/actions/build_zip
+        uses: $/.github/actions/build_zip
       - name: Check if beta
         id: check_beta
         shell: powershell
@@ -34,7 +36,7 @@ jobs:
           } else {
             echo "IS_BETA=false" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
           }
-      - uses: softprops/action-gh-release@v3.0.4
+      - uses: softprops/action-gh-release@v3.0.5
         id: create_release
         with:
           files: ${{ steps.build_zip.outputs.zip_path }}
@@ -42,12 +44,11 @@ jobs:
           name: "v${{ steps.build_zip.outputs.version }}"
           prerelease: ${{ env.IS_BETA == 'true' }}
           tag_name: "v${{ steps.build_zip.outputs.version }}"
-          token: "${{ secrets.RELEASE_TOKEN }}"
       - name: Fetch release meta data
         uses: actions/github-script@v9.0.0
         id: release_metadata
         with:
-          github-token: ${{ secrets.RELEASE_TOKEN }}
+          github-token: ${{ github.token }}
           script: |
             const { data } = await github.rest.repos.getReleaseByTag({
               owner: context.repo.owner,
