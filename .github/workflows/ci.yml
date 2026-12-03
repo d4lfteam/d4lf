@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
+  checks:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -19,7 +19,41 @@ jobs:
         uses: j178/prek-action@v3.1.2
       - name: Pytest
         shell: powershell
-        run: pytest . -m "not selenium" -v -n logical
-      - name: Pytest selenium
-        shell: powershell
-        run: pytest . -m "selenium" -v
+        run: uv run --no-sync pytest . -m "not selenium" -v -n logical
+
+  selenium-d2core:
+    uses: ./.github/workflows/reusable_selenium.yml
+    with:
+      importer: d2core
+
+  selenium-d4builds:
+    uses: ./.github/workflows/reusable_selenium.yml
+    with:
+      importer: d4builds
+
+  selenium-d4guides:
+    uses: ./.github/workflows/reusable_selenium.yml
+    with:
+      importer: d4guides
+
+  selenium-infinitybuilds:
+    uses: ./.github/workflows/reusable_selenium.yml
+    with:
+      importer: infinitybuilds
+
+  selenium-mobalytics:
+    uses: ./.github/workflows/reusable_selenium.yml
+    with:
+      importer: mobalytics
+
+  tests:
+    needs: [checks, selenium-d2core, selenium-d4builds, selenium-d4guides, selenium-infinitybuilds, selenium-mobalytics]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all jobs to pass
+        env:
+          DEPENDENCIES: ${{ toJSON(needs) }}
+        run: |
+          jq 'map_values(.result)' <<< "$DEPENDENCIES"
+          jq -e 'all(.[]; .result == "success")' <<< "$DEPENDENCIES"
