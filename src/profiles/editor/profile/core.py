@@ -21,13 +21,12 @@ class ProfileEditor(QTabWidget):
 
         self.loaded_profile = loaded_profile
         self.profile_model = loaded_profile.profile
-        self.profile_model.tributes = self.profile_model.tributes or TributeFilterModel()
         self.affixes_tab = AffixesTab(self.profile_model.affixes)
         self.charms_tab = CharmsTab(self.profile_model.charms)
         self.seals_tab = SealsTab(self.profile_model.seals)
         self.aspect_upgrades_tab = AspectUpgradesTab(self.profile_model.aspect_upgrades)
         self.sigils_tab = SigilsTab(self.profile_model.sigils)
-        self.tributes_tab = TributesTab(self.profile_model.tributes)
+        self.tributes_tab = TributesTab(self.profile_model.tributes or TributeFilterModel())
         self.uniques_tab = UniquesTab(self.profile_model.global_uniques)
         self.tabs_by_name = {
             AFFIXES_TABNAME: self.affixes_tab,
@@ -53,4 +52,8 @@ class ProfileEditor(QTabWidget):
             tab.load()
 
     def get_current_model(self) -> ProfileModel:
+        # A missing Tributes section keeps all tributes, an empty one keeps none, so only attach real rules.
+        tributes = self.tributes_tab.tributes
+        if self.profile_model.tributes is None and (tributes.name or tributes.rarities):
+            self.profile_model.tributes = tributes
         return self.profile_model
