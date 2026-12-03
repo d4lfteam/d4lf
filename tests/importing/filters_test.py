@@ -120,14 +120,14 @@ def test_is_unique_like_rarity_handles_enum_and_string_values() -> None:
     assert is_unique_like_rarity(None) is False
 
 
-def test_create_item_affix_pool_sets_expected_min_count_and_greater_flags() -> None:
+def test_create_item_affix_pool_caps_min_count_at_affix_count_and_sets_greater_flags() -> None:
     affixes = [Affix(name="armor", type=AffixType.greater), Affix(name="maximum_life")]
 
     unique_like_pool = create_item_affix_pool(affixes=affixes, unique_like=True)
     non_unique_pool = create_item_affix_pool(affixes=affixes, unique_like=False)
 
     assert unique_like_pool[0].min_count == 1
-    assert non_unique_pool[0].min_count == 3
+    assert non_unique_pool[0].min_count == 2
     assert [affix.name for affix in unique_like_pool[0].count] == ["armor", "maximum_life"]
     assert unique_like_pool[0].count[0].want_greater is True
     assert unique_like_pool[0].count[1].want_greater is False

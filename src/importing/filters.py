@@ -128,7 +128,7 @@ def create_item_affix_pool(affixes: list[Affix], unique_like: bool) -> list[Affi
     return [
         AffixFilterCountModel(
             count=[AffixFilterModel(name=a.name, want_greater=a.type == AffixType.greater) for a in affixes],
-            min_count=1 if unique_like else 3,
+            min_count=1 if unique_like else min(3, len(affixes)),
         )
     ]
 
