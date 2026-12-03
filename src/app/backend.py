@@ -4,31 +4,18 @@ import time
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from src.app.startup import check_for_proper_tts_configuration
 from src.autoupdater import notify_if_update
 from src.settings import get_settings
 
 if sys.platform == "win32":
-    from src import perception as _perception
     from src.app.handler import ScriptHandler
     from src.automation import WindowSpec, start_detecting_window
     from src.item.filter import Filter
     from src.overlay import Overlay
-    from src.perception import game_window_ready
-else:
-    _perception = None
-
-from typing import TYPE_CHECKING
-
-from src.app.startup import check_for_proper_tts_configuration
-
-if TYPE_CHECKING:
-    from types import ModuleType
+    from src.perception import game_window_ready, start_connection
 
 LOGGER = logging.getLogger(__name__)
-
-
-def get_perception_module() -> ModuleType | None:
-    return _perception
 
 
 class BackendWorker(QObject):
@@ -41,15 +28,14 @@ class BackendWorker(QObject):
             self.finished.emit()
             return
 
-        _perception.start_connection()
+        start_connection()
         Filter().load_files()
         if getattr(sys, "frozen", False):
             notify_if_update()
         else:
             LOGGER.debug("Skipping autoupdate check as code is being run from source.")
 
-        win_spec = WindowSpec(get_settings().advanced_options.process_name)
-        start_detecting_window(win_spec)
+        start_detecting_window(WindowSpec(get_settings().advanced_options.process_name))
         while not game_window_ready():
             time.sleep(0.2)
         time.sleep(0.5)
@@ -61,5 +47,4 @@ class BackendWorker(QObject):
 
 
 def run_backend() -> None:
-    worker = BackendWorker()
-    worker.run()
+    BackendWorker().run()

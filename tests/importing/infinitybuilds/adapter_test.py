@@ -46,7 +46,7 @@ def _request(
     import_seals: bool = True,
     custom_file_name: str | None = None,
     export_paragon: bool = False,
-    filename_parts: tuple[FilenamePart | str, ...] = (FilenamePart.SOURCE, FilenamePart.VARIANT),
+    filename_parts: tuple[FilenamePart, ...] = (FilenamePart.SOURCE, FilenamePart.VARIANT),
     multi_build: bool = False,
 ) -> ImportRequest:
     return ImportRequest(

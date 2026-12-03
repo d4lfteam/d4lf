@@ -16,18 +16,12 @@ class Stash(InventoryBase):
         self.is_open_search_args = SearchArgs(
             ref=["stash_menu_icon", "stash_menu_icon_medium"], threshold=0.8, roi="stash_menu_icon", use_grayscale=True
         )
-        self.curr_tab = 0
 
     @staticmethod
-    def switch_to_tab(tab_idx: int) -> bool:
-        number_tabs = get_settings().general.max_stash_tabs
+    def switch_to_tab(tab_idx: int) -> None:
         LOGGER.info(f"Switch Stash Tab to: {tab_idx}")
-        if tab_idx > (number_tabs - 1):
-            return False
         x, y, w, h = get_ui_coordinates().roi.tab_slots
-        section_length = w // number_tabs
-        centers = [(x + (i + 0.5) * section_length, y + h // 2) for i in range(number_tabs)]
-        Mouse.move(*window_to_monitor(centers[tab_idx]), randomize=2)
+        section_length = w // get_settings().general.max_stash_tabs
+        Mouse.move(*window_to_monitor((x + (tab_idx + 0.5) * section_length, y + h // 2)), randomize=2)
         Mouse.click("left")
         time.sleep(0.2)
-        return True

@@ -15,8 +15,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 class FilterEvaluator:
-    def __init__(self, rules: LoadedRules | None = None, evaluation_settings: EvaluationSettings | None = None) -> None:
-        self._rules = rules or LoadedRules.empty()
+    def __init__(self, rules: LoadedRules, evaluation_settings: EvaluationSettings | None = None) -> None:
+        self._rules = rules
         self.evaluation_settings = evaluation_settings or EvaluationSettings()
 
     @property

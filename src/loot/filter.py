@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     from src.automation import Inventory
 
 LOGGER = logging.getLogger(__name__)
-ITEM_PARSE_MAX_ATTEMPTS = 2
 MIN_AFFIXED_ITEMS_FOR_SANITY_CHECK = 2
 ALL_GREATER_AFFIX_SUSPICIOUS_RATIO = 0.8
 
@@ -49,19 +48,13 @@ def check_items(
             continue
         inv.hover_item_with_delay(item)
         time.sleep(0.1)
-        img = capture()
-        item_descr = None
-        retry_count = 0
-
-        while item_descr is None and retry_count != ITEM_PARSE_MAX_ATTEMPTS:
-            try:
-                item_descr = src.perception.read_latest_item()
-                LOGGER.debug(f"Attempt {retry_count} to parse item based on TTS: {item_descr}")
-                retry_count += 1
-            except Exception:
-                screenshot("tts_error", img=img)
-                LOGGER.exception(f"Error in TTS read_descr. {src.perception.latest_item_lines()=}")
-
+        try:
+            item_descr = src.perception.read_latest_item()
+        except Exception:
+            screenshot("tts_error", img=capture())
+            LOGGER.exception(f"Error in TTS read_descr. {src.perception.latest_item_lines()=}")
+            continue
+        LOGGER.debug(f"Parsed item based on TTS: {item_descr}")
         if item_descr is None:
             continue
 

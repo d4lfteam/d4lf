@@ -15,13 +15,12 @@ LOGGER = logging.getLogger(__name__)
 
 
 def screenshot(
-    name: str | None = None,
+    name: str = "screenshot",
     path: str = str(LOG_DIR / "screenshots"),
     img: np.ndarray | None = None,
     overwrite: bool = True,
     timestamp: bool = True,
 ) -> None:
-    name = name if name is not None else "screenshot"
     img = img if img is not None else Cam().grab()
     pathlib.Path(path).mkdir(exist_ok=True, parents=True)
     suffix = "_" + datetime.now(tz=None).strftime("%Y%m%d_%H%M%S.%f") if timestamp else ""  # ruff:ignore[DTZ005]

@@ -1,6 +1,5 @@
 import logging
 from functools import lru_cache
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -77,13 +76,8 @@ POSITIONS = (
 @lru_cache
 def load_templates() -> dict[str, Template]:
     result = {}
-    template_paths = Path(BASE_DIR / "assets/templates").rglob("*.png")
-    for template in template_paths:
-        try:
-            template_img = cv2.imread(str(template), cv2.IMREAD_UNCHANGED)
-        except cv2.error:
-            LOGGER.exception(f"Could not load image: {template}")
-            continue
+    for template in (BASE_DIR / "assets/templates").rglob("*.png"):
+        template_img = cv2.imread(str(template), cv2.IMREAD_UNCHANGED)
         if template_img is None:
             LOGGER.error(f"Could not load image: {template}")
             continue

@@ -19,7 +19,7 @@ LOGGER = logging.getLogger(__name__)
 
 def check_cosmetic(settings: EvaluationSettings, item: Item) -> FilterResult:
     res = FilterResult(keep=False, matched=[])
-    if CosmeticFilterType(settings.handle_cosmetics) == CosmeticFilterType.junk or not item.cosmetic_upgrade:
+    if settings.handle_cosmetics == CosmeticFilterType.junk or not item.cosmetic_upgrade:
         return res
     LOGGER.info(f"{item.original_name} -- Matched new cosmetic")
     res.keep = True
@@ -30,7 +30,7 @@ def check_cosmetic(settings: EvaluationSettings, item: Item) -> FilterResult:
 def check_sigil(rules: LoadedRules, item: Item) -> FilterResult:
     res = FilterResult(keep=False, matched=[])
     sigil_item = SigilRules.default().for_item(item)
-    if not rules.sigil_filters.items():
+    if not rules.sigil_filters:
         LOGGER.info(f"{item.original_name} -- Matched Sigils")
         res.keep = True
         res.matched.append(MatchedFilter("Sigils not filtered"))
@@ -62,7 +62,7 @@ def check_sigil(rules: LoadedRules, item: Item) -> FilterResult:
                 continue
         LOGGER.info(f"{item.original_name} -- Matched {profile_name}.Sigils")
         res.keep = True
-        res.matched.append(MatchedFilter(f"{profile_name}"))
+        res.matched.append(MatchedFilter(profile_name))
     return keep_mythic(res, item.original_name, sigil_item.rarity, "sigil", "Mythic Sigil")
 
 
@@ -102,20 +102,16 @@ def check_seal_charm_filters(
 
 def check_tribute(rules: LoadedRules, item: Item) -> FilterResult:
     res = FilterResult(keep=False, matched=[])
-    if not rules.tribute_filters.items():
+    if not rules.tribute_filters:
         LOGGER.info(f"{item.original_name} -- Matched Tributes")
         res.keep = True
         res.matched.append(MatchedFilter("Tributes not filtered"))
     for profile_name, filter_item in rules.tribute_filters.items():
-        name_match = (
-            item.name is not None
-            and bool(filter_item.name)
-            and any(item.name.startswith(name) for name in filter_item.name)
-        )
+        name_match = item.name is not None and any(item.name.startswith(name) for name in filter_item.name)
         rarity_match = bool(filter_item.rarities) and item.rarity in filter_item.rarities
         if not name_match and not rarity_match:
             continue
         LOGGER.info(f"{item.original_name} -- Matched {profile_name}.Tributes")
         res.keep = True
-        res.matched.append(MatchedFilter(f"{profile_name}"))
+        res.matched.append(MatchedFilter(profile_name))
     return keep_mythic(res, item.original_name, item.rarity, "tribute", "Mythic Tribute")

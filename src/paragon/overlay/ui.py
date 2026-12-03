@@ -1,12 +1,11 @@
 import logging
 import time
 import tkinter as tk
-from contextlib import suppress
 
 from src.automation import is_self_foreground, is_window_foreground
 from src.desktop import is_alive, post_to_ui_thread
 from src.paragon.data import _clamp_int
-from src.paragon.overlay.contracts import PARAGON_SLOT, ParagonOverlayContract
+from src.paragon.overlay.contracts import ParagonOverlayContract
 from src.paragon.overlay.helpers import TK_BASELINE_SCALING, dpi_scale_for_widget, tk_btn, tk_lbl
 from src.paragon.overlay.theme import (
     CARD_BG,
@@ -21,7 +20,6 @@ from src.paragon.overlay.theme import (
     NODE_GREEN,
     TRANSPARENT_KEY,
 )
-from src.settings import get_settings
 
 LOGGER = logging.getLogger(__name__)
 FOCUS_HYSTERESIS_SECONDS = 0.75
@@ -29,17 +27,15 @@ FOCUS_HYSTERESIS_SECONDS = 0.75
 
 class OverlayUIMixin(ParagonOverlayContract):
     def _apply_dpi_scaling(self) -> None:
-        with suppress(Exception):
-            self.tk.call("tk", "scaling", TK_BASELINE_SCALING)
-        scale = dpi_scale_for_widget(self) * float(self._cfg.ui_scale or 1.0)
-        self._cfg.ui_scale = eff = max(0.75, min(4.0, float(scale)))
+        self.tk.call("tk", "scaling", TK_BASELINE_SCALING)
+        self._cfg.ui_scale = eff = max(0.75, min(4.0, dpi_scale_for_widget(self)))
 
         # The panel width always scales with DPI. Cell sizes only scale
         # automatically when the user has not stored an explicit override.
         self._cfg.panel_w = round(self._cfg.panel_w * eff)
-        if dict(self._settings).get("cell_size") is None:
+        if self._settings.get("cell_size") is None:
             self._cfg.cell_size = round(self._cfg.cell_size * eff)
-        if dict(self._settings).get("cell_size_collapsed") is None:
+        if self._settings.get("cell_size_collapsed") is None:
             self._cfg.cell_size_collapsed = round(self._cfg.cell_size_collapsed * eff)
 
     def _build_ui(self) -> None:
@@ -140,75 +136,71 @@ class OverlayUIMixin(ParagonOverlayContract):
             "<Configure>", lambda e: self.boards_canvas.itemconfigure(self._boards_window_id, width=int(e.width))
         )
 
+        self._settings_popup = tk.Frame(
+            self,
+            bg=CARD_BG,
+            bd=0,
+            highlightthickness=self._accent_frame_thickness(),
+            highlightbackground=accent,
+            highlightcolor=accent,
+        )
+        self._settings_popup_refresh = self._build_settings_popup(self._settings_popup)
+
     def _bind_events(self) -> None:
-        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            self.boards_canvas.bind(ev, self._on_boards_mousewheel)
+        self.boards_canvas.bind("<MouseWheel>", self._on_boards_mousewheel)
         self.canvas.bind("<ButtonPress-1>", self._on_grid_drag_start)
         self.canvas.bind("<B1-Motion>", self._on_grid_drag_move)
         self.canvas.bind("<ButtonRelease-1>", self._on_grid_drag_end)
 
-    def _poll_close_request(self) -> None:
-        close_requested = PARAGON_SLOT.close_requested
-        if close_requested.is_set():
-            close_requested.clear()
-            self.close()
-            return
-        if is_alive(self):
-            self.after(50, self._poll_close_request)
-
     def _poll_window_state(self) -> None:
-        try:
-            is_interacting = (
-                self._dragging_grid
-                or is_self_foreground()
-                or is_alive(getattr(self, "_settings_popup", None), mapped=True)
-                or is_alive(getattr(self, "_build_popup", None), mapped=True)
-            )
+        self.after(self._cfg.poll_ms, self._poll_window_state)
+        is_interacting = (
+            self._dragging_grid
+            or is_self_foreground()
+            or is_alive(self._settings_popup, mapped=True)
+            or is_alive(self._build_popup, mapped=True)
+        )
 
-            is_fgrnd = is_window_foreground(self._win_spec) or is_interacting
-            now = time.time()
-            if is_fgrnd:
-                self._last_focus_time = now
+        is_fgrnd = is_window_foreground(self._win_spec) or is_interacting
+        now = time.time()
+        if is_fgrnd:
+            self._last_focus_time = now
 
-            should_be_visible = is_fgrnd or (now - self._last_focus_time < FOCUS_HYSTERESIS_SECONDS)
+        should_be_visible = is_fgrnd or (now - self._last_focus_time < FOCUS_HYSTERESIS_SECONDS)
 
-            if should_be_visible and not self.winfo_viewable():
-                self.deiconify()
-                self.lift()
-            elif not should_be_visible and self.winfo_viewable():
-                self.withdraw()
+        if should_be_visible and not self.winfo_viewable():
+            self.deiconify()
+            self.lift()
+        elif not should_be_visible and self.winfo_viewable():
+            self.withdraw()
 
-            if not is_fgrnd:
-                return
+        if not is_fgrnd:
+            return
 
-            roi, res = self._get_cam_roi(), self._get_resolution()
-            if roi != self._last_roi or res != self._last_res:
-                self._last_roi, self._last_res = roi, res
-                self._apply_geometry()
-                self.redraw()
-        finally:
-            self.after(self._cfg.poll_ms, self._poll_window_state)
+        roi, res = self._get_cam_roi(), self._get_resolution()
+        if roi != self._last_roi or res != self._last_res:
+            self._last_roi, self._last_res = roi, res
+            self._apply_geometry()
+            self.redraw()
 
     def _on_config_changed(self, changed_keys: set[str] | frozenset[str]) -> None:
-        if "general.colorblind_mode" not in changed_keys:
-            return
-        post_to_ui_thread(self._apply_live_colorblind_change)
+        if "general.colorblind_mode" in changed_keys:
+            post_to_ui_thread(self._apply_live_colorblind_change)
 
     def _apply_live_colorblind_change(self) -> None:
+        # Config listeners fire on other threads and can race the overlay closing.
         if not is_alive(self):
             return
-        self._apply_accent_frames(force=True)
+        self._apply_accent_frames()
         self.redraw()
         LOGGER.info(
             "Applied live Paragon overlay colorblind mode: %s",
-            "on" if bool(getattr(self._config_loader.general, "colorblind_mode", False)) else "off",
+            "on" if self._config_loader.general.colorblind_mode else "off",
         )
 
     def _select_build(self, idx: int) -> None:
-        if not self.builds:
-            return
-        self.current_build_idx = _clamp_int(idx, 0, max(0, len(self.builds) - 1), 0)
-        self.boards = self.builds[self.current_build_idx]["boards"] if self.builds else []
+        self.current_build_idx = idx
+        self.boards = self.builds[idx]["boards"]
         self.selected_board_idx = 0
         self._refresh_lists()
         self.redraw()
@@ -217,63 +209,42 @@ class OverlayUIMixin(ParagonOverlayContract):
     def _toggle_grid_lock(self) -> None:
         self._cfg.grid_locked = not self._cfg.grid_locked
         self._persist_state()
-        if self._supports_click_through:
-            self._update_click_through()
+        self._update_click_through()
 
     def _toggle_gold_frames(self) -> None:
-        self._cfg.gold_frames = not getattr(self._cfg, "gold_frames", False)
+        self._cfg.gold_frames = not self._cfg.gold_frames
         self._persist_state()
-        self._apply_accent_frames(force=True)
+        self._apply_accent_frames()
         self.redraw()
 
     def _reset_grid_defaults(self) -> None:
-        s = float(self._cfg.ui_scale or 1.0)
-        self._cfg.cell_size, self._cfg.cell_size_collapsed = (
-            _clamp_int(round(24 * s), 10, 80, self._cfg.cell_size),
-            _clamp_int(round(16 * s), 8, 50, self._cfg.cell_size_collapsed),
-        )
+        s = self._cfg.ui_scale
+        self._cfg.cell_size = _clamp_int(round(24 * s), 10, 80, self._cfg.cell_size)
+        self._cfg.cell_size_collapsed = _clamp_int(round(16 * s), 8, 50, self._cfg.cell_size_collapsed)
         self.grid_x, self.grid_y = self._cfg.panel_w + round(24 * s), round(24 * s)
-        self.grid_x_collapsed, self.grid_y_collapsed = (
-            self._cfg.grid_x_collapsed_default,
-            self._cfg.grid_y_collapsed_default,
-        )
+        self.grid_x_collapsed = self._cfg.grid_x_collapsed_default
+        self.grid_y_collapsed = self._cfg.grid_y_collapsed_default
         self._persist_state()
         self.redraw()
 
     def _accent_frame_color(self) -> str:
-        if getattr(self._cfg, "gold_frames", False):
+        if self._cfg.gold_frames:
             return GOLD
-        try:
-            return NODE_BLUE if bool(getattr(get_settings().general, "colorblind_mode", False)) else NODE_GREEN
-        except Exception:
-            LOGGER.debug("Failed to determine Paragon overlay accent color.", exc_info=True)
-            return NODE_GREEN
+        return NODE_BLUE if self._config_loader.general.colorblind_mode else NODE_GREEN
 
     def _accent_frame_thickness(self) -> int:
-        return max(1, round(FS_CARD_FRAME * float(self._cfg.ui_scale or 1.0)))
+        return max(1, round(FS_CARD_FRAME * self._cfg.ui_scale))
 
     def _grid_frame_thickness(self) -> int:
-        return max(1, round(FS_GRID_FRAME * float(self._cfg.ui_scale or 1.0)))
+        return max(1, round(FS_GRID_FRAME * self._cfg.ui_scale))
 
-    def _apply_accent_frames(self, *, force: bool = False) -> None:
+    def _apply_accent_frames(self) -> None:
         c = self._accent_frame_color()
-        if not force and getattr(self, "_accent_frame_last", None) == c:
+        if self._accent_frame_last == c:
             return
         self._accent_frame_last, th = c, self._accent_frame_thickness()
-
-        for w in (getattr(self, "card_title", None), getattr(self, "card_buttons", None)):
-            if isinstance(w, tk.Frame) and is_alive(w):
-                with suppress(Exception):
-                    w.configure(highlightthickness=th, highlightbackground=c, highlightcolor=c)
-
-        bc = getattr(self, "board_container", None)
-        if isinstance(bc, tk.Frame) and is_alive(bc):
-            for child in bc.winfo_children():
-                if isinstance(child, tk.Frame):
-                    with suppress(Exception):
-                        child.configure(highlightthickness=th, highlightbackground=c, highlightcolor=c)
-
-        for p in ("_settings_popup", "_build_popup"):
-            popup = getattr(self, p, None)
-            if isinstance(popup, tk.Misc) and is_alive(popup):
-                popup.configure(highlightthickness=th, highlightbackground=c, highlightcolor=c)
+        widgets = [self.card_title, self.card_buttons, self._settings_popup, *self.board_container.winfo_children()]
+        if self._build_popup is not None:
+            widgets.append(self._build_popup)
+        for w in widgets:
+            w.configure({"highlightthickness": th, "highlightbackground": c, "highlightcolor": c})

@@ -37,7 +37,6 @@ class _OverlayMenu(BossTimerContract):
             def run(_btn: tk.Button) -> None:
                 action()
                 self._destroy_settings_popup()
-                self._close_all_submenus()
 
             return run
 
@@ -60,8 +59,8 @@ class _OverlayMenu(BossTimerContract):
         def build_gold_submenu_content(submenu_frame: tk.Misc) -> None:
             def update_dependent_widgets() -> None:
                 is_tracking = self.settings.capture_gold_stats
-                show_gph = bool(self.settings.show_gph)
-                show_total_gold = bool(self.settings.show_total_gold)
+                show_gph = self.settings.show_gph
+                show_total_gold = self.settings.show_total_gold
                 state = tk.NORMAL if is_tracking else tk.DISABLED
                 btn_gph.config(state=state, fg=ACTIVE_GREEN if (is_tracking and show_gph) else MUTED)
                 btn_gained.config(state=state, fg=ACTIVE_GREEN if (is_tracking and show_total_gold) else MUTED)
@@ -82,10 +81,10 @@ class _OverlayMenu(BossTimerContract):
         def build_exp_submenu_content(submenu_frame: tk.Misc) -> None:
             def update_dependent_widgets() -> None:
                 is_tracking = self.settings.capture_exp_stats
-                show_eph = bool(self.settings.show_eph)
-                show_total_exp = bool(self.settings.show_total_exp)
-                show_t2l = bool(self.settings.show_t2l)
-                show_next_scan = bool(self.settings.show_next_scan)
+                show_eph = self.settings.show_eph
+                show_total_exp = self.settings.show_total_exp
+                show_t2l = self.settings.show_t2l
+                show_next_scan = self.settings.show_next_scan
                 state = tk.NORMAL if is_tracking else tk.DISABLED
                 check_exp_on_inventory_open = self.settings.check_exp_on_inventory_open
 
@@ -181,9 +180,9 @@ class _OverlayMenu(BossTimerContract):
         lock_fg = get_filter_colors().matched if self.settings.locked else TEXT
         self._create_button(popup, "Refresh Timers Now", TEXT, reopen_after(self._auto_sync), bold=False)
         self._create_button(popup, "Lock Position", lock_fg, reopen_after(self._toggle_lock), bold=False)
-        self._create_button(popup, "Close Overlay", TEXT, lambda _btn: self._close_overlay(), bold=False)
+        self._create_button(popup, "Close Overlay", TEXT, lambda _btn: self.destroy(), bold=False)
         popup.geometry(f"+{self._last_menu_pos[0]}+{self._last_menu_pos[1]}")
 
         popup.bind("<FocusOut>", self._on_popup_focus_out)
-        popup.bind("<Escape>", lambda _: (popup.destroy(), self._close_all_submenus()))
+        popup.bind("<Escape>", lambda _: self._destroy_settings_popup())
         popup.focus_set()

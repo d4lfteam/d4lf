@@ -17,7 +17,7 @@ class CreateItem(NewNameDialog):
         item = ItemFilterModel()
         item.item_type = [ItemType.Amulet]
         item.affix_pool = [
-            AffixFilterCountModel(count=[AffixFilterModel(name=next(iter(GameCatalog().affix_dict), ""))], min_count=2)
+            AffixFilterCountModel(count=[AffixFilterModel(name=next(iter(GameCatalog().affix_dict)))], min_count=2)
         ]
         item.min_power = 100
         return DynamicItemFilterModel(root={self.name_input.text(): item})

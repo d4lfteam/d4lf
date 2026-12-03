@@ -18,7 +18,7 @@ from src.profiles import AspectUniqueFilterModel, ItemFilterModel
 if TYPE_CHECKING:
     from src.importing.d2core.catalog import CatalogStore, Warn
     from src.item import Affix
-    from src.type_aliases import JsonValue
+    from src.type_aliases import JsonObject, JsonValue
 
 
 SLOT_TYPES = {
@@ -58,48 +58,43 @@ def normalize_variant(
     import_aspect_upgrades: bool,
     warn: Warn,
 ) -> Variant:
-    affix_value = catalogs.load("affix").get("affix", {})
-    unique_value = catalogs.data.get("uniqueItem", {}).get("uniqueItem", {})
-    aspect_value = catalogs.data.get("aspect", {}).get("aspect", {})
-    affix_catalog = cast("Mapping[str, JsonValue]", affix_value) if isinstance(affix_value, Mapping) else {}
-    unique_catalog = cast("Mapping[str, JsonValue]", unique_value) if isinstance(unique_value, Mapping) else {}
-    aspect_catalog = cast("Mapping[str, JsonValue]", aspect_value) if isinstance(aspect_value, Mapping) else {}
+    affix_catalog = _catalog(catalogs.load("affix"), "affix")
+    unique_catalog = _catalog(catalogs.data.get("uniqueItem", {}), "uniqueItem")
+    aspect_catalog = _catalog(catalogs.data.get("aspect", {}), "aspect")
     filters: list[ItemFilterModel] = []
     hints: list[str | None] = []
     aspect_upgrades: list[str] = []
-    gear = raw_variant.get("gear")
-    if isinstance(gear, Mapping):
-        for slot, raw_item in gear.items():
-            if not isinstance(raw_item, Mapping):
-                continue
-            source_item = cast("Mapping[str, JsonValue]", raw_item)
-            item_filter, hint = _normalize_item(
-                source_item,
-                slot=str(slot),
-                class_name=class_name,
-                affixes=affix_catalog,
-                uniques=unique_catalog,
-                import_greater_affixes=import_greater_affixes,
-                require_greater_affixes=require_greater_affixes,
-                warn=warn,
-                variant_name=variant_name,
-            )
-            if item_filter is None:
-                continue
-            filters.append(item_filter)
-            hints.append(hint)
-            if (
-                import_aspect_upgrades
-                and str(raw_item.get("type", "")).casefold() == "legendary"
-                and not any(raw_item.get(field) for field in ("transfiguredAspect", "transfiguredAspectName"))
-            ):
-                aspect_key = raw_item.get("key")
-                aspect = _catalog_record(aspect_catalog, aspect_key)
-                aspect_name = _canonical_aspect_name(aspect)
-                if aspect_name is not None and aspect_name not in aspect_upgrades:
-                    aspect_upgrades.append(aspect_name)
-                elif bool(aspect_key):
-                    warn(OPTIONAL_ENTRY_JOIN, variant_name, "aspect", str(aspect_key))
+    for slot, raw_item in cast("Mapping[str, JsonValue]", raw_variant.get("gear", {})).items():
+        if not isinstance(raw_item, Mapping):
+            continue
+        source_item = cast("Mapping[str, JsonValue]", raw_item)
+        item_filter, hint = _normalize_item(
+            source_item,
+            slot=slot,
+            class_name=class_name,
+            affixes=affix_catalog,
+            uniques=unique_catalog,
+            import_greater_affixes=import_greater_affixes,
+            require_greater_affixes=require_greater_affixes,
+            warn=warn,
+            variant_name=variant_name,
+        )
+        if item_filter is None:
+            continue
+        filters.append(item_filter)
+        hints.append(hint)
+        if (
+            import_aspect_upgrades
+            and str(raw_item.get("type", "")).casefold() == "legendary"
+            and not any(raw_item.get(field) for field in ("transfiguredAspect", "transfiguredAspectName"))
+        ):
+            aspect_key = raw_item.get("key")
+            aspect = _catalog_record(aspect_catalog, aspect_key)
+            aspect_name = None if aspect is None else _canonical_aspect_name(aspect)
+            if aspect_name is not None and aspect_name not in aspect_upgrades:
+                aspect_upgrades.append(aspect_name)
+            elif bool(aspect_key):
+                warn(OPTIONAL_ENTRY_JOIN, variant_name, "aspect", str(aspect_key))
     return Variant(
         name=variant_name,
         affix_filters=filters,
@@ -121,21 +116,18 @@ def _normalize_item(
     warn: Warn,
     variant_name: str,
 ) -> tuple[ItemFilterModel | None, str | None]:
-    payload_item_type = str(item.get("itemType", ""))
     unique_like = str(item.get("type", "")).casefold() == "uniqueitem"
     unique_name = None
-    unique_record: Mapping[str, JsonValue] | None = None
+    unique_record = None
     if unique_like:
         unique_record = _catalog_record(uniques, item.get("key"))
-        if unique_record is None:
-            warn(EQUIPMENT_JOIN, variant_name, "equipment", str(item.get("key", "unknown")))
-            return None, None
-        unique_name = canonical_catalog_name(unique_record, GameCatalog().aspect_unique_dict)
+        if unique_record is not None:
+            unique_name = canonical_catalog_name(unique_record, GameCatalog().aspect_unique_dict)
         if unique_name is None:
             warn(EQUIPMENT_JOIN, variant_name, "equipment", str(item.get("key", "unknown")))
             return None, None
     # A Unique or Mythic payload can carry a display label in itemType, so use the catalog type.
-    item_type_text = _catalog_item_type(unique_record or {}) if unique_like else payload_item_type
+    item_type_text = _catalog_item_type(unique_record) if unique_record is not None else str(item.get("itemType", ""))
 
     item_type = _item_type(item_type_text, slot=slot, class_name=class_name)
     if item_type is None:
@@ -192,18 +184,16 @@ def _item_type(raw: str, *, slot: str, class_name: str) -> ItemType | list[ItemT
     return WEAPON_TYPES if slot in {"6", "7"} else None
 
 
+def _catalog(catalog: JsonObject, kind: str) -> Mapping[str, JsonValue]:
+    return cast("Mapping[str, JsonValue]", catalog.get(kind, {}))
+
+
 def _catalog_record(catalog: Mapping[str, JsonValue], key: JsonValue) -> Mapping[str, JsonValue] | None:
-    if key is None:
-        return None
     value = catalog.get(str(key))
-    if not isinstance(value, Mapping):
-        return None
-    return cast("Mapping[str, JsonValue]", value)
+    return cast("Mapping[str, JsonValue]", value) if isinstance(value, Mapping) else None
 
 
-def _canonical_aspect_name(record: Mapping[str, JsonValue] | None) -> str | None:
-    if record is None:
-        return None
+def _canonical_aspect_name(record: Mapping[str, JsonValue]) -> str | None:
     aspect_mapping = {str(name): str(name) for name in GameCatalog().aspect_list}
     return canonical_catalog_name(record, aspect_mapping)
 

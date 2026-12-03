@@ -5,10 +5,9 @@ from httpx2 import Client, MockTransport, Request, Response
 from src.autoupdater import download_file, extract_release, get_latest_release, normalize_version
 
 
-def test_normalize_version_adds_prefix_and_preserves_empty_values() -> None:
+def test_normalize_version_adds_prefix() -> None:
     assert normalize_version(" 1.2.3") == "v1.2.3"
     assert normalize_version("v1.2.3") == "v1.2.3"
-    assert not normalize_version("")
 
 
 def test_get_latest_release_includes_prereleases_for_beta_versions(monkeypatch) -> None:

@@ -14,7 +14,7 @@ def qapp():
 def test_unique_aspect_widget_value_and_percent_are_mutually_exclusive(qapp, mock_ini_loader) -> None:
     aspect_name = next(iter(GameCatalog().aspect_unique_dict))
     model = AspectUniqueFilterModel(name=aspect_name, value=1.5)
-    widget = UniqueAspectWidget(model)
+    widget = UniqueAspectWidget(model, [aspect_name], lambda: None)
 
     widget.mode_combo.setCurrentText("Min %")
     widget.value_edit.setText("25")

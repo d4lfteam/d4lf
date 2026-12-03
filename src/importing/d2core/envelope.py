@@ -52,7 +52,7 @@ def validate_build(value: JsonValue, build_id: str) -> JsonObject:
     build = _as_mapping(value)
     if not build:
         raise D2CoreImportError(SCHEMA_DRIFT, "The d2core build payload was missing")
-    if str(build.get("_id", build.get("id", ""))) != build_id:
+    if _build_id(build) != build_id:
         raise D2CoreImportError(SCHEMA_DRIFT, "The d2core response did not match the requested build")
     if not isinstance(build.get("is_public"), bool) or not isinstance(build.get("deleted"), bool):
         raise D2CoreImportError(SCHEMA_DRIFT, "The d2core build public/deleted state was malformed")
@@ -93,6 +93,15 @@ def _terminal_code(value: JsonValue) -> str | None:
 
 def terminal_envelope_code(value: JsonValue) -> str | None:
     return _parse_envelope(value)[3]
+
+
+def envelope_build_id(value: JsonValue) -> str:
+    build = _parse_envelope(value)[2]
+    return "" if build is None else _build_id(build)
+
+
+def _build_id(build: JsonObject) -> str:
+    return str(build.get("_id", build.get("id", "")))
 
 
 def _parse_envelope(value: JsonValue) -> _Envelope:

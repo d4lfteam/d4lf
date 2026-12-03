@@ -19,7 +19,7 @@ class CreateCharmOrSeal(NewNameDialog):
 
     def default_pool(self) -> AffixFilterCountModel:
         affix_dict = GameCatalog().charm_affix_dict if self.is_charm else GameCatalog().seal_affix_dict
-        default_affix = AffixFilterModel(name=next(iter(affix_dict.keys()), ""))
+        default_affix = AffixFilterModel(name=next(iter(affix_dict)))
         return AffixFilterCountModel(count=[default_affix], min_count=1, max_count=3)
 
 
@@ -32,6 +32,3 @@ class SetPicker(CheckboxListDialog[str]):
             selected=selected_sets,
             note_text="Select which sets this charm filter should match.",
         )
-
-    def get_selected_sets(self) -> list[str]:
-        return self.get_selected()

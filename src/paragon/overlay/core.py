@@ -1,13 +1,10 @@
 import logging
-import sys
 import time
 import tkinter as tk
-from contextlib import suppress
 from typing import TYPE_CHECKING
 
 from src.automation import WindowSpec
-from src.desktop import is_alive
-from src.paragon.data import _clamp_int, _load_overlay_settings, _resolve_build_index, load_builds_from_path
+from src.paragon.data import _clamp_int, _load_overlay_settings, _resolve_build_index, load_builds
 from src.paragon.overlay.contracts import BuildRow, OverlayConfig, OverlaySettings, ParagonOverlayContract
 from src.paragon.overlay.theme import TRANSPARENT_KEY
 from src.settings import BASE_DIR, get_settings, get_ui_coordinates
@@ -20,88 +17,70 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
+def _saved[T](value: T | None, default: T) -> T:
+    return default if value is None else value
+
+
 class OverlayCoreMixin(ParagonOverlayContract):
-    def __init__(
-        self,
-        parent: tk.Misc,
-        builds: list[BuildRow],
-        *,
-        cfg: OverlayConfig | None = None,
-        on_close: Callable[[], None] | None = None,
-    ) -> None:
+    def __init__(self, parent: tk.Misc, builds: list[BuildRow], *, on_close: Callable[[], None]) -> None:
         super().__init__(parent)
         self._settings: OverlaySettings = _load_overlay_settings()
-        self._cfg: OverlayConfig = cfg or OverlayConfig()
-        self._on_close: Callable[[], None] | None = on_close
-        self._settings_popup: tk.Frame | None = None
-        self._settings_popup_refresh: Callable[[], None] | None = None
+        self._cfg = OverlayConfig()
+        self._on_close = on_close
         self._build_popup: tk.Toplevel | None = None
-        self._build_popup_refresh: Callable[[], None] | None = None
         self._settings_popup_escape_bind_id: str | None = None
         self._settings_popup_bind_id: str | None = None
         self._build_popup_bind_id: str | None = None
         self._build_popup_escape_bind_id: str | None = None
-        self._warmup_after_id: str | None = None
-        self._lock_img_cache: dict[bool, tk.PhotoImage | None]
-        self._last_roi: tuple[int, int, int, int] | None
-        self._last_res: tuple[int, int] | None
-        self._border_rect: tuple[int, int, int, int] | None
-        self._dragging_grid: bool = False
+        self._last_roi = None
+        self._last_res = None
+        self._border_rect = None
+        self._dragging_grid = False
         self._border_grab: int = 12
         self._drag_start_xy: tuple[int, int] = (0, 0)
         self._drag_start_grid: tuple[int, int] = (0, 0)
+        self._last_focus_time = time.time()
+        self._accent_frame_last: str | None = None
         self._apply_dpi_scaling()
 
-        self._cfg.cell_size = _clamp_int(self._settings.get("cell_size"), 10, 80, self._cfg.cell_size)
-        self._cfg.cell_size_collapsed = _clamp_int(
-            self._settings.get("cell_size_collapsed"), 8, 50, self._cfg.cell_size_collapsed
-        )
-        for key in ("is_collapsed", "grid_locked", "gold_frames"):
-            val = self._settings.get(key)
-            if isinstance(val, bool):
-                setattr(self._cfg, key, val)
+        s = self._settings
+        self._cfg.cell_size = _clamp_int(s.get("cell_size"), 10, 80, self._cfg.cell_size)
+        self._cfg.cell_size_collapsed = _clamp_int(s.get("cell_size_collapsed"), 8, 50, self._cfg.cell_size_collapsed)
+        self._cfg.is_collapsed = _saved(s.get("is_collapsed"), self._cfg.is_collapsed)
+        self._cfg.grid_locked = _saved(s.get("grid_locked"), self._cfg.grid_locked)
+        self._cfg.gold_frames = _saved(s.get("gold_frames"), self._cfg.gold_frames)
 
         self._config_loader = get_settings()
         self._config_listener: Callable[[set[str] | frozenset[str]], None] = self._on_config_changed
         self._config_loader.register_change_listener(self._config_listener)
         self._res = get_ui_coordinates()
         self._win_spec = WindowSpec(self._config_loader.advanced_options.process_name)
-        self._supports_click_through: bool = sys.platform == "win32"
-        self.builds: list[BuildRow] = list(builds)
+        self.builds = builds
 
         # Fall back to profile or index for settings saved without a stable build identity.
         self.current_build_idx = _resolve_build_index(
-            self.builds,
-            profile_name=self._settings.get("profile"),
-            build_name=self._settings.get("build_name"),
-            fallback_idx=self._settings.get("build_idx"),
+            self.builds, profile_name=s.get("profile"), build_name=s.get("build_name"), fallback_idx=s.get("build_idx")
         )
-        self.boards: list[ParagonBoardModel] = self.builds[self.current_build_idx]["boards"] if self.builds else []
-        self.selected_board_idx = _clamp_int(self._settings.get("board_idx"), 0, max(0, len(self.boards) - 1), 0)
+        self.boards: list[ParagonBoardModel] = self.builds[self.current_build_idx]["boards"]
+        self.selected_board_idx = _clamp_int(s.get("board_idx"), 0, len(self.boards) - 1, 0)
 
-        def saved_int(key: str, default: int) -> int:
-            return val if isinstance(val := self._settings.get(key), int) else default
+        self.grid_x = _saved(s.get("grid_x"), self._cfg.panel_w + 24)
+        self.grid_y = _saved(s.get("grid_y"), 24)
+        self.grid_x_collapsed = _saved(s.get("grid_x_collapsed"), self._cfg.grid_x_collapsed_default)
+        self.grid_y_collapsed = _saved(s.get("grid_y_collapsed"), self._cfg.grid_y_collapsed_default)
 
-        self.grid_x = saved_int("grid_x", self._cfg.panel_w + 24)
-        self.grid_y = saved_int("grid_y", 24)
-        self.grid_x_collapsed = saved_int("grid_x_collapsed", self._cfg.grid_x_collapsed_default)
-        self.grid_y_collapsed = saved_int("grid_y_collapsed", self._cfg.grid_y_collapsed_default)
-
-        self._last_focus_time = time.time()
-        (self._last_roi, self._last_res, self._border_rect, self._dragging_grid, self._border_grab) = (
-            None,
-            None,
-            None,
-            False,
-            12,
-        )
+        size = max(12, int(14 * self._cfg.ui_scale)) + 2
+        asset_dir = BASE_DIR / "assets" / "paragon"
+        locked = tk.PhotoImage(master=self, file=asset_dir / "grid-locked.png")
+        unlocked = tk.PhotoImage(master=self, file=asset_dir / "grid-unlocked.png")
+        factor = max(1, round(locked.width() / size))
+        self._lock_img_cache = {True: locked.subsample(factor), False: unlocked.subsample(factor)}
 
         self.title("D4LF Paragon Overlay")
         self.attributes("-topmost", 1)
-        with suppress(tk.TclError):
-            self.attributes("-alpha", float(self._cfg.window_alpha))
-            self.overrideredirect(boolean=True)
-            self.wm_attributes("-transparentcolor", TRANSPARENT_KEY)
+        self.attributes("-alpha", self._cfg.window_alpha)
+        self.overrideredirect(boolean=True)
+        self.wm_attributes("-transparentcolor", TRANSPARENT_KEY)
         self.configure(bg=TRANSPARENT_KEY)
         self.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -111,46 +90,22 @@ class OverlayCoreMixin(ParagonOverlayContract):
         self._refresh_lists()
         self.redraw()
 
-        self._warmup_after_id = self.after(600, self._warmup_settings_assets)
         self.after(self._cfg.poll_ms, self._poll_window_state)
-        self.after(50, self._poll_close_request)
-        if self._supports_click_through:
-            self.after(100, self._poll_click_through)
-
-    def _warmup_settings_assets(self) -> None:
-        self._warmup_after_id = None
-        if not is_alive(self) or hasattr(self, "_lock_img_cache"):
-            return
-        if is_alive(getattr(self, "_settings_popup", None), mapped=True):
-            self._warmup_after_id = self.after(400, self._warmup_settings_assets)
-            return
-
-        size = max(12, int(14 * self._cfg.ui_scale)) + 2
-        asset_dir = BASE_DIR / "assets" / "paragon"
-        try:
-            locked = tk.PhotoImage(master=self, file=asset_dir / "grid-locked.png")
-            unlocked = tk.PhotoImage(master=self, file=asset_dir / "grid-unlocked.png")
-            factor = max(1, round(locked.width() / size))
-            self._lock_img_cache = {True: locked.subsample(factor), False: unlocked.subsample(factor)}
-        except tk.TclError:
-            self._lock_img_cache = {True: None, False: None}
+        self.after(100, self._poll_click_through)
 
     def _reload_profiles(self) -> None:
-        try:
-            if not (new_builds := load_builds_from_path()):
-                return
-            current_build = self.builds[self.current_build_idx] if self.builds else {}
-            self.builds = new_builds
-            self.current_build_idx = _resolve_build_index(
-                self.builds,
-                profile_name=current_build.get("profile"),
-                build_name=current_build.get("name"),
-                fallback_idx=self.current_build_idx,
-            )
-            self.boards = self.builds[self.current_build_idx]["boards"] if self.builds else []
-            self.selected_board_idx = min(self.selected_board_idx, max(0, len(self.boards) - 1))
-            self._refresh_lists()
-            self.redraw()
-            self._persist_state()
-        except Exception:
-            LOGGER.exception("Failed to reload profiles")
+        if not (new_builds := load_builds()):
+            return
+        current_build = self.builds[self.current_build_idx]
+        self.builds = new_builds
+        self.current_build_idx = _resolve_build_index(
+            self.builds,
+            profile_name=current_build["profile"],
+            build_name=current_build["name"],
+            fallback_idx=self.current_build_idx,
+        )
+        self.boards = self.builds[self.current_build_idx]["boards"]
+        self.selected_board_idx = min(self.selected_board_idx, max(0, len(self.boards) - 1))
+        self._refresh_lists()
+        self.redraw()
+        self._persist_state()

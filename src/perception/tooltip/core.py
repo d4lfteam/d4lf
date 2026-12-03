@@ -1,4 +1,3 @@
-from copy import copy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -15,7 +14,6 @@ if TYPE_CHECKING:
 
 ITEM_TOP_LEFT_THRESHOLD = 0.80
 ITEM_BOTTOM_EDGE_THRESHOLD = 0.54
-CROP_ROI_VALUE_COUNT = 4
 
 ITEM_TOP_LEFT_TEMPLATES = (
     "item_top_left_common",
@@ -45,23 +43,22 @@ class DescrDetection:
 
 
 def _choose_best_match(result: SearchResult, anchor_x: int) -> TemplateMatch | None:
-    if not result.success or not result.matches:
+    if not result.matches:
         return None
-
     return min(result.matches, key=lambda candidate: (abs(candidate.center[0] - anchor_x), -candidate.score))
 
 
 def _template_search(img: np.ndarray, anchor: int, roi: np.ndarray) -> SearchResult:
-    roi_copy = copy(roi)
-    roi_copy[0] += anchor
-    ok, roi_left = fit_roi_to_window_size(roi_copy, get_ui_coordinates().pos.window_dimensions)
-    if ok:
-        return search(
-            ref=list(ITEM_TOP_LEFT_TEMPLATES),
-            inp_img=img,
-            config=SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=roi_left, mode="all"),
-        )
-    return SearchResult(success=False)
+    search_roi = fit_roi_to_window_size(
+        (roi[0] + anchor, roi[1], roi[2], roi[3]), get_ui_coordinates().pos.window_dimensions
+    )
+    if search_roi is None:
+        return SearchResult()
+    return search(
+        ref=list(ITEM_TOP_LEFT_TEMPLATES),
+        inp_img=img,
+        config=SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=search_roi, mode="all"),
+    )
 
 
 def find_descr(img: np.ndarray, anchor: tuple[int, int]) -> tuple[bool, np.ndarray | None, list[int] | None]:
@@ -74,25 +71,10 @@ def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int]) -> Des
 
 
 def get_separator_match_in_crop(detection: DescrDetection) -> TemplateMatch | None:
-    if (
-        detection.separator_match is None
-        or detection.crop_roi is None
-        or len(detection.crop_roi) != CROP_ROI_VALUE_COUNT
-    ):
-        return None
-
-    crop_x, crop_y, crop_width, crop_height = detection.crop_roi
-    if (
-        crop_x < 0
-        or crop_y < 0
-        or crop_width <= 0
-        or crop_height <= 0
-        or detection.cropped_descr is None
-        or detection.cropped_descr.shape[:2] != (crop_height, crop_width)
-    ):
-        return None
-
     match = detection.separator_match
+    if match is None or detection.crop_roi is None:
+        return None
+    crop_x, crop_y, _, _ = detection.crop_roi
     region_x, region_y, region_width, region_height = match.region
     return TemplateMatch(
         center=(match.center[0] - crop_x, match.center[1] - crop_y),
@@ -123,8 +105,8 @@ def _find_descr_core(img: np.ndarray, anchor: tuple[int, int], *, collect_diagno
         separator_match = find_seperator_short(img, roi=roi, mode="first")
 
         if separator_match is not None:
-            off_bottom_of_descr = get_ui_coordinates().offsets.item_descr_off_bottom_edge
-            roi_height = get_ui_coordinates().pos.window_dimensions[1] - (2 * off_bottom_of_descr) - match.region[1]
+            off_bottom_of_descr = ui_coordinates.offsets.item_descr_off_bottom_edge
+            roi_height = window_height - (2 * off_bottom_of_descr) - match.region[1]
             bottom_match = None
             if (
                 res_bottom := search(
@@ -152,13 +134,10 @@ def _find_descr_core(img: np.ndarray, anchor: tuple[int, int], *, collect_diagno
                     bottom_match=bottom_match if collect_diagnostics else None,
                     failure_reason="invalid_crop",
                 )
-            crop_roi = list(crop_roi)
-            crop_roi_tuple = (crop_roi[0], crop_roi[1], crop_roi[2], crop_roi[3])
-            cropped_descr = crop(img, crop_roi_tuple)
             return DescrDetection(
                 found=True,
-                cropped_descr=cropped_descr,
-                crop_roi=crop_roi,
+                cropped_descr=crop(img, crop_roi),
+                crop_roi=list(crop_roi),
                 top_left_match=match if collect_diagnostics else None,
                 separator_match=separator_match if collect_diagnostics else None,
                 bottom_match=bottom_match if collect_diagnostics else None,

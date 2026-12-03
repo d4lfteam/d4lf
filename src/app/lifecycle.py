@@ -1,5 +1,4 @@
 import logging
-from contextlib import suppress
 from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import QEvent, QPoint, QSettings, QSize
@@ -21,8 +20,7 @@ class UnifiedWindowLifecycle(QMainWindow):
 
     def _setup_tray(self) -> None:
         self.tray_icon = QSystemTrayIcon(self)
-        if ICON_PATH.exists():
-            self.tray_icon.setIcon(QIcon(str(ICON_PATH)))
+        self.tray_icon.setIcon(QIcon(str(ICON_PATH)))
         tray_menu = QMenu()
         restore_action = QAction("Restore", tray_menu)
         tray_menu.addAction(restore_action)
@@ -69,24 +67,19 @@ class UnifiedWindowLifecycle(QMainWindow):
 
     @override
     def changeEvent(self, a0: QEvent | None) -> None:
-        event = a0
         if (
-            event is not None
-            and event.type() == QEvent.Type.WindowStateChange
+            a0 is not None
+            and a0.type() == QEvent.Type.WindowStateChange
             and self.isMinimized()
             and self.activity_tab.minimize_to_tray_cb.isChecked()
         ):
             self.hide()
-        super().changeEvent(event)
+        super().changeEvent(a0)
 
     @override
     def closeEvent(self, a0: QCloseEvent | None) -> None:
-        event = a0
         for win in list(self._child_windows.values()):
-            with suppress(Exception):
-                win.close()
+            win.close()
         self.save_geometry()
-        root_logger = logging.getLogger()
-        with suppress(Exception):
-            root_logger.removeHandler(self.console_handler)
-        super().closeEvent(event)
+        logging.getLogger().removeHandler(self.console_handler)
+        super().closeEvent(a0)

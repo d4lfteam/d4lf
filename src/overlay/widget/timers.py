@@ -1,21 +1,30 @@
 import threading
 import time
-import tkinter as tk
-from contextlib import suppress
 from datetime import UTC, datetime, timedelta
-from http import HTTPStatus
 
 import httpx2
 
 from src.automation import is_self_foreground, is_window_foreground
 from src.loot import get_filter_colors
 from src.overlay.settings import load_settings as load_info_settings
+from src.overlay.settings import save_settings as save_info_settings
 from src.overlay.statistics import SessionStats, StatsSnapshot
 from src.overlay.tracking import InventoryExpTracker
 from src.overlay.widget.shared import LOGGER, PROGRESS_YELLOW, TEXT, WARNING_ORANGE, BossTimerContract
 
 FOCUS_HYSTERESIS_SECONDS = 0.75
 ACTIVE_PHASE_SECONDS = 3300
+WB_INTERVAL = timedelta(hours=3.5)
+LEGION_INTERVAL = timedelta(minutes=25)
+LEGION_REFERENCE = datetime(2024, 1, 1, tzinfo=UTC)
+
+
+def _fmt(remaining: timedelta) -> str:
+    return str(remaining).split(".")[0]
+
+
+def _next_occurrence(reference: datetime, interval: timedelta, now: datetime) -> datetime:
+    return reference + ((now - reference) // interval + 1) * interval
 
 
 class _OverlayTimers(BossTimerContract):
@@ -24,83 +33,41 @@ class _OverlayTimers(BossTimerContract):
 
     def _fetch_schedule(self) -> None:
         try:
-            url = "https://helltides.com/api/schedule"
             with httpx2.Client(timeout=10) as client:
-                response = client.get(url)
-                if response.status_code == HTTPStatus.OK:
-                    data = response.json()
-                    now = datetime.now(UTC)
+                response = client.get("https://helltides.com/api/schedule")
+            response.raise_for_status()
+            data = response.json()
+            now = datetime.now(UTC)
 
-                    best_wb = None
-                    for wb in data.get("world_boss", []):
-                        dt_str = wb.get("startTime")
-                        name = wb.get("boss")
-                        if dt_str and name:
-                            dt = datetime.fromisoformat(dt_str)
-                            if dt > now and (best_wb is None or dt < best_wb[0]):
-                                best_wb = (dt, name)
+            world_bosses = [(datetime.fromisoformat(wb["startTime"]), wb["boss"]) for wb in data.get("world_boss", [])]
+            if upcoming_wb := [wb for wb in world_bosses if wb[0] > now]:
+                self.synced_wb = min(upcoming_wb)
+                self.settings.wb_reference, self.settings.next_boss_name = self.synced_wb
+                save_info_settings(self.settings, "wb_reference", "next_boss_name")
+                LOGGER.info(f"Auto-synced World Boss: {self.synced_wb[1]} at {self.synced_wb[0]}")
 
-                    if best_wb:
-                        self.synced_wb = best_wb
-                        self.settings.wb_reference = best_wb[0]
-                        self.settings.next_boss_name = best_wb[1]
-                        self._save_settings()
-                        LOGGER.info(f"Auto-synced World Boss: {best_wb[1]} at {best_wb[0]}")
+            legions = [datetime.fromisoformat(legion["startTime"]) for legion in data.get("legion", [])]
+            if upcoming_legions := [dt for dt in legions if dt > now]:
+                self.synced_legion = min(upcoming_legions)
+                LOGGER.info(f"Auto-synced Legion: {self.synced_legion}")
 
-                    best_legion = None
-                    for legion in data.get("legion", []):
-                        dt_str = legion.get("startTime")
-                        if dt_str:
-                            dt = datetime.fromisoformat(dt_str)
-                            if dt > now and (best_legion is None or dt < best_legion):
-                                best_legion = dt
-                    if best_legion:
-                        self.synced_legion = best_legion
-                        LOGGER.info(f"Auto-synced Legion: {best_legion}")
-
-                    latest_start = None
-                    for ht in data.get("helltide", []):
-                        dt_str = ht.get("startTime")
-                        if dt_str:
-                            dt = datetime.fromisoformat(dt_str)
-                            if dt <= now:
-                                if latest_start is None or dt > latest_start:
-                                    latest_start = dt
-                            elif dt > now and latest_start is None:
-                                latest_start = dt
-                    if latest_start:
-                        self.synced_helltide = latest_start
-                        LOGGER.info(f"Auto-synced Helltide: {latest_start}")
-
-                    def _safe_update() -> None:
-                        if self.winfo_exists():
-                            self._update_timers()
-
-                    self.after(0, _safe_update)
-        except (httpx2.HTTPError, KeyError, RuntimeError, TypeError, ValueError, tk.TclError) as e:
+            helltides = [datetime.fromisoformat(ht["startTime"]) for ht in data.get("helltide", [])]
+            if latest_start := max((dt for dt in helltides if dt <= now), default=None) or min(helltides, default=None):
+                self.synced_helltide = latest_start
+                LOGGER.info(f"Auto-synced Helltide: {latest_start}")
+        except (httpx2.HTTPError, KeyError, TypeError, ValueError) as e:
             LOGGER.error(f"Failed to auto-sync from helltides.com: {e}")
 
     def _update_timers(self) -> None:
-        if self._closing or not self.winfo_exists():
-            return
-
-        is_interacting = self._is_dragging or is_self_foreground()
-        if not is_interacting:
-            if self._settings_popup and self._settings_popup.winfo_exists() and self._settings_popup.winfo_viewable():
-                is_interacting = True
-            else:
-                for sub in self._open_submenus.values():
-                    if sub.winfo_exists() and sub.winfo_viewable():
-                        is_interacting = True
-                        break
+        is_interacting = self._is_dragging or self._settings_popup is not None or is_self_foreground()
 
         is_fgrnd = is_window_foreground(self._win_spec) or is_interacting
-        now = time.time()
+        now_ts = time.time()
         if is_fgrnd:
-            self._last_focus_time = now
+            self._last_focus_time = now_ts
 
         # Keep the overlay visible briefly after focus loss to prevent a flash when releasing it.
-        should_be_visible = is_fgrnd or (now - self._last_focus_time < FOCUS_HYSTERESIS_SECONDS)
+        should_be_visible = is_fgrnd or (now_ts - self._last_focus_time < FOCUS_HYSTERESIS_SECONDS)
 
         if should_be_visible and self.state() == "withdrawn":
             self.deiconify()
@@ -108,131 +75,80 @@ class _OverlayTimers(BossTimerContract):
             self.withdraw()
 
         if not should_be_visible:
-            aid = self.after(500, self._update_timers)
-            self._after_ids.append(aid)
+            self._timer_id = self.after(500, self._update_timers)
             return
 
         now = datetime.now(UTC)
         self._flash_toggle = not self._flash_toggle
-        colors = get_filter_colors()
+        matched = get_filter_colors().matched
 
-        def get_flash_color(seconds: float, base_color: str, threshold: int = 300) -> str:
-            if 0 < seconds < threshold and not self._flash_toggle:
-                return TEXT
-            if 0 < seconds < threshold:
-                return WARNING_ORANGE
+        def flash_color(remaining: timedelta, base_color: str, threshold: int = 300) -> str:
+            if 0 < remaining.total_seconds() < threshold:
+                return WARNING_ORANGE if self._flash_toggle else TEXT
             return base_color
 
-        synced_wb: tuple[datetime, str] | None = self.synced_wb
-        if synced_wb is not None and synced_wb[0] > now:
-            next_wb = synced_wb[0]
+        if self.synced_wb is not None and self.synced_wb[0] > now:
+            wb_remaining = self.synced_wb[0] - now
         else:
-            wb_interval = timedelta(hours=3.5)
-            time_since_wb = now - self.settings.wb_reference
-            intervals_passed = time_since_wb // wb_interval
-            next_wb = self.settings.wb_reference + (intervals_passed + 1) * wb_interval
-            if next_wb < now:
-                next_wb += wb_interval
+            wb_remaining = _next_occurrence(self.settings.wb_reference, WB_INTERVAL, now) - now
+        self.wb_timer.config(text=_fmt(wb_remaining), fg=flash_color(wb_remaining, matched))
 
-        wb_remaining = next_wb - now
-        if wb_remaining.total_seconds() < 0:
-            self.wb_timer.config(text="ACTIVE")
-            self.wb_timer.config(fg=colors.matched)
-        else:
-            self.wb_timer.config(
-                text=str(wb_remaining).split(".")[0], fg=get_flash_color(wb_remaining.total_seconds(), colors.matched)
-            )
-        if self.synced_legion and self.synced_legion > now:
+        if self.synced_legion is not None and self.synced_legion > now:
             legion_remaining = self.synced_legion - now
         else:
-            legion_interval = timedelta(minutes=25)
-            legion_ref = datetime(2024, 1, 1, 0, 0, 0, tzinfo=UTC)
-            time_since_legion = now - legion_ref
-            legion_passed = time_since_legion // legion_interval
-            next_legion = legion_ref + (legion_passed + 1) * legion_interval
-            legion_remaining = next_legion - now
-        self.legion_timer.config(
-            text=str(legion_remaining).split(".")[0],
-            fg=get_flash_color(legion_remaining.total_seconds(), colors.matched),
-        )
+            legion_remaining = _next_occurrence(LEGION_REFERENCE, LEGION_INTERVAL, now) - now
+        self.legion_timer.config(text=_fmt(legion_remaining), fg=flash_color(legion_remaining, matched))
 
         # Diablo 4 Helltides cycle every hour: 55 minutes active, 5 minutes break.
         ht_ref = self.synced_helltide or now.replace(minute=0, second=0, microsecond=0)
         diff = (now - ht_ref).total_seconds()
-
         if diff < 0:
-            ht_rem = ht_ref - now
-            self.ht_timer.config(
-                text=str(ht_rem).split(".")[0], fg=get_flash_color(ht_rem.total_seconds(), colors.matched, 60)
-            )
+            ht_rem, ht_color, ht_threshold = ht_ref - now, matched, 60
+        elif (cycle_pos := diff % 3600) < ACTIVE_PHASE_SECONDS:
+            ht_rem, ht_color, ht_threshold = timedelta(seconds=int(3300 - cycle_pos)), PROGRESS_YELLOW, 300
         else:
-            cycle_pos = diff % 3600
-            if cycle_pos < ACTIVE_PHASE_SECONDS:
-                rem = timedelta(seconds=int(3300 - cycle_pos))
-                self.ht_timer.config(
-                    text=str(rem).split(".")[0], fg=get_flash_color(rem.total_seconds(), PROGRESS_YELLOW, 300)
-                )
-            else:
-                rem = timedelta(seconds=int(3600 - cycle_pos))
-                self.ht_timer.config(
-                    text=str(rem).split(".")[0], fg=get_flash_color(rem.total_seconds(), colors.matched, 60)
-                )
+            ht_rem, ht_color, ht_threshold = timedelta(seconds=int(3600 - cycle_pos)), matched, 60
+        self.ht_timer.config(text=_fmt(ht_rem), fg=flash_color(ht_rem, ht_color, ht_threshold))
 
-        with suppress(Exception):
-            info_conf = load_info_settings()
-            if not info_conf.check_exp_on_inventory_open:
-                self.next_scan_value_label.config(text="Off")
-            elif info_conf.exp_age_before_refresh == -1:
-                self.next_scan_value_label.config(text="Never")
-            elif SessionStats().last_exp is None:
-                self.next_scan_value_label.config(text="Ready")
-            else:
-                remaining = (info_conf.exp_age_before_refresh * 60) - (
-                    time.time() - InventoryExpTracker().last_hover_time
-                )
-                if remaining <= 0:
-                    self.next_scan_value_label.config(text="Ready")
-                else:
-                    m, s = divmod(int(remaining), 60)
-                    self.next_scan_value_label.config(text=f"{m}m {s}s" if m > 0 else f"{s}s")
+        self.next_scan_value_label.config(text=self._next_scan_text())
+        self._timer_id = self.after(250, self._update_timers)
 
-        aid = self.after(250, self._update_timers)
-        self._after_ids.append(aid)
+    def _next_scan_text(self) -> str:
+        info_conf = load_info_settings()
+        if not info_conf.check_exp_on_inventory_open:
+            return "Off"
+        if info_conf.exp_age_before_refresh == -1:
+            return "Never"
+        if SessionStats().last_exp is None:
+            return "Ready"
+        remaining = info_conf.exp_age_before_refresh * 60 - (time.time() - InventoryExpTracker().last_hover_time)
+        if remaining <= 0:
+            return "Ready"
+        m, s = divmod(int(remaining), 60)
+        return f"{m}m {s}s" if m > 0 else f"{s}s"
 
     def update_stats(self, snapshot: StatsSnapshot) -> None:
-        def _do_update() -> None:
-            if self._closing or not self.winfo_exists():
-                return
-            repack_needed = False
-            capture_gold_stats: bool = self.settings.capture_gold_stats
-            capture_exp_stats: bool = self.settings.capture_exp_stats
-            if snapshot.gph is not None and capture_gold_stats:
+        # Stats arrive from the publisher thread and can land after the overlay was closed.
+        if self._closing:
+            return
+        initialized_before = (self._gold_initialized, self._exp_initialized)
+        if self.settings.capture_gold_stats:
+            if snapshot.gph is not None:
                 self.gph_value_label.config(text=f"{snapshot.gph:,}")
-                if not self._gold_initialized:
-                    self._gold_initialized = True
-                    repack_needed = True
-            if snapshot.total_gained is not None and capture_gold_stats:
+                self._gold_initialized = True
+            if snapshot.total_gained is not None:
                 self.total_gained_value_label.config(text=f"{snapshot.total_gained:,}")
-                if not self._gold_initialized:
-                    self._gold_initialized = True
-                    repack_needed = True
-            if snapshot.eph is not None and capture_exp_stats:
+                self._gold_initialized = True
+        if self.settings.capture_exp_stats:
+            if snapshot.eph is not None:
                 self.eph_value_label.config(text=f"{snapshot.eph:,}")
-                if not self._exp_initialized:
-                    self._exp_initialized = True
-                    repack_needed = True
-            if snapshot.total_exp is not None and capture_exp_stats:
+                self._exp_initialized = True
+            if snapshot.total_exp is not None:
                 self.total_exp_value_label.config(text=f"{snapshot.total_exp:,}")
-                if not self._exp_initialized:
-                    self._exp_initialized = True
-                    repack_needed = True
-            if snapshot.t2l is not None and capture_exp_stats:
+                self._exp_initialized = True
+            if snapshot.t2l is not None:
                 self.t2l_value_label.config(text=snapshot.t2l)
 
-            if repack_needed:
-                self._repack()
-                self.update_idletasks()
-
-        if not self._closing:
-            aid = self.after(0, _do_update)
-            self._after_ids.append(aid)
+        if (self._gold_initialized, self._exp_initialized) != initialized_before:
+            self._repack()
+            self.update_idletasks()

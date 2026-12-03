@@ -22,12 +22,12 @@ def test_transform_flat_index_rotates_all_quarter_turns(loc: int, rotation: int,
 
 @pytest.mark.parametrize(("rotation_deg", "expected"), [(0, 30), (90, 208), (180, 410), (270, 232)])
 def test_transform_xy_matches_d4builds_rotation_mapping(rotation_deg: int, expected: int) -> None:
-    assert transform_xy(x=10, y=2, rotation_deg=rotation_deg, base="d4builds") == expected
+    assert transform_xy(x=10, y=2, rotation_deg=rotation_deg) == expected
 
 
 @pytest.mark.parametrize(("rotation_deg", "expected"), [(0, 283), (90, 217), (180, 157), (270, 223)])
 def test_transform_xy_matches_mobalytics_rotation_mapping(rotation_deg: int, expected: int) -> None:
-    assert transform_xy(x=11, y=14, rotation_deg=rotation_deg, base="mobalytics") == expected
+    assert transform_xy(x=11, y=14, rotation_deg=rotation_deg) == expected
 
 
 def test_nodes_to_grid_reshapes_flat_nodes_using_shared_grid_size() -> None:

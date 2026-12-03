@@ -52,24 +52,20 @@ class UniqueKeyLoader(yaml.SafeLoader):
 
 
 class ProfileDocumentError(Exception):
-    code = "profile_document_error"
+    pass
 
 
 class ProfileYamlError(ProfileDocumentError):
-    code = "profile_yaml_error"
+    pass
 
 
 class EmptyProfileError(ProfileDocumentError):
-    code = "empty_profile"
+    pass
 
 
 class ProfileValidationError(ProfileDocumentError):
-    code = "profile_validation_error"
-
-    def __init__(self, message: str, *, code: str | None = None, guidance: str = "") -> None:
+    def __init__(self, message: str, *, guidance: str = "") -> None:
         super().__init__(message)
-        if code is not None:
-            self.code = code
         self.guidance = guidance
 
 
@@ -101,11 +97,7 @@ class ProfileDocumentStore:
         profile_name = profile_path.stem.replace("_", " ")
         try:
             with profile_path.open(encoding="utf-8") as f:
-                loader = UniqueKeyLoader(f)
-                try:
-                    config = loader.get_single_data()
-                finally:
-                    loader.dispose()
+                config = UniqueKeyLoader(f).get_single_data()
         except yaml.YAMLError as exc:
             msg = f"Error in the YAML file {profile_path}: {exc}"
             raise ProfileYamlError(msg) from exc
@@ -138,13 +130,12 @@ class ProfileDocumentStore:
     def save_new(self, *, file_name: str, profile: ProfileModel, source: str) -> SavedProfile:
         normalized_file_name = normalize_profile_file_name(file_name)
         save_path = self.profiles_dir / f"{normalized_file_name}.yaml"
-        return self._write_profile(save_path=save_path, profile=profile, source=source)
+        return self._write_profile(save_path=save_path, profile=profile, source=source, exclude={"name", "Sigils"})
 
     def _write_profile(
-        self, *, save_path: pathlib.Path, profile: ProfileModel, source: str, exclude: set[str] | None = None
+        self, *, save_path: pathlib.Path, profile: ProfileModel, source: str, exclude: set[str]
     ) -> SavedProfile:
         save_path.parent.mkdir(parents=True, exist_ok=True)
-        exclude = exclude or {"name", "Sigils"}
         with save_path.open("w", encoding="utf-8") as file:
             file.write(f"# {source}\n")
             file.write(f"# {datetime.now(tz=UTC).strftime('%Y-%m-%d %H:%M:%S')} (v{__version__})\n")
@@ -176,7 +167,6 @@ def _profile_validation_error(profile_path: pathlib.Path, exc: ValidationError) 
     if "minGreaterAffixCount" in str(exc):
         return ProfileValidationError(
             f"Profile validation failed: {profile_path}",
-            code="pool_min_greater_affix_count_legacy",
             guidance=_legacy_min_greater_affix_count_guidance(profile_path),
         )
     return ProfileValidationError(f"Validation error in {profile_path}:\n\n{exc}")

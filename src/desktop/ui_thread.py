@@ -11,7 +11,6 @@ from src.type_aliases import JsonValue
 
 LOGGER = logging.getLogger(__name__)
 
-type UiResult = JsonValue | tk.Misc | BaseException
 UiCallback = Callable[[], JsonValue | tk.Misc | None]
 
 
@@ -21,8 +20,16 @@ class _UiThreadState:
     root: tk.Tk | None = None
 
 
+@dataclass
+class _UiCall:
+    fn: UiCallback
+    done: threading.Event | None = None
+    result: JsonValue | tk.Misc | None = None
+    error: Exception | None = None
+
+
 _UI_STATE = _UiThreadState()
-_UI_QUEUE: queue.Queue[tuple[UiCallback, threading.Event | None, dict[str, UiResult]]] = queue.Queue()
+_UI_QUEUE: queue.Queue[_UiCall] = queue.Queue()
 _UI_READY = threading.Event()
 _START_LOCK = threading.Lock()
 
@@ -36,18 +43,18 @@ def _tk_thread_main() -> None:
     def _pump_queue() -> None:
         while True:
             try:
-                fn, done, box = _UI_QUEUE.get_nowait()
+                call = _UI_QUEUE.get_nowait()
             except queue.Empty:
                 break
 
             try:
-                box["result"] = fn()
+                call.result = call.fn()
             except Exception as exc:
                 LOGGER.exception("Shared UI thread callback failed")
-                box["error"] = exc
+                call.error = exc
             finally:
-                if done:
-                    done.set()
+                if call.done is not None:
+                    call.done.set()
 
         root.after(25, _pump_queue)
 
@@ -85,28 +92,21 @@ def join_ui_thread() -> None:
 def call_on_ui_thread(fn: UiCallback) -> JsonValue | tk.Misc | None:
     ensure_ui_thread()
     done = threading.Event()
-    box: dict[str, UiResult] = {}
-    _UI_QUEUE.put((fn, done, box))
+    call = _UiCall(fn, done)
+    _UI_QUEUE.put(call)
     done.wait()
-    exc = box.get("error")
-    if isinstance(exc, BaseException):
-        raise exc
-    result = box.get("result")
-    if isinstance(result, BaseException):
-        raise result
-    return result
+    if call.error is not None:
+        raise call.error
+    return call.result
 
 
 def post_to_ui_thread(fn: UiCallback) -> None:
     ensure_ui_thread()
-    _UI_QUEUE.put((fn, None, {}))
+    _UI_QUEUE.put(_UiCall(fn))
 
 
 def is_alive(w: tk.Misc | None, mapped: bool = False) -> bool:
-    try:
-        return bool(w and w.winfo_exists() and (w.winfo_ismapped() if mapped else True))
-    except tk.TclError:
-        return False
+    return w is not None and bool(w.winfo_exists()) and (not mapped or bool(w.winfo_ismapped()))
 
 
 def create_overlay_toplevel(parent: tk.Misc) -> tuple[tk.Toplevel, tk.Canvas]:

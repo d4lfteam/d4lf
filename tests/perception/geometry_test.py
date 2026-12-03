@@ -35,7 +35,7 @@ def _available_long_separator_template_refs() -> set[str]:
 
 
 def test_locator_skips_template_matching_when_nothing_matched() -> None:
-    result = locate_affix_markers(tooltip_image=np.zeros((80, 40, 3), dtype=np.uint8), item=Item())
+    result = locate_affix_markers(tooltip_image=np.zeros((80, 40, 3), dtype=np.uint8), item=Item(), matched_affixes=[])
 
     assert result.reliable
     assert result.markers == []

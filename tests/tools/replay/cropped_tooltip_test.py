@@ -51,7 +51,7 @@ def _read_output(path: Path) -> np.ndarray:
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
-        ({"image_path": "missing.png"}, "does not exist"),
+        ({"image_path": "missing.png"}, "cannot be read"),
         ({"game_resolution": "3840"}, "WIDTHxHEIGHT"),
         ({"matched_row_indices": [1, 1]}, "duplicate"),
         ({"matched_row_indices": [3]}, "out of range"),

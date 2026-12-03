@@ -10,38 +10,19 @@ from PyQt6.QtWidgets import QApplication
 
 import src.logger
 from src import __version__
-from src.app import (
-    SETUP_INSTRUCTIONS_URL,
-    check_for_proper_tts_configuration,
-    get_d4_local_prefs_file,
-    prepare_runtime_directories,
-    show_settings_load_error,
-)
-from src.app.backend import run_backend
+from src.app import prepare_runtime_directories, run_backend, show_settings_load_error
 from src.app.shell import UnifiedMainWindow
 from src.autoupdater import start_auto_update
 from src.desktop import ICON_PATH
-from src.settings import IniConfigLoaderType, SettingsLoadError, get_settings
+from src.settings import SettingsLoadError, get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 LOGGER = logging.getLogger(__name__)
 
-__all__ = [
-    "SETUP_INSTRUCTIONS_URL",
-    "check_for_proper_tts_configuration",
-    "get_d4_local_prefs_file",
-    "hide_console",
-    "main",
-    "run",
-]
-
 if sys.platform == "win32":
-    try:
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except AttributeError:
-        ctypes.windll.user32.SetProcessDPIAware()
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)
 
 
 def main() -> None:
@@ -83,16 +64,12 @@ def main() -> None:
 
 
 def hide_console() -> None:
-    if sys.platform == "win32":
-        ctypes.windll.user32.ShowWindow(ctypes.windll.kernel32.GetConsoleWindow(), 0)
+    ctypes.windll.user32.ShowWindow(ctypes.windll.kernel32.GetConsoleWindow(), 0)
 
 
-def _configure_logging(*, stdout: bool, buffer_startup: bool = False) -> IniConfigLoaderType:
-    if not src.logger.is_configured():
-        src.logger.setup(log_level="DEBUG", enable_stdout=stdout, buffer_startup=buffer_startup)
-    settings = get_settings()
-    src.logger.apply_settings(settings.advanced_options)
-    return settings
+def _configure_logging(*, stdout: bool, buffer_startup: bool = False) -> None:
+    src.logger.setup(log_level="DEBUG", enable_stdout=stdout, buffer_startup=buffer_startup)
+    src.logger.apply_settings(get_settings().advanced_options)
 
 
 def run() -> int:
@@ -114,7 +91,7 @@ def run() -> int:
     try:
         _configure_logging(stdout=running_from_source, buffer_startup=True)
     except SettingsLoadError as error:
-        app = QApplication.instance() or QApplication(sys.argv)
+        app = QApplication(sys.argv)
         show_settings_load_error(error)
         return 1
 

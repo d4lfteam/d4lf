@@ -7,17 +7,6 @@ from src.perception import monitor_to_window
 
 
 class _OverlayActions(BossTimerContract):
-    def _close_overlay(self) -> None:
-        self._destroy_settings_popup()
-        self._close_all_submenus()
-        self.destroy()
-
-    def _close_all_submenus(self) -> None:
-        for key, existing_popup in list(self._open_submenus.items()):
-            if existing_popup.winfo_exists():
-                existing_popup.destroy()
-            del self._open_submenus[key]
-
     def _toggle_lock(self) -> None:
         self.settings.locked = not self.settings.locked
         self._on_lock_changed()
@@ -98,10 +87,11 @@ class _OverlayActions(BossTimerContract):
         LOGGER.info("Experience bar position reset to default calculation")
 
     def _destroy_settings_popup(self) -> None:
-        popup = self._settings_popup
-        self._settings_popup = None
-        if popup is not None and popup.winfo_exists():
-            popup.destroy()
+        # Submenus are nested inside the settings popup, so destroying it tears them down as well.
+        if self._settings_popup is not None:
+            self._settings_popup.destroy()
+            self._settings_popup = None
+        self._open_submenus.clear()
 
     def _bind_events(self) -> None:
         self._recursive_bind_drag(self)
@@ -129,7 +119,7 @@ class _OverlayActions(BossTimerContract):
         self._drag_offset_y = event.y_root - self.winfo_y()
 
     def _do_drag(self, event: tk.Event) -> None:
-        if self.settings.locked or not hasattr(self, "_drag_offset_x"):
+        if not self._is_dragging:
             return
         x = int(event.x_root - self._drag_offset_x)
         y = int(event.y_root - self._drag_offset_y)

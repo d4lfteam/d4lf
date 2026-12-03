@@ -74,24 +74,17 @@ class Container(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
 
-        self._content_widget = QWidget()
+        self.content_widget = QWidget()
         if color_background:
-            self._content_widget.setStyleSheet(
+            self.content_widget.setStyleSheet(
                 ".QWidget{background-color: rgb(73, 73, 73); "
                 "margin-left: 2px; padding-top: 20px; margin-right: 2px}"
                 ".QLabel{background-color: rgb(73, 73, 73)}"
             )
 
-        self.header = Header(name, self._content_widget)
+        self.header = Header(name, self.content_widget)
         layout.addWidget(self.header)
-        layout.addWidget(self._content_widget)
-        self.header.first_expansion.connect(self._emit_first_expansion)
+        layout.addWidget(self.content_widget)
+        self.header.first_expansion.connect(self.first_expansion)
         self.collapse = self.header.collapse
         self.expand = self.header.expand
-
-    @property
-    def content_widget(self) -> QWidget:
-        return self._content_widget
-
-    def _emit_first_expansion(self) -> None:
-        self.first_expansion.emit()

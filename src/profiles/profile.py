@@ -1,16 +1,12 @@
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
 from src.game_data import GameCatalog
 from src.profiles.affixes import GlobalUniqueModel  # ruff:ignore[TC001]
 from src.profiles.equipment import DynamicCharmFilterModel, DynamicItemFilterModel, DynamicSealFilterModel  # ruff:ignore[TC001]
 from src.profiles.paragon import ParagonPayloadModel  # ruff:ignore[TC001]
 from src.profiles.sigils import SigilFilterModel, SigilPriority, TributeFilterModel
-from src.profiles.validation.normalization import _as_string_keyed_dict, _legacy_filter_values
+from src.profiles.validation.normalization import _as_string_keyed_dict, _first_present_key, _legacy_filter_values
 from src.type_aliases import YamlObject, YamlValue  # ruff:ignore[TC001]
-
-
-def _first_present_key(data: dict[str, YamlValue], *keys: str) -> str | None:
-    return next((key for key in keys if key in data), None)
 
 
 class ProfileModel(BaseModel):
@@ -53,48 +49,20 @@ class ProfileModel(BaseModel):
             if "rarity" in entry_dict and "rarities" in entry_dict:
                 msg = "Legacy Tributes entries must not contain both rarity and rarities"
                 raise ValueError(msg)
-
-            raw_names = entry_dict.get("name")
-            names_in_entry = _legacy_filter_values(raw_names) if "name" in entry_dict else []
-            for name in names_in_entry:
-                if name not in names:
-                    names.append(name)
-
-            raw_rarities = entry_dict.get("rarity", entry_dict.get("rarities"))
-            rarities_in_entry = (
-                _legacy_filter_values(raw_rarities) if "rarity" in entry_dict or "rarities" in entry_dict else []
-            )
-            for rarity in rarities_in_entry:
-                if rarity not in rarities:
-                    rarities.append(rarity)
+            for field, collected in (("name", names), ("rarity", rarities), ("rarities", rarities)):
+                for value in _legacy_filter_values(entry_dict[field]) if field in entry_dict else []:
+                    if value not in collected:
+                        collected.append(value)
         return {**data_dict, key: {"name": names, "rarity": rarities} if names or rarities else {}}
 
-    @model_validator(mode="before")
+    @field_validator("aspect_upgrades")
     @classmethod
-    def aspects_must_exist(cls, data: YamlValue) -> YamlValue:
-        data_dict = _as_string_keyed_dict(data)
-        if data_dict is None:
-            return data
-
-        aspect_key = _first_present_key(data_dict, "aspect_upgrades", "AspectUpgrades")
-        if aspect_key is None:
-            return data
-
+    def aspects_must_exist(cls, aspects: list[str]) -> list[str]:
         all_aspects_list = GameCatalog().aspect_list
-        raw_aspects = data_dict[aspect_key]
-        if not isinstance(raw_aspects, list):
-            return data
-        aspect_names: list[str] = []
-        for aspect in raw_aspects:
-            if not isinstance(aspect, str):
-                return data
-            aspect_names.append(aspect)
-        aspects_not_in_all_aspects = [x for x in aspect_names if x not in all_aspects_list]
-        if aspects_not_in_all_aspects:
-            msg = f"The following aspects in AspectUpgrades do not exist in our data: {', '.join(aspects_not_in_all_aspects)}"
+        if missing := [x for x in aspects if x not in all_aspects_list]:
+            msg = f"The following aspects in AspectUpgrades do not exist in our data: {', '.join(missing)}"
             raise ValueError(msg)
-
-        return data
+        return aspects
 
     @model_validator(mode="before")
     @classmethod
@@ -108,8 +76,6 @@ class ProfileModel(BaseModel):
             return data
 
         paragon = data_dict[key]
-        if paragon is None:
-            return data
         if not isinstance(paragon, list):
             return data
         if not paragon:
@@ -125,9 +91,7 @@ class ProfileModel(BaseModel):
         return normalized
 
     @field_serializer("paragon", when_used="json-unless-none")
-    def serialize_paragon(self, paragon: ParagonPayloadModel | None) -> YamlObject | None:
-        if paragon is None:
-            return None
+    def serialize_paragon(self, paragon: ParagonPayloadModel) -> YamlObject:
         dumped = paragon.model_dump(mode="python", by_alias=True, exclude_none=True, exclude_defaults=True)
         serialized: YamlObject = {}
         for key, value in dumped.items():

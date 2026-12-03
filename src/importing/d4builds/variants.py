@@ -2,7 +2,9 @@ import logging
 import re
 from typing import TYPE_CHECKING
 
-from src.game_data import WEAPON_TYPES, ItemType
+from pydantic import ValidationError
+
+from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
 from src.importing.d4builds.constants import (
     BUILD_OVERVIEW_XPATH,
     GA_XPATH,
@@ -20,7 +22,6 @@ from src.importing.d4builds.extraction import (
 from src.importing.d4builds.metadata import D4BuildsError, _get_affix_name, _get_item_slots, _get_legendary_aspects
 from src.importing.d4builds.paragon import extract_d4builds_paragon_steps
 from src.importing.filters import (
-    affix_dict_for_item_type,
     create_item_affix_pool,
     fix_offhand_type,
     fix_weapon_type,
@@ -32,7 +33,7 @@ from src.importing.filters import (
 from src.importing.pipeline import Variant
 from src.item import Affix, AffixType
 from src.perception import clean_str, closest_match
-from src.profiles import AffixFilterCountModel, AffixFilterModel, AspectUniqueFilterModel, ItemFilterModel
+from src.profiles import AspectUniqueFilterModel, ItemFilterModel
 
 if TYPE_CHECKING:
     from lxml import html
@@ -81,21 +82,19 @@ def extract_variant(
         item_type = None
         rarity = None
         affixes = []
-        inherents = []
 
         unique_item = slot_to_unique_name_map[slot]
         if unique_item is not None:
             unique_name, rarity = unique_item
             try:
                 item_filter.unique_aspect = [AspectUniqueFilterModel(name=unique_name)]
-            except Exception:
+            except ValidationError:
                 LOGGER.exception(
                     f"Unexpected error adding unique aspect for {unique_name}, please report a bug and include a link to the build you were trying to import."
                 )
         is_unique_like = is_unique_like_rarity(rarity)
 
         is_weapon = "weapon" in slot.lower()
-        affix_dict = affix_dict_for_item_type(item_type=item_type)
         for stat in stats:
             if stat.xpath(TEMPERING_ICON_XPATH) or stat.xpath(SANCTIFIED_ICON_XPATH):
                 continue
@@ -115,7 +114,7 @@ def extract_variant(
                 item_type = x
                 if any(substring in affix_name.lower() for substring in ["focus", "offhand", "shield", "totem"]):
                     continue
-            matched_name = closest_match(clean_str(_corrections(input_str=affix_name)), affix_dict)
+            matched_name = closest_match(clean_str(_corrections(input_str=affix_name)), GameCatalog().affix_dict)
             if matched_name is None:
                 LOGGER.error(f"Couldn't match {affix_name=}")
                 continue
@@ -151,10 +150,6 @@ def extract_variant(
         if affixes:
             item_filter.affix_pool = create_item_affix_pool(affixes=affixes, unique_like=is_unique_like)
             update_mingreateraffixcount(item_filter, request.options.require_greater_affixes)
-            if inherents:
-                item_filter.inherent_pool = [
-                    AffixFilterCountModel(count=[AffixFilterModel(name=x.name) for x in inherents])
-                ]
         item_filter.min_power = 100
         finished_filters.append(item_filter)
         finished_filter_name_hints.append(weapon_slot_name_hint(item_filter, slot))

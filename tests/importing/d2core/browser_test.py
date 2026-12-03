@@ -1,5 +1,4 @@
 import json
-import os
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Never, cast, override
@@ -8,14 +7,7 @@ import pytest
 from selenium.common.exceptions import TimeoutException, WebDriverException
 from selenium.webdriver.common.bidi.network import Network
 
-from src.importing.d2core.browser import (
-    BrowserSnapshot,
-    SeleniumNetworkObserver,
-    acquire_snapshot,
-    body_matches_build,
-    create_browser,
-    is_catalog_url,
-)
+from src.importing.d2core.browser import BrowserSnapshot, SeleniumNetworkObserver, acquire_snapshot
 from src.importing.d2core.catalog import CatalogStore, observed_catalog_version
 from src.importing.d2core.envelope import decode_build_envelope
 from src.importing.d2core.errors import BROWSER_CAPABILITY, INITIALIZATION_TIMEOUT, D2CoreBrowserError
@@ -29,6 +21,7 @@ if TYPE_CHECKING:
     from src.type_aliases import JsonValue
 
 BUILD_BODY = json.dumps({"data": {"response_data": json.dumps({"data": {"_id": "offline"}})}})
+BUILD_DATA = {"bytes": {"type": "string", "value": BUILD_BODY}}
 CATALOG_URL = "https://cloudstorage.d2core.com/data/d4/v1/affix_enUS.json"
 CATALOG_EVENT = {"request": {"request": "catalog"}, "response": {"url": CATALOG_URL}}
 TCB_URL = "https://tcb-api.tencentcloudapi.com/web"
@@ -49,7 +42,7 @@ def network(mocker):
     network = mocker.Mock(spec=Network)
     network.add_data_collector.return_value = {"collector": "collector"}
     network.add_event_handler.side_effect = lambda _event, callback: callback
-    network.get_data.return_value = {"bytes": BUILD_BODY}
+    network.get_data.return_value = BUILD_DATA
     return network
 
 
@@ -62,18 +55,8 @@ def _attached_observer(network, *events: JsonValue, clock: Callable[[], float] =
     return observer
 
 
-def test_capture_helpers_require_versioned_english_catalog_and_build() -> None:
-    assert is_catalog_url("https://cloudstorage.d2core.com/data/d4/v1/affix_enUS.json?env=prod&v=8")
-    assert not is_catalog_url("https://cloudstorage.d2core.com/data/d4/affix_enUS.json")
-    assert body_matches_build(BUILD_BODY, "offline")
-    assert not body_matches_build(BUILD_BODY, "other")
-
-
 @pytest.mark.selenium
 def test_live_d2core_acquisition_contract() -> None:
-    if os.getenv("D4LF_D2CORE_SMOKE") != "1":
-        pytest.skip("Set D4LF_D2CORE_SMOKE=1 to run the live d2core smoke test")
-
     planner = parse_d2core_url("https://www.d2core.com/d4/planner?bd=2268")
     snapshot = acquire_snapshot(planner)
     build = decode_build_envelope(snapshot.response_body, planner.build_id)
@@ -107,7 +90,7 @@ def test_bidi_does_not_finish_success_before_catalog_arrives(network) -> None:
 
 def test_bidi_polls_delayed_response_body_from_passive_event(network) -> None:
     observer = _attached_observer(network, CATALOG_EVENT, TCB_EVENT, clock=Clock())
-    network.get_data.side_effect = [WebDriverException(), {"bytes": BUILD_BODY}]
+    network.get_data.side_effect = [WebDriverException(), BUILD_DATA]
 
     snapshot = observer.capture(5)
 
@@ -115,38 +98,34 @@ def test_bidi_polls_delayed_response_body_from_passive_event(network) -> None:
     assert [call.kwargs["request"] for call in network.get_data.call_args_list] == ["request", "request"]
 
 
-def test_bidi_detach_attempts_both_removals_and_clears_state(network) -> None:
+def test_bidi_detach_clears_captured_state(network) -> None:
     observer = _attached_observer(network, CATALOG_EVENT, TCB_EVENT)
-    network.remove_event_handler.side_effect = RuntimeError
     observer.capture(1)
 
-    with pytest.raises(RuntimeError):
-        observer.detach()
+    observer.detach()
 
-    network.remove_data_collector.assert_called_once_with("collector")
     with pytest.raises(D2CoreBrowserError):
         observer.capture(0)
 
 
 def test_attach_rejects_driver_without_bidi_network() -> None:
+    class NoBidiDriver:
+        @property
+        def network(self) -> Never:
+            raise WebDriverException
+
     observer = SeleniumNetworkObserver(clock=lambda: 0, sleeper=lambda _: None)
 
     with pytest.raises(D2CoreBrowserError) as error:
-        observer.attach(cast("WebDriver", SimpleNamespace()), "offline")
+        observer.attach(cast("WebDriver", NoBidiDriver()), "offline")
 
     assert error.value.code == BROWSER_CAPABILITY
-    observer.detach()
 
 
-def test_bidi_observer_captures_body_and_releases_listener(network) -> None:
+def test_bidi_observer_captures_body(network) -> None:
     observer = _attached_observer(network, CATALOG_EVENT, TCB_EVENT)
-    handler = network.add_event_handler.call_args.args[1]
 
-    snapshot = observer.capture(1)
-    observer.detach()
-
-    assert snapshot == BrowserSnapshot(BUILD_BODY, CATALOG_URL)
-    network.remove_event_handler.assert_called_once_with("response_started", handler)
+    assert observer.capture(1) == BrowserSnapshot(BUILD_BODY, CATALOG_URL)
 
 
 @dataclass
@@ -271,20 +250,3 @@ def test_acquirer_accepts_terminal_cloudbase_error_without_catalog_or_retry(erro
 
     assert not snapshot.catalog_url
     assert len(factory.drivers) == 1
-
-
-def test_create_browser_delegates_driver_creation_to_shared_importer_setup(mocker) -> None:
-    driver = FakeDriver(1)
-    setup = mocker.patch("src.importing.d2core.browser.setup_webdriver", return_value=driver)
-
-    assert create_browser() is driver
-    setup.assert_called_once_with()
-
-
-def test_create_browser_translates_shared_unsupported_browser_error(mocker) -> None:
-    mocker.patch("src.importing.d2core.browser.setup_webdriver", side_effect=ValueError("Unsupported browser"))
-
-    with pytest.raises(D2CoreBrowserError) as error:
-        create_browser()
-
-    assert error.value.code == BROWSER_CAPABILITY

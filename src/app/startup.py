@@ -1,8 +1,6 @@
 import logging
 import os
-import pathlib
 import subprocess
-import sys
 from pathlib import Path
 
 import psutil
@@ -24,33 +22,29 @@ def show_settings_load_error(error: SettingsLoadError, parent: QWidget | None = 
 
 
 def prepare_runtime_directories() -> None:
-    settings = get_settings()
-    for directory in (LOG_DIR / "screenshots", settings.user_dir, settings.user_dir / "profiles"):
-        Path(directory).mkdir(exist_ok=True, parents=True)
+    (LOG_DIR / "screenshots").mkdir(parents=True, exist_ok=True)
+    (get_settings().user_dir / "profiles").mkdir(parents=True, exist_ok=True)
 
 
 def check_for_proper_tts_configuration() -> None:
-    if sys.platform != "win32":
-        LOGGER.debug("Skipping TTS configuration checks on non-Windows.")
-        return
-
-    d4_process_found = False
-    tts_dll = None
-    for proc in psutil.process_iter(["name", "exe"]):
-        if proc.name().lower() != "diablo iv.exe":
-            continue
-        d4_dir = Path(proc.exe()).parent
-        tts_dll = d4_dir / "saapi64.dll"
-        if not tts_dll.exists():
-            LOGGER.warning(
-                f"TTS DLL was not found in {d4_dir}. Have you followed the instructions in {SETUP_INSTRUCTIONS_URL}?"
-            )
-        else:
-            LOGGER.debug(f"TTS DLL found at {tts_dll}")
-        d4_process_found = True
-        break
-
-    if tts_dll and tts_dll.exists():
+    d4_dir = next(
+        (
+            Path(proc.exe()).parent
+            for proc in psutil.process_iter(["name", "exe"])
+            if proc.name().lower() == "diablo iv.exe"
+        ),
+        None,
+    )
+    if d4_dir is None:
+        LOGGER.warning(
+            "No process named Diablo IV.exe was found and unable to automatically determine if TTS DLL is installed."
+        )
+    elif not (tts_dll := d4_dir / "saapi64.dll").exists():
+        LOGGER.warning(
+            f"TTS DLL was not found in {d4_dir}. Have you followed the instructions in {SETUP_INSTRUCTIONS_URL}?"
+        )
+    else:
+        LOGGER.debug(f"TTS DLL found at {tts_dll}")
         try:
             env = {**os.environ, "D4LF_TTS_DLL": str(tts_dll)}
             powershell_exe = Path(os.environ["WINDIR"]) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
@@ -72,11 +66,6 @@ def check_for_proper_tts_configuration() -> None:
                 )
         except (OSError, subprocess.CalledProcessError) as error:
             LOGGER.error(f"Error checking saapi64.dll signature: {error}")
-
-    if not d4_process_found:
-        LOGGER.warning(
-            "No process named Diablo IV.exe was found and unable to automatically determine if TTS DLL is installed."
-        )
 
     settings = get_settings()
     if settings.advanced_options.disable_tts_warning:
@@ -107,13 +96,8 @@ def check_for_proper_tts_configuration() -> None:
 
 def get_d4_local_prefs_file() -> Path | None:
     candidates = [
-        pathlib.Path.home() / "Documents" / "Diablo IV" / "LocalPrefs.txt",
-        pathlib.Path.home() / "OneDrive" / "Documents" / "Diablo IV" / "LocalPrefs.txt",
-        pathlib.Path.home() / "OneDrive" / "MyDocuments" / "Diablo IV" / "LocalPrefs.txt",
+        Path.home() / documents / "Diablo IV" / "LocalPrefs.txt"
+        for documents in ("Documents", "OneDrive/Documents", "OneDrive/MyDocuments")
     ]
     existing = [file for file in candidates if file.exists()]
-    most_recent: Path | None = None
-    for file in existing:
-        if most_recent is None or file.stat().st_mtime > most_recent.stat().st_mtime:
-            most_recent = file
-    return most_recent
+    return max(existing, key=lambda file: file.stat().st_mtime, default=None)

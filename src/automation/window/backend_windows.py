@@ -3,7 +3,6 @@ import logging
 import os
 import threading
 import time
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import psutil
@@ -17,15 +16,6 @@ if TYPE_CHECKING:
     from src.automation.window.core import WindowSpec
 
 LOGGER = logging.getLogger(__name__)
-
-
-@dataclass
-class _DetectionState:
-    running: bool = True
-    thread: threading.Thread | None = None
-
-
-_DETECTION = _DetectionState()
 
 
 def list_active_window_ids() -> list[int]:
@@ -60,17 +50,13 @@ def get_window_spec_id(window_spec: WindowSpec) -> int | None:
 
 
 def start_detecting_window(window_spec: WindowSpec) -> None:
-    if _DETECTION.thread is None:
-        LOGGER.info(f"Using WinAPI to search for window: {window_spec.process_name}")
-        _DETECTION.running = True
-        _DETECTION.thread = threading.Thread(target=detect_window, args=(window_spec,), daemon=True)
-        _DETECTION.thread.start()
+    LOGGER.info(f"Using WinAPI to search for window: {window_spec.process_name}")
+    threading.Thread(target=detect_window, args=(window_spec,), daemon=True).start()
 
 
 def detect_window(window_spec: WindowSpec) -> None:
-    while _DETECTION.running:
+    while True:
         find_and_set_window_position(window_spec)
-    LOGGER.debug("Detect window thread stopped")
 
 
 def find_and_set_window_position(window_spec: WindowSpec) -> None:
@@ -88,32 +74,12 @@ def find_and_set_window_position(window_spec: WindowSpec) -> None:
     time.sleep(1)
 
 
-def stop_detecting_window() -> None:
-    _DETECTION.running = False
-    if _DETECTION.thread:
-        _DETECTION.thread.join()
-    _DETECTION.thread = None
-
-
-def move_window_to_foreground(window_spec: WindowSpec) -> None:
-    hwnd = get_window_spec_id(window_spec)
-    if hwnd is not None:
-        ctypes.windll.user32.ShowWindow(hwnd, 5)
-        ctypes.windll.user32.SetForegroundWindow(hwnd)
-
-
 def is_window_foreground(window_spec: WindowSpec) -> bool:
     hwnd = get_window_spec_id(window_spec)
     return hwnd is not None and bool(ctypes.windll.user32.GetForegroundWindow() == hwnd)
 
 
 def is_self_foreground() -> bool:
-    try:
-        fg_win = ctypes.windll.user32.GetForegroundWindow()
-        if not fg_win:
-            return False
-        lpdw_pid = ctypes.c_ulong()
-        ctypes.windll.user32.GetWindowThreadProcessId(fg_win, ctypes.byref(lpdw_pid))
-        return lpdw_pid.value == os.getpid()
-    except AttributeError, OSError:
-        return False
+    lpdw_pid = ctypes.c_ulong()
+    ctypes.windll.user32.GetWindowThreadProcessId(ctypes.windll.user32.GetForegroundWindow(), ctypes.byref(lpdw_pid))
+    return lpdw_pid.value == os.getpid()

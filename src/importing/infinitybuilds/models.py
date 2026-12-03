@@ -1,8 +1,5 @@
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, TypedDict, TypeVar
-
-if TYPE_CHECKING:
-    from src.type_aliases import JsonObject
+from typing import TypedDict
 
 
 class _RawAffix(TypedDict, total=False):
@@ -21,11 +18,30 @@ class _GearPiece(TypedDict, total=False):
     affixes: list[_RawAffix]
 
 
+class RawTalisman(TypedDict, total=False):
+    seal: str | None
+    charms: list[str | None]
+    charmAffixes: list[list[str | None]]
+    charmAffixValues: list[list[int | float | None]]
+    charmAffixGreater: list[list[bool | None]]
+
+
+class _ParagonSlot(TypedDict, total=False):
+    boardId: str
+    rotation: int
+
+
+class ParagonData(TypedDict, total=False):
+    activeNodes: list[str]
+    slots: list[_ParagonSlot]
+    glyphs: dict[str, str | None]
+
+
 class _VariantData(TypedDict, total=False):
     id: str
     name: str
     gear: list[_GearPiece]
-    paragon: JsonObject
+    paragon: ParagonData
     talisman: list[_GearPiece]
 
 
@@ -58,7 +74,10 @@ class _CatalogAffix(TypedDict, total=False):
     valueRange: _ValueRange
 
 
-CatalogT = TypeVar("CatalogT", _CatalogItem, _CatalogAspect, _CatalogAffix)
+class GearCatalog(TypedDict, total=False):
+    items: list[_CatalogItem]
+    aspects: list[_CatalogAspect]
+    affixes: list[_CatalogAffix]
 
 
 @dataclass

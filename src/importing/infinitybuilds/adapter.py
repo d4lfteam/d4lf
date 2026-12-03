@@ -90,7 +90,7 @@ def fetch_variants_infinitybuilds(request: ImportRequest, driver: WebDriver) -> 
 
 
 def _gear_variants(build_data: BuildData) -> list[tuple[str, _VariantData]]:
-    variants = [variant for variant in build_data.get("variants") or [] if variant.get("gear", [])]
+    variants = [variant for variant in build_data["variants"] if variant.get("gear", [])]
     return [(str(variant.get("id") or index), variant) for index, variant in enumerate(variants)]
 
 
@@ -104,8 +104,7 @@ def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportRe
         message = "No build data found in the InfinityBuilds page"
         raise InfinityBuildsError(message)
     build_header = _extract_build_title(raw_html_data)
-    class_name = build_data.get("classId", "")
-    if not class_name:
+    if not (class_name := build_data["classId"]):
         LOGGER.error(msg := "No class name found")
         raise InfinityBuildsError(msg)
     if not (gear_variants := _gear_variants(build_data)):
@@ -119,7 +118,7 @@ def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportRe
     if request.options.export_paragon:
         try:
             paragon_catalog = fetch_infinitybuilds_paragon_catalog(driver)
-        except TypeError, ValueError, ConnectionError:
+        except ValueError, ConnectionError:
             LOGGER.warning(
                 "Could not fetch InfinityBuilds paragon catalog data, skipping paragon export.", exc_info=True
             )
@@ -129,7 +128,7 @@ def import_infinitybuilds(request: ImportRequest, driver: WebDriver) -> ImportRe
         extracted_variant.name = variant.get("name", "")
         if paragon_catalog is not None:
             extracted_variant.paragon_steps = extract_infinitybuilds_paragon_steps(
-                variant.get("paragon") or {}, paragon_catalog, class_name
+                variant.get("paragon", {}), paragon_catalog, class_name
             )
         extracted_variant.paragon_build_name = build_header or extracted_variant.name
         extracted_variants.append(extracted_variant)
@@ -143,25 +142,22 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
     charm_filters: list[CharmFilterModel] = []
     seal_filters: list[SealFilterModel] = []
     aspect_upgrade_filters: list[str] = []
-    for raw_gear_piece in gear:
-        gear_piece = raw_gear_piece
-        item_id = _canonical_catalog_id(gear_piece.get("itemId"))
+    for gear_piece in gear:
+        item_id = _canonical_catalog_id(gear_piece.get("itemId", ""))
         item = resolved.items.get(item_id, {})
-        item_name = item.get("label", "")
-        if not item_name:
+        if not (item_name := item.get("label", "")):
             LOGGER.warning(f"Skipping {gear_piece.get('slot')} because no item name was resolved.")
             continue
         rarity = item.get("rarity", "")
         is_unique_like = is_unique_like_rarity(rarity)
-        is_runeword = item_id is not None and item_id.startswith(RUNEWORD_CATALOG_ID_PREFIX)
+        is_runeword = item_id.startswith(RUNEWORD_CATALOG_ID_PREFIX)
         # Use the resolved catalog slot name (e.g. "Sword", "Ring", "Chest Armor") rather than the
         # build's internal slot key (e.g. "mainhand", "ring1", "chest") which doesn't map 1:1.
         catalog_slot = item.get("slot", "")
         item_type = match_to_enum(ItemType, SLOT_QUALIFIER_REGEX.sub("", catalog_slot))
         if item_type is None:
             LOGGER.warning(f"Couldn't match item_type for slot {catalog_slot!r}. Please edit manually")
-        aspect_id = _canonical_catalog_id(gear_piece.get("aspectId"))
-        aspect_name = resolved.aspects.get(aspect_id, {}).get("label", "") if aspect_id is not None else ""
+        aspect_name = resolved.aspects.get(_canonical_catalog_id(gear_piece.get("aspectId", "")), {}).get("label", "")
         if aspect_name and rarity in ASPECT_UPGRADE_RARITIES and request.options.import_aspect_upgrades:
             normalized_aspect_name = _normalize_aspect_name(aspect_name)
             if normalized_aspect_name in GameCatalog().aspect_list:
@@ -171,13 +167,10 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
                     f"Legendary aspect '{aspect_name}' that is not in our aspect data, unable to add to AspectUpgrades."
                 )
         affixes = _convert_raw_to_affixes(
-            gear_piece.get("affixes") or [],
-            resolved.affixes,
-            request.options.import_greater_affixes,
-            item_type=item_type,
+            gear_piece.get("affixes", []), resolved.affixes, request.options.import_greater_affixes, item_type=item_type
         )
+        unique_name = item_name if is_unique_like else None
         if item_type == ItemType.Charm:
-            unique_name = item_name if is_unique_like and item_name else None
             set_name = _charm_set_name(item_name)
             charm_rarity = match_to_enum(ItemRarity, "common" if rarity == "normal" else rarity)
             if not affixes and unique_name is None and set_name is None and charm_rarity is None:
@@ -195,7 +188,6 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
             charm_filters.append(charm_filter)
             continue
         if item_type == ItemType.HoradricSeal:
-            unique_name = item_name if is_unique_like and item_name else None
             seal_rarity = match_to_enum(ItemRarity, rarity)
             if not affixes and unique_name is None and seal_rarity is None:
                 LOGGER.warning(f"Skipping {item_name} because it had no supported affixes, unique aspect, or rarity.")
@@ -210,7 +202,7 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
         item_filter.item_type = [item_type] if item_type else []
         if is_unique_like and not is_runeword:
             item_filter.unique_aspect = [AspectUniqueFilterModel(name=item_name)]
-        elif is_runeword and is_unique_like:
+        elif is_unique_like:
             LOGGER.warning(
                 f"Skipping unsupported runeword unique aspect for catalog item {item_id!r} ({item_name!r}); "
                 "preserving supported affixes."

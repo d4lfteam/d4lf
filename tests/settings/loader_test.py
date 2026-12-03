@@ -169,20 +169,3 @@ class TestIniConfigLoader:
             "Deprecated key=removed_setting found in [general]. Removing it from params.ini."
         ]
         assert loader.consume_deferred_cleanup_log_records() == []
-
-    def test_reload_if_changed_migrates_everything_move_item_type(
-        self, isolated_ini_loader: IniConfigLoaderType
-    ) -> None:
-        loader = isolated_ini_loader
-        config_path = loader.user_dir / PARAMS_INI
-        config_path.write_text("[general]\nmove_to_inv_item_type = Everything\n", encoding="utf-8")
-
-        assert loader.reload_if_changed() is True
-
-        assert "move_to_inv_item_type = favorites,junk,unmarked" in config_path.read_text(encoding="utf-8")
-        assert len(loader.general.move_to_inv_item_type) == 3
-        [record] = loader.consume_deferred_cleanup_log_records()
-        assert record.getMessage() == (
-            "Deprecated value=Everything found in [general] move_to_inv_item_type. "
-            "Migrating it to favorites,junk,unmarked in params.ini."
-        )

@@ -26,5 +26,5 @@ def test_advanced_options_parse_max_missing_affixes_shown(configured: str | int 
 
 
 def test_advanced_options_reject_negative_max_missing_affixes_shown() -> None:
-    with pytest.raises(ValidationError, match="greater than zero"):
+    with pytest.raises(ValidationError, match="greater than or equal to 0"):
         AdvancedOptionsModel(max_missing_affixes_shown="-1")

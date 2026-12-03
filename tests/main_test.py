@@ -46,9 +46,8 @@ def test_run_does_not_construct_qt_for_cli_modes(monkeypatch) -> None:
 
 def test_cli_settings_failure_is_logged_before_load_without_qt(monkeypatch, capsys) -> None:
     calls = []
-    error = SettingsLoadError(Path("params.ini"), ValueError("invalid"), log_path=Path("logs"))
+    error = SettingsLoadError(Path("params.ini"), ValueError("invalid"))
     monkeypatch.setattr(main_module.sys, "argv", ["d4lf", "--autoupdate"])
-    monkeypatch.setattr(main_module.src.logger, "is_configured", lambda: False)
     monkeypatch.setattr(main_module.src.logger, "setup", lambda **_kwargs: calls.append("setup"))
 
     def fail_settings_load() -> Never:

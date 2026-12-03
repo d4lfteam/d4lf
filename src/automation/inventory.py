@@ -23,19 +23,10 @@ class ItemSlot:
 
 class InventoryBase(Menu):
     def __init__(self, rows: int = 3, columns: int = 11, is_stash: bool = False) -> None:
-        super().__init__()
         self.rows = rows
         self.columns = columns
         self.slots_roi = getattr(get_ui_coordinates().roi, f"slots_{self.rows}x{self.columns}")
-        if is_stash:
-            self.junk_template = "junk_stash"
-        else:
-            self.junk_template = "junk_inv"
-
-    def get_max_slot_size(self) -> int:
-        y_size = int(self.slots_roi[3]) // self.rows
-        x_size = int(self.slots_roi[2]) // self.columns
-        return max(y_size, x_size)
+        self.junk_template = "junk_stash" if is_stash else "junk_inv"
 
     def get_item_slots(self, img: np.ndarray | None = None) -> tuple[list[ItemSlot], list[ItemSlot]]:
         if img is None:

@@ -28,57 +28,43 @@ class DragHandleButton(QPushButton):
 
 class ActivityProfileDragMixin:
     def _start_drag(self: ActivityLogWidget, event: QMouseEvent | None, row_widget: QWidget, handle: QWidget) -> None:
-        if event is None:
-            return
-        if event.buttons() != Qt.MouseButton.LeftButton:
+        if event is None or event.buttons() != Qt.MouseButton.LeftButton:
             return
         click_pos = handle.mapTo(row_widget, event.position().toPoint())
         drag = QDrag(row_widget)
         mime = QMimeData()
         mime.setText(str(id(row_widget)))
         drag.setMimeData(mime)
-        pixmap = row_widget.grab()
-        drag.setPixmap(pixmap)
+        drag.setPixmap(row_widget.grab())
         drag.setHotSpot(click_pos)
         opacity_effect = QGraphicsOpacityEffect()
         opacity_effect.setOpacity(0.3)
         row_widget.setGraphicsEffect(opacity_effect)
-        idx = self.profile_layout.indexOf(row_widget)
-        self.profile_layout.insertWidget(idx, self.drop_indicator)
+        self.profile_layout.insertWidget(self.profile_layout.indexOf(row_widget), self.drop_indicator)
         self.drop_indicator.show()
         drag.exec(Qt.DropAction.MoveAction)
         row_widget.setGraphicsEffect(None)
         self.drop_indicator.hide()
 
     def dragEnterEvent(self: ActivityLogWidget, a0: QDragEnterEvent | None) -> None:  # ruff:ignore[N802]
-        if a0 is None:
-            return
-        mime_data = a0.mimeData()
-        if mime_data is not None and mime_data.hasText():
+        if a0 is not None and (mime_data := a0.mimeData()) is not None and mime_data.hasText():
             a0.acceptProposedAction()
 
     def dragMoveEvent(self: ActivityLogWidget, a0: QDragMoveEvent | None) -> None:  # ruff:ignore[N802]
-        if a0 is None:
-            return
-        mime_data = a0.mimeData()
-        if mime_data is None:
+        if a0 is None or (mime_data := a0.mimeData()) is None:
             return
         source_id = mime_data.text()
 
-        global_pos = self.mapToGlobal(a0.position().toPoint())
         viewport = self.profile_scroll.viewport()
-        if viewport is None:
+        scroll_bar = self.profile_scroll.verticalScrollBar()
+        if viewport is None or scroll_bar is None:
             return
-        viewport_pos = viewport.mapFromGlobal(global_pos)
+        viewport_y = viewport.mapFromGlobal(self.mapToGlobal(a0.position().toPoint())).y()
         margin = 40
-        if viewport_pos.y() < margin:
-            sb = self.profile_scroll.verticalScrollBar()
-            if sb is not None:
-                sb.setValue(sb.value() - 10)
-        elif viewport_pos.y() > viewport.height() - margin:
-            sb = self.profile_scroll.verticalScrollBar()
-            if sb is not None:
-                sb.setValue(sb.value() + 10)
+        if viewport_y < margin:
+            scroll_bar.setValue(scroll_bar.value() - 10)
+        elif viewport_y > viewport.height() - margin:
+            scroll_bar.setValue(scroll_bar.value() + 10)
 
         pos = self.profile_container.mapFrom(self, a0.position().toPoint())
         dragged_row = None
@@ -101,8 +87,7 @@ class ActivityProfileDragMixin:
             target_row = item.widget()
             if not target_row or target_row in (dragged_row, self.drop_indicator):
                 continue
-            rect = target_row.geometry()
-            mid_y = rect.center().y()
+            mid_y = target_row.geometry().center().y()
             if (i > current_idx and pos.y() > mid_y) or (i < current_idx and pos.y() < mid_y):
                 self.profile_layout.insertWidget(i, self.drop_indicator)
                 self.profile_layout.insertWidget(i, dragged_row)

@@ -107,10 +107,8 @@ def _get_affix_counts(tts_section: list[str], item: Item, start: int) -> tuple[i
 def _compute_affix_layout(tts_section: list[str], item: Item) -> tuple[int, int, list[str], str | None]:
     starting_index = _get_affix_starting_location_from_tts_section(tts_section, item)
     inherent_num, affixes_num = _get_affix_counts(tts_section, item, starting_index)
-    affixes: list[str] = _get_affixes_from_tts_section(tts_section, starting_index, inherent_num + affixes_num)
-    aspect_or_set_text: str | None = _get_aspect_or_set_from_tts_section(
-        tts_section, item, starting_index, len(affixes)
-    )
+    affixes = tts_section[starting_index : starting_index + inherent_num + affixes_num]
+    aspect_or_set_text = _get_aspect_or_set_from_tts_section(tts_section, item, starting_index, len(affixes))
     return inherent_num, affixes_num, affixes, aspect_or_set_text
 
 
@@ -165,15 +163,10 @@ def _add_sigil_affixes_from_tts(tts_section: list[str], item: Item) -> Item:
         first_affix_index = 4
         second_affix_index = 6
 
-    affixes = [tts_section[first_affix_index], tts_section[second_affix_index]]
-
-    for affix_name in affixes:
-        normalized_name = correct_name(keep_letters_and_spaces(affix_name))
-        if normalized_name is None:
-            normalized_name = ""
-        affix = Affix(name=normalized_name)
-        affix.type = AffixType.normal
-        item.affixes.append(affix)
+    item.affixes.extend(
+        Affix(name=correct_name(keep_letters_and_spaces(tts_section[index])))
+        for index in (first_affix_index, second_affix_index)
+    )
 
     item.rarity = SigilRules.default().for_item(item).rarity
 
@@ -240,7 +233,7 @@ def _create_base_item_from_tts(tts_item: list[str]) -> Item | None:
         starting_item_type_index = 2
     elif item.rarity == ItemRarity.Common:
         starting_item_type_index = 0
-    item.item_type = _get_item_type(" ".join(search_string_split[starting_item_type_index:]))
+    item.item_type = GameCatalog().item_type_from_text(" ".join(search_string_split[starting_item_type_index:]))
     item.name = correct_name(title)
     if item.name in GameCatalog().bad_tts_uniques:
         item.name = GameCatalog().bad_tts_uniques[item.name]
@@ -257,12 +250,10 @@ def _create_base_item_from_tts(tts_item: list[str]) -> Item | None:
 from src.perception.parser.details import (  # ruff:ignore[E402]
     _get_affix_from_text,
     _get_affix_starting_location_from_tts_section,
-    _get_affixes_from_tts_section,
     _get_aspect_from_name,
     _get_aspect_from_text,
     _get_aspect_or_set_from_tts_section,
     _get_item_rarity,
-    _get_item_type,
     _has_type_name,
     _is_known_affix_text,
     _item_type_names,

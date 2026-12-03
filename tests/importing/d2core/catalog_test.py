@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, cast
 import httpx2
 import pytest
 
-from src.importing.d2core.catalog import CatalogStore, validate_catalog
+from src.importing.d2core.catalog import CatalogStore, is_catalog_url, observed_catalog_version, validate_catalog
 from src.importing.d2core.errors import D2CoreCatalogError
 
 if TYPE_CHECKING:
@@ -59,3 +59,13 @@ def test_paragon_catalog_requires_board_node_and_glyph_collections() -> None:
         validate_catalog("paragon", {"Druid": {"board": {}}})
     catalog = validate_catalog("paragon", {"Druid": {"board": {}, "node": {}, "glyph": {}}})
     assert "Druid" in catalog
+
+
+def test_catalog_url_must_be_versioned_english_catalog() -> None:
+    url = "https://cloudstorage.d2core.com/data/d4/v1/affix_enUS.json?env=prod&v=8"
+
+    assert is_catalog_url(url)
+    assert observed_catalog_version(url) == "v1"
+    assert not is_catalog_url("https://cloudstorage.d2core.com/data/d4/affix_enUS.json")
+    with pytest.raises(ValueError, match="versioned English"):
+        observed_catalog_version("")

@@ -16,4 +16,3 @@ class Vendor(InventoryBase):
             roi="vendor_menu_icon",
             use_grayscale=True,
         )
-        self.curr_tab = 0

@@ -36,7 +36,7 @@ def _request(
     import_greater_affixes: bool = False,
     require_greater_affixes: bool = False,
     custom_file_name: str | None = None,
-    filename_parts: tuple[FilenamePart | str, ...] = (FilenamePart.SOURCE, FilenamePart.CLASS),
+    filename_parts: tuple[FilenamePart, ...] = (FilenamePart.SOURCE, FilenamePart.CLASS),
     export_paragon: bool = False,
 ) -> ImportRequest:
     return ImportRequest(

@@ -122,9 +122,6 @@ def _first_text(tooltip: etree._Element, xpath: str) -> str:
     return _texts_from_nodes(nodes)[0] if nodes else ""
 
 
-__all__ = [name for name in globals() if not name.startswith("__")]
-
-
 def _extract_d4builds_seal_charm_filters(
     driver: WebDriver, request: ImportRequest
 ) -> tuple[list[CharmFilterModel], list[SealFilterModel]]:
@@ -132,7 +129,7 @@ def _extract_d4builds_seal_charm_filters(
     seal_filters = []
     set_names = []
 
-    for _, charm_element in enumerate(driver.find_elements(By.CSS_SELECTOR, ACTIVE_CHARM_CSS)):
+    for charm_element in driver.find_elements(By.CSS_SELECTOR, ACTIVE_CHARM_CSS):
         tooltip_html = hover_and_get_tooltip_html(driver=driver, element=charm_element, tooltip_css=CHARM_TOOLTIP_CSS)
         charm_filter, set_name = _create_charm_filter_from_tooltip_html(
             tooltip_html=tooltip_html, require_gas=request.options.require_greater_affixes

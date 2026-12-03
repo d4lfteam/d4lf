@@ -26,15 +26,14 @@ class ReleaseAsset(TypedDict):
     browser_download_url: str
 
 
-class ReleaseData(TypedDict, total=False):
+class ReleaseData(TypedDict):
     tag_name: str
     assets: list[ReleaseAsset]
 
 
 def normalize_version(version: str) -> str:
-    if version and not version.startswith("v"):
-        return f"v{version.strip()}"
-    return version
+    version = version.strip()
+    return version if version.startswith("v") else f"v{version}"
 
 
 def _current_version() -> str:
@@ -54,7 +53,7 @@ def get_latest_release() -> ReleaseData | None:
     except (HTTPError, JSONDecodeError) as e:
         LOGGER.error(f"Error fetching release info: {e}")
         return None
-    return cast("ReleaseData | None", next(iter(release_data), None) if include_prereleases else release_data)
+    return cast("ReleaseData", release_data[0] if include_prereleases else release_data)
 
 
 def _print_changes_between_releases(current_version: str, latest_version: str) -> None:
@@ -123,11 +122,11 @@ def _preprocess() -> bool:
 
     LOGGER.info("Checking for latest release...")
     release_data = get_latest_release()
-    if release_data is None or not release_data:
+    if release_data is None:
         LOGGER.warning("Unable to find latest release on github, can't automatically update.")
         return False
 
-    latest_version = normalize_version(release_data.get("tag_name") or "")
+    latest_version = normalize_version(release_data["tag_name"])
     LOGGER.info(f"Latest release tag: {latest_version}")
     if current_version == latest_version:
         LOGGER.info("✓ You're already on the latest version!")
@@ -147,8 +146,7 @@ def _preprocess() -> bool:
             return False
 
     zip_asset = next(
-        (a for a in release_data.get("assets", []) if a["name"].startswith("d4lf_") and a["name"].endswith(".zip")),
-        None,
+        (a for a in release_data["assets"] if a["name"].startswith("d4lf_") and a["name"].endswith(".zip")), None
     )
     if zip_asset is None:
         LOGGER.error("Could not find d4lf zip file in release assets.")
@@ -172,12 +170,6 @@ def _postprocess() -> bool:
     _print_header()
     temp_dir = _temp_dir()
     updated_to_version = (temp_dir / "version").read_text().strip()
-    if not updated_to_version:
-        LOGGER.error(
-            "Pre-processing update data was missing! Try to update manually by downloading the newest D4LF release."
-        )
-        return False
-
     current_version = _current_version()
     if updated_to_version != current_version:
         LOGGER.error(
@@ -186,8 +178,7 @@ def _postprocess() -> bool:
         return False
 
     LOGGER.info("Cleaning up temporary files")
-    if temp_dir.exists():
-        shutil.rmtree(temp_dir, ignore_errors=True)
+    shutil.rmtree(temp_dir, ignore_errors=True)
     LOGGER.info("Temporary files are removed")
     LOGGER.info(_SEPARATOR)
     LOGGER.info(f"✓ Successfully updated to {updated_to_version}!")
@@ -215,12 +206,12 @@ def notify_if_update() -> None:
         return
 
     release = get_latest_release()
-    if release is None or not release:
+    if release is None:
         LOGGER.warning("Unable to find latest release of d4lf on github, skipping check for updates.")
         return
 
     current_version = _current_version()
-    latest_version = normalize_version(release.get("tag_name") or "")
+    latest_version = normalize_version(release["tag_name"])
     if current_version != latest_version:
         LOGGER.info(_SEPARATOR)
         LOGGER.info(

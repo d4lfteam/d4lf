@@ -65,7 +65,7 @@ class _GlobalHotkeyRegistry:
             for hotkey, hotkey_keys in self._hotkey_keys.items():
                 if hotkey_keys == pressed_keys and hotkey not in self._active_hotkeys:
                     self._active_hotkeys.add(hotkey)
-                    callbacks.extend(self._callbacks.get(hotkey, {}).values())
+                    callbacks.extend(self._callbacks[hotkey].values())
 
         for callback in callbacks:
             callback()
@@ -103,13 +103,11 @@ class _GlobalHotkeyRegistry:
     def remove_hotkey(self, handle: int) -> None:
         with self._lock:
             hotkey = self._handle_to_hotkey.pop(handle)
-            callbacks = self._callbacks.get(hotkey)
-            if callbacks is None:
-                return
-            callbacks.pop(handle, None)
+            callbacks = self._callbacks[hotkey]
+            del callbacks[handle]
             if not callbacks:
-                self._callbacks.pop(hotkey, None)
-                self._hotkey_keys.pop(hotkey, None)
+                del self._callbacks[hotkey]
+                del self._hotkey_keys[hotkey]
             self._restart_listener()
 
 

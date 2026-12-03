@@ -16,11 +16,8 @@ NODE_ENTRY_PART_COUNT = 3
 def normalize_paragon(
     raw_variant: Mapping[str, JsonValue], *, class_name: str, variant_name: str, catalogs: CatalogStore, warn: Warn
 ) -> list[list[JsonObject]]:
-    raw_boards = raw_variant.get("paragon")
-    if not isinstance(raw_boards, Mapping):
-        return []
-    paragon = catalogs.data.get("paragon", {})
-    class_catalog = _class_catalog(paragon, class_name)
+    raw_boards = cast("Mapping[str, JsonValue]", raw_variant.get("paragon", {}))
+    class_catalog = cast("Mapping[str, Mapping[str, JsonValue]]", catalogs.data.get("paragon", {}).get(class_name, {}))
     boards = class_catalog.get("board", {})
     glyphs = class_catalog.get("glyph", {})
     class_slug = class_slug_from_name(class_name)
@@ -28,7 +25,7 @@ def normalize_paragon(
     for board_key, raw_board in sorted(raw_boards.items(), key=_board_index):
         if not isinstance(raw_board, Mapping) or raw_board.get("deleted") is True:
             continue
-        board = boards.get(str(board_key)) if isinstance(boards, Mapping) else None
+        board = boards.get(board_key)
         if not isinstance(board, Mapping):
             warn(OPTIONAL_ENTRY_JOIN, variant_name, "paragon", str(board_key))
             continue
@@ -47,9 +44,7 @@ def normalize_paragon(
             ):
                 warn(OPTIONAL_ENTRY_JOIN, variant_name, "paragon", str(node_key or entry))
                 continue
-            transformed = transform_flat_index(row * GRID + column, rotation % 4)
-            if 0 <= transformed < NODES_LEN:
-                nodes[transformed] = True
+            nodes[transform_flat_index(row * GRID + column, rotation % 4)] = True
         glyph_id, glyph_name = _glyph(cast("Mapping[str, JsonValue]", raw_board), glyphs, class_slug)
         result.append(
             {
@@ -57,25 +52,16 @@ def normalize_paragon(
                 "Glyph": glyph_name,
                 "Rotation": rotation_info_quarter_turn(rotation),
                 "Nodes": nodes,
-                "BoardId": str(board_key),
+                "BoardId": board_key,
                 "GlyphId": glyph_id,
             }
         )
     return [result] if result else []
 
 
-def _class_catalog(paragon: Mapping[str, JsonValue], class_name: str) -> Mapping[str, JsonValue]:
-    for key in (class_name, class_name.title(), class_name.casefold(), class_name.upper()):
-        value = paragon.get(key)
-        if isinstance(value, Mapping):
-            return cast("Mapping[str, JsonValue]", value)
-    empty_catalog: dict[str, JsonValue] = {}
-    return empty_catalog
-
-
-def _glyph(raw_board: Mapping[str, JsonValue], glyphs: JsonValue, class_slug: str) -> tuple[str, str]:
+def _glyph(raw_board: Mapping[str, JsonValue], glyphs: Mapping[str, JsonValue], class_slug: str) -> tuple[str, str]:
     raw = raw_board.get("glyph")
-    if not isinstance(raw, Mapping) or not raw or not isinstance(glyphs, Mapping):
+    if not isinstance(raw, Mapping) or not raw:
         return "", ""
     _glyph_id, source_key = next(iter(raw.items()))
     glyph = glyphs.get(str(source_key))
@@ -108,8 +94,4 @@ def _quarter_turns(value: JsonValue) -> int:
 
 
 def _board_index(item: tuple[str, JsonValue]) -> int:
-    value = item[1].get("index", 0) if isinstance(item[1], Mapping) else 0
-    try:
-        return int(cast("str | int", value))
-    except TypeError, ValueError:
-        return 0
+    return as_int(item[1].get("index")) if isinstance(item[1], Mapping) else 0

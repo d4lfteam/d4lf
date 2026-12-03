@@ -1,19 +1,13 @@
-import logging
 import sys
 import tkinter as tk
-from contextlib import suppress
 
 from src.desktop import is_alive
-from src.paragon.data import _clamp_int, _format_build_display_name, format_board_display_text
+from src.paragon.data import _format_build_display_name, format_board_display_text
 from src.paragon.overlay.contracts import ParagonOverlayContract
 from src.paragon.overlay.helpers import tk_lbl
 from src.paragon.overlay.theme import CARD_BG, FS_BOARD_CARD, FS_GRID_COLOR, GOLD, SELECT_BG, TEXT, TRANSPARENT_KEY
-from src.paragon.transform import GRID, NODES_LEN, nodes_to_grid
+from src.paragon.transform import GRID, nodes_to_grid
 from src.perception import game_window_roi
-
-LOGGER = logging.getLogger(__name__)
-X11_WHEEL_UP_BUTTON = 4
-X11_WHEEL_DOWN_BUTTON = 5
 
 if sys.platform == "win32":
     import win32con
@@ -23,26 +17,21 @@ if sys.platform == "win32":
 class OverlayGridMixin(ParagonOverlayContract):
     def _update_board_selection(self) -> None:
         for i, card in enumerate(self.board_container.winfo_children()):
-            selected = i == self.selected_board_idx
-            bg, fg = (SELECT_BG, GOLD) if selected else (CARD_BG, TEXT)
-            with suppress(Exception):
-                card.configure({"bg": bg})
+            bg, fg = (SELECT_BG, GOLD) if i == self.selected_board_idx else (CARD_BG, TEXT)
+            card.configure({"bg": bg})
             for child in card.winfo_children():
-                with suppress(Exception):
-                    child.configure({"bg": bg, "fg": fg})
+                child.configure({"bg": bg, "fg": fg})
 
     def _select_board_card(self, idx: int) -> None:
-        self.selected_board_idx = _clamp_int(idx, 0, max(0, len(self.boards) - 1), 0)
+        self.selected_board_idx = idx
         self._update_board_selection()
         self.redraw()
         self._persist_state()
 
     def _toggle_collapsed_mode(self) -> None:
         self._cfg.is_collapsed = not self._cfg.is_collapsed
-        with suppress(Exception):
-            self.lbl_mode.config(text="Compact View" if self._cfg.is_collapsed else "Full View")
-        if is_alive(getattr(self, "btn_view_switch", None)):
-            self.btn_view_switch.config(text="⤢" if self._cfg.is_collapsed else "⤡")
+        self.lbl_mode.config(text="Compact View" if self._cfg.is_collapsed else "Full View")
+        self.btn_view_switch.config(text="⤢" if self._cfg.is_collapsed else "⤡")
         self.redraw()
         self._persist_state()
 
@@ -50,23 +39,11 @@ class OverlayGridMixin(ParagonOverlayContract):
         for w in self.board_container.winfo_children():
             w.destroy()
 
-        t = "Paragon"
-        if self.builds:
-            b = self.builds[self.current_build_idx]
-            t = _format_build_display_name(b.get("name"))
-            if not t:
-                t = _format_build_display_name(b.get("profile"))
-        self.lbl_title.config(text=t or "Paragon")
-
-        if not self.boards:
-            return
+        self.lbl_title.config(text=_format_build_display_name(self.builds[self.current_build_idx]["name"]))
         acc = self._accent_frame_color()
 
         for idx, bd in enumerate(self.boards):
-            txt = format_board_display_text(bd)
-            sel = idx == self.selected_board_idx
-            bg, fg = (SELECT_BG, GOLD) if sel else (CARD_BG, TEXT)
-
+            bg, fg = (SELECT_BG, GOLD) if idx == self.selected_board_idx else (CARD_BG, TEXT)
             c = tk.Frame(
                 self.board_container,
                 bg=bg,
@@ -77,7 +54,7 @@ class OverlayGridMixin(ParagonOverlayContract):
             c.pack(fill="x", pady=8)
             lbl = tk_lbl(
                 c,
-                text=txt,
+                text=format_board_display_text(bd),
                 fg=fg,
                 bg=bg,
                 anchor="w",
@@ -90,20 +67,10 @@ class OverlayGridMixin(ParagonOverlayContract):
             c.bind("<Button-1>", lambda _e, i=idx: self._select_board_card(i))
 
         self._apply_accent_frames()
-        with suppress(Exception):
-            self.btn_build_menu.config(state=(tk.NORMAL if len(self.builds) > 1 else tk.DISABLED))
+        self.btn_build_menu.config(state=(tk.NORMAL if len(self.builds) > 1 else tk.DISABLED))
 
     def _on_boards_mousewheel(self, e: tk.Event) -> None:
-        delta = (
-            -1
-            if getattr(e, "delta", 0) > 0 or getattr(e, "num", 0) == X11_WHEEL_UP_BUTTON
-            else 1
-            if getattr(e, "delta", 0) < 0 or getattr(e, "num", 0) == X11_WHEEL_DOWN_BUTTON
-            else 0
-        )
-        if delta:
-            with suppress(Exception):
-                self.boards_canvas.yview_scroll(int(delta), "units")
+        self.boards_canvas.yview_scroll(-1 if e.delta > 0 else 1, "units")
 
     def _move_grid(self, dx: int, dy: int) -> None:
         if self._cfg.grid_locked:
@@ -129,36 +96,31 @@ class OverlayGridMixin(ParagonOverlayContract):
 
     def _on_grid_drag_start(self, e: tk.Event) -> None:
         self.focus_set()
-        border_rect: tuple[int, int, int, int] | None = self._border_rect
-        if self._cfg.grid_locked or border_rect is None:
-            self._dragging_grid = False
+        self._dragging_grid = False
+        if self._cfg.grid_locked or self._border_rect is None:
             return
-        x1, y1, x2, y2, g, x, y = (*border_rect, int(self._border_grab), int(e.x), int(e.y))
+        x1, y1, x2, y2 = self._border_rect
+        g, x, y = self._border_grab, e.x, e.y
         if (
             not (x1 - g <= x <= x2 + g and y1 - g <= y <= y2 + g)
             or min(abs(x - x1), abs(x - x2), abs(y - y1), abs(y - y2)) > g
         ):
-            self._dragging_grid = False
             return
 
-        self._dragging_grid, self._drag_start_xy = True, (int(e.x_root), int(e.y_root))
+        self._dragging_grid, self._drag_start_xy = True, (e.x_root, e.y_root)
         self._drag_start_grid = (
-            (int(self.grid_x_collapsed), int(self.grid_y_collapsed))
-            if self._cfg.is_collapsed
-            else (int(self.grid_x), int(self.grid_y))
+            (self.grid_x_collapsed, self.grid_y_collapsed) if self._cfg.is_collapsed else (self.grid_x, self.grid_y)
         )
 
     def _on_grid_drag_move(self, e: tk.Event) -> None:
         if not self._dragging_grid:
             return
-        dx, dy = (int(e.x_root) - self._drag_start_xy[0], int(e.y_root) - self._drag_start_xy[1])
+        x = self._drag_start_grid[0] + e.x_root - self._drag_start_xy[0]
+        y = self._drag_start_grid[1] + e.y_root - self._drag_start_xy[1]
         if self._cfg.is_collapsed:
-            self.grid_x_collapsed, self.grid_y_collapsed = (
-                self._drag_start_grid[0] + dx,
-                self._drag_start_grid[1] + dy,
-            )
+            self.grid_x_collapsed, self.grid_y_collapsed = x, y
         else:
-            self.grid_x, self.grid_y = (self._drag_start_grid[0] + dx, self._drag_start_grid[1] + dy)
+            self.grid_x, self.grid_y = x, y
         self.redraw()
 
     def _on_grid_drag_end(self, _: tk.Event) -> None:
@@ -169,96 +131,71 @@ class OverlayGridMixin(ParagonOverlayContract):
     def _set_click_through(self, *, enabled: bool) -> None:
         if sys.platform != "win32":
             return
-
-        try:
-            hwnd = win32gui.GetAncestor(int(self.winfo_id()), win32con.GA_ROOT)
-            styles = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE)
-            new_styles = styles | win32con.WS_EX_TRANSPARENT if enabled else styles & ~win32con.WS_EX_TRANSPARENT
-            if new_styles != styles:
-                win32gui.SetWindowLong(hwnd, win32con.GWL_EXSTYLE, new_styles)
-                win32gui.SetWindowPos(
-                    hwnd,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOZORDER | win32con.SWP_FRAMECHANGED,
-                )
-        except tk.TclError, AttributeError, TypeError, ValueError, win32gui.error:
-            LOGGER.debug("Failed to set click through style", exc_info=True)
-
-    def _update_click_through(self) -> None:
-        try:
-            if not self._cfg.grid_locked:
-                self._set_click_through(enabled=False)
-                return
-
-            if not self.winfo_viewable():
-                return
-
-            px, py = self.winfo_pointerxy()
-            rx = self.winfo_rootx()
-            ry = self.winfo_rooty()
-            rw = self._cfg.panel_w
-            rh = self.winfo_height()
-
-            popup_active = is_alive(getattr(self, "_settings_popup", None), mapped=True) or is_alive(
-                getattr(self, "_build_popup", None), mapped=True
+        hwnd = win32gui.GetAncestor(self.winfo_id(), win32con.GA_ROOT)
+        styles = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE)
+        new_styles = styles | win32con.WS_EX_TRANSPARENT if enabled else styles & ~win32con.WS_EX_TRANSPARENT
+        if new_styles != styles:
+            win32gui.SetWindowLong(hwnd, win32con.GWL_EXSTYLE, new_styles)
+            win32gui.SetWindowPos(
+                hwnd,
+                0,
+                0,
+                0,
+                0,
+                0,
+                win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOZORDER | win32con.SWP_FRAMECHANGED,
             )
 
-            over_panel = (rx <= px < rx + rw) and (ry <= py < ry + rh)
-            target_enabled = not (over_panel or popup_active)
-            self._set_click_through(enabled=target_enabled)
-        except (tk.TclError, AttributeError, ValueError, TypeError) as e:
-            LOGGER.debug("Failed to update click-through state: %s", e)
+    def _update_click_through(self) -> None:
+        if not self._cfg.grid_locked:
+            self._set_click_through(enabled=False)
+            return
+        if not self.winfo_viewable():
+            return
+
+        px, py = self.winfo_pointerxy()
+        rx, ry = self.winfo_rootx(), self.winfo_rooty()
+        over_panel = rx <= px < rx + self._cfg.panel_w and ry <= py < ry + self.winfo_height()
+        popup_active = is_alive(self._settings_popup, mapped=True) or is_alive(self._build_popup, mapped=True)
+        self._set_click_through(enabled=not (over_panel or popup_active))
 
     def _poll_click_through(self) -> None:
-        if self._supports_click_through and is_alive(self):
-            self._update_click_through()
+        if is_alive(self):
             self.after(100, self._poll_click_through)
+            self._update_click_through()
 
-    def _get_resolution(self) -> tuple[int, int]:
-        with suppress(Exception):
-            return (int(self._res.resolution[0]), int(self._res.resolution[1]))
-        return (self.winfo_screenwidth(), self.winfo_screenheight())
+    def _get_resolution(self) -> tuple[int, ...]:
+        return self._res.resolution
 
     def _get_cam_roi(self) -> tuple[int, int, int, int] | None:
-        try:
-            r = game_window_roi()
-            if not r or r.get("width", 0) <= 0:
-                return None
-            return (int(r["left"]), int(r["top"]), int(r["width"]), int(r["height"]))
-        except KeyError, TypeError, ValueError:
-            return None
+        r = game_window_roi()
+        return (r["left"], r["top"], r["width"], r["height"]) if r["width"] > 0 else None
 
     def _apply_geometry(self) -> None:
         self._close_build_dropdown()
-        roi = self._get_cam_roi()
-        rx, ry, rw, rh = roi or (0, 0, *self._get_resolution())
-        self.geometry(f"{int(rw)}x{int(rh)}+{int(rx)}+{int(ry)}")
-        with suppress(Exception):
-            self.canvas.config(width=int(rw), height=int(rh))
+        rx, ry, rw, rh = self._get_cam_roi() or (0, 0, *self._get_resolution())
+        self.geometry(f"{rw}x{rh}+{rx}+{ry}")
+        self.canvas.config(width=rw, height=rh)
 
     def redraw(self) -> None:
         self.canvas.delete("all")
-        if not self.boards or len(n := self.boards[self.selected_board_idx].nodes) != NODES_LEN:
+        if not self.boards:
             return
 
-        grid, acc = nodes_to_grid(n), self._accent_frame_color()
+        grid, acc = nodes_to_grid(self.boards[self.selected_board_idx].nodes), self._accent_frame_color()
         self._apply_accent_frames()
 
-        cs = int(self._cfg.cell_size_collapsed if self._cfg.is_collapsed else self._cfg.cell_size)
-        gx, gy = (int(self.grid_x_collapsed), int(self.grid_y_collapsed)) if self._cfg.is_collapsed else (int(self.grid_x), int(self.grid_y))  # fmt: skip
+        cs = self._cfg.cell_size_collapsed if self._cfg.is_collapsed else self._cfg.cell_size
+        gx, gy = (
+            (self.grid_x_collapsed, self.grid_y_collapsed) if self._cfg.is_collapsed else (self.grid_x, self.grid_y)
+        )
 
         gpx, bw = GRID * cs, self._grid_frame_thickness()
         bp = max(2, bw)
 
         self.canvas.create_rectangle(gx - bp, gy - bp, gx + gpx + bp, gy + gpx + bp, outline=acc, width=bw)
-        self._border_rect, self._border_grab = (
-            (int(gx - bp), int(gy - bp), int(gx + gpx + bp), int(gy + gpx + bp)),
-            max(12, (bw * 2) + 2),
-        )
+        self._border_rect = (gx - bp, gy - bp, gx + gpx + bp, gy + gpx + bp)
+        self._border_grab = max(12, (bw * 2) + 2)
 
         for i in range(GRID + 1):
             p = i * cs

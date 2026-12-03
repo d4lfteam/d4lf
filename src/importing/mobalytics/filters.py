@@ -128,9 +128,7 @@ def build_variant(
         )
         inherents = _convert_raw_to_affixes(raw_inherents, item_type=item_type, guessed_set_name=guessed_set_name)
         if item_type in [ItemType.HoradricSeal, ItemType.Charm]:
-            unique_name = (
-                correct_name(item_name) if correct_name(item_name) in GameCatalog().aspect_unique_dict else None
-            )
+            unique_name = name if (name := correct_name(item_name)) in GameCatalog().aspect_unique_dict else None
             set_name = _extract_mobalytics_charm_set_name(item) if item_type == ItemType.Charm else None
             if not affixes and unique_name is None and set_name is None:
                 LOGGER.warning(f"Skipping {item_name} because it had no supported affixes, unique aspect, or set name.")
@@ -170,7 +168,7 @@ def build_variant(
         charm_filters=charm_filters,
         seal_filters=seal_filters,
         aspect_upgrade_filters=aspect_upgrade_filters,
-        paragon_steps=extract_mobalytics_paragon_steps(dict(paragon_data)),
+        paragon_steps=extract_mobalytics_paragon_steps(paragon_data),
         paragon_build_name=build_name,
     )
 

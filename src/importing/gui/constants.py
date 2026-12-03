@@ -10,7 +10,6 @@ class _CheckboxConfig:
     setting: str
     tooltip: str
     default: str
-    fallbacks: tuple[str, ...] = ()
 
 
 _CHECKBOX_CONFIGS = (
@@ -41,7 +40,6 @@ _CHECKBOX_CONFIGS = (
         setting="add_to_profiles",
         tooltip="Do you want to add this build to your active profiles upon generating?",
         default="false",
-        fallbacks=("import_add_to_profiles",),
     ),
     _CheckboxConfig(
         name="import_gas_checkbox",
@@ -49,7 +47,6 @@ _CHECKBOX_CONFIGS = (
         setting="import_greater_affixes",
         tooltip="Include the greater affix tags from the build, making it look for GAs?",
         default="false",
-        fallbacks=("import_gas",),
     ),
     _CheckboxConfig(
         name="require_all_gas_checkbox",
@@ -57,7 +54,6 @@ _CHECKBOX_CONFIGS = (
         setting="require_all_greater_affixes",
         tooltip="Are the GAs required to match the item?",
         default="false",
-        fallbacks=("require_all_gas",),
     ),
     _CheckboxConfig(
         name="export_paragon_checkbox",

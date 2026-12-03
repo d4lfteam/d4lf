@@ -1,16 +1,15 @@
 import enum
 import logging
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, field_validator, model_validator
 
-from src.settings.binding import validate_hotkey
-from src.settings.validation import check_greater_than_zero
+from src.settings.binding import canonicalize_hotkey
+from src.settings.types import SettingInput  # ruff:ignore[TC001]
 
 MODULE_LOGGER = logging.getLogger(__name__)
 HIDE_FROM_GUI_KEY = "hide_from_gui"
 IS_HOTKEY_KEY = "is_hotkey"
 CATEGORY_KEY = "category"
-COORDINATE_VALUE_COUNT = 2
 
 
 class SettingsCategory(enum.StrEnum):
@@ -104,7 +103,7 @@ class AdvancedOptionsModel(_IniBaseModel):
         json_schema_extra={CATEGORY_KEY: SettingsCategory.ADVANCED},
     )
     exit_key: str = Field(default="f12", description="Hotkey to exit d4lf", json_schema_extra={IS_HOTKEY_KEY: "True"})
-    fast_vision_mode_coordinates: tuple[int, int] | None = Field(
+    fast_vision_mode_coordinates: tuple[NonNegativeInt, NonNegativeInt] | None = Field(
         default=None,
         description="The top left coordinates of the desired location of the fast vision mode overlay in pixels. For example: (300, 500). Set to blank for default behavior.",
         title="Fast Vision Mode Coordinates",
@@ -141,7 +140,7 @@ class AdvancedOptionsModel(_IniBaseModel):
         title="Show Technical Information In Logs",
         json_schema_extra={LIVE_RELOAD_GROUP_KEY: "log_level", CATEGORY_KEY: SettingsCategory.ADVANCED},
     )
-    max_missing_affixes_shown: int = Field(
+    max_missing_affixes_shown: NonNegativeInt = Field(
         default=0,
         description=(
             "How many missing filter affixes the vision mode overlays show per matched profile, in the order they "
@@ -227,35 +226,14 @@ class AdvancedOptionsModel(_IniBaseModel):
     )
     @classmethod
     def key_must_exist(cls, k: str) -> str:
-        return validate_hotkey(k)
-
-    @field_validator("max_missing_affixes_shown")
-    @classmethod
-    def max_missing_affixes_shown_not_negative(cls, v: int) -> int:
-        return check_greater_than_zero(v)
+        return canonicalize_hotkey(k)
 
     @field_validator("fast_vision_mode_coordinates", mode="before")
     @classmethod
-    def convert_fast_vision_mode_coordinates(cls, v: str) -> tuple[int, int] | None:
-        if not v:
-            return None
-        if isinstance(v, str):
-            if v == "None":
-                return None
-            v = v.strip("()")
-            parts = [int(part.strip()) for part in v.replace(",", " ").split()]
-            if len(parts) != COORDINATE_VALUE_COUNT:
-                msg = "Expected two integers for coordinates."
-                raise ValueError(msg)
-            for x in parts:
-                check_greater_than_zero(x)
-            return parts[0], parts[1]
-        if isinstance(v, tuple) and len(v) == COORDINATE_VALUE_COUNT and all(isinstance(x, int) for x in v):
-            for x in v:
-                check_greater_than_zero(x)
-            return v[0], v[1]
-        msg = "vision_mode_coordinates must be a tuple of two integers or blank"
-        raise ValueError(msg)
+    def parse_fast_vision_mode_coordinates(cls, v: SettingInput) -> SettingInput:
+        if not isinstance(v, str):
+            return v
+        return None if v == "None" else v.strip("()").replace(",", " ").split() or None
 
 
 class CharModel(_IniBaseModel):
@@ -269,4 +247,4 @@ class CharModel(_IniBaseModel):
     @field_validator("inventory")
     @classmethod
     def key_must_exist(cls, k: str) -> str:
-        return validate_hotkey(k)
+        return canonicalize_hotkey(k)

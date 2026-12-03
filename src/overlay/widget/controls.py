@@ -129,31 +129,19 @@ class _OverlayControls(BossTimerContract):
         self.after(100, self._check_popup_focus)
 
     def _check_popup_focus(self) -> None:
-        if not self._settings_popup or not self._settings_popup.winfo_exists():
-            return
-
-        focus = self.focus_get()
-        if focus:
-            if is_descendant(focus, self._settings_popup):
-                return
-            for sub in self._open_submenus.values():
-                if is_descendant(focus, sub):
-                    return
-
-        self._close_all_submenus()
-        self._destroy_settings_popup()
+        if self._settings_popup is not None and not is_descendant(self.focus_get(), self._settings_popup):
+            self._destroy_settings_popup()
 
     def _open_submenu(
         self, parent_btn: tk.Button, submenu_id: str, content_builder: Callable[[tk.Toplevel], None]
     ) -> None:
         for key, existing_popup in list(self._open_submenus.items()):
-            if key != submenu_id and existing_popup.winfo_exists() and existing_popup.master is parent_btn.master:
-                existing_popup.destroy()
+            if key != submenu_id and is_descendant(existing_popup.master, parent_btn.master):
                 del self._open_submenus[key]
+                existing_popup.destroy()
 
         if submenu_id in self._open_submenus:
-            self._open_submenus[submenu_id].destroy()
-            del self._open_submenus[submenu_id]
+            self._open_submenus.pop(submenu_id).destroy()
             return
 
         submenu_popup = create_popup(parent_btn.master)
@@ -175,7 +163,7 @@ class _OverlayControls(BossTimerContract):
         submenu_popup.lift()
 
         submenu_popup.bind("<FocusOut>", self._on_popup_focus_out)
-        submenu_popup.bind("<Escape>", lambda _: (self._destroy_settings_popup(), self._close_all_submenus()))
+        submenu_popup.bind("<Escape>", lambda _: self._destroy_settings_popup())
 
         self._open_submenus[submenu_id] = submenu_popup
 

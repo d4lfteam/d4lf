@@ -1,6 +1,7 @@
 from typing import TYPE_CHECKING
 
 from src.game_data import GameCatalog
+from src.profiles import CharmFilterModel, ItemFilterModel, SealFilterModel
 
 if TYPE_CHECKING:
     from PyQt6.QtWidgets import QWidget
@@ -27,13 +28,20 @@ def get_affixes_for_set(affix_dict: dict[str, str], set_list: list[str], target_
     return result
 
 
-def affix_dict_for_widget(widget: QWidget) -> dict[str, str]:
+def parent_config(widget: QWidget) -> ItemFilterModel | CharmFilterModel | SealFilterModel | None:
     current = widget
     while current:
         config = getattr(current, "config", None)
-        if config.__class__.__name__ == "SealFilterModel":
-            return GameCatalog().seal_affix_dict
-        if config.__class__.__name__ == "CharmFilterModel":
-            return GameCatalog().charm_affix_dict
+        if isinstance(config, ItemFilterModel | CharmFilterModel | SealFilterModel):
+            return config
         current = current.parent()
+    return None
+
+
+def affix_dict_for_widget(widget: QWidget) -> dict[str, str]:
+    config = parent_config(widget)
+    if isinstance(config, SealFilterModel):
+        return GameCatalog().seal_affix_dict
+    if isinstance(config, CharmFilterModel):
+        return GameCatalog().charm_affix_dict
     return GameCatalog().affix_dict

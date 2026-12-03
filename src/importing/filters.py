@@ -183,8 +183,6 @@ def unique_filter_name[FilterT](filter_name_template: str, filters: Sequence[Map
 def deduplicate_filters[FilterModelT: ItemFilterModel | CharmFilterModel | SealFilterModel](
     filters: Sequence[FilterModelT], name_hints: Sequence[str | None] | None = None
 ) -> list[dict[str, FilterModelT]]:
-    if not filters:
-        return []
     groups: list[tuple[str, FilterModelT, int]] = []
     for i, filter_spec in enumerate(filters):
         for idx, (base_name, existing_model, count) in enumerate(groups):
@@ -193,7 +191,7 @@ def deduplicate_filters[FilterModelT: ItemFilterModel | CharmFilterModel | SealF
                 break
         else:
             if isinstance(filter_spec, ItemFilterModel):
-                hint = name_hints[i] if name_hints is not None and len(name_hints) > 0 else None
+                hint = name_hints[i] if name_hints is not None else None
                 base_name = (
                     hint
                     if hint is not None and hint != "" and filter_spec.item_type == WEAPON_TYPES

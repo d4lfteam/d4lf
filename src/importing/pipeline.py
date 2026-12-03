@@ -50,12 +50,11 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
     selected_paragon = None
 
     for index, variant in enumerate(build.variants):
-        affix_filters = deduplicate_filters(
-            list(variant.affix_filters), name_hints=variant.affix_filter_name_hints or None
-        )
         profile = ProfileModel(
             name="imported profile",
-            Affixes=sort_profile_filters(affix_filters),
+            Affixes=sort_profile_filters(
+                deduplicate_filters(variant.affix_filters, name_hints=variant.affix_filter_name_hints or None)
+            ),
             Charms=_enabled_category_filters(variant.charm_filters, options.import_charms),
             Seals=_enabled_category_filters(variant.seal_filters, options.import_seals),
         )

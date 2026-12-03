@@ -19,6 +19,7 @@ class ProfileEditorWindow(QMainWindow):
         self.settings = QSettings("d4lf", "profile_editor")
         self._initial_profile = profile_name
         self._closing = False
+        self.profile_tab: ProfileTab | None = None
 
         if ICON_PATH.exists():
             self.setWindowIcon(QIcon(str(ICON_PATH)))
@@ -49,11 +50,9 @@ class ProfileEditorWindow(QMainWindow):
 
         if a0 is None:
             return
-        profile_tab = getattr(self, "profile_tab", None)
-        if profile_tab is None:
+        if self.profile_tab is None:
             self._closing = True
-            a0.accept()
-        elif profile_tab.check_close_save():
-            a0.accept()
-        else:
+        elif not self.profile_tab.check_close_save():
             a0.ignore()
+            return
+        a0.accept()

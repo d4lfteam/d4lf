@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from src.settings import AspectFilterType, CosmeticFilterType, UnfilteredUniquesType
@@ -58,7 +58,7 @@ class EvaluationSettings:
     filter_tributes: bool = True
     filter_seals: bool = True
     filter_charms: bool = True
-    handle_cosmetics: CosmeticFilterType = field(default_factory=lambda: CosmeticFilterType.ignore)
+    handle_cosmetics: CosmeticFilterType = CosmeticFilterType.ignore
     keep_aspects: AspectFilterType = AspectFilterType.upgrade
     handle_uniques: UnfilteredUniquesType = UnfilteredUniquesType.favorite
 

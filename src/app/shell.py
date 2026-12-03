@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src import __version__
-from src.app.backend import BackendWorker, get_perception_module
+from src.app.backend import BackendWorker
 from src.app.dashboard import ActivityLogWidget
 from src.app.lifecycle import UnifiedWindowLifecycle
 from src.desktop import DISCORD_ICON, GITHUB_ICON, ICON_PATH
@@ -25,17 +25,15 @@ from src.desktop.themes import DARK_THEME_TEMPLATE, LIGHT_THEME_TEMPLATE
 from src.desktop.widgets import set_accent_color
 from src.importing import create_importer_window
 from src.logger import apply_settings as apply_logging_settings
-from src.logger import consume_startup_log_records, is_configured, remove_transient_gui_handlers
-from src.logger import setup as setup_logging
+from src.logger import consume_startup_log_records, remove_transient_gui_handlers
 from src.loot import get_filter_colors
 from src.profiles.ui import ProfileEditorWindow
 from src.settings import LOG_LEVEL_SETTING_KEYS, SettingsLoadError, get_settings, has_any_changed
 from src.settings.ui import ConfigWindow
 
 if sys.platform == "win32":
+    from src import perception
     from src.item.filter import Filter
-else:
-    Filter = None
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
@@ -43,7 +41,6 @@ if TYPE_CHECKING:
     from src.item.filter import ProfileLoadReport
 
 LOGGER = logging.getLogger(__name__)
-perception_module = get_perception_module()
 
 
 def _show_status(indicator: QLabel, name: str, state: bool | None, on_text: str, off_text: str) -> None:
@@ -65,12 +62,12 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         self.settings_load_error_signal.connect(self._on_settings_load_error)
         self._child_windows: dict[str, QMainWindow] = {}
         self._config = get_settings()
-        if ICON_PATH.exists():
-            self.setWindowIcon(QIcon(str(ICON_PATH)))
+        self.setWindowIcon(QIcon(str(ICON_PATH)))
         self.apply_theme()
         self._setup_logging()
         self._setup_ui()
         self._setup_tray()
+        self._config.register_load_error_listener(self.settings_load_error_signal.emit)
         self._init_backend()
         self.restore_geometry()
         self._status_timer = QTimer(self)
@@ -78,33 +75,21 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         self._status_timer.start(500)
 
     def _setup_logging(self) -> None:
-        running_from_source = not getattr(sys, "frozen", False)
         root_logger = logging.getLogger()
-        adv = self._config.advanced_options
-        if not is_configured():
-            setup_logging(
-                log_level=adv.log_lvl.value,
-                enable_stdout=running_from_source,
-                technical=adv.technical_log_info,
-                timestamp=adv.log_timestamp,
-                buffer_startup=True,
-            )
         remove_transient_gui_handlers(root_logger)
         self.console_handler = QtLogHandler()
         self.console_handler.name = "QT_CONSOLE"
         root_logger.addHandler(self.console_handler)
-        apply_logging_settings(adv)
+        apply_logging_settings(self._config.advanced_options)
         self._config.register_change_listener(self._on_config_changed_log_level)
-        self._config.register_load_error_listener(self.settings_load_error_signal.emit)
 
     def _on_settings_load_error(self, error: SettingsLoadError) -> None:
-        if hasattr(self, "tray_icon"):
-            self.tray_icon.showMessage(
-                "D4LF settings reload failed",
-                f"Could not reload {error.config_path.name}; see the Activity log ({error.log_path}).",
-                QSystemTrayIcon.MessageIcon.Warning,
-                10000,
-            )
+        self.tray_icon.showMessage(
+            "D4LF settings reload failed",
+            f"Could not reload {error.config_path.name}; see the Activity log ({error.log_path}).",
+            QSystemTrayIcon.MessageIcon.Warning,
+            10000,
+        )
 
     def _on_config_changed_log_level(self, changed_keys: frozenset[str]) -> None:
         if not has_any_changed(changed_keys, LOG_LEVEL_SETTING_KEYS):
@@ -123,7 +108,7 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         self.setMinimumSize(800, 600)
         self.tabs = QTabWidget()
         self.setCentralWidget(self.tabs)
-        self.activity_tab = ActivityLogWidget(parent=self)
+        self.activity_tab = ActivityLogWidget(self)
         self.console_output = ANSIConsoleWidget()
         self.tabs.addTab(self.activity_tab, "Dashboard")
         self.tabs.addTab(self.console_output, "Full Logs")
@@ -156,17 +141,12 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
             (DISCORD_ICON, "https://discord.gg/YyzaPhAN6T"),
             (GITHUB_ICON, "https://github.com/d4lfteam/d4lf"),
         ):
-            button = QPushButton()
-            self._setup_social_button(button, icon, url)
-            layout.addWidget(button)
+            layout.addWidget(self._create_social_button(icon, url))
         self.tabs.setCornerWidget(container, Qt.Corner.TopRightCorner)
 
-    def _setup_social_button(self, btn: QPushButton, icon_path: Path, url: str) -> None:
-        if icon_path.exists():
-            btn.setIcon(QIcon(str(icon_path)))
-            btn.setIconSize(QSize(24, 24))
-        else:
-            btn.setText("D" if "discord" in url else "G")
+    def _create_social_button(self, icon_path: Path, url: str) -> QPushButton:
+        btn = QPushButton(QIcon(str(icon_path)), "")
+        btn.setIconSize(QSize(24, 24))
         btn.setFixedSize(30, 30)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setToolTip(url)
@@ -174,9 +154,10 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
             "QPushButton { background-color: transparent; border: none; } QPushButton:hover { background-color: #333; border-radius: 4px; }"
         )
         btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(url)))
+        return btn
 
     def _refresh_dashboard_status(self) -> None:
-        self.update_tts_status(perception_module.is_connected() if perception_module is not None else None)
+        self.update_tts_status(perception.is_connected() if sys.platform == "win32" else None)
         if self.worker and self.worker.script_handler:
             self.update_vision_status(self.worker.script_handler.vision_mode.running())
 
@@ -191,8 +172,6 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
             self._backend_thread = None
             self.worker = None
             return
-        if Filter is None:
-            return
         Filter().register_profile_failure_listener(self.profile_load_report_signal.emit)
         self._backend_thread = QThread()
         self.worker = BackendWorker()
@@ -202,10 +181,7 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         self._backend_thread.start()
 
     def _on_profile_load_report(self, report: ProfileLoadReport) -> None:
-        if hasattr(self, "tray_icon"):
-            self.tray_icon.showMessage(
-                "D4LF profile loading", report.message, QSystemTrayIcon.MessageIcon.Warning, 10000
-            )
+        self.tray_icon.showMessage("D4LF profile loading", report.message, QSystemTrayIcon.MessageIcon.Warning, 10000)
 
     def _show_singleton_modal[**P](
         self, key: str, window_class: Callable[P, QMainWindow], *args: P.args, **kwargs: P.kwargs

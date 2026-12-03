@@ -5,23 +5,15 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from src.item import ASPECT_UPGRADES_LABEL, FilterResult
-from src.perception import DescrDetection, LocatorResult
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
 
     from src.item import Affix, Item
+    from src.perception import LocatorResult
 
 Point = tuple[int, int]
 ItemRoi = tuple[int, int, int, int]
-CROP_ROI_VALUE_COUNT = 4
-
-
-@dataclass(frozen=True)
-class TargetCenterSelection:
-    center: Point
-    index: int
-    distance: float
 
 
 def select_target_center(
@@ -30,75 +22,18 @@ def select_target_center(
     possible_vendor_centers: np.ndarray,
     *,
     is_in_shop: bool,
-) -> TargetCenterSelection:
+) -> Point:
     centers = possible_vendor_centers if is_in_shop else possible_centers
-    if len(centers) == 0:
-        error_message = "at least one possible item center is required"
-        raise ValueError(error_message)
-
-    centers_array = np.asarray(centers)
-    delta = centers_array - np.asarray(mouse_position)
-    distances = np.linalg.norm(delta, axis=1)
-    closest_index = int(np.argmin(distances))
-    center_array = centers_array[closest_index]
-    return TargetCenterSelection(
-        center=(int(center_array[0]), int(center_array[1])),
-        index=closest_index,
-        distance=float(distances[closest_index]),
-    )
+    x, y = centers[np.argmin(np.linalg.norm(centers - np.asarray(mouse_position), axis=1))]
+    return int(x), int(y)
 
 
-def as_item_roi(crop_roi: list[int] | None) -> ItemRoi | None:
-    if crop_roi is None or len(crop_roi) != CROP_ROI_VALUE_COUNT:
-        return None
-    return (crop_roi[0], crop_roi[1], crop_roi[2], crop_roi[3])
-
-
-class TooltipConfirmationStatus(StrEnum):
-    ABSENT = "absent"
-    INVALID = "invalid"
-    UNCONFIRMED = "unconfirmed"
-    CONFIRMED = "confirmed"
-
-
-@dataclass(frozen=True)
-class TooltipConfirmation:
-    status: TooltipConfirmationStatus
-    item_roi: ItemRoi | None
-
-    @property
-    def confirmed(self) -> bool:
-        return self.status is TooltipConfirmationStatus.CONFIRMED
-
-
-def confirm_stable_tooltip(
-    detection: DescrDetection,
-    *,
-    second_found: bool | None = None,
-    second_cropped_descr: np.ndarray | None = None,
-    histogram_score: float | None = None,
-    minimum_score: float = 0.99,
-) -> TooltipConfirmation:
-    if not detection.found or detection.crop_roi is None or detection.cropped_descr is None:
-        return TooltipConfirmation(TooltipConfirmationStatus.ABSENT, None)
-    if len(detection.crop_roi) != CROP_ROI_VALUE_COUNT:
-        return TooltipConfirmation(TooltipConfirmationStatus.INVALID, None)
-    item_roi = as_item_roi(detection.crop_roi)
-    if item_roi is None:
-        return TooltipConfirmation(TooltipConfirmationStatus.INVALID, None)
-
-    is_stable = (
-        second_found is True
-        and second_cropped_descr is not None
-        and histogram_score is not None
-        and histogram_score >= minimum_score
-    )
-    status = TooltipConfirmationStatus.CONFIRMED if is_stable else TooltipConfirmationStatus.UNCONFIRMED
-    return TooltipConfirmation(status, item_roi)
+def as_item_roi(crop_roi: list[int]) -> ItemRoi:
+    x, y, w, h = crop_roi
+    return x, y, w, h
 
 
 class FilterOutcome(StrEnum):
-    STALE = "stale"
     SKIPPED = "skipped"
     NO_MATCH = "no_match"
     MATCH = "match"
@@ -113,21 +48,19 @@ class FilterEvaluation:
     aspect_matched: bool = False
 
 
-def classify_filter_outcome(
-    item_descr: Item, current_item: Item | None, filter_result: FilterResult
-) -> FilterEvaluation:
-    if current_item is None or item_descr != current_item:
-        return FilterEvaluation(FilterOutcome.STALE, filter_result)
+def classify_filter_outcome(filter_result: FilterResult) -> FilterEvaluation:
     if filter_result.skipped:
         return FilterEvaluation(FilterOutcome.SKIPPED, filter_result)
 
     matched_affixes = tuple(filter_result.matched[0].matched_affixes) if filter_result.matched else ()
     aspect_matched = any(matched.aspect_match for matched in filter_result.matched)
     if not filter_result.keep:
-        return FilterEvaluation(FilterOutcome.NO_MATCH, filter_result, matched_affixes, aspect_matched)
-    if any(matched.profile.endswith(ASPECT_UPGRADES_LABEL) for matched in filter_result.matched):
-        return FilterEvaluation(FilterOutcome.CODEX_UPGRADE, filter_result, matched_affixes, aspect_matched)
-    return FilterEvaluation(FilterOutcome.MATCH, filter_result, matched_affixes, aspect_matched)
+        outcome = FilterOutcome.NO_MATCH
+    elif any(matched.profile.endswith(ASPECT_UPGRADES_LABEL) for matched in filter_result.matched):
+        outcome = FilterOutcome.CODEX_UPGRADE
+    else:
+        outcome = FilterOutcome.MATCH
+    return FilterEvaluation(outcome, filter_result, matched_affixes, aspect_matched)
 
 
 @dataclass(frozen=True)
@@ -136,33 +69,3 @@ class RenderCommand:
     item_roi: ItemRoi
     evaluation: FilterEvaluation | None = None
     locator_result: LocatorResult | None = None
-
-
-@dataclass(frozen=True)
-class MarkerLocationResult:
-    locator_result: LocatorResult
-    item_roi: ItemRoi | None
-    retried: bool
-
-
-def locate_markers_with_retry(
-    detection: DescrDetection,
-    *,
-    locate: Callable[[DescrDetection], LocatorResult],
-    retry_detection: DescrDetection | None = None,
-    initial_result: LocatorResult | None = None,
-) -> MarkerLocationResult:
-    result = initial_result
-    if result is None:
-        result = locate(detection) if detection.cropped_descr is not None else LocatorResult([], reliable=False)
-    item_roi = as_item_roi(detection.crop_roi)
-    if result.reliable or retry_detection is None or not retry_detection.found:
-        return MarkerLocationResult(locator_result=result, item_roi=item_roi, retried=False)
-
-    retry_result = (
-        locate(retry_detection) if retry_detection.cropped_descr is not None else LocatorResult([], reliable=False)
-    )
-    retry_roi = as_item_roi(retry_detection.crop_roi)
-    return MarkerLocationResult(
-        locator_result=retry_result, item_roi=retry_roi if retry_roi is not None else item_roi, retried=True
-    )

@@ -38,7 +38,7 @@ def _collect_hotkey_setting_keys() -> set[str]:
 
 
 def has_any_changed(changed_keys: AbstractSet[str], relevant_keys: set[str]) -> bool:
-    return any(key in changed_keys for key in relevant_keys)
+    return not relevant_keys.isdisjoint(changed_keys)
 
 
 HOTKEY_SETTING_KEYS = _collect_hotkey_setting_keys()

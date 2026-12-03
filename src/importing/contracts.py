@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Protocol, cast, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 from src.profiles import ParagonPayloadModel, ProfileModel, normalize_profile_file_name
 
@@ -39,10 +39,9 @@ class ImportOptions:
     export_paragon: bool = False
     multi_build: bool = False
     custom_file_name: str | None = None
-    filename_parts: tuple[FilenamePart | str, ...] = DEFAULT_FILENAME_PARTS
+    filename_parts: tuple[FilenamePart, ...] = DEFAULT_FILENAME_PARTS
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "filename_parts", tuple(FilenamePart(part) for part in self.filename_parts))
         if self.custom_file_name is not None:
             object.__setattr__(self, "custom_file_name", self.custom_file_name.split(".", 1)[0].strip() or None)
 
@@ -50,12 +49,6 @@ class ImportOptions:
 @dataclass(frozen=True, slots=True)
 class VariantSelection:
     ids: tuple[str, ...]
-
-    @classmethod
-    def from_ids(cls, ids: VariantSelection | tuple[str, ...]) -> VariantSelection:
-        if isinstance(ids, VariantSelection):
-            return ids
-        return cls(ids)
 
     def __contains__(self, value: str) -> bool:
         return value in self.ids
@@ -72,16 +65,9 @@ class ImportRequest:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "url", self.url.strip().replace("\n", ""))
-        if self.variant_selection is not None and not isinstance(self.variant_selection, VariantSelection):
-            message = "variant_selection must be a VariantSelection"
-            raise TypeError(message)
 
-    @property
-    def filename_parts(self) -> tuple[FilenamePart, ...]:
-        return cast("tuple[FilenamePart, ...]", self.options.filename_parts)
-
-    def with_variant_selection(self, selection: VariantSelection | tuple[str, ...]) -> ImportRequest:
-        return replace(self, variant_selection=VariantSelection.from_ids(selection))
+    def with_variant_selection(self, ids: tuple[str, ...]) -> ImportRequest:
+        return replace(self, variant_selection=VariantSelection(ids))
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,14 +134,14 @@ def assemble_profile_file_name(
     season_number: str = "",
     build_header: str = "",
     variant_name: str = "",
-    filename_parts: tuple[FilenamePart | str, ...] = DEFAULT_FILENAME_PARTS,
+    filename_parts: tuple[FilenamePart, ...] = DEFAULT_FILENAME_PARTS,
 ) -> str:
-    selected = {FilenamePart(part) for part in filename_parts}
+    selected = set(filename_parts)
     source = _normalize_name_part(source_name) or "imported"
     title = _clean_build_header(source, build_header, season_number)
     class_name = _normalize_name_part(class_name) or "unknown"
     variant = _normalize_name_part(variant_name)
-    season_match = re.search(r"\d+", str(season_number))
+    season_match = re.search(r"\d+", season_number)
     season = f"s{season_match.group(0)}" if season_match else ""
     parts: list[str] = []
     if FilenamePart.SOURCE in selected:
@@ -188,7 +174,7 @@ def _clean_build_header(source_name: str, build_header: str, season_number: str)
             if clean.endswith(f"{separator}{label.casefold()}"):
                 clean = clean.removesuffix(f"{separator}{label.casefold()}")
                 break
-    if re.search(r"\d+", str(season_number)):
+    if re.search(r"\d+", season_number):
         clean = re.sub(r"^\s*(?:S\d+|Season\s+\d+)\b", "", clean, count=1, flags=re.IGNORECASE)
         clean = re.sub(r"\(\s*(?:S\d+|Season\s+\d+)\s*\)", "", clean, flags=re.IGNORECASE)
         clean = re.sub(r"\b(?:S\d+|Season\s+\d+)\b", "", clean, flags=re.IGNORECASE)
@@ -196,4 +182,4 @@ def _clean_build_header(source_name: str, build_header: str, season_number: str)
 
 
 def _normalize_name_part(value: str) -> str:
-    return re.sub(r"\s+", " ", str(value or "").strip()).casefold()
+    return re.sub(r"\s+", " ", value.strip()).casefold()

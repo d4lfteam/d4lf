@@ -33,6 +33,6 @@ def test_repack_shows_only_enabled_timer_groups(monkeypatch) -> None:
 
     overlay._repack()
 
-    assert groups["wb_group"].pack_calls == [{"side": "left", "padx": 2}]
+    assert groups["wb_group"].pack_calls == [{"side": "left", "anchor": "center", "padx": 2}]
     assert groups["legion_group"].pack_calls == []
     assert groups["ht_group"].pack_calls == []

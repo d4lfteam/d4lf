@@ -126,8 +126,4 @@ def normalize_hotkey(hotkey: str) -> str:
     return "+".join(_to_backend_token(token) for token in _split_hotkey_tokens(canonicalize_hotkey(hotkey)))
 
 
-def validate_hotkey(hotkey: str) -> str:
-    return canonicalize_hotkey(hotkey)
-
-
-__all__ = ["canonicalize_hotkey", "normalize_hotkey", "validate_hotkey"]
+__all__ = ["canonicalize_hotkey", "normalize_hotkey"]

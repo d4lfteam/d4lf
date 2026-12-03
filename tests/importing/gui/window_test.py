@@ -124,7 +124,7 @@ def test_generate_passes_selected_filename_parts(qapp, importer_settings, monkey
     window._generate_button_click()
 
     [captured_config] = source.imported
-    assert captured_config.filename_parts == (FilenamePart.SOURCE, FilenamePart.CLASS, FilenamePart.BUILD_TITLE)
+    assert captured_config.options.filename_parts == (FilenamePart.SOURCE, FilenamePart.CLASS, FilenamePart.BUILD_TITLE)
 
     window.close()
 

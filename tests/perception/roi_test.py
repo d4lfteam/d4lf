@@ -8,16 +8,6 @@ def test_get_center() -> None:
 
 
 def test_intersect() -> None:
-    rects = [(2, 2, 6, 6), (4, 4, 6, 6)]
-    intersection = intersect(rects)
-    assert intersection == (4, 4, 4, 4)
-
-    rects = [(2, 2, 2, 2), (5, 5, 2, 2)]
-    intersection = intersect(rects)
-    assert intersection is None
-
-    intersection = intersect([(2, 2, 6, 6)], [(4, 4, 6, 6)])
-    assert intersection == (4, 4, 4, 4)
-
-    intersection = intersect([2, 2, 6, 6], [4, 4, 6, 6])
-    assert intersection == (4, 4, 4, 4)
+    assert intersect((2, 2, 6, 6), (4, 4, 6, 6)) == (4, 4, 4, 4)
+    assert intersect((2, 2, 2, 2), (5, 5, 2, 2)) is None
+    assert intersect([2, 2, 6, 6], [4, 4, 6, 6]) == (4, 4, 4, 4)

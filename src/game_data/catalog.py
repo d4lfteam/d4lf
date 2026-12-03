@@ -2,7 +2,7 @@ import json
 import logging
 import pathlib
 import threading
-from typing import TYPE_CHECKING, ClassVar, Self, TypeGuard, cast
+from typing import TYPE_CHECKING, ClassVar, Self, cast
 
 from src.game_data.item_type import ItemType
 from src.settings import BASE_DIR, get_settings
@@ -12,21 +12,6 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 GAME_CATALOG_LOCK = threading.RLock()
-
-
-def _is_string_map(value: JsonValue) -> TypeGuard[dict[str, str]]:
-    return isinstance(value, dict) and all(
-        isinstance(key, str) and isinstance(item, str) for key, item in value.items()
-    )
-
-
-def _load_string_map(path: pathlib.Path) -> dict[str, str]:
-    with path.open(encoding="utf-8") as file:
-        data = cast("JsonValue", json.load(file))
-    if not _is_string_map(data):
-        msg = f"Expected a JSON object containing only string keys and values: {path}"
-        raise ValueError(msg)
-    return data
 
 
 class GameCatalog:
@@ -47,28 +32,20 @@ class GameCatalog:
     tribute_dict: dict[str, str]
 
     _instance: ClassVar[Self | None] = None
-    data_loaded = False
 
     def __new__(cls) -> Self:
         with GAME_CATALOG_LOCK:
             if cls._instance is None:
                 instance = super().__new__(cls)
-                instance.data_loaded = False
+                instance.load_data()
                 cls._instance = instance
-                try:
-                    instance.load_data()
-                except BaseException:
-                    cls._instance = None
-                    instance.data_loaded = False
-                    raise
-                instance.data_loaded = True
             return cls._instance
 
     def load_data(self) -> None:
         language_dir = pathlib.Path(BASE_DIR / f"assets/lang/{get_settings().general.language}")
-        self.affix_dict = _load_string_map(language_dir / "affixes.json")
-        self.seal_affix_dict = _load_string_map(language_dir / "seals_affixes.json")
-        self.charm_affix_dict = _load_string_map(language_dir / "charms_affixes.json")
+        self.affix_dict = cast("dict[str, str]", self._load_json(language_dir / "affixes.json"))
+        self.seal_affix_dict = cast("dict[str, str]", self._load_json(language_dir / "seals_affixes.json"))
+        self.charm_affix_dict = cast("dict[str, str]", self._load_json(language_dir / "charms_affixes.json"))
 
         self.aspect_list = cast("list[str]", self._load_json(language_dir / "aspects.json"))
         corrections = cast("JsonObject", self._load_json(language_dir / "corrections.json"))
@@ -90,7 +67,7 @@ class GameCatalog:
             for section in ("dungeons", "minor", "major", "positive")
             for key, value in self.affix_sigil_dict_all[section].items()
         }
-        self.tribute_dict = _load_string_map(language_dir / "tributes.json")
+        self.tribute_dict = cast("dict[str, str]", self._load_json(language_dir / "tributes.json"))
         self.tooltips = cast("JsonObject", self._load_json(language_dir / "tooltips.json"))
         self.aspect_unique_dict = cast("JsonObject", self._load_json(language_dir / "uniques.json"))
         self.set_list = cast("list[str]", self._load_json(language_dir / "sets.json"))

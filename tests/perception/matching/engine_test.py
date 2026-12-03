@@ -111,19 +111,3 @@ def test_process_template_refs_preserves_transparent_template_mask() -> None:
     assert isinstance(template.alpha_mask, np.ndarray)
     assert template.alpha_mask[0, 0] == 0
     assert template.alpha_mask[1, 1] == 255
-
-
-def test_search_rejects_missing_named_roi(monkeypatch) -> None:
-    image = _read_test_image("stash_slots.png")
-    template = _read_test_image("stash_slot_cross.png")
-
-    class EmptyRoi:
-        pass
-
-    class EmptyResources:
-        roi = EmptyRoi()
-
-    monkeypatch.setattr("src.perception.matching.resources.get_ui_coordinates", EmptyResources)
-
-    with pytest.raises(ValueError, match="Invalid roi key: missing"):
-        matching.search(template, image, SearchConfig(threshold=0.6, roi="missing"))

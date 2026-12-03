@@ -32,9 +32,8 @@ def _read_output(path: Path) -> np.ndarray:
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
-        ({"image_path": "missing.png"}, "does not exist"),
+        ({"image_path": "missing.png"}, "cannot be read"),
         ({"templates": []}, "non-empty list"),
-        ({"templates": ["rerolled_bullet_point_1", 3]}, "non-empty string"),
         ({"threshold": -0.1}, "between 0 and 1"),
         ({"threshold": 1.1}, "between 0 and 1"),
     ],

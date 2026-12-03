@@ -45,4 +45,3 @@ class AffixesTab(FilterTabGroup[ItemFilterModel]):
             for editor in self.editors():
                 if isinstance(editor, AffixGroupEditor):
                     editor.min_power.setValue(dialog.get_value())
-                    editor.update_min_power()

@@ -28,25 +28,18 @@ def raise_configuration_error(message: str) -> NoReturn:
 
 
 def parse_resolution(resolution: str) -> tuple[int, int]:
-    if not isinstance(resolution, str) or re.fullmatch(r"[1-9]\d*x[1-9]\d*", resolution) is None:
+    if re.fullmatch(r"[1-9]\d*x[1-9]\d*", resolution) is None:
         raise_configuration_error(f"Game resolution must use WIDTHxHEIGHT form, got {resolution!r}.")
     width, height = (int(value) for value in resolution.split("x"))
     return width, height
 
 
 def load_replay_image(image_path: Path | str, *, label: str) -> tuple[Path, np.ndarray]:
-    try:
-        normalized_path = Path(image_path)
-    except TypeError:
-        raise_configuration_error(f"{label} path is invalid: {image_path!r}")
-    if not normalized_path.exists():
-        raise_configuration_error(f"{label} path does not exist: {normalized_path}")
-    if not normalized_path.is_file():
-        raise_configuration_error(f"{label} path is not a file: {normalized_path}")
-    image = cv2.imread(str(normalized_path), cv2.IMREAD_COLOR)
+    path = Path(image_path)
+    image = cv2.imread(str(path), cv2.IMREAD_COLOR)
     if image is None:
-        raise_configuration_error(f"{label} cannot be read: {normalized_path}")
-    return normalized_path, image
+        raise_configuration_error(f"{label} cannot be read: {path}")
+    return path, image
 
 
 def font_scale(image: np.ndarray) -> float:

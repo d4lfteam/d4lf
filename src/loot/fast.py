@@ -29,47 +29,24 @@ class FastVisionMode(VisionMode[FastVisionTask]):
         self.clear_timer_id: str | None = None
         canvas.config(height=root.winfo_screenheight(), width=root.winfo_screenwidth())
 
-    def adjust_textbox_size(self) -> None:
-        textbox = self.textbox
-        if textbox is None:
-            return
-        textbox.config(state=tk.NORMAL)
-        textbox.update_idletasks()
-        text_content = textbox.get(1.0, tk.END)
-        line_count = text_content.count("\n")
-
-        text_font = font.Font(font=textbox.cget("font"))
-        line_height = text_font.metrics("linespace")
-        lines = text_content.splitlines()
-
-        width = max(text_font.measure(line) for line in lines) + 4
-        height = max(1, line_count) * line_height
-
-        textbox.place_configure(width=width, height=height)
-
-        textbox.config(state=tk.DISABLED)
-
     def clear_textbox(self) -> None:
-        textbox = self.textbox
-        if textbox is not None:
-            textbox.destroy()
+        if self.textbox is not None:
+            self.textbox.destroy()
             self.textbox = None
 
-    def create_textbox(self) -> None:
+    def create_textbox(self) -> tk.Text:
         self.clear_textbox()
-        minimum_font_size = get_settings().general.minimum_overlay_font_size
-        minimum_font = Font(family="Courier New", size=minimum_font_size)
-        self.textbox = tk.Text(
-            self.root, bg="black", wrap=tk.WORD, borderwidth=0, highlightthickness=0, font=minimum_font
-        )
+        minimum_font = Font(family="Courier New", size=get_settings().general.minimum_overlay_font_size)
+        textbox = tk.Text(self.root, bg="black", wrap=tk.WORD, borderwidth=0, highlightthickness=0, font=minimum_font)
         coordinates = get_settings().advanced_options.fast_vision_mode_coordinates
         if coordinates is None:
             x = get_ui_coordinates().resolution[0] / 2
             y = get_ui_coordinates().resolution[1] * 2 / 3
         else:
             x, y = coordinates
-        self.textbox.place(x=x, y=y)
-        self.textbox.config(state=tk.DISABLED)
+        textbox.place(x=x, y=y)
+        self.textbox = textbox
+        return textbox
 
     @override
     def draw(self, command: FastVisionTask) -> None:
@@ -79,17 +56,13 @@ class FastVisionMode(VisionMode[FastVisionTask]):
             self.clear_textbox()
 
     def insert_colored_lines(self, lines: list[ColoredLine]) -> None:
-        self.create_textbox()
-        textbox = self.textbox
-        if textbox is None:
-            return
-        textbox.config(state=tk.NORMAL)
+        textbox = self.create_textbox()
         for text, color in lines:
             textbox.tag_configure(color, foreground=color)
             textbox.insert(tk.END, text + "\n", color)
-        self.adjust_textbox_size()
-        self.refresh_clear_timer()
         textbox.config(state=tk.DISABLED)
+        adjust_textbox_size(textbox)
+        self.refresh_clear_timer()
 
     def refresh_clear_timer(self) -> None:
         if self.clear_timer_id is not None:
@@ -106,33 +79,33 @@ class FastVisionMode(VisionMode[FastVisionTask]):
     @override
     def on_tts(self, _: list[str]) -> None:
         try:
-            item_descr = None
-            try:
-                item_descr = src.perception.read_latest_item()
-                LOGGER.debug(f"Parsed item based on TTS: {item_descr}")
-            except Exception:
-                img = capture()
-                screenshot("tts_error", img=img)
-                LOGGER.exception(f"Error in TTS read_descr. {src.perception.latest_item_lines()=}")
+            item_descr = src.perception.read_latest_item()
+            LOGGER.debug(f"Parsed item based on TTS: {item_descr}")
             if item_descr is None:
-                return None
-
-            ignored_item = is_ignored_item(item_descr)
-            if ignored_item:
-                self.request_clear()
-                return None
-
-            feedback = fast_feedback(item_descr, Filter().should_keep(item_descr))
+                return
+            feedback = (
+                None if is_ignored_item(item_descr) else fast_feedback(item_descr, Filter().should_keep(item_descr))
+            )
             if feedback is None:
                 self.request_clear()
-                return None
-            return self.request_draw(feedback)
+            else:
+                self.request_draw(feedback)
         except Exception:
-            LOGGER.exception("Error in vision mode. Please create a bug report")
+            screenshot("tts_error", img=capture())
+            LOGGER.exception(f"Error in vision mode. {src.perception.latest_item_lines()=}")
 
     @override
     def on_stop(self) -> None:
         self.request_clear()
+
+
+def adjust_textbox_size(textbox: tk.Text) -> None:
+    textbox.update_idletasks()
+    text_content = textbox.get(1.0, tk.END)
+    text_font = font.Font(font=textbox.cget("font"))
+    width = max(text_font.measure(line) for line in text_content.splitlines()) + 4
+    height = max(1, text_content.count("\n")) * text_font.metrics("linespace")
+    textbox.place_configure(width=width, height=height)
 
 
 def create_fast_vision_mode() -> FastVisionMode:

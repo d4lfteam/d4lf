@@ -1,7 +1,6 @@
 import enum
 import subprocess
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from PyQt6.QtCore import QCoreApplication, QSignalBlocker
@@ -62,19 +61,16 @@ def create_control(
 
 def reset_control(control: QWidget, value: SettingValue) -> None:
     if isinstance(control, QChestTabWidget):
-        if isinstance(value, list) and all(isinstance(tab, int) for tab in value):
-            control.reset_values(cast("list[int]", value))
+        control.reset_values(cast("list[int]", value))
     elif isinstance(control, QHotkeyWidget | SegmentedControl):
         control.reset_values(value)
     elif isinstance(control, IgnoreScrollWheelComboBox):
         with QSignalBlocker(control):
             control.setCurrentText(str(value))
     elif isinstance(control, QCheckBox):
-        if isinstance(value, bool):
-            control.setChecked(value)
+        control.setChecked(cast("bool", value))
     elif isinstance(control, QSpinBox):
-        if isinstance(value, int) and not isinstance(value, bool):
-            control.setValue(value)
+        control.setValue(cast("int", value))
     elif isinstance(control, QLineEdit):
         control.setText(str(value))
 
@@ -90,13 +86,7 @@ def prompt_restart(parent: QWidget) -> None:
     if msg.clickedButton() is not restart_button:
         return
     command = [sys.executable, *sys.argv[1:]] if getattr(sys, "frozen", False) else [sys.executable, *sys.argv]
-    creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if sys.platform == "win32" else 0
-    try:
-        subprocess.Popen(command, cwd=Path.cwd(), creationflags=creationflags)
-    except OSError:
-        QMessageBox.critical(
-            parent, "Restart failed", "d4lf could not be restarted automatically. Please restart it manually."
-        )
-        return
+    creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+    subprocess.Popen(command, creationflags=creationflags)
     if app := QCoreApplication.instance():
         app.quit()

@@ -3,6 +3,7 @@ import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
+from urllib.parse import unquote
 
 from lxml.html import tostring
 
@@ -10,11 +11,7 @@ from src.importing.contracts import ImportRequest, ImportResult, ImportSourceErr
 from src.importing.conversion import as_string_keyed_mapping as _as_mapping
 from src.importing.conversion import as_string_keyed_mapping_list as _as_mapping_list
 from src.importing.conversion import as_text as _as_text
-from src.importing.mobalytics.extraction import (
-    _extract_mobalytics_season_number,
-    _fix_input_url,
-    _log_mobalytics_page_diagnostics,
-)
+from src.importing.mobalytics.extraction import _extract_mobalytics_season_number, _log_mobalytics_page_diagnostics
 from src.importing.mobalytics.filters import build_variant
 from src.importing.pipeline import ExtractedBuild, save_build
 from src.importing.web import load_page, retry_browser_importer, validated_url
@@ -83,13 +80,13 @@ def _read_build_state(state: JsonValue) -> _BuildState:
     variants = {
         variant_id: variant
         for variant in _as_mapping_list(_as_mapping(build_data.get("buildVariants")).get("values"))
-        if isinstance(variant_id := variant.get("id"), str)
+        if (variant_id := _as_text(variant.get("id")))
     }
     return _BuildState(build_data, tags, variants, variant_titles, first_child_id)
 
 
 def _load_build_page(url: str, driver: WebDriver) -> tuple[str, str, JsonValue | None, int]:
-    normalized_url = _fix_input_url(url=url)
+    normalized_url = unquote(url)
     raw_html_data = load_page(driver, normalized_url, wait_xpaths=(SCRIPT_XPATH,))
     page_source = str(tostring(raw_html_data, encoding="unicode"))
     scripts = list(raw_html_data.iter("script"))
@@ -186,12 +183,6 @@ def import_mobalytics(request: ImportRequest, driver: WebDriver) -> ImportResult
 
 def _load_preloaded_state(scripts: Iterable[lxml.html.HtmlElement]) -> JsonValue | None:
     for script in scripts:
-        script_text = getattr(script, "text", None)
-        if not isinstance(script_text, str) or not script_text.strip().startswith(BUILD_SCRIPT_PREFIX):
-            continue
-        try:
-            return cast("JsonValue", json.loads(script_text.strip().replace(BUILD_SCRIPT_PREFIX, "")[:-1])) or None
-        except json.JSONDecodeError as exc:
-            message = "Mobalytics build data was not valid JSON"
-            raise MobalyticsError(message) from exc
+        if script.text and (text := script.text.strip()).startswith(BUILD_SCRIPT_PREFIX):
+            return cast("JsonValue", json.loads(text.removeprefix(BUILD_SCRIPT_PREFIX)[:-1])) or None
     return None

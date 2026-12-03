@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from pydantic import BaseModel
 
     from src.settings.types import SettingValue
+    from src.type_aliases import JsonObject
 
 FILTER_KEYS = {"filter_equipment", "filter_sigils", "filter_tributes", "filter_seals", "filter_charms"}
 THEME_KEYS = {"theme", "colorblind_mode"}
@@ -109,7 +110,7 @@ class ConfigTab(QWidget):
             for key, val in model:
                 if key == "profiles":
                     continue
-                meta = meta_all.get(key, {})
+                meta = meta_all[key]
                 if meta.get(HIDE_FROM_GUI_KEY):
                     continue
                 cat = meta.get(CATEGORY_KEY)
@@ -120,7 +121,7 @@ class ConfigTab(QWidget):
                         cat = SettingsCategory.ADVANCED
                     else:
                         continue
-                categories_map.setdefault(cat, []).append((model, section, key, val))
+                categories_map.setdefault(cat, []).append((model, section, key, val, meta))
         for cat_name in CATEGORY_ORDER:
             settings_list = categories_map.get(cat_name)
             if not settings_list:
@@ -136,8 +137,8 @@ class ConfigTab(QWidget):
             grid = QGridLayout(gb)
             grid.setColumnStretch(0, 1)
             grid.setColumnStretch(2, 1)
-            for model, section, key, val in settings_list:
-                self._add_setting_row(grid, gb, model, section, key, val)
+            for model, section, key, val, meta in settings_list:
+                self._add_setting_row(grid, gb, model, section, key, val, meta)
             layout.addWidget(gb)
             self._group_boxes[cat_name] = gb
 
@@ -156,11 +157,17 @@ class ConfigTab(QWidget):
         return layout
 
     def _add_setting_row(
-        self, grid: QGridLayout, group: QGroupBox, model: BaseModel, section: str, key: str, val: SettingValue
+        self,
+        grid: QGridLayout,
+        group: QGroupBox,
+        model: BaseModel,
+        section: str,
+        key: str,
+        val: SettingValue,
+        meta: JsonObject,
     ) -> None:
-        meta = model.model_json_schema()["properties"].get(key, {})
-        title = meta.get("title") or key.replace("_", " ").title()
-        description = meta.get("description", "")
+        title = str(meta["title"])
+        description = str(meta["description"])
         label_container = QWidget()
         label_vbox = QVBoxLayout(label_container)
         label_vbox.setContentsMargins(0, 0, 10, 0)

@@ -3,9 +3,6 @@ from typing import TYPE_CHECKING, Literal
 
 from src.perception.tooltip import texture
 
-BULLET_THRESHOLD = texture.BULLET_THRESHOLD
-BulletSearchTrace = texture.BulletSearchTrace
-
 if TYPE_CHECKING:
     import numpy as np
 
@@ -114,34 +111,32 @@ class DiagnosticLocatorResult:
 
 def locate_affix_markers(
     *,
-    tooltip_image: np.ndarray | None,
+    tooltip_image: np.ndarray,
     item: Item,
-    matched_affixes: list[Affix] | None = None,
+    matched_affixes: list[Affix],
     aspect_matched: bool = False,
     short_separator_match: TemplateMatch | None = None,
 ) -> LocatorResult:
-    return _locate_affix_markers_core(
-        tooltip_image, item, matched_affixes or [], aspect_matched, short_separator_match, None
-    )
+    return _locate_affix_markers_core(tooltip_image, item, matched_affixes, aspect_matched, short_separator_match, None)
 
 
 def locate_affix_markers_with_diagnostics(
     *,
-    tooltip_image: np.ndarray | None,
+    tooltip_image: np.ndarray,
     item: Item,
-    matched_affixes: list[Affix] | None = None,
+    matched_affixes: list[Affix],
     aspect_matched: bool = False,
     short_separator_match: TemplateMatch | None = None,
 ) -> DiagnosticLocatorResult:
     diagnostics = LocatorDiagnostics()
     result = _locate_affix_markers_core(
-        tooltip_image, item, matched_affixes or [], aspect_matched, short_separator_match, diagnostics
+        tooltip_image, item, matched_affixes, aspect_matched, short_separator_match, diagnostics
     )
     return DiagnosticLocatorResult(result, diagnostics)
 
 
 def _locate_affix_markers_core(
-    tooltip_image: np.ndarray | None,
+    tooltip_image: np.ndarray,
     item: Item,
     matched_affixes: list[Affix],
     aspect_matched: bool,
@@ -163,7 +158,7 @@ def _locate_affix_markers_core(
     if diagnostics is not None:
         diagnostics.selected_markers = selected_markers
     has_requested_markers = _has_requested_markers(item, matched_affixes, aspect_matched, selected_markers)
-    above_threshold = all(marker.confidence >= BULLET_THRESHOLD for marker in selected_markers)
+    above_threshold = all(marker.confidence >= texture.BULLET_THRESHOLD for marker in selected_markers)
     reliable = has_requested_markers and above_threshold
     if diagnostics is not None and not reliable:
         if aspect_matched and not any(marker.kind == "aspect" for marker in selected_markers):
@@ -176,18 +171,13 @@ def _locate_affix_markers_core(
 
 
 def _locate_tts_guided_template(
-    tooltip_image: np.ndarray | None,
+    tooltip_image: np.ndarray,
     item: Item,
     matched_affixes: list[Affix],
     aspect_matched: bool,
     short_separator_match: TemplateMatch | None,
     diagnostics: LocatorDiagnostics | None,
 ) -> list[LocatedMarker] | None:
-    if tooltip_image is None:
-        if diagnostics is not None:
-            diagnostics.failure_reason = "missing_separator"
-        return None
-
     separator_match = (
         short_separator_match if short_separator_match is not None else texture.find_seperator_short(tooltip_image)
     )
@@ -252,7 +242,7 @@ def _to_template_match_trace(match: TemplateMatch) -> TemplateMatchTrace:
     return TemplateMatchTrace(name=match.name, center=match.center, region=match.region, confidence=match.score)
 
 
-def _to_bullet_match_diagnostics(trace: BulletSearchTrace) -> BulletMatchDiagnostics:
+def _to_bullet_match_diagnostics(trace: texture.BulletSearchTrace) -> BulletMatchDiagnostics:
     return BulletMatchDiagnostics(
         raw=[_to_template_match_trace(match) for match in trace.raw],
         rejected_outliers=[_to_template_match_trace(match) for match in trace.rejected_outliers],

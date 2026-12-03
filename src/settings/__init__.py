@@ -1,4 +1,4 @@
-from src.settings.binding import canonicalize_hotkey, normalize_hotkey, validate_hotkey
+from src.settings.binding import canonicalize_hotkey, normalize_hotkey
 from src.settings.constants import BASE_DIR, PARAMS_INI
 from src.settings.errors import SettingsLoadError
 from src.settings.loader import IniConfigLoader, IniConfigLoaderType
@@ -83,5 +83,4 @@ __all__ = [
     "get_ui_coordinates",
     "has_any_changed",
     "normalize_hotkey",
-    "validate_hotkey",
 ]

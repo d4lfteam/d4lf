@@ -16,7 +16,7 @@ from tests.conftest import INFINITYBUILDS_IMPORT_URLS
 if typing.TYPE_CHECKING:
     from pytest_mock import MockerFixture
 
-    from src.type_aliases import JsonObject
+    from src.importing.infinitybuilds.models import ParagonData
 
 
 def _request(
@@ -41,7 +41,7 @@ def _request(
 
 
 def test_extract_infinitybuilds_paragon_steps_groups_boards_transforms_nodes_and_resolves_names() -> None:
-    data: JsonObject = {
+    data: ParagonData = {
         "slots": [{"boardId": "paragon-board::paragon-barb-10", "rotation": 1}],
         "glyphs": {"paragon-board::paragon-barb-00::136": "glyph::rare-016-dexterity-side"},
         "activeNodes": [
@@ -93,7 +93,7 @@ def test_extract_infinitybuilds_paragon_steps_returns_empty_when_no_active_nodes
 
 @pytest.mark.parametrize(("rotation", "expected_index"), [(0, 5), (1, 125), (2, 435), (3, 315)])
 def test_extract_infinitybuilds_paragon_steps_keeps_rotation_index_mapping(rotation: int, expected_index: int) -> None:
-    data: JsonObject = {
+    data: ParagonData = {
         "slots": [{"boardId": "paragon-board::paragon-barb-10", "rotation": rotation}],
         "glyphs": {},
         "activeNodes": ["paragon-board::paragon-barb-10::5"],

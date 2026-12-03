@@ -1,6 +1,4 @@
-import copy
 import logging
-from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from threading import Lock
@@ -11,16 +9,13 @@ from src.importing.d2core.browser import BrowserSnapshot, acquire_snapshot
 from src.importing.d2core.catalog import CatalogStore, fetch_catalog, observed_catalog_version
 from src.importing.d2core.envelope import decode_build_envelope
 from src.importing.d2core.errors import SCHEMA_DRIFT, D2CoreImportError
-from src.importing.d2core.source.normalization import (
-    decode_body,
-    normalize_build,
-    resolve_variants,
-    select_variant_name,
-)
+from src.importing.d2core.source.normalization import normalize_build, resolve_variants, select_variant_name
 from src.importing.d2core.url import D2CoreUrl, parse_d2core_url
 from src.importing.pipeline import save_build
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Mapping
+
     from src.type_aliases import JsonObject, JsonValue
 
 LOGGER = logging.getLogger(__name__)
@@ -36,9 +31,7 @@ class D2CoreImportSource:
         self, *, catalog_fetcher: Callable[[str], JsonValue] = fetch_catalog, snapshot: BrowserSnapshot | None = None
     ) -> None:
         self._fetch_catalog = catalog_fetcher
-        self._snapshot = (
-            None if snapshot is None else replace(snapshot, response_body=copy.deepcopy(snapshot.response_body))
-        )
+        self._snapshot = snapshot
         self._build: JsonObject | None = None
         self._catalogs: CatalogStore | None = None
         self._planner: D2CoreUrl | None = None
@@ -56,8 +49,7 @@ class D2CoreImportSource:
             _, build, _ = self._load(request)
             result = [
                 VariantMetadata(id=str(index), name=select_variant_name(value, index))
-                for index, value in enumerate(cast("list[JsonValue]", build.get("variants", [])), start=1)
-                if isinstance(value, Mapping)
+                for index, value in enumerate(_variants(build), start=1)
             ]
             self._ensure_open()
         return result
@@ -66,7 +58,7 @@ class D2CoreImportSource:
         with self._closing_on_error():
             planner, build, version = self._load(request)
             canonical_request = replace(request, url=planner.canonical)
-            selected = resolve_variants(build.get("variants", []), planner.variant, request, self._warn)
+            selected = resolve_variants(_variants(build), planner.variant, request, self._warn)
             normalized = normalize_build(
                 build,
                 selected,
@@ -100,8 +92,6 @@ class D2CoreImportSource:
             if self._closed:
                 return
             self._closed = True
-            if self._catalogs is not None:
-                self._catalogs.clear()
             self._catalogs = None
             self._snapshot = None
             self._build = None
@@ -130,7 +120,7 @@ class D2CoreImportSource:
             self._raise_if_closed()
             self._snapshot = snapshot
         if build is None:
-            build = decode_build_envelope(decode_body(snapshot.response_body), planner.build_id)
+            build = decode_build_envelope(snapshot.response_body, planner.build_id)
         try:
             version = observed_catalog_version(snapshot.catalog_url)
         except ValueError as error:
@@ -157,3 +147,7 @@ class D2CoreImportSource:
         self._warnings.add(marker)
         context = " ".join(value for value in (variant, module, key) if value)
         LOGGER.warning("%s d2core import degraded%s", code, f" ({context})" if context else "")
+
+
+def _variants(build: JsonObject) -> list[Mapping[str, JsonValue]]:
+    return cast("list[Mapping[str, JsonValue]]", build["variants"])

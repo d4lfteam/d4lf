@@ -1,13 +1,10 @@
 from pydantic import BaseModel, ConfigDict, Field, RootModel, field_validator, model_validator
 
 from src.game_data import GameCatalog, ItemType
+from src.perception import correct_name
 from src.profiles.affixes import AffixFilterCountModel, AspectUniqueFilterModel  # ruff:ignore[TC001]
 from src.profiles.validation import GreaterAffixCount, NonNegativeInt, Rarities  # ruff:ignore[TC001]
-from src.profiles.validation.normalization import (
-    _parse_item_type_or_rarities,
-    _validate_affix_pool_names,
-    _validate_set_name,
-)
+from src.profiles.validation.normalization import _parse_item_type_or_rarities, _validate_affix_pool_names
 from src.type_aliases import JsonObject  # ruff:ignore[TC001]
 
 
@@ -77,9 +74,9 @@ class CharmFilterModel(_BaseSealOrCharmFilterModel):
     def set_must_exist(cls, sets: list[str]) -> list[str]:
         normalized_sets: list[str] = []
         for name in sets:
-            normalized_name = _validate_set_name(name, "set")
-            if normalized_name is None:
-                msg = "set name must not be empty"
+            normalized_name = correct_name(name)
+            if normalized_name not in GameCatalog().set_list:
+                msg = f"set {normalized_name} does not exist"
                 raise ValueError(msg)
             normalized_sets.append(normalized_name)
         return normalized_sets

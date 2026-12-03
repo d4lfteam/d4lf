@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -28,9 +28,9 @@ __all__ = ["ActivityLogWidget", "DragHandleButton"]
 
 
 class ActivityLogWidget(ActivityProfileRowsMixin, ActivityProfileDragMixin, ActivityLogControlsMixin, QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
-        self._main_window = cast("UnifiedMainWindow | None", parent)
+    def __init__(self, main_window: UnifiedMainWindow) -> None:
+        super().__init__(main_window)
+        self._main_window = main_window
         self._config = get_settings()
         self._config.register_change_listener(self._on_config_changed)
         self.setAcceptDrops(True)
@@ -151,30 +151,18 @@ class ActivityLogWidget(ActivityProfileRowsMixin, ActivityProfileDragMixin, Acti
         self.refresh_profiles()
 
     def _setup_hotkey_grid(self) -> None:
-        while self.hotkey_grid.count():
-            item = self.hotkey_grid.takeAt(0)
-            if item is None:
-                continue
-            if widget := item.widget():
-                widget.deleteLater()
-            elif (layout := item.layout()) is not None:
-                while layout.count():
-                    child = layout.takeAt(0)
-                    if child is not None and (w := child.widget()):
-                        w.deleteLater()
+        while (item := self.hotkey_grid.takeAt(0)) is not None:
+            if (layout := item.layout()) is not None:
+                while (child := layout.takeAt(0)) is not None:
+                    if widget := child.widget():
+                        widget.deleteLater()
 
         opts = self._config.advanced_options
-        schema = opts.model_json_schema()
-        properties = schema.get("properties", {})
-
-        hotkey_items = []
-        for key, field in opts.model_fields.items():
-            meta = field.json_schema_extra
-            if isinstance(meta, dict) and meta.get(IS_HOTKEY_KEY) == "True":
-                val = getattr(opts, key)
-                prop_meta = properties.get(key, {})
-                label = prop_meta.get("title") or key.replace("_", " ").title()
-                hotkey_items.append((str(val), label))
+        hotkey_items = [
+            (getattr(opts, key), meta["title"])
+            for key, meta in opts.model_json_schema()["properties"].items()
+            if meta.get(IS_HOTKEY_KEY) == "True"
+        ]
 
         for i, (key_val, label) in enumerate(hotkey_items):
             row, col = divmod(i, 2)

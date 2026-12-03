@@ -135,7 +135,7 @@ def test_charms_ui_edit_sets_updates_model(qapp, mock_ini_loader, monkeypatch) -
         def exec(self):
             return QDialog.DialogCode.Accepted
 
-        def get_selected_sets(self):
+        def get_selected(self):
             return ["sescherons_fury", "demonbinder"]
 
     monkeypatch.setattr("src.profiles.charm_seal.group.SetPicker", FakeSetPicker)
@@ -143,14 +143,3 @@ def test_charms_ui_edit_sets_updates_model(qapp, mock_ini_loader, monkeypatch) -
     charm_editor.edit_sets()
 
     assert charm_editor.config.set == ["sescherons_fury", "demonbinder"]
-
-
-def test_charm_group_editor_rejects_multi_key_dynamic_model(qapp, mock_ini_loader) -> None:
-    default_affix = AffixFilterModel(name="movement_speed", value=None)
-    default_pool = AffixFilterCountModel(count=[default_affix], min_count=1, max_count=3)
-    config1 = CharmFilterModel(affix_pool=[default_pool])
-    config2 = CharmFilterModel(affix_pool=[default_pool], min_greater_affix_count=2)
-    multi_key_model = DynamicCharmFilterModel(root={"Charm1": config1, "Charm2": config2})
-
-    with pytest.raises(ValueError, match="single-key"):
-        CharmGroupEditor(multi_key_model)

@@ -19,7 +19,7 @@ EDITABLE_ITEM_TYPES = [item for item in ItemType if is_armor(item) or is_jewelry
 
 class AffixGroupEditor(GroupEditor[ItemFilterModel]):
     def __init__(self, dynamic_filter: DynamicItemFilterModel, parent: QWidget | None = None) -> None:
-        super().__init__(dynamic_filter, "affix", next(iter(GameCatalog().affix_dict), ""), parent=parent)
+        super().__init__(dynamic_filter, "affix", next(iter(GameCatalog().affix_dict)), parent=parent)
 
     @override
     def general_rows(self) -> list[GeneralRow]:

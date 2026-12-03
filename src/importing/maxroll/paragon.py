@@ -1,8 +1,5 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict, cast
 
-from src.importing.conversion import as_string_keyed_mapping as _as_mapping
-from src.importing.conversion import as_string_keyed_mapping_list as _as_mapping_list
-from src.importing.conversion import as_text as _as_text
 from src.importing.paragon import maxroll_board_slug, maxroll_glyph_slug
 from src.paragon import NODES_LEN
 from src.paragon import rotation_info_quarter_turn as _rotation_info_quarter_turn
@@ -12,31 +9,38 @@ if TYPE_CHECKING:
     from src.type_aliases import JsonObject
 
 
+class _Board(TypedDict, total=False):
+    id: str
+    glyph: str
+    rotation: int
+    nodes: dict[str, int]
+
+
+class _StepData(TypedDict):
+    boards: list[_Board]
+
+
+class _Step(TypedDict):
+    data: _StepData | list[_Board]
+
+
 def extract_maxroll_paragon_steps(active_profile: JsonObject, mapping_data: JsonObject) -> list[list[JsonObject]]:
+    steps = cast("dict[str, list[_Step]]", active_profile.get("paragon", {})).get("steps", [])
+    board_data = cast("JsonObject", mapping_data.get("paragonBoards", {}))
+    glyph_data = cast("JsonObject", mapping_data.get("paragonGlyphs", {}))
     steps_out: list[list[JsonObject]] = []
-    paragon = _as_mapping(active_profile.get("paragon"))
-    for step in _as_mapping_list(paragon.get("steps")):
+    for step in steps:
         boards_out: list[JsonObject] = []
-        for board in _as_mapping_list(step.get("data")):
-            board_id = _as_text(board.get("id"))
-            glyph_id = _as_text(board.get("glyph"))
-            raw_rotation = board.get("rotation", 0)
-            rotation = int(raw_rotation) if isinstance(raw_rotation, (int, float)) else 0
+        data = step["data"]
+        for board in data if isinstance(data, list) else data["boards"]:
+            board_id, glyph_id, rotation = board["id"], board.get("glyph", ""), board.get("rotation", 0)
             nodes = [False] * NODES_LEN
-            for loc_key in _as_mapping(board.get("nodes")):
-                try:
-                    loc = int(loc_key)
-                except TypeError, ValueError:
-                    continue
-                idx = _transform_flat_index(loc=loc, rotation=rotation)
-                if 0 <= idx < NODES_LEN:
-                    nodes[idx] = True
+            for loc in board.get("nodes", {}):
+                nodes[_transform_flat_index(loc=int(loc), rotation=rotation)] = True
             boards_out.append(
                 {
-                    "Name": maxroll_board_slug(board_id, _as_mapping(mapping_data.get("paragonBoards"))),
-                    "Glyph": maxroll_glyph_slug(glyph_id, board_id, _as_mapping(mapping_data.get("paragonGlyphs")))
-                    if glyph_id
-                    else "",
+                    "Name": maxroll_board_slug(board_id, board_data),
+                    "Glyph": maxroll_glyph_slug(glyph_id, board_id, glyph_data) if glyph_id else "",
                     "Rotation": _rotation_info_quarter_turn(rotation),
                     "Nodes": nodes,
                     "BoardId": board_id,

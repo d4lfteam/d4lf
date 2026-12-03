@@ -1,11 +1,8 @@
 import logging
-import sys
 import threading
-import tkinter as tk  # ruff:ignore[TC003] - preserve module attribute
-from contextlib import suppress
 
 from src.desktop import call_on_ui_thread, get_root, is_alive, post_to_ui_thread
-from src.paragon.data import load_builds_from_path
+from src.paragon.data import load_builds
 from src.paragon.overlay.contracts import PARAGON_SLOT
 from src.paragon.overlay.core import OverlayCoreMixin
 from src.paragon.overlay.grid import OverlayGridMixin
@@ -23,45 +20,17 @@ class ParagonOverlay(
     pass
 
 
-def run_paragon_overlay(preset_path: str | None = None, *, parent: tk.Misc | None = None) -> ParagonOverlay | None:
-    try:
-        if not (builds := load_builds_from_path(preset_path or (sys.argv[1] if len(sys.argv) > 1 else None))):
-            LOGGER.warning("No Paragon data found in loaded profiles.")
-            return None
-    except Exception:
-        LOGGER.exception("Failed to load Paragon preset")
-        return None
-
-    if parent is not None:
-        overlay = ParagonOverlay(parent, builds, on_close=None)
-        PARAGON_SLOT.set(overlay)
-        return overlay
+def run_paragon_overlay() -> None:
+    if not (builds := load_builds()):
+        LOGGER.warning("No Paragon data found in loaded profiles.")
+        return
 
     closed = threading.Event()
-
-    def _open_overlay() -> None:
-        try:
-            overlay = ParagonOverlay(get_root(), builds, on_close=closed.set)
-        except Exception:
-            LOGGER.exception("Paragon overlay: failed to open")
-            closed.set()
-            return
-
-        PARAGON_SLOT.set(overlay)
-
-    call_on_ui_thread(_open_overlay)
+    call_on_ui_thread(lambda: PARAGON_SLOT.set(ParagonOverlay(get_root(), builds, on_close=closed.set)))
     # The caller uses the worker's lifetime to tell whether the overlay session is open.
     closed.wait()
-    return None
 
 
-def request_close(overlay: ParagonOverlay | None = None) -> None:
-    if not (t := overlay or PARAGON_SLOT.get()):
-        return
-    PARAGON_SLOT.request_close()
-    with suppress(Exception):
-        post_to_ui_thread(lambda: t.close() if is_alive(t) else None)
-
-
-if __name__ == "__main__":
-    run_paragon_overlay()
+def request_close() -> None:
+    if overlay := PARAGON_SLOT.get():
+        post_to_ui_thread(lambda: overlay.close() if is_alive(overlay) else None)

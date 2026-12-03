@@ -12,10 +12,6 @@ if TYPE_CHECKING:
     from src.type_aliases import JsonObject, JsonValue
 
 
-def as_list(value: JsonValue) -> list[JsonValue]:
-    return list(value) if isinstance(value, list) else []
-
-
 def as_int(value: JsonValue, default: int = 0) -> int:
     if isinstance(value, bool):
         return default
@@ -32,7 +28,7 @@ def as_int(value: JsonValue, default: int = 0) -> int:
 
 
 def maxroll_class_slug(board_id: str) -> str:
-    match = re.match(r"^Paragon_([A-Za-z]+)_\d+$", board_id or "")
+    match = re.match(r"^Paragon_([A-Za-z]+)_\d+$", board_id)
     return _slugify(match.group(1)) if match else ""
 
 

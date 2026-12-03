@@ -1,11 +1,10 @@
 import logging
 import re
 from typing import TYPE_CHECKING
-from urllib.parse import unquote
 
 import lxml.html
 from lxml import etree
-from selenium.common.exceptions import NoSuchElementException, WebDriverException
+from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
 
 from src.game_data import GameCatalog, ItemType
@@ -49,29 +48,17 @@ def _corrections(input_str: str) -> str:
     return input_str
 
 
-def _fix_input_url(url: str) -> str:
-    return unquote(url)
-
-
 def _log_mobalytics_page_diagnostics(driver: WebDriver, page_source: str, script_count: int) -> None:
     page_source_casefold = page_source.casefold()
     matched_markers = [marker for marker in PAGE_DIAGNOSTIC_MARKERS if marker.casefold() in page_source_casefold]
     LOGGER.debug(
         "Mobalytics page diagnostics: current_url=%r title=%r page_source_length=%s script_count=%s markers=%s",
-        _read_mobalytics_driver_value(driver, "current_url"),
-        _read_mobalytics_driver_value(driver, "title"),
+        driver.current_url,
+        driver.title,
         len(page_source),
         script_count,
         ", ".join(matched_markers) or "none",
     )
-
-
-def _read_mobalytics_driver_value(driver: WebDriver, value_name: str) -> str:
-    try:
-        value = getattr(driver, value_name)
-    except WebDriverException as exc:
-        return f"<unavailable: {exc.__class__.__name__}>"
-    return str(value)
 
 
 def _extract_mobalytics_season_number(tags: Sequence[Mapping[str, JsonValue]]) -> str:
@@ -115,16 +102,12 @@ def _get_weapon_type_from_slot_tooltip(driver: WebDriver, slot_type: str) -> Ite
 
 
 def _get_legendary_aspect(name: str) -> str:
-    if "aspect" in name.lower():
-        aspect_name = correct_name(name.lower().replace("aspect", "").strip())
-        if aspect_name is None:
-            return ""
-        if aspect_name not in GameCatalog().aspect_list:
-            LOGGER.warning(
-                f"Legendary aspect '{aspect_name}' that is not in our aspect data, unable to add to AspectUpgrades."
-            )
-        else:
-            return aspect_name
+    if "aspect" not in name.lower():
+        return ""
+    aspect_name = correct_name(name.lower().replace("aspect", "").strip())
+    if aspect_name in GameCatalog().aspect_list:
+        return aspect_name
+    LOGGER.warning(f"Legendary aspect '{aspect_name}' that is not in our aspect data, unable to add to AspectUpgrades.")
     return ""
 
 
@@ -134,8 +117,6 @@ def _extract_mobalytics_charm_set_name(item: Mapping[str, JsonValue]) -> str | N
     if not match:
         return None
     set_candidate = correct_name(match.group("slug").replace("-", " "))
-    if set_candidate is None:
-        return None
     if set_candidate in GameCatalog().set_list:
         return set_candidate
     compact_candidate = set_candidate.replace("_", "").replace("-", "")
@@ -157,17 +138,13 @@ def _convert_raw_to_affixes(
 ) -> list[Affix]:
     result = []
     for stat in raw_stats:
-        if stat:
-            stat_id = stat.get("id")
-            if not isinstance(stat_id, str):
-                continue
-            stat_clean = clean_str(_corrections(input_str=stat_id.replace("-", " ")))
-            matched_name = match_affix_name(stat_clean, item_type, guessed_set_name)
-            if matched_name is None:
-                LOGGER.error(f"Couldn't match {stat=}")
-                continue
-            affix_obj = Affix(name=matched_name)
-            if import_greater_affixes and bool(stat.get("isGreater", False)):
-                affix_obj.type = AffixType.greater
-            result.append(affix_obj)
+        stat_clean = clean_str(_corrections(input_str=str(stat["id"]).replace("-", " ")))
+        matched_name = match_affix_name(stat_clean, item_type, guessed_set_name)
+        if matched_name is None:
+            LOGGER.error(f"Couldn't match {stat=}")
+            continue
+        affix_obj = Affix(name=matched_name)
+        if import_greater_affixes and stat.get("isGreater") is True:
+            affix_obj.type = AffixType.greater
+        result.append(affix_obj)
     return result

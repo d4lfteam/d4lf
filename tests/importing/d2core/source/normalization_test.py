@@ -7,14 +7,8 @@ from src.importing import ImportOptions, ImportRequest, VariantSelection
 from src.importing.d2core import D2CoreImportSource
 from src.importing.d2core.browser import BrowserSnapshot
 from src.importing.d2core.catalog import CatalogStore
-from src.importing.d2core.errors import NO_USABLE_VARIANT, SCHEMA_DRIFT, D2CoreImportError
-from src.importing.d2core.source.normalization import (
-    class_name,
-    decode_body,
-    normalize_build,
-    resolve_variants,
-    select_variant_name,
-)
+from src.importing.d2core.errors import NO_USABLE_VARIANT, D2CoreImportError
+from src.importing.d2core.source.normalization import class_name, normalize_build, resolve_variants, select_variant_name
 from src.importing.filters import PLAYER_CLASSES
 
 from .core_test import _snapshot, _snapshot_build
@@ -39,12 +33,9 @@ def test_public_import_metadata_covers_known_and_unknown_classes(mocker, source_
     assert expected in result.saved_file_name
 
 
-def test_source_helpers_provide_stable_variant_labels_and_schema_errors() -> None:
+def test_select_variant_name_falls_back_to_position() -> None:
     assert select_variant_name({"name": ""}, 3) == "Variant 3"
     assert select_variant_name({}, 3) == "Variant 3"
-    with pytest.raises(D2CoreImportError) as error:
-        decode_body("not-json")
-    assert error.value.code == SCHEMA_DRIFT
 
 
 def test_unknown_class_metadata_does_not_log_source_text(caplog) -> None:

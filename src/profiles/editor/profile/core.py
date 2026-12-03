@@ -15,17 +15,13 @@ if TYPE_CHECKING:
     from src.profiles import LoadedProfile, ProfileModel
 
 
-def _to_editor_tribute_filter(tributes: TributeFilterModel | None) -> TributeFilterModel:
-    return tributes if tributes is not None else TributeFilterModel()
-
-
 class ProfileEditor(QTabWidget):
     def __init__(self, loaded_profile: LoadedProfile, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
         self.loaded_profile = loaded_profile
         self.profile_model = loaded_profile.profile
-        self.profile_model.tributes = _to_editor_tribute_filter(self.profile_model.tributes)
+        self.profile_model.tributes = self.profile_model.tributes or TributeFilterModel()
         self.affixes_tab = AffixesTab(self.profile_model.affixes)
         self.charms_tab = CharmsTab(self.profile_model.charms)
         self.seals_tab = SealsTab(self.profile_model.seals)

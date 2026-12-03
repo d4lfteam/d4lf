@@ -1,48 +1,35 @@
-import logging
-
-from src.desktop import call_on_ui_thread, get_root
+from src.desktop import call_on_ui_thread, get_root, post_to_ui_thread
 from src.overlay.statistics import StatsSnapshot, subscribe_stats, unsubscribe_stats
 from src.overlay.widget.shared import BOSS_TIMER_SLOT
 from src.overlay.widget.widget import BossTimerOverlay
 
-LOGGER = logging.getLogger(__name__)
-
 
 def open_overlay() -> None:
     def create() -> None:
-        with BOSS_TIMER_SLOT.lock:
-            if BOSS_TIMER_SLOT.get() is None:
-                overlay = BossTimerOverlay(get_root(), on_closed=_forget)
-                BOSS_TIMER_SLOT.set(overlay)
-                subscribe_stats(update_stats)
+        if BOSS_TIMER_SLOT.get() is None:
+            BOSS_TIMER_SLOT.set(BossTimerOverlay(get_root(), on_closed=_forget))
+            subscribe_stats(update_stats)
 
+    # Creation is serialized on the UI thread, so concurrent requests can't create two overlays.
     call_on_ui_thread(create)
 
 
 def request_close() -> None:
-    overlay = BOSS_TIMER_SLOT.get()
-    if overlay is not None:
-
-        def close(overlay: BossTimerOverlay = overlay) -> None:
-            if overlay.winfo_exists():
-                overlay.destroy()
-            _forget(overlay)
-
-        call_on_ui_thread(close)
+    if (overlay := BOSS_TIMER_SLOT.get()) is not None:
+        call_on_ui_thread(overlay.destroy)
 
 
 def is_open() -> bool:
     return BOSS_TIMER_SLOT.is_open()
 
 
-def _forget(overlay: BossTimerOverlay | None) -> None:
-    if overlay is None or BOSS_TIMER_SLOT.get() is overlay:
-        BOSS_TIMER_SLOT.clear(overlay)
+def _forget(overlay: BossTimerOverlay) -> None:
+    if BOSS_TIMER_SLOT.get() is overlay:
+        BOSS_TIMER_SLOT.clear()
         unsubscribe_stats(update_stats)
 
 
 def update_stats(snapshot: StatsSnapshot) -> None:
-    overlay = BOSS_TIMER_SLOT.get()
-    if overlay is not None:
-        visible_overlay = overlay
-        call_on_ui_thread(lambda: visible_overlay.update_stats(snapshot))
+    # Posting instead of blocking: stats resets are triggered from the UI thread itself.
+    if (overlay := BOSS_TIMER_SLOT.get()) is not None:
+        post_to_ui_thread(lambda: overlay.update_stats(snapshot))

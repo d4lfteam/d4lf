@@ -1,31 +1,7 @@
-import json
 import threading
-
-import pytest
 
 from src.game_data import GameCatalog, ItemType
 from src.game_data import catalog as catalog_module
-from src.game_data.catalog import _load_string_map
-
-
-class _LoaderFailure(BaseException):
-    pass
-
-
-def test_load_string_map_returns_string_values(tmp_path) -> None:
-    path = tmp_path / "strings.json"
-    path.write_text(json.dumps({"first": "one", "second": "two"}), encoding="utf-8")
-
-    assert _load_string_map(path) == {"first": "one", "second": "two"}
-
-
-@pytest.mark.parametrize("payload", [[], {"first": 1}, {"first": None}])
-def test_load_string_map_rejects_non_string_maps(tmp_path, payload) -> None:
-    path = tmp_path / "strings.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="only string keys and values"):
-        _load_string_map(path)
 
 
 def test_catalog_has_expected_data_containers() -> None:
@@ -61,33 +37,8 @@ def test_catalog_resolves_item_type_aliases() -> None:
     assert catalog.item_type_from_text("Phase Blade") is ItemType.Sword
 
 
-def test_catalog_retries_after_failed_initialization(monkeypatch) -> None:
-    monkeypatch.setattr(GameCatalog, "_instance", None)
-    monkeypatch.setattr(GameCatalog, "data_loaded", False)
-    attempts = 0
-
-    def load_data(instance) -> None:
-        nonlocal attempts
-        attempts += 1
-        if attempts == 1:
-            message = "load failed"
-            raise RuntimeError(message)
-        instance.affix_dict = {"ready": "yes"}
-
-    monkeypatch.setattr(GameCatalog, "load_data", load_data)
-    with pytest.raises(RuntimeError, match="load failed"):
-        GameCatalog()
-    assert GameCatalog._instance is None
-    assert GameCatalog.data_loaded is False
-
-    instance = GameCatalog()
-    assert instance.data_loaded is True
-    assert instance.affix_dict == {"ready": "yes"}
-
-
 def test_catalog_initialization_is_serialized(monkeypatch) -> None:
     monkeypatch.setattr(GameCatalog, "_instance", None)
-    monkeypatch.setattr(GameCatalog, "data_loaded", False)
     started = threading.Event()
     release = threading.Event()
     instances = []

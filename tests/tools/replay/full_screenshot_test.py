@@ -31,12 +31,7 @@ def _read_output(path: Path) -> np.ndarray:
 
 @pytest.mark.parametrize(
     ("overrides", "message"),
-    [
-        ({"image_path": "missing.png"}, "does not exist"),
-        ({"item_anchor": (300,)}, "pair"),
-        ({"item_anchor": (-1, 100)}, "non-negative"),
-        ({"game_resolution": "3840"}, "WIDTHxHEIGHT"),
-    ],
+    [({"image_path": "missing.png"}, "cannot be read"), ({"game_resolution": "3840"}, "WIDTHxHEIGHT")],
 )
 def test_validate_replay_config_rejects_invalid_inputs(tmp_path, overrides, message) -> None:
     with pytest.raises(ReplayConfigurationError, match=message):

@@ -1,5 +1,3 @@
-import configparser
-import logging
 import re
 from typing import TYPE_CHECKING
 
@@ -8,37 +6,18 @@ from PyQt6.QtCore import QSettings
 from src.item.filter import Filter
 from src.paragon.overlay.theme import BUILD_SOURCES, PLAYER_CLASSES
 from src.paragon.transform import parse_rotation
-from src.settings import get_settings
-
-LOGGER = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from src.paragon.overlay.contracts import BuildRow, OverlaySettings
     from src.profiles import ParagonBoardModel
-
-
-def _params_ini_path() -> Path:
-    return get_settings().user_dir / "params.ini"
 
 
 def _load_overlay_settings() -> OverlaySettings:
     qs = QSettings("d4lf", "ParagonOverlay")
 
-    migration_done = str(qs.value("migration_done", "false")).lower() == "true"
-    if not migration_done and _import_settings_from_ini(qs):
-        qs.setValue("migration_done", "true")
-        qs.sync()
-
     def parse_int(k: str) -> int | None:
         v = qs.value(k)
-        if v is None:
-            return None
-        try:
-            return int(v)
-        except ValueError, TypeError:
-            return None
+        return None if v is None else int(v)
 
     def parse_str(k: str) -> str | None:
         v = qs.value(k)
@@ -46,17 +25,8 @@ def _load_overlay_settings() -> OverlaySettings:
 
     def parse_bool(k: str) -> bool | None:
         v = qs.value(k)
-        if isinstance(v, bool):
-            return v
-        if v is None:
-            return None
-        # Handle potential string representations from legacy INI migration.
-        v_str = str(v).lower()
-        if v_str in ("true", "1", "yes", "on"):
-            return True
-        if v_str in ("false", "0", "no", "off"):
-            return False
-        return None
+        # Windows QSettings stores booleans as strings.
+        return None if v is None else str(v).lower() == "true"
 
     return {
         "cell_size": parse_int("cell_size"),
@@ -78,130 +48,55 @@ def _load_overlay_settings() -> OverlaySettings:
 def _save_overlay_settings(values: OverlaySettings) -> None:
     qs = QSettings("d4lf", "ParagonOverlay")
     for k, v in values.items():
-        if v is not None:
-            qs.setValue(k, v)
+        qs.setValue(k, v)
     qs.sync()
 
 
-def _import_settings_from_ini(qs: QSettings) -> bool:
-    ini = _params_ini_path()
-    if not ini.exists():
-        LOGGER.debug("Legacy paragon migration: params.ini not found at %s", ini)
-        return False
-
-    try:
-        p = configparser.ConfigParser()
-        read_files = p.read(ini, encoding="utf-8")
-        if not read_files:
-            return False
-
-        if not p.has_section("paragon_overlay"):
-            LOGGER.debug("Legacy paragon migration: No [paragon_overlay] section in %s", ini)
-            return True
-
-        sec = p["paragon_overlay"]
-        for k in sec:
-            qs.setValue(k, sec[k])
-
-        p.remove_section("paragon_overlay")
-        with ini.open("w", encoding="utf-8") as f:
-            p.write(f)
-
-        LOGGER.info("Successfully migrated and cleaned up Paragon Overlay settings from %s", ini)
-    except Exception:
-        LOGGER.debug("Failed to migrate legacy Paragon Overlay settings", exc_info=True)
-        return False
-    else:
-        return True
-
-
 def _clamp_int(v: int | None, lo: int, hi: int, default: int) -> int:
-    try:
-        return max(lo, min(hi, int(v))) if v is not None else default
-    except TypeError, ValueError:
-        return default
+    return default if v is None else max(lo, min(hi, v))
 
 
-def _format_build_display_name(raw_name: str | None) -> str:
-    text = str(raw_name or "").strip()
-    if not text:
-        return ""
+def _format_build_display_name(raw_name: str) -> str:
+    text = raw_name.strip()
 
     step_suffix = ""
     if step_match := re.search(r"(\s+-\s+Step\s+\d+)\s*$", text, flags=re.IGNORECASE):
         step_suffix = step_match.group(1)
         text = text[: step_match.start()].rstrip()
 
-    parts = [re.sub(r"\s+", " ", part).strip(" _-") for part in text.split("_")]
-    parts = [part for part in parts if part]
-
+    parts = [p for part in text.split("_") if (p := re.sub(r"\s+", " ", part).strip(" _-"))]
     if parts and parts[0].lower() in BUILD_SOURCES:
         parts = parts[1:]
     if parts and parts[0].lower() in PLAYER_CLASSES:
         parts = parts[1:]
 
-    display_name = " ".join(parts).strip()
-    if not display_name:
-        display_name = re.sub(r"\s+", " ", text.replace("_", " ")).strip()
-
-    return f"{display_name}{step_suffix}" if step_suffix else display_name
+    display_name = " ".join(parts) or re.sub(r"\s+", " ", text.replace("_", " ")).strip()
+    return f"{display_name}{step_suffix}"
 
 
 def _resolve_build_index(
-    builds: list[BuildRow],
-    *,
-    profile_name: str | None = None,
-    build_name: str | None = None,
-    fallback_idx: int | None = None,
+    builds: list[BuildRow], *, profile_name: str | None, build_name: str | None, fallback_idx: int | None
 ) -> int:
-    if build_name not in (None, ""):
-        for idx, build in enumerate(builds):
-            if build.get("name") != build_name:
-                continue
-            if profile_name not in (None, "") and build.get("profile") != profile_name:
-                continue
-            return idx
-
-    if profile_name not in (None, ""):
-        for idx, build in enumerate(builds):
-            if build.get("profile") == profile_name:
-                return idx
-
-    return _clamp_int(fallback_idx, 0, max(0, len(builds) - 1), 0)
+    idx = next((i for i, b in enumerate(builds) if (b["profile"], b["name"]) == (profile_name, build_name)), None)
+    if idx is None:
+        idx = next((i for i, b in enumerate(builds) if b["profile"] == profile_name), fallback_idx)
+    return _clamp_int(idx, 0, len(builds) - 1, 0)
 
 
-def load_builds_from_path(preset_path: str | None = None) -> list[BuildRow]:
-    _ = preset_path
-    paragon_filters = Filter().get_paragon_filters()
-
+def load_builds() -> list[BuildRow]:
     builds: list[BuildRow] = []
-    for pname, payload in paragon_filters.items():
+    for pname, payload in Filter().get_paragon_filters().items():
         steps = payload.paragon_boards_list
-        bname = payload.name or "Unknown Build"
         for idx in range(len(steps) - 1, -1, -1):
-            sname = f"{bname} - Step {idx + 1}" if len(steps) > 1 else bname
+            sname = f"{payload.name} - Step {idx + 1}" if len(steps) > 1 else payload.name
             builds.append({"name": sname, "boards": steps[idx], "profile": pname})
     return builds
 
 
 def format_board_display_text(board: ParagonBoardModel) -> str:
-    raw_name = str(board.name or "?")
-    name_parts = raw_name.split("-", 1)
-    class_slug = (name_parts[0] if name_parts else raw_name).strip().lower()
-    board_slug = (name_parts[1] if len(name_parts) > 1 else raw_name).strip()
-    class_name = {class_name: class_name.title() for class_name in PLAYER_CLASSES}.get(
-        class_slug, class_slug.title() if class_slug else "?"
-    )
-
-    glyph_name = "No Glyph"
-    if board.glyph:
-        glyph_parts = str(board.glyph).strip().split("-", 1)
-        glyph_slug = (
-            glyph_parts[1]
-            if len(glyph_parts) > 1 and glyph_parts[0].strip().lower() == class_slug
-            else str(board.glyph).strip()
-        )
-        glyph_name = re.sub(r"[-_]+", " ", glyph_slug).strip().title() if glyph_slug else "No Glyph"
-
-    readable_board = board_slug.replace("-", " ").strip().title() if board_slug else "?"
-    return f"{class_name} - {readable_board} - {glyph_name} - {parse_rotation(board.rotation)}°"
+    name_parts = board.name.split("-", 1)
+    class_slug = name_parts[0].strip().lower()
+    readable_board = name_parts[-1].replace("-", " ").strip().title() or "?"
+    glyph = board.glyph.strip().removeprefix(f"{class_slug}-")
+    glyph_name = re.sub(r"[-_]+", " ", glyph).strip().title() or "No Glyph"
+    return f"{class_slug.title()} - {readable_board} - {glyph_name} - {parse_rotation(board.rotation)}°"

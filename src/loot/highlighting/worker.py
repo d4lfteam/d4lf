@@ -13,14 +13,11 @@ from src.loot.colors import is_ignored_item
 from src.loot.highlighting.pipeline import (
     FilterOutcome,
     RenderCommand,
-    TooltipConfirmationStatus,
+    as_item_roi,
     classify_filter_outcome,
-    confirm_stable_tooltip,
-    locate_markers_with_retry,
     select_target_center,
 )
 from src.perception import (
-    LocatorResult,
     capture,
     compare_histograms,
     find_descr,
@@ -34,14 +31,15 @@ from src.perception import (
 if TYPE_CHECKING:
     import numpy as np
 
-    from src.item import Affix, Item
+    from src.item import Item
     from src.loot.highlighting.overlay import HighlightingVisionMode
-    from src.loot.highlighting.pipeline import ItemRoi
-    from src.perception import DescrDetection
+    from src.loot.highlighting.pipeline import ItemRoi, Point
+    from src.perception import DescrDetection, LocatorResult
 
 LOGGER = logging.getLogger(__name__)
 _FRAME_RETRY_DELAY_SECONDS = 0.01
 _MAX_CONFIRMATION_ATTEMPTS = 5
+_MIN_STABLE_HISTOGRAM_SCORE = 0.99
 
 
 class CancellationRequestedError(Exception):
@@ -81,14 +79,13 @@ class HighlightingWorker:
         self.clear_when_item_not_selected_thread = None
 
     def on_tts(self, _: list[str]) -> None:
-        img = capture()
-        item_descr = None
         try:
             item_descr = src.perception.read_latest_item()
-            LOGGER.debug(f"Parsed item based on TTS: {item_descr}")
         except Exception:
-            screenshot("tts_error", img=img)
+            screenshot("tts_error", img=capture())
             LOGGER.exception(f"Error in TTS read_descr. {src.perception.latest_item_lines()=}")
+            return
+        LOGGER.debug(f"Parsed item based on TTS: {item_descr}")
 
         if item_descr is None:
             # A transient second TTS event can be unparseable while the same tooltip remains visible.
@@ -122,34 +119,33 @@ class HighlightingWorker:
                     self._possible_centers,
                     self._possible_vendor_centers,
                     is_in_shop=item_descr.is_in_shop,
-                ).center
+                )
 
                 check_for_thread_cancellation(cancel_event)
                 while not clear_done.wait(0.10):
                     check_for_thread_cancellation(cancel_event)
                 detection = find_descr_with_diagnostics(capture(), item_center)
-                confirmation = confirm_stable_tooltip(detection)
-                if confirmation.status is TooltipConfirmationStatus.ABSENT:
+                if detection.cropped_descr is None or detection.crop_roi is None:
                     clear_done = self._overlay.clear()
                     check_for_thread_cancellation(cancel_event)
                     time.sleep(0.15)
                     continue
-                if confirmation.status is TooltipConfirmationStatus.INVALID:
-                    continue
 
                 time.sleep(_FRAME_RETRY_DELAY_SECONDS)
                 check_for_thread_cancellation(cancel_event)
-                found_check, cropped_descr_check, _ = find_descr(capture(force_new=True), item_center)
-                score = (
-                    compare_histograms(detection.cropped_descr, cropped_descr_check)
-                    if found_check and cropped_descr_check is not None and detection.cropped_descr is not None
-                    else None
-                )
-                confirmation = confirm_stable_tooltip(
-                    detection, second_found=found_check, second_cropped_descr=cropped_descr_check, histogram_score=score
-                )
-                if confirmation.confirmed and confirmation.item_roi is not None:
-                    self._render_confirmed_item(item_descr, item_center, detection, confirmation.item_roi, cancel_event)
+                _, cropped_descr_check, _ = find_descr(capture(force_new=True), item_center)
+                if (
+                    cropped_descr_check is not None
+                    and compare_histograms(detection.cropped_descr, cropped_descr_check) >= _MIN_STABLE_HISTOGRAM_SCORE
+                ):
+                    self._render_confirmed_item(
+                        item_descr,
+                        item_center,
+                        detection,
+                        detection.cropped_descr,
+                        as_item_roi(detection.crop_roi),
+                        cancel_event,
+                    )
                     return
         except CancellationRequestedError:
             pass
@@ -163,8 +159,9 @@ class HighlightingWorker:
     def _render_confirmed_item(
         self,
         item_descr: Item,
-        item_center: tuple[int, int],
+        item_center: Point,
         detection: DescrDetection,
+        tooltip_image: np.ndarray,
         item_roi: ItemRoi,
         cancel_event: Event,
     ) -> None:
@@ -184,51 +181,35 @@ class HighlightingWorker:
 
         if ignored_item or item_descr != self._overlay.current_item:
             return
-        evaluation = classify_filter_outcome(item_descr, self._overlay.current_item, Filter().should_keep(item_descr))
-        if evaluation.outcome in {FilterOutcome.STALE, FilterOutcome.SKIPPED}:
+        evaluation = classify_filter_outcome(Filter().should_keep(item_descr))
+        if evaluation.outcome is FilterOutcome.SKIPPED:
             return
 
         locator_result = None
         if evaluation.outcome is FilterOutcome.MATCH and not is_sigil(item_descr.item_type):
-            marker_affixes: list[Affix] = list(evaluation.matched_affixes)
-            marker_aspect_matched = evaluation.aspect_matched
 
-            def locate_markers_for_detection(
-                detection: DescrDetection,
-                *,
-                matched_affixes: list[Affix] = marker_affixes,
-                aspect_matched: bool = marker_aspect_matched,
-            ) -> LocatorResult:
-                if detection.cropped_descr is None:
-                    return LocatorResult(markers=[], reliable=False)
+            def locate(detection: DescrDetection, tooltip_image: np.ndarray) -> LocatorResult:
                 return locate_affix_markers(
-                    tooltip_image=detection.cropped_descr,
+                    tooltip_image=tooltip_image,
                     item=item_descr,
-                    matched_affixes=matched_affixes,
-                    aspect_matched=aspect_matched,
+                    matched_affixes=list(evaluation.matched_affixes),
+                    aspect_matched=evaluation.aspect_matched,
                     short_separator_match=get_separator_match_in_crop(detection),
                 )
 
-            marker_location = locate_markers_with_retry(detection, locate=locate_markers_for_detection)
-            locator_result = marker_location.locator_result
+            locator_result = locate(detection, tooltip_image)
             if not locator_result.reliable:
                 # Bullet templates may still be fading after the tooltip is confirmed.
                 time.sleep(_FRAME_RETRY_DELAY_SECONDS)
                 check_for_thread_cancellation(cancel_event)
                 retry_detection = find_descr_with_diagnostics(capture(), item_center)
-                marker_location = locate_markers_with_retry(
-                    detection,
-                    locate=locate_markers_for_detection,
-                    retry_detection=retry_detection if retry_detection.found else None,
-                    initial_result=locator_result,
-                )
-                locator_result = marker_location.locator_result
-                if marker_location.item_roi is not None:
-                    item_roi = marker_location.item_roi
+                if retry_detection.cropped_descr is not None and retry_detection.crop_roi is not None:
+                    locator_result = locate(retry_detection, retry_detection.cropped_descr)
+                    item_roi = as_item_roi(retry_detection.crop_roi)
 
         self._overlay.submit(RenderCommand(item_descr, item_roi, evaluation, locator_result))
 
-    def check_for_item_still_selected(self, item_center: tuple[int, int], cancel_event: Event) -> None:
+    def check_for_item_still_selected(self, item_center: Point, cancel_event: Event) -> None:
         with suppress(CancellationRequestedError):
             while True:
                 check_for_thread_cancellation(cancel_event)

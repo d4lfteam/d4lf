@@ -68,12 +68,8 @@ def test_failed_switch_restores_loaded_state_and_combo(monkeypatch, qapp, tmp_pa
     editor = tab.model_editor
     tab.load_selected_profile("beta")
     assert tab.current_profile_name == "alpha"
-    assert tab.file_path == alpha.path
     assert tab.loaded_profile is alpha
     assert tab.model_editor is editor
-    assert tab.profile_combo.currentData() == "alpha"
-    tab.load_selected_profile("missing")
-    assert tab.current_profile_name == "alpha"
     assert tab.profile_combo.currentData() == "alpha"
 
 

@@ -1,38 +1,19 @@
 import operator
-from collections.abc import Iterable
-from numbers import Integral
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     import numpy as np
 
-RECTANGLE_VALUE_COUNT = 4
-
 type Rectangle = tuple[int, int, int, int]
-type RoiCoordinate = int | np.integer
-type RoiValues = tuple[RoiCoordinate | Iterable[RoiCoordinate], ...]
-type RoiInput = RoiCoordinate | Iterable[RoiCoordinate] | Iterable[Iterable[RoiCoordinate]] | RoiValues
 
 
-def fit_roi_to_window_size(roi: Rectangle | np.ndarray, size: tuple[int, int]) -> tuple[bool, Rectangle | None]:
-    ww, wh = size
-    x, y, w, h = roi
-
-    success = True
-
-    if x >= ww or y >= wh:
-        return False, None
-
-    if x + w > ww:
-        w = ww - x
-    if y + h > wh:
-        h = wh - y
-
-    if w <= 0 or h <= 0:
-        return False, None
-
-    updated_roi = (x, y, w, h)
-    return success, (int(updated_roi[0]), int(updated_roi[1]), int(updated_roi[2]), int(updated_roi[3]))
+def fit_roi_to_window_size(roi: Rectangle | np.ndarray, size: tuple[int, int]) -> Rectangle | None:
+    window_width, window_height = size
+    x, y, w, h = (int(value) for value in roi)
+    w, h = min(w, window_width - x), min(h, window_height - y)
+    return (x, y, w, h) if w > 0 and h > 0 else None
 
 
 def get_center(roi: tuple[int, int, int, int]) -> tuple[int, int]:
@@ -40,59 +21,12 @@ def get_center(roi: tuple[int, int, int, int]) -> tuple[int, int]:
     return round(x + w / 2), round(y + h / 2)
 
 
-def _as_values(value: RoiInput) -> RoiValues | None:
-    if not isinstance(value, Iterable):
-        return None
-    try:
-        return cast("RoiValues", tuple(value))
-    except TypeError:
-        return None
-
-
-def _as_rectangle(value: RoiInput | RoiValues) -> Rectangle | None:
-    values = _as_values(value)
-    if values is None:
-        return None
-    if len(values) != RECTANGLE_VALUE_COUNT or not all(isinstance(item, Integral) for item in values):
-        return None
-    x, y, width, height = values
-    if (
-        not isinstance(x, Integral)
-        or not isinstance(y, Integral)
-        or not isinstance(width, Integral)
-        or not isinstance(height, Integral)
-    ):
-        return None
-    return int(x), int(y), int(width), int(height)
-
-
-def intersect(*rects: RoiInput) -> Rectangle | None:
-    normalized_rects: list[Rectangle] = []
-    for rect in rects:
-        rect_values = _as_values(rect)
-        if rect_values is None:
-            return None
-        if direct_rect := _as_rectangle(rect_values):
-            normalized_rects.append(direct_rect)
-            continue
-        for nested_rect in rect_values:
-            if not isinstance(nested_rect, Iterable):
-                return None
-            normalized_rect = _as_rectangle(nested_rect)
-            if normalized_rect is None:
-                return None
-            normalized_rects.append(normalized_rect)
-
-    if not normalized_rects:
-        return None
-    max_x_min = max(rect[0] for rect in normalized_rects)
-    max_y_min = max(rect[1] for rect in normalized_rects)
-    min_x_max = min(rect[0] + rect[2] for rect in normalized_rects)
-    min_y_max = min(rect[1] + rect[3] for rect in normalized_rects)
-
-    if max_x_min < min_x_max and max_y_min < min_y_max:
-        return max_x_min, max_y_min, min_x_max - max_x_min, min_y_max - max_y_min
-    return None
+def intersect(*rects: Sequence[int]) -> Rectangle | None:
+    x = max(rect[0] for rect in rects)
+    y = max(rect[1] for rect in rects)
+    x_end = min(rect[0] + rect[2] for rect in rects)
+    y_end = min(rect[1] + rect[3] for rect in rects)
+    return (x, y, x_end - x, y_end - y) if x < x_end and y < y_end else None
 
 
 def to_grid(roi: Rectangle, rows: int, columns: int) -> list[Rectangle]:

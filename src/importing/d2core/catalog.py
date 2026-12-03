@@ -19,14 +19,12 @@ LOGGER = logging.getLogger(__name__)
 Warn = Callable[[str, str, str, str], None]
 CATALOG_HOST = "cloudstorage.d2core.com"
 CATALOG_PATH_SEGMENT_COUNT = 5
-CATALOG_KINDS = frozenset({"affix", "uniqueItem", "aspect", "talisman", "paragon"})
 CATALOG_ATTEMPTS = 3
 CATALOG_TIMEOUT = 10.0
 TALISMAN_COLLECTIONS = ("charm", "seal", "itemSets", "affixes")
 CATALOG_COLLECTION_MISSING = "catalog collection must be a list or object"
 CATALOG_RECORD_MISSING_KEY = "catalog record missing stable key"
 CATALOG_URL_INVALID = "catalog URL is not a versioned English d2core catalog"
-CATALOG_VERSION_MISSING = "catalog version missing"
 
 
 def fetch_catalog(url: str) -> JsonValue:
@@ -42,14 +40,9 @@ class CatalogStore:
     sleeper: Callable[[float], None] = time.sleep
     data: dict[str, JsonObject] = field(default_factory=dict)
 
-    def clear(self) -> None:
-        self.data.clear()
-
     def load(self, kind: str) -> JsonObject:
         if kind in self.data:
             return self.data[kind]
-        if kind not in CATALOG_KINDS:
-            raise D2CoreCatalogError(EQUIPMENT_CATALOG, "Unknown d2core catalog kind")
         url = catalog_url(self.version, kind)
         last_error: Exception | None = None
         for attempt in range(CATALOG_ATTEMPTS):
@@ -108,29 +101,28 @@ def _index_records(records: JsonValue) -> JsonObject:
     return result
 
 
-def observed_catalog_version(catalog_url_value: str) -> str:
-    parts = urlsplit(catalog_url_value)
-    segments = parts.path.split("/")
-    if (
-        parts.scheme.casefold() != "https"
-        or parts.hostname != CATALOG_HOST
-        or len(segments) != CATALOG_PATH_SEGMENT_COUNT
-        or segments[1:3] != ["data", "d4"]
-        or not segments[3]
-        or not segments[-1].casefold().endswith("_enus.json")
-    ):
+def is_catalog_url(url: str) -> bool:
+    parts = urlsplit(url)
+    path = parts.path.split("/")
+    return (
+        parts.scheme.casefold() == "https"
+        and parts.hostname == CATALOG_HOST
+        and len(path) == CATALOG_PATH_SEGMENT_COUNT
+        and path[1:3] == ["data", "d4"]
+        and bool(path[3])
+        and path[4].casefold().endswith("_enus.json")
+    )
+
+
+def observed_catalog_version(url: str) -> str:
+    if not is_catalog_url(url):
         raise ValueError(CATALOG_URL_INVALID)
-    version = segments[-2]
-    if not version:
-        raise ValueError(CATALOG_VERSION_MISSING)
-    return version
+    return urlsplit(url).path.split("/")[3]
 
 
-def canonical_catalog_name(record: Mapping[str, JsonValue] | JsonValue, mapping: Mapping[str, JsonValue]) -> str | None:
-    if not isinstance(record, Mapping):
-        return None
+def canonical_catalog_name(record: Mapping[str, JsonValue], mapping: Mapping[str, JsonValue]) -> str | None:
     for value in (record.get("key"), record.get("name"), record.get("engName")):
-        normalized = correct_name(str(value or "")) or ""
+        normalized = correct_name(str(value or ""))
         if normalized in mapping:
             return normalized
         key_match = next((key for key in mapping if correct_name(str(key)) == normalized), None)
@@ -142,19 +134,14 @@ def canonical_catalog_name(record: Mapping[str, JsonValue] | JsonValue, mapping:
     return None
 
 
-def canonical_affix_name(record: Mapping[str, JsonValue] | JsonValue, mapping: Mapping[str, JsonValue]) -> str | None:
-    if not isinstance(record, Mapping):
-        return None
+def canonical_affix_name(record: Mapping[str, JsonValue], mapping: Mapping[str, JsonValue]) -> str | None:
     description = record.get("desc")
     if not isinstance(description, str):
         return None
-    normalized = correct_name(clean_str(description)) or ""
+    normalized = correct_name(clean_str(description))
     if normalized in mapping:
         return normalized
-    match = next((key for key, label in mapping.items() if correct_name(str(label)) == normalized), None)
-    if match is not None:
-        return match
-    return None
+    return next((key for key, label in mapping.items() if correct_name(str(label)) == normalized), None)
 
 
 def _valid_paragon_class(value: JsonValue) -> bool:
@@ -176,7 +163,7 @@ def build_mod_affix(
     mapping: Mapping[str, JsonValue],
     import_greater_affixes: bool,
 ) -> Affix | None:
-    name = canonical_affix_name(record, mapping)
+    name = None if record is None else canonical_affix_name(record, mapping)
     if name is None:
         return None
     return Affix(

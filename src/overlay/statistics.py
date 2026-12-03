@@ -1,4 +1,3 @@
-import logging
 import re
 import threading
 import time
@@ -9,7 +8,6 @@ from src.overlay.settings import InfoSettings, load_settings, save_settings
 from src.perception import Publisher
 from src.singleton import singleton
 
-LOGGER = logging.getLogger(__name__)
 StatsListener = Callable[["StatsSnapshot"], None]
 
 GOLD_VERIFICATIONS_REQUIRED = 3
@@ -45,10 +43,7 @@ def _notify(snapshot: StatsSnapshot) -> None:
     with _LISTENER_LOCK:
         listeners = tuple(_LISTENERS)
     for listener in listeners:
-        try:
-            listener(snapshot)
-        except Exception:
-            LOGGER.exception("Failed to notify overlay statistics listener")
+        listener(snapshot)
 
 
 class _SessionStats:
@@ -150,7 +145,7 @@ class _SessionStats:
         self.last_exp, self.max_exp = value, maximum or self.max_exp
         eph = self._rate(self.total_exp)
         t2l = "-"
-        if eph and self.max_exp is not None and self.max_exp != 0:
+        if eph and self.max_exp is not None and self.max_exp > 0:
             hours = max(0, self.max_exp - value) / eph
             t2l = f"{int(hours * 60)}m" if hours < 1 else f"{int(hours)}h {int(hours % 1 * 60)}m"
         self._persist()
