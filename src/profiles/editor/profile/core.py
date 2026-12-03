@@ -58,3 +58,6 @@ class ProfileEditor(QTabWidget):
             tributes = self.tributes_tab.tributes
             self.profile_model.tributes = tributes if tributes.name or tributes.rarities else None
         return self.profile_model
+
+    def mark_saved(self) -> None:
+        self._tributes_absent = self.profile_model.tributes is None

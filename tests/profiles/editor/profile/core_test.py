@@ -46,3 +46,14 @@ def test_explicit_empty_tributes_are_kept(qapp) -> None:
     editor = _editor(ProfileModel(name="alpha", tributes=TributeFilterModel()))
 
     assert editor.get_current_model().tributes == TributeFilterModel()
+
+
+def test_removing_saved_tributes_keeps_empty_filter(qapp) -> None:
+    editor = _editor(ProfileModel(name="alpha"))
+    editor.tributes_tab.tributes.name.append("tribute_of_test")
+    editor.get_current_model()
+    editor.mark_saved()
+
+    editor.tributes_tab.tributes.name.clear()
+
+    assert editor.get_current_model().tributes == TributeFilterModel()
