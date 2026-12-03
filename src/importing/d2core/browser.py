@@ -120,7 +120,6 @@ class SeleniumNetworkObserver:
             self._sleeper(0.05)
         raise D2CoreBrowserError(INITIALIZATION_TIMEOUT, "d2core BiDi traffic was not observed", retryable=True)
 
-    # The driver is quit right after, which releases its BiDi handlers and collectors.
     def detach(self) -> None:
         self._collector = None
         self._network = None

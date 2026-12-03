@@ -141,8 +141,7 @@ def import_mobalytics(request: ImportRequest, driver: WebDriver) -> ImportResult
         raise MobalyticsError(msg := "No build name found")
     if not class_name:
         raise MobalyticsError(msg := "No class name found")
-    # URLs can retain an id for a variant that was deleted or made private.  In that
-    # case import the first available variant rather than failing the whole build.
+    # URLs can keep the id of a deleted or private variant; fall back to the first variant.
     variant_id = variant_id_from_url or build.first_child_id
     if variant_id not in build.variants:
         variant_id = next(iter(build.variants), "")

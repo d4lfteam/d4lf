@@ -7,7 +7,6 @@ from src.profiles import ParagonPayloadModel, ProfileModel, normalize_profile_fi
 
 
 class ImportSourceError(Exception):
-    # Expected failure raised while reading a supported import source.
     pass
 
 

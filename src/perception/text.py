@@ -37,7 +37,7 @@ def closest_match(target: str, candidates: Mapping[str, str]) -> str | None:
 
 def find_number(s: str, idx: int = 0) -> float | None:
     s = remove_text_after_first_keyword(s, GameCatalog().filter_after_keyword)
-    s = s.replace(r",", "")  # remove commas because of large numbers having a comma seperator
+    s = s.replace(",", "")
     matches = re.findall(r"[+-]?(\d+\.\d+|\.\d+|\d+\.?|\d+)\%?", s)
     if "up to a 5%" in s:
         idx = 1

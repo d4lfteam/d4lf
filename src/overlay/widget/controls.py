@@ -148,7 +148,6 @@ class _OverlayControls(BossTimerContract):
 
         content_builder(submenu_popup)
 
-        # Ensure parent button's geometry is updated before querying its position
         parent_btn.update_idletasks()
         submenu_popup.update_idletasks()
 

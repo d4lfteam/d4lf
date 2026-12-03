@@ -62,8 +62,7 @@ def _weapon_type_from_unique_tooltip_html(tooltip_html: str) -> ItemType | None:
 
 
 def _get_weapon_paperdoll_icons(driver: WebDriver) -> dict[str, WebElement]:
-    # Hovering (to read the tooltip) is comparatively slow, so callers should only hover the icon for a
-    # slot once they've confirmed the affix bullets alone couldn't resolve that slot's item_type.
+    # Hovering is slow, so only hover slots whose item_type the affix bullets couldn't resolve.
     result = {}
     for item in driver.find_elements(By.CSS_SELECTOR, PAPERDOLL_WEAPON_ITEM_CSS):
         slot_elements = item.find_elements(By.CSS_SELECTOR, PAPERDOLL_ITEM_SLOT_CSS)
@@ -180,7 +179,6 @@ def _create_charm_filter_from_tooltip_html(
     if tooltip is None:
         return None, None
 
-    # correct_name returns "" for an absent name; normalize it to None so presence checks are exact.
     set_name = correct_name(_first_text(tooltip=tooltip, xpath=CHARM_TOOLTIP_SET_NAME_XPATH)) or None
     unique_name = correct_name(_first_text(tooltip=tooltip, xpath=CHARM_TOOLTIP_UNIQUE_XPATH)) or None
     affixes = _affixes_from_tooltip_values(
