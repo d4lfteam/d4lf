@@ -1,4 +1,4 @@
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_serializer, field_validator, model_validator
 
 from src.settings.models.core import (
     CATEGORY_KEY,
@@ -188,6 +188,10 @@ class GeneralModel(_IniBaseModel):
         if isinstance(v, str):
             return [int(x) - 1 for x in v.split(",") if x.strip()]
         return v
+
+    @field_serializer("check_chest_tabs", when_used="json")
+    def serialize_check_chest_tabs(self, v: list[int]) -> list[int]:
+        return [t + 1 for t in v]
 
     @model_validator(mode="after")
     def validate_stash_tabs(self) -> GeneralModel:
