@@ -3,6 +3,7 @@ name: Setup env
 runs:
   using: "composite"
   steps:
+    - uses: actions/checkout@v7.0.1
     - name: Setup uv
       uses: astral-sh/setup-uv@v10.4.2
       with:

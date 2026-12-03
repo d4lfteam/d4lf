@@ -12,7 +12,6 @@ jobs:
   checks:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7.0.1
       - name: Setup env
         uses: $/.github/actions/setup_env
       - name: Run prek
@@ -22,27 +21,27 @@ jobs:
         run: uv run --no-sync pytest . -m "not selenium" -v -n logical
 
   selenium-d2core:
-    uses: ./.github/workflows/reusable_selenium.yml
+    uses: $/.github/workflows/reusable_selenium.yml
     with:
       importer: d2core
 
   selenium-d4builds:
-    uses: ./.github/workflows/reusable_selenium.yml
+    uses: $/.github/workflows/reusable_selenium.yml
     with:
       importer: d4builds
 
   selenium-d4guides:
-    uses: ./.github/workflows/reusable_selenium.yml
+    uses: $/.github/workflows/reusable_selenium.yml
     with:
       importer: d4guides
 
   selenium-infinitybuilds:
-    uses: ./.github/workflows/reusable_selenium.yml
+    uses: $/.github/workflows/reusable_selenium.yml
     with:
       importer: infinitybuilds
 
   selenium-mobalytics:
-    uses: ./.github/workflows/reusable_selenium.yml
+    uses: $/.github/workflows/reusable_selenium.yml
     with:
       importer: mobalytics
 
