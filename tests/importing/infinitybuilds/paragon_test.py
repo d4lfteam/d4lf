@@ -11,9 +11,12 @@ from src.importing.infinitybuilds import (
     fetch_infinitybuilds_paragon_catalog,
     import_infinitybuilds,
 )
+from src.profiles import ProfileDocumentStore
 from tests.conftest import INFINITYBUILDS_IMPORT_URLS
 
 if typing.TYPE_CHECKING:
+    from pathlib import Path
+
     from pytest_mock import MockerFixture
 
     from src.importing.infinitybuilds.models import ParagonData
@@ -122,9 +125,9 @@ def test_fetch_infinitybuilds_paragon_catalog_builds_label_maps_from_both_datase
 
 
 @pytest.mark.parametrize("url", INFINITYBUILDS_IMPORT_URLS)
-def test_import_infinitybuilds(url: str, mock_ini_loader: MockerFixture, mocker: MockerFixture) -> None:
+def test_import_infinitybuilds(url: str, mock_ini_loader: MockerFixture, mocker: MockerFixture, tmp_path: Path) -> None:
     GameCatalog()
-    mocker.patch("builtins.open", new=mocker.mock_open())
+    mocker.patch.object(ProfileDocumentStore, "default", return_value=ProfileDocumentStore(tmp_path, full_dump=False))
     import_infinitybuilds(
         _request(
             url=url,

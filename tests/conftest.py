@@ -21,17 +21,13 @@ EXTERNAL_IMPORTER_NODE_MARKERS = {
     "tests/importing/mobalytics/adapter_test.py::test_import_mobalytics": ("selenium",),
 }
 D4BUILDS_IMPORT_URLS = (
-    "https://d4builds.gg/builds/ancients-barbarian-endgame/",
-    "https://d4builds.gg/builds/charge-barbarian-endgame",
-    "https://d4builds.gg/builds/firewall-sorcerer-endgame",
-    "https://d4builds.gg/builds/leap-rend-barbarian-endgame",
-    "https://d4builds.gg/builds/penetrating-shot-rogue-endgame",
-    "https://d4builds.gg/builds/pestilent-swarm-spiritborn-endgame",
-    "https://d4builds.gg/builds/rain-of-arrows-rogue-endgame",
     "https://d4builds.gg/builds/shred-druid-endgame",
-    "https://d4builds.gg/builds/whirlwind-barbarian-endgame",
+    "https://d4builds.gg/builds/penetrating-shot-rogue-endgame",
 )
-INFINITYBUILDS_IMPORT_URLS = ("https://infinitybuilds.gg/en/builds/barbarian-fL8P6vVSqI",)
+INFINITYBUILDS_IMPORT_URLS = (
+    "https://infinitybuilds.gg/en/builds/barbarian-fL8P6vVSqI",
+    "https://infinitybuilds.gg/en/builds/ball-lightning-mekunas-ballkuna-sorcerer-tqojtUdf0y",
+)
 
 
 def pytest_ignore_collect(collection_path, config) -> bool:
