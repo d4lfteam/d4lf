@@ -8,7 +8,7 @@ URL = "https://d4guides.gg/en/build/necromancer-golem"
 
 def test_load_talisman_catalog_fetches_from_build_page(mocker) -> None:
     driver = mocker.Mock()
-    mocker.patch("src.importing.d4guides.talisman.setup_webdriver", return_value=driver)
+    mocker.patch("src.importing.d4guides.talisman.setup_undetected_webdriver", return_value=driver)
     fetch = mocker.patch(
         "src.importing.d4guides.talisman.get_json_in_browser",
         return_value={

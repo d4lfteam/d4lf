@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 from src.game_data import GameCatalog, ItemRarity
 from src.importing.d4guides.affixes import to_affix
 from src.importing.filters import create_charm_filter, create_seal_filter, is_unique_like_rarity, match_to_enum
-from src.importing.web import get_json_in_browser, setup_webdriver
+from src.importing.web import get_json_in_browser, setup_undetected_webdriver
 from src.perception import correct_name
 
 if TYPE_CHECKING:
@@ -55,9 +55,10 @@ class TalismanCatalog:
 
 
 def load_talisman_catalog(url: str) -> TalismanCatalog:
-    driver = setup_webdriver()
+    driver = setup_undetected_webdriver()
     try:
-        # Cloudflare blocks the catalog API for plain HTTP clients, so request it from a loaded D4Guides page.
+        # Cloudflare blocks the catalog API for plain HTTP clients and plain Selenium, so request it from a D4Guides
+        # page loaded in an undetected browser.
         driver.get(url)
         data = cast("_CatalogResponse", get_json_in_browser(driver, CATALOG_URL))["data"]
     finally:
