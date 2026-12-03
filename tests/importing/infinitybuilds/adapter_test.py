@@ -217,6 +217,57 @@ def test_import_infinitybuilds_skips_runeword_unique_aspect_but_keeps_supported_
     assert "runeword" in caplog.text.lower()
 
 
+def test_import_infinitybuilds_skips_unknown_unique_aspect_but_keeps_supported_affixes(
+    mock_ini_loader, mocker: MockerFixture, caplog
+) -> None:
+    GameCatalog()
+    variants = [
+        {
+            "id": "v-1",
+            "name": "Leveling",
+            "gear": [
+                _gear_piece("helm", "item-unknown-unique-helm", ["affix-damage"]),
+                _gear_piece("ring2", "item-known-unique-ring", []),
+            ],
+        }
+    ]
+    driver = _ImportDriver(_page_source("necromancer", variants))
+    response = {
+        "dataset": {
+            "gear": {
+                "items": [
+                    {
+                        "id": "item-unknown-unique-helm",
+                        "label": "Mythic Helm Of The Unreleased Season",
+                        "rarity": "mythic",
+                        "slot": "Helm",
+                    },
+                    {"id": "item-known-unique-ring", "label": "Stone of Jordan", "rarity": "unique", "slot": "Ring"},
+                ],
+                "aspects": [],
+                "affixes": [{"id": "affix-damage", "label": "Damage", "greaterAffixEligible": False}],
+            }
+        }
+    }
+    mocker.patch("src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response)
+    profile_store = mocker.Mock()
+    profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
+    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
+
+    with caplog.at_level("WARNING", logger="src.importing.infinitybuilds.adapter"):
+        mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
+        result = import_infinitybuilds(_request(url="https://infinitybuilds.gg/en/builds/necromancer-cow-king-build"))
+
+    assert result is not None
+    filters = {next(iter(entry.root)): next(iter(entry.root.values())) for entry in result.profile.affixes}
+    unknown_filter = filters["Helm"]
+    assert unknown_filter.unique_aspect == []
+    assert unknown_filter.affix_pool[0].count[0].name == "damage"
+    known_uniques = [unique.name for item_filter in filters.values() for unique in item_filter.unique_aspect]
+    assert known_uniques == ["stone_of_jordan"]
+    assert "unknown unique aspect" in caplog.text.lower()
+
+
 def test_import_infinitybuilds_imports_talisman_charms_and_seal(mock_ini_loader, mocker: MockerFixture) -> None:
     GameCatalog()
     variants = [

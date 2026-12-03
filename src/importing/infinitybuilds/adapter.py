@@ -200,7 +200,13 @@ def _build_variant_for_gear(gear: Sequence[_GearPiece], resolved: _ResolvedGearD
         item_filter = ItemFilterModel()
         item_filter.item_type = [item_type] if item_type else []
         if is_unique_like and not is_runeword:
-            item_filter.unique_aspect = [AspectUniqueFilterModel(name=item_name)]
+            try:
+                item_filter.unique_aspect = [AspectUniqueFilterModel(name=item_name)]
+            except ValueError:
+                LOGGER.warning(
+                    f"Unknown unique aspect {item_name!r} for catalog item {item_id!r}, please report a bug; "
+                    "preserving supported affixes."
+                )
         elif is_unique_like:
             LOGGER.warning(
                 f"Skipping unsupported runeword unique aspect for catalog item {item_id!r} ({item_name!r}); "
