@@ -1,0 +1,20 @@
+name: Selenium importer tests
+
+on:
+  workflow_call:
+    inputs:
+      importer:
+        required: true
+        type: string
+
+jobs:
+  selenium:
+    runs-on: windows-latest
+    steps:
+      - name: Setup env
+        uses: $/.github/actions/setup_env
+      - name: Pytest selenium
+        shell: powershell
+        env:
+          IMPORTER: ${{ inputs.importer }}
+        run: uv run --no-sync pytest "tests/importing/$env:IMPORTER" -m selenium -v --durations=0 --reruns 2

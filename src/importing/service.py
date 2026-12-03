@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 from src.importing.contracts import ImportRequest, ImportResult, ImportSession, ImportSource, VariantMetadata
 from src.importing.d2core import D2CoreImportSource, parse_d2core_url
 from src.importing.d4builds import fetch_variants_d4builds, import_d4builds
+from src.importing.d4guides import D4GuidesImportSource
 from src.importing.infinitybuilds import fetch_variants_infinitybuilds, import_infinitybuilds
 from src.importing.maxroll import fetch_variants_maxroll, import_maxroll
 from src.importing.mobalytics import fetch_variants_mobalytics, import_mobalytics
@@ -42,6 +43,8 @@ def select_source(url: str) -> ImportSource:
     if host in {"d2core.com", "www.d2core.com"}:
         parse_d2core_url(url)
         return D2CoreImportSource()
+    if host == "d4guides.gg":
+        return D4GuidesImportSource()
     if host == "maxroll.gg" or host.endswith(".maxroll.gg"):
         return _SelectedSource("maxroll", import_maxroll, fetch_variants_maxroll)
     if host == "d4builds.gg" or host.endswith(".d4builds.gg"):
