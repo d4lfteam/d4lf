@@ -14,6 +14,7 @@ from src.profiles import ProfileModel
     [
         ("https://www.maxroll.gg/x", "maxroll"),
         ("https://d4builds.gg/x", "d4builds"),
+        ("https://d4guides.gg/x", "d4guides"),
         ("https://infinitybuilds.gg/x", "infinitybuilds"),
         ("https://mobalytics.gg/x", "mobalytics"),
     ],

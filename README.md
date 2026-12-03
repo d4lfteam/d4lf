@@ -12,7 +12,7 @@ To support the project, see [Ko-fi](https://ko-fi.com/d4lfteam).
 - Filter uniques by aspect value, seals and charms by affixes, rarity, set, or unique aspect
 - Filter sigils by location, affix, and rarity; tributes by name or rarity
 - Move items between stash and inventory
-- Import profiles and Paragon boards from Maxroll, Mobalytics, D4Builds, InfinityBuilds, and d2core
+- Import profiles and Paragon boards from Maxroll, Mobalytics, D4Builds, D4Guides, InfinityBuilds, and d2core
 - Info panel overlay for world events and session gold/experience statistics
 - Supports all aspect ratios between 16:10 and 21:9
 
@@ -62,7 +62,7 @@ copies it to the game directory, downloads `signtool`, and signs it.
 
 `d4lf.exe` runs the filter and hosts all configuration. `d4lf-consoleonly.bat` runs without the GUI.
 
-- **Profile Importer:** paste a build URL from Maxroll, Mobalytics, D4Builds, InfinityBuilds, or d2core. Hover an option
+- **Profile Importer:** paste a build URL from Maxroll, Mobalytics, D4Builds, D4Guides, InfinityBuilds, or d2core. Hover an option
   for details. InfinityBuilds imports always use Google Chrome, which must be installed, because only Chrome gets past
   the site's Cloudflare protection.
 - **Settings:** every setting is described in the window. Notable ones:

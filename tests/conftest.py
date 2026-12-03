@@ -17,6 +17,7 @@ IN_GITHUB_ACTIONS = os.getenv("GITHUB_ACTIONS") == "true"
 EXTERNAL_IMPORTER_MARKERS = ("selenium",)
 EXTERNAL_IMPORTER_NODE_MARKERS = {
     "tests/importing/d4builds/adapter_test.py::test_import_d4builds": ("selenium",),
+    "tests/importing/d4guides/adapter_test.py::test_import_d4guides_live": ("selenium",),
     "tests/importing/infinitybuilds/paragon_test.py::test_import_infinitybuilds": ("selenium",),
     "tests/importing/mobalytics/adapter_test.py::test_import_mobalytics": ("selenium",),
 }
@@ -27,6 +28,10 @@ D4BUILDS_IMPORT_URLS = (
 INFINITYBUILDS_IMPORT_URLS = (
     "https://infinitybuilds.gg/en/builds/barbarian-fL8P6vVSqI",
     "https://infinitybuilds.gg/en/builds/ball-lightning-mekunas-ballkuna-sorcerer-tqojtUdf0y",
+)
+D4GUIDES_IMPORT_URLS = (
+    "https://d4guides.gg/en/build/necromancer-minionmancer-leveling",
+    "https://d4guides.gg/en/build/necromancer-golem",
 )
 
 
