@@ -22,9 +22,9 @@ if typing.TYPE_CHECKING:
     from pytest_mock import MockerFixture
     from selenium.webdriver.remote.webelement import WebElement
 
-    from src.importing.infinitybuilds.models import _CatalogAffix, _GearPiece, _RawAffix
+    from src.importing.infinitybuilds.models import RawTalisman, _CatalogAffix, _GearPiece, _RawAffix
 
-type VariantFixture = dict[str, str | list[_GearPiece]]
+type VariantFixture = dict[str, str | list[_GearPiece] | RawTalisman]
 
 
 def _request(
@@ -97,18 +97,57 @@ def test_extract_build_title_reads_page_before_pipe_separator() -> None:
 
 
 def test_extract_build_data_parses_flight_chunk_and_bracket_matches_variants() -> None:
-    variants = [{"id": "v-1", "name": "Variant One", "gear": [_gear_piece("helm", "item-1", ["affix-1"])]}]
+    variants: list[VariantFixture] = [
+        {"id": "v-1", "name": "Variant One", "gear": [_gear_piece("helm", "item-1", ["affix-1"])]}
+    ]
     data = lxml.html.fromstring(_infinitybuilds_page_source("barbarian", variants))
 
     build_data = _extract_build_data(data)
 
-    assert build_data == {"classId": "barbarian", "variants": variants}
+    assert build_data == {"classId": "barbarian", "variants": [{**variant, "talisman": []} for variant in variants]}
 
 
 def test_extract_build_data_returns_none_when_no_matching_script() -> None:
     data = lxml.html.fromstring("<html><script>console.log('nothing here')</script></html>")
 
     assert _extract_build_data(data) is None
+
+
+def test_extract_build_data_keeps_the_other_variants_when_one_has_no_talisman() -> None:
+    no_talisman: VariantFixture = {
+        "id": "v-1",
+        "name": "Leveling",
+        "gear": [_gear_piece("helm", "item-1", [])],
+        "talisman": "$undefined",
+    }
+    with_talisman: VariantFixture = {
+        "id": "v-2",
+        "name": "Endgame",
+        "gear": [_gear_piece("chest", "item-2", [])],
+        "talisman": {
+            "seal": "item-1128-seal",
+            "charms": ["Talisman_Charm_Set_Barb_01_03"],
+            "charmAffixes": [["affix-all-stats"]],
+            "charmAffixValues": [[100]],
+            "charmAffixGreater": [[True]],
+        },
+    }
+    data = lxml.html.fromstring(_infinitybuilds_page_source("barbarian", [no_talisman, with_talisman]))
+
+    build_data = _extract_build_data(data)
+
+    assert build_data is not None
+    leveling, endgame = build_data["variants"]
+    assert leveling["talisman"] == []
+    assert endgame["talisman"] == [
+        {"kind": "talisman", "slot": "seal", "itemId": "item-1128-seal"},
+        {
+            "kind": "talisman",
+            "slot": "charm1",
+            "itemId": "Talisman_Charm_Set_Barb_01_03",
+            "affixes": [{"affixId": "affix-all-stats", "value": 100, "greater": True}],
+        },
+    ]
 
 
 @pytest.mark.parametrize(
@@ -172,7 +211,7 @@ def test_resolve_gear_data_queries_view_endpoint_with_unique_sorted_ids(mocker: 
 
 def test_import_infinitybuilds_maps_gear_and_aspect_upgrades(mock_ini_loader, mocker: MockerFixture) -> None:
     GameCatalog()
-    variants = [
+    variants: list[VariantFixture] = [
         {
             "id": "v-1",
             "name": "Main Variant",

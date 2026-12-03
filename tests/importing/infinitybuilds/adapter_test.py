@@ -231,7 +231,13 @@ def test_import_infinitybuilds_imports_talisman_charms_and_seal(mock_ini_loader,
                 "charmAffixValues": [[100, None], [None, None]],
                 "charmAffixGreater": [[False, None], [None, None]],
             },
-        }
+        },
+        {
+            "id": "v-2",
+            "name": "Leveling",
+            "gear": [_gear_piece("chest", "item-chest", ["affix-armor"])],
+            "talisman": "$undefined",
+        },
     ]
     driver = _ImportDriver(_page_source("barbarian", variants))
     response = {
