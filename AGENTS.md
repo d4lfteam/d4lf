@@ -2,68 +2,63 @@
 
 ## Project
 
-D4LF is a Windows desktop app for filtering Diablo 4 items, sigils, and tributes from user-defined
-profiles. It reads the game screen with screenshots and receives item text from a custom TTS DLL that
-intercepts Diablo 4's accessibility text-to-speech pipeline.
+D4LF is a Windows desktop app that filters Diablo 4 items, sigils, and tributes against user-defined YAML profiles.
+It reads the game screen via screenshots and receives item text from a custom TTS DLL (`tts/`, C++) that intercepts
+Diablo 4's accessibility text-to-speech. Python 3.15 via uv.
 
-The main UI is PyQt6. Game overlays are tkinter windows rendered above the game.
-
-## Stack
-
-Python 3.15 via uv; C++ for the TTS DLL in `tts/`.
+The main UI is PyQt6. In-game overlays are tkinter windows rendered above the game.
 
 ## Architecture
 
 Item flow:
 
-- TTS DLL sends named-pipe text to `src/tts.py`.
-- `src/item/descr/read_descr_tts.py` parses text into `Item` objects.
-- `src/item/filter.py` matches items against YAML profiles.
-- Scripts show keep/junk overlays or automate mouse actions.
+- The TTS DLL sends item text over a named pipe to `src/perception/listener.py`.
+- `src/perception/parser/` parses the text into `Item` (`src/item/models.py`).
+- `src/item/filter/` matches items against the profiles from `src/profiles/`.
+- `src/loot/` shows keep/junk overlays (vision modes) or drives `src/automation/` to move items.
+
+Other packages: `app` (PyQt6 shell, hotkeys), `settings` (`params.ini`), `importing` (build planner imports),
+`paragon` (paragon overlay), `overlay` (info panel), `desktop` (shared tkinter UI thread), `game_data` (catalog),
+`tools` (data generation, replay). Repo-specific prek hooks live in `hooks/`.
 
 ## Conventions
 
-- This is a standalone tool, not a library. Do not care about any backwards compatibility, do changes as necessary.
-- Runtime target is Windows. Some tests are skipped outside Windows.
-- Don't investigate super edge cases, especially during testing. Bring up the concern during planning stages and let the user decide.
+- Standalone tool, not a library. No backwards compatibility; change what's necessary.
+- Runtime target is Windows. Some tests are skipped elsewhere.
+- No defensive code for fringe edge cases. Handle real failures (user input, files, network, game process) once at a
+  sensible boundary.
+- Don't investigate super edge cases, especially during testing. Raise the concern during planning and let the user
+  decide.
 
-## Tech
+## Python
 
-### Python
-
-- Don't use from __future__ imports.
-- Remember deferred annotation evaluation for type annotation.
-- Python docstrings and other standalone string literals are prohibited.
+- No `from __future__` imports. Annotations are evaluated lazily.
+- No docstrings or other standalone string literals.
 - Keep comments only when they explain a non-obvious decision, constraint, or behavior. Preserve tool directives.
-- Review Python comments by file and line with `prek run --stage manual show-comments -a`.
+  Review them with `prek run --stage manual show-comments -a`.
+- Prefer from-imports over fully qualified names.
+- Don't prefix module names; create a package with that name instead.
+- No `typing.Any`, `object` typing, or needless Protocols. Use the most specific type.
+- Packages expose their public interface via `__init__.py` only.
+- Tests use pytest and mirror the source layout: one test file per source file.
+- At most 300 lines of code per Python file.
 
-### Taste
+## Static checks
 
-- Prefer from imports to full qualified.
-- Don't prefix files, rather create a new package with the name and omit the prefix for the modules.
-- Don't do lazing typing.Any, object typing or the introduction of needles Protocols. Use the most specific type.
-- In packages expose the public interface via __init__.py only.
-- The unit tests should mirror the structure of the code, so a test file should correspond to a source file.
-- We use pytest for testing, so don't do any importing of unittest or other testing frameworks.
-- No more than 300 lines of code in Python files.
-
-### Static Code Checkers
-
-prek is used to wrap several different formaters and checkers.
-Run "prek run -a" before committing to make sure all checks pass.
-Don't just disable the rules, they are enabled for a reason. Fix the findings properly.
-Don't change formatting changes done by the hooks, they are authorative.
+Run `prek run -a` before committing. Fix findings properly instead of disabling rules. Formatting done by the hooks is
+authoritative.
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues are tracked as local markdown files under `.scratch/` in this repository. See `docs/agents/issue-tracker.md`.
+Issues are local markdown files under `.scratch/` (gitignored). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Using the default triage vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See
+`docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context layout: `GLOSSARY.md` at the repository root and `docs/adr/` for ADRs. See `docs/agents/domain.md`.
+Single-context layout: `GLOSSARY.md` at the repo root and `docs/adr/` for ADRs. See `docs/agents/domain.md`.
