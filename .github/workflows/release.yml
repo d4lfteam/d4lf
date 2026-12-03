@@ -22,10 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Setup env
-        uses: ./.github/actions/setup_env
+        uses: $/.github/actions/setup_env
       - name: Build & Zip exe
         id: build_zip
-        uses: ./.github/actions/build_zip
+        uses: $/.github/actions/build_zip
       - name: Check if beta
         id: check_beta
         shell: powershell
