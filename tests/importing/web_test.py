@@ -1,6 +1,7 @@
 from typing import Never
 
 import pytest
+from selenium.common.exceptions import TimeoutException
 
 from src.importing.contracts import ImportRequest
 from src.importing.web import (
@@ -28,6 +29,15 @@ def test_get_json_in_browser_raises_after_exhausting_retries(mocker) -> None:
 
     with pytest.raises(ConnectionError):
         get_json_in_browser(driver, "https://example.test/api")
+
+
+def test_get_json_in_browser_raises_connection_error_when_script_times_out(mocker) -> None:
+    driver = mocker.Mock()
+    driver.execute_async_script.side_effect = TimeoutException
+
+    with pytest.raises(ConnectionError):
+        get_json_in_browser(driver, "https://example.test/api")
+    assert driver.execute_async_script.call_count == 3
 
 
 def test_retry_browser_importer_closes_its_browser_after_exhausting_retries(mocker) -> None:

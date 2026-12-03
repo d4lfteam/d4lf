@@ -58,7 +58,11 @@ fetch(arguments[0]).then(async (r) => done([r.status, await r.text()])).catch((e
 # Runs the request inside the browser so it carries the session's Cloudflare clearance.
 def get_json_in_browser(driver: WebDriver, url: str) -> JsonValue:
     for _ in range(3):
-        status, body = driver.execute_async_script(_FETCH_SCRIPT, url)
+        try:
+            status, body = driver.execute_async_script(_FETCH_SCRIPT, url)
+        except TimeoutException:
+            LOGGER.debug(f"Browser request {url} timed out, retrying...")
+            continue
         if status == HTTPStatus.OK:
             return cast("JsonValue", json.loads(body))
         LOGGER.debug(f"Browser request {url} failed with status code {status}, retrying...")
