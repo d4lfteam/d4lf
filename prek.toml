@@ -44,7 +44,7 @@ repo = "local"
 [[repos]]
 hooks = [{ id = "uv-lock", priority = 4294967294 }]
 repo = "https://github.com/astral-sh/uv-pre-commit"
-rev = "0.13.10"
+rev = "0.13.12"
 
 [[repos]]
 hooks = [
@@ -94,4 +94,4 @@ rev = "v0.17.6"
 [[repos]]
 hooks = [{ id = "tombi-format", exclude = "^uv.lock", priority = 4294967294 }]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
-rev = "v1.11.3"
+rev = "v1.11.4"
