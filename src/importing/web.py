@@ -12,6 +12,7 @@ from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.chromium.options import ChromiumOptions
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.options import PageLoadStrategy
 from selenium.webdriver.support import expected_conditions as ec
 from selenium.webdriver.support.wait import WebDriverWait
 from seleniumbase import Driver
@@ -159,23 +160,25 @@ def retry_undetected_browser_importer[R](func: Callable[[ImportRequest, WebDrive
     return _with_browser(func, undetected=True)
 
 
-def _chromium_options[O: ChromiumOptions](options: O) -> O:
+def _chromium_options[O: ChromiumOptions](options: O, page_load_strategy: PageLoadStrategy) -> O:
     options.enable_bidi = True
+    options.page_load_strategy = page_load_strategy
     options.add_argument("--headless=new")
     options.add_argument("log-level=3")
     options.add_argument(f"--user-agent={HEADERS['User-Agent']}")
     return options
 
 
-def setup_webdriver() -> WebDriver:
+def setup_webdriver(*, page_load_strategy: PageLoadStrategy = PageLoadStrategy.normal) -> WebDriver:
     match get_settings().general.browser:
         case BrowserType.edge:
-            return webdriver.Edge(options=_chromium_options(webdriver.EdgeOptions()))
+            return webdriver.Edge(options=_chromium_options(webdriver.EdgeOptions(), page_load_strategy))
         case BrowserType.chrome:
-            return webdriver.Chrome(options=_chromium_options(webdriver.ChromeOptions()))
+            return webdriver.Chrome(options=_chromium_options(webdriver.ChromeOptions(), page_load_strategy))
         case BrowserType.firefox:
             options = webdriver.FirefoxOptions()
             options.enable_bidi = True
+            options.page_load_strategy = page_load_strategy
             options.add_argument("--headless")
             options.set_preference("general.useragent.override", HEADERS["User-Agent"])
             return webdriver.Firefox(options=options)

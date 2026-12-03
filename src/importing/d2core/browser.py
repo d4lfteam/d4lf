@@ -1,9 +1,11 @@
 import logging
 import time
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, cast
 
 from selenium.common.exceptions import TimeoutException, WebDriverException
+from selenium.webdriver.common.options import PageLoadStrategy
 
 from src.importing.d2core.catalog import is_catalog_url
 from src.importing.d2core.envelope import envelope_build_id, terminal_envelope_code
@@ -26,6 +28,7 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 RESPONSE_STARTED = "response_started"
+_CREATE_DRIVER = partial(setup_webdriver, page_load_strategy=PageLoadStrategy.eager)
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +40,7 @@ class BrowserSnapshot:
 def acquire_snapshot(
     planner: D2CoreUrl,
     *,
-    create_driver: Callable[[], WebDriver] = setup_webdriver,
+    create_driver: Callable[[], WebDriver] = _CREATE_DRIVER,
     observer: SeleniumNetworkObserver | None = None,
     clock: Callable[[], float] = time.monotonic,
     attempt_timeout: float = 30.0,

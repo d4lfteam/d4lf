@@ -69,6 +69,32 @@ def test_live_d2core_acquisition_contract() -> None:
     assert catalogs.load("affix")
 
 
+def test_acquirer_collects_responses_before_the_full_page_load(network, mock_ini_loader, mocker) -> None:
+    now = 0.0
+    driver = mocker.Mock(network=network)
+    chrome = mocker.patch("src.importing.web.webdriver.Chrome", return_value=driver)
+
+    def advance(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    def navigate(_url: str) -> None:
+        handler = network.add_event_handler.call_args.args[1]
+        handler(TCB_EVENT)
+        handler(CATALOG_EVENT)
+        if chrome.call_args.kwargs["options"].page_load_strategy == "normal":
+            advance(30.0)
+            raise TimeoutException
+
+    driver.get.side_effect = navigate
+    observer = SeleniumNetworkObserver(clock=lambda: now, sleeper=advance)
+
+    snapshot = acquire_snapshot(PLANNER, observer=observer, clock=lambda: now)
+
+    assert snapshot == BrowserSnapshot(BUILD_BODY, CATALOG_URL)
+    network.get_data.assert_called_once()
+
+
 def test_bidi_timeout_is_retryable() -> None:
     observer = SeleniumNetworkObserver(clock=lambda: 1, sleeper=lambda _: None)
 
