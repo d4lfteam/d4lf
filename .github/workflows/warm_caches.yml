@@ -1,0 +1,22 @@
+name: Warm CI caches
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - uv.lock
+      - prek.toml
+      - .github/actions/setup_env/action.yml
+      - .github/workflows/ci.yml
+      - .github/workflows/warm_caches.yml
+  workflow_dispatch:
+
+jobs:
+  warm-caches:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Setup env
+        uses: $/.github/actions/setup_env
+      - name: Run prek
+        uses: j178/prek-action@v3.1.2
