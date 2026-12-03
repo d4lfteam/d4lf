@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Setup env
-        uses: ./.github/actions/setup_env
+        uses: $/.github/actions/setup_env
       - name: Run prek
         uses: j178/prek-action@v3.1.1
       - name: Pytest
