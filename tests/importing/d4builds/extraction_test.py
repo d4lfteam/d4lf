@@ -50,6 +50,8 @@ def test_create_charm_filter_from_tooltip_html_reads_set_name_and_affixes() -> N
             <h2 class="charm__tooltip__name">Fer of the Crucible</h2>
             <ul class="charm__tooltip__values">
                 <li class="charm__tooltip__value">Maximum Resource</li>
+                <li class="charm__tooltip__value">+1 to All Skills</li>
+                <li class="charm__tooltip__value">+1 to Aura Skills</li>
             </ul>
             <div class="charm__tooltip__set">
                 <div class="charm__tooltip__set__name">Berserker's Crucible</div>
@@ -65,7 +67,11 @@ def test_create_charm_filter_from_tooltip_html_reads_set_name_and_affixes() -> N
 
     assert set_name == "berserkers_crucible"
     assert charm_filter.set == ["berserkers_crucible"]
-    assert [affix.name for affix in charm_filter.affix_pool[0].count] == ["maximum_resource"]
+    assert [affix.name for affix in charm_filter.affix_pool[0].count] == [
+        "maximum_resource",
+        "to_all_skills",
+        "to_aura_skills",
+    ]
 
 
 def test_create_charm_filter_from_tooltip_html_does_not_guess_set_from_title() -> None:

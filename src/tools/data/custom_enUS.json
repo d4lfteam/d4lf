@@ -1,6 +1,8 @@
 {
     "affixes": {},
-    "charms_affixes": {},
+    "charms_affixes": {
+        "to_all_skills": "to all skills"
+    },
     "seals_affixes": {},
     "sigils": {
         "dungeons": {},
