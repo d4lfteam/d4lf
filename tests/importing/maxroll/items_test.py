@@ -15,6 +15,26 @@ def test_maxroll_item_text_correction_is_case_normalized() -> None:
     assert _attribute_description_corrections("Damage") == "damage"
 
 
+def test_find_item_affixes_maps_damage_formula_without_param_on_set_seal() -> None:
+    mapping_data: JsonObject = {
+        "affixes": {
+            "Talisman_SealAffix_Set_Rogue_02_DamageFromBehind": {
+                "id": 2602742,
+                "attributes": [{"id": 1106, "formula": "GearAffix_DamageType"}],
+                "desc": "{c_set}Way of the Blurring Blade{/c}:\r\n+{c_number}[Damage_Bonus_To_Near*100|%|]{/c} to Nearby Enemies",
+            }
+        },
+        "attributes": {"1106": {"name": "Damage_Bonus_To_Near"}},
+        "attributeDescriptions": {"damage_bonus_to_near": "+[{value}*100|1%|] Damage to Close Enemies"},
+    }
+
+    affixes = _find_item_affixes(
+        mapping_data=mapping_data, item_affixes=[{"nid": 2602742}], item_type=ItemType.HoradricSeal
+    )
+
+    assert [affix.name for affix in affixes] == ["way_of_the_blurring_blade_damage_to_close_enemies"]
+
+
 def test_find_item_affixes_skips_set_count_attribute_at_info_level(caplog) -> None:
     mapping_data = {
         "affixes": {
