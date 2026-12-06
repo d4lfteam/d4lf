@@ -95,7 +95,7 @@ def _find_item_affixes(
                 if formula is not None and formula.startswith("SancAffix_"):
                     LOGGER.info(f"Skipping Transfiguration affix for item type '{item_type.value}'")
                     break
-                if formula in [
+                if "param" in attribute and formula in [
                     "GearAffix_Resource_Per_Second",
                     "GearAffix_DamageType",
                     "GearAffix_DamageType_Greater",
