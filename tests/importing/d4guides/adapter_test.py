@@ -1,3 +1,4 @@
+import logging
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
@@ -145,8 +146,10 @@ def test_source_reports_missing_build_id(mocker) -> None:
         D4GuidesImportSource().fetch_variants(ImportRequest(BUILD_URL))
 
 
+@pytest.mark.flaky(reruns=2, reruns_delay=30, only_rerun=[ConnectionError])
 @pytest.mark.parametrize("url", D4GUIDES_IMPORT_URLS)
-def test_import_d4guides_live(url: str, mock_ini_loader, mocker: MockerFixture, tmp_path: Path) -> None:
+def test_import_d4guides_live(url: str, mock_ini_loader, mocker: MockerFixture, tmp_path: Path, caplog) -> None:
+    caplog.set_level(logging.DEBUG, logger="src.importing.web")
     mocker.patch.object(ProfileDocumentStore, "default", return_value=ProfileDocumentStore(tmp_path, full_dump=False))
     source = D4GuidesImportSource()
     request = ImportRequest(url, options=ImportOptions(import_charms=True, import_seals=True))
