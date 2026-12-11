@@ -24,14 +24,20 @@ _CHECKBOX_CONFIGS = (
         name="import_charms_checkbox",
         label="Import Charms",
         setting="import_charms",
-        tooltip="If a build has charms, should they be included in the imported profile?",
+        tooltip=(
+            "If a build has charms, should they be included in the imported profile? "
+            "For D4Guides, enabling this option requires Google Chrome regardless of the Browser setting."
+        ),
         default="true",
     ),
     _CheckboxConfig(
         name="import_seals_checkbox",
         label="Import Seals",
         setting="import_seals",
-        tooltip="If a build has seals, should they be included in the imported profile?",
+        tooltip=(
+            "If a build has seals, should they be included in the imported profile? "
+            "For D4Guides, enabling this option requires Google Chrome regardless of the Browser setting."
+        ),
         default="true",
     ),
     _CheckboxConfig(
@@ -79,6 +85,8 @@ INSTRUCTIONS_TEXT = (
     "or\nhttps://mobalytics.gg/diablo-4/builds/barbarian/bash\n"
     "or\nhttps://infinitybuilds.gg/en/builds/barbarian-fL8P6vVSqI\n\n"
     "or\nhttps://d4guides.gg/en/build/necromancer-golem\n\n"
+    "D4Guides requires Google Chrome to be installed when Import Seals or Import Charms is enabled, "
+    "regardless of the Browser setting. With both options disabled, D4Guides imports do not require Chrome.\n\n"
     "It will create a file based on the label of the build in the planner in: "
     "{user_dir}\\profiles\n\n"
 )

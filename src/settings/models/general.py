@@ -36,7 +36,10 @@ class GeneralModel(_IniBaseModel):
     )
     browser: BrowserType = Field(
         default=BrowserType.chrome,
-        description="Which browser to use to get builds",
+        description=(
+            "Which browser to use to get builds. InfinityBuilds always requires Google Chrome. "
+            "D4Guides requires Google Chrome only when Import Seals or Import Charms is enabled."
+        ),
         title="Browser",
         json_schema_extra={CATEGORY_KEY: SettingsCategory.SYSTEM},
     )

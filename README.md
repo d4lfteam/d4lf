@@ -65,6 +65,8 @@ copies it to the game directory, downloads `signtool`, and signs it.
 - **Profile Importer:** paste a build URL from Maxroll, Mobalytics, D4Builds, D4Guides, InfinityBuilds, or d2core. Hover an option
   for details. InfinityBuilds imports always use Google Chrome, which must be installed, because only Chrome gets past
   the site's Cloudflare protection.
+  D4Guides requires Google Chrome to be installed when **Import Seals** or **Import Charms** is enabled, regardless of
+  the **Browser** setting. With both options disabled, D4Guides imports do not require Chrome.
 - **Settings:** every setting is described in the window. Notable ones:
   - *Profiles:* activate and reorder profiles. Vision mode with highlighting shows markers for the top profile.
   - *Loot Behavior:* handling for unmatched uniques, aspects, and cosmetics, plus Filter Equipment / Sigils / Tributes /
