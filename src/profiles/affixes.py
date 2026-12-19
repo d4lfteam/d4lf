@@ -7,7 +7,6 @@ from src.game_data import GameCatalog
 from src.profiles.validation import GreaterAffixCount, NonNegativeInt, Percent  # ruff:ignore[TC001]
 
 AFFIX_LIST_MAX_LENGTH = 2
-AFFIX_LIST_VALUE_LENGTH = 2
 
 
 class AffixAspectFilterModel(BaseModel):
@@ -24,14 +23,11 @@ class AffixAspectFilterModel(BaseModel):
             return {"name": data}
         if isinstance(data, list):
             if not data or len(data) > AFFIX_LIST_MAX_LENGTH:
-                msg = "list, cannot be empty or larger than 2 items"
+                msg = "list cannot be empty or larger than 2 items"
                 raise ValueError(msg)
-            result = {}
-            if len(data) >= 1:
-                result["name"] = data[0]
-            if len(data) >= AFFIX_LIST_VALUE_LENGTH:
-                result["value"] = data[1]
-            return result
+            if len(data) == 1:
+                return {"name": data[0]}
+            return {"name": data[0], "value": data[1]}
         msg = "must be str or list"
         raise ValueError(msg)
 

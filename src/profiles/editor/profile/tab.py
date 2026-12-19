@@ -164,10 +164,7 @@ class ProfileTab(QWidget):
             LOGGER.error(load_result.message)
             return None
         if isinstance(load_result, ValidationError):
-            if load_result.guidance:
-                QMessageBox.critical(self, "Profile Validation Failed", load_result.guidance)
-            else:
-                QMessageBox.critical(self, "Validation Error", load_result.message)
+            QMessageBox.critical(self, "Validation Error", load_result.message)
             return None
         return load_result.loaded_profile
 

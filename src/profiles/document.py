@@ -66,9 +66,7 @@ class EmptyProfileError(ProfileDocumentError):
 
 
 class ProfileValidationError(ProfileDocumentError):
-    def __init__(self, message: str, *, guidance: str = "") -> None:
-        super().__init__(message)
-        self.guidance = guidance
+    pass
 
 
 @dataclass(frozen=True)
@@ -181,36 +179,14 @@ def to_yaml_str(profile: ProfileModel, exclude_defaults: bool, exclude: set[str]
 
 
 def _profile_validation_error(profile_path: pathlib.Path, exc: ValidationError) -> ProfileValidationError:
-    if "minGreaterAffixCount" in str(exc):
-        return ProfileValidationError(
-            f"Profile validation failed: {profile_path}",
-            guidance=_legacy_min_greater_affix_count_guidance(profile_path),
-        )
+    for error in exc.errors():
+        if (
+            error["type"] == "extra_forbidden"
+            and error["loc"][-1:] == ("minGreaterAffixCount",)
+            and any(part in {"affixPool", "inherentPool", "affix_pool", "inherent_pool"} for part in error["loc"])
+        ):
+            return ProfileValidationError(
+                f"Validation error in {profile_path}\n"
+                "Move minGreaterAffixCount out of the affix pool and onto the item filter."
+            )
     return ProfileValidationError(f"Validation error in {profile_path}:\n\n{exc}")
-
-
-def _legacy_min_greater_affix_count_guidance(profile_path: pathlib.Path) -> str:
-    return (
-        f"PROFILE VALIDATION FAILED: {profile_path}\n\n"
-        "You are using an old, outdated field that must be removed from your profile.\n\n"
-        "WRONG (old way - pool level):\n"
-        "- Ring:\n"
-        "    itemType: [ring]\n"
-        "    minPower: 100\n"
-        "    affixPool:\n"
-        "    - count:\n"
-        "      - {name: strength}\n"
-        "      minCount: 2\n"
-        "      minGreaterAffixCount: 1  <- DELETE THIS LINE\n\n"
-        "CORRECT (new way - item level):\n"
-        "- Ring:\n"
-        "    itemType: [ring]\n"
-        "    minPower: 100\n"
-        "    minGreaterAffixCount: 1  <- PUT IT HERE INSTEAD\n"
-        "    affixPool:\n"
-        "    - count:\n"
-        "      - {name: strength}\n"
-        "      minCount: 2\n"
-        "      # NO minGreaterAffixCount here anymore!\n\n"
-        f"ACTION REQUIRED: Please make the above adjustments in:\n{profile_path}"
-    )

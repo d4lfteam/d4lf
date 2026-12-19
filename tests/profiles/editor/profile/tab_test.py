@@ -70,23 +70,6 @@ def _patch_tab_dependencies(monkeypatch, fake_session, tmp_path: Path) -> None:
     monkeypatch.setattr(profile_tab_module, "ProfileSession", lambda **_kwargs: fake_session)
 
 
-def test_load_validation_guidance_shows_critical(qapp, monkeypatch, tmp_path: Path) -> None:
-    fake_session = _FakeSession(
-        catalog=_catalog(tmp_path), load_result=ValidationError(message="bad", guidance="guidance")
-    )
-    _patch_tab_dependencies(monkeypatch, fake_session, tmp_path)
-    critical_calls = []
-    monkeypatch.setattr(
-        profile_tab_module.QMessageBox,
-        "critical",
-        lambda _self, title, message: critical_calls.append((title, message)),
-    )
-
-    ProfileTab()
-
-    assert critical_calls == [("Profile Validation Failed", "guidance")]
-
-
 @pytest.mark.parametrize("load_result", [YamlError(message="broken yaml"), EmptyError(message="empty profile")])
 def test_non_validation_load_errors_do_not_show_critical(qapp, monkeypatch, tmp_path: Path, load_result) -> None:
     fake_session = _FakeSession(catalog=_catalog(tmp_path), load_result=load_result)
@@ -100,7 +83,7 @@ def test_non_validation_load_errors_do_not_show_critical(qapp, monkeypatch, tmp_
     assert tab.model_editor is None
 
 
-def test_load_validation_without_guidance_shows_validation_error(qapp, monkeypatch, tmp_path: Path) -> None:
+def test_load_validation_shows_validation_error(qapp, monkeypatch, tmp_path: Path) -> None:
     fake_session = _FakeSession(catalog=_catalog(tmp_path), load_result=ValidationError(message="validation message"))
     _patch_tab_dependencies(monkeypatch, fake_session, tmp_path)
     critical_calls = []

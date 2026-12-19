@@ -1,11 +1,23 @@
-from pydantic import BaseModel, ConfigDict, Field, RootModel, field_validator, model_validator
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel, field_validator, model_validator
 
 from src.game_data import GameCatalog, ItemType
 from src.perception import correct_name
-from src.profiles.affixes import AffixFilterCountModel, AspectUniqueFilterModel  # ruff:ignore[TC001]
+from src.profiles.affixes import AffixFilterCountModel, AspectUniqueFilterModel
 from src.profiles.validation import GreaterAffixCount, NonNegativeInt, Rarities  # ruff:ignore[TC001]
-from src.profiles.validation.normalization import _parse_item_type_or_rarities, _validate_affix_pool_names
+from src.profiles.validation.normalization import _normalize_item_types, _validate_affix_pool_names
 from src.type_aliases import JsonObject  # ruff:ignore[TC001]
+
+
+def _unique_aspects(aspects: list[AspectUniqueFilterModel]) -> list[AspectUniqueFilterModel]:
+    if len({aspect.name for aspect in aspects}) != len(aspects):
+        msg = "uniqueAspect names must be unique"
+        raise ValueError(msg)
+    return aspects
+
+
+UniqueAspects = Annotated[list[AspectUniqueFilterModel], AfterValidator(_unique_aspects)]
 
 
 class ItemFilterModel(BaseModel):
@@ -16,12 +28,12 @@ class ItemFilterModel(BaseModel):
     min_greater_affix_count: GreaterAffixCount = Field(default=0, alias="minGreaterAffixCount")
     min_power: NonNegativeInt = Field(default=0, alias="minPower")
     rarities: Rarities = []
-    unique_aspect: list[AspectUniqueFilterModel] = Field(default=[], alias="uniqueAspect")
+    unique_aspect: UniqueAspects = Field(default=[], alias="uniqueAspect")
 
     @field_validator("item_type", mode="before")
     @classmethod
     def parse_item_type(cls, data: str | ItemType | list[str | ItemType]) -> list[str]:
-        return _parse_item_type_or_rarities(data)
+        return _normalize_item_types(data)
 
     @field_validator("unique_aspect", mode="before")
     @classmethod
@@ -31,13 +43,6 @@ class ItemFilterModel(BaseModel):
         if isinstance(data, dict):
             return [data]
         return data
-
-    @model_validator(mode="after")
-    def unique_aspect_names_must_be_unique(self) -> ItemFilterModel:
-        if len({aspect.name for aspect in self.unique_aspect}) != len(self.unique_aspect):
-            msg = "uniqueAspect names must be unique"
-            raise ValueError(msg)
-        return self
 
     @model_validator(mode="after")
     def affix_names_must_match_item_pool(self) -> ItemFilterModel:
@@ -55,15 +60,7 @@ class _BaseSealOrCharmFilterModel(BaseModel):
     affix_pool: list[AffixFilterCountModel] = Field(default=[], alias="affixPool")
     min_greater_affix_count: GreaterAffixCount = Field(default=0, alias="minGreaterAffixCount")
     rarities: Rarities = []
-    unique_aspect: list[AspectUniqueFilterModel] = Field(default=[], alias="uniqueAspect")
-
-    @model_validator(mode="after")
-    def unique_aspects_must_be_unique(self) -> _BaseSealOrCharmFilterModel:
-        if len({aspect.name for aspect in self.unique_aspect}) != len(self.unique_aspect):
-            msg = "uniqueAspect names must be unique"
-            raise ValueError(msg)
-
-        return self
+    unique_aspect: UniqueAspects = Field(default=[], alias="uniqueAspect")
 
 
 class CharmFilterModel(_BaseSealOrCharmFilterModel):

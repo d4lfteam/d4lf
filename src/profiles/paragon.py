@@ -3,19 +3,13 @@ import re
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.paragon import NODES_LEN
-from src.profiles.validation.normalization import _as_string_keyed_dict, _first_present_key
 from src.type_aliases import YamlValue  # ruff:ignore[TC001]
 
 
-class ParagonBoardModel(BaseModel):
+class _NamedParagonModel(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
 
     name: str = Field(alias="Name")
-    glyph: str = Field(default="", alias="Glyph")
-    rotation: str = Field(default="0°", alias="Rotation")
-    nodes: list[bool] = Field(alias="Nodes")
-    board_id: str | None = Field(default=None, alias="BoardId")
-    glyph_id: str | None = Field(default=None, alias="GlyphId")
 
     @field_validator("name")
     @classmethod
@@ -24,6 +18,14 @@ class ParagonBoardModel(BaseModel):
             msg = "Name must not be empty"
             raise ValueError(msg)
         return name
+
+
+class ParagonBoardModel(_NamedParagonModel):
+    glyph: str = Field(default="", alias="Glyph")
+    rotation: str = Field(default="0°", alias="Rotation")
+    nodes: list[bool] = Field(alias="Nodes")
+    board_id: str | None = Field(default=None, alias="BoardId")
+    glyph_id: str | None = Field(default=None, alias="GlyphId")
 
     @field_validator("rotation", mode="before")
     @classmethod
@@ -57,37 +59,18 @@ class ParagonBoardModel(BaseModel):
         return nodes
 
 
-class ParagonPayloadModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
-
-    name: str = Field(alias="Name")
+class ParagonPayloadModel(_NamedParagonModel):
     source: str | None = Field(default=None, alias="Source")
     generated_at: str | None = Field(default=None, alias="GeneratedAt")
     generator: str | None = Field(default=None, alias="Generator")
     paragon_boards_list: list[list[ParagonBoardModel]] = Field(default_factory=list, alias="ParagonBoardsList")
 
-    @field_validator("name")
+    @field_validator("paragon_boards_list", mode="before")
     @classmethod
-    def name_must_not_be_empty(cls, name: str) -> str:
-        if not name.strip():
-            msg = "Name must not be empty"
-            raise ValueError(msg)
-        return name
-
-    @model_validator(mode="before")
-    @classmethod
-    def normalize_paragon_boards_list(cls, data: YamlValue) -> YamlValue:
-        data_dict = _as_string_keyed_dict(data)
-        if data_dict is None:
-            return data
-
-        key = _first_present_key(data_dict, "ParagonBoardsList", "paragon_boards_list")
-        if key is None:
-            return data
-        boards_list = data_dict[key]
-        if not isinstance(boards_list, list) or any(isinstance(step, list) for step in boards_list):
-            return data
-        return {**{k: v for k, v in data_dict.items() if k != key}, "ParagonBoardsList": [boards_list]}
+    def normalize_paragon_boards_list(cls, boards: YamlValue) -> YamlValue:
+        if isinstance(boards, list) and not any(isinstance(step, list) for step in boards):
+            return [boards]
+        return boards
 
     @model_validator(mode="after")
     def paragon_boards_list_must_not_be_empty(self) -> ParagonPayloadModel:
