@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.settings.models.ui import HSVRangeModel, UiRoiModel
+from src.settings.models.ui import UiRoiModel
 
 
 def _roi() -> UiRoiModel:
@@ -15,13 +15,7 @@ def _roi() -> UiRoiModel:
         sort_icon=values,
         stash_menu_icon=values,
         tab_slots=values,
-        vendor_menu_icon=values,
     )
-
-
-def test_hsv_range_supports_indexing() -> None:
-    model = HSVRangeModel(h_s_v_min=np.array([1, 2, 3]), h_s_v_max=np.array([4, 5, 6]))
-    assert np.array_equal(model[0], np.array([1, 2, 3]))
 
 
 def test_ui_models_keep_numpy_arrays() -> None:

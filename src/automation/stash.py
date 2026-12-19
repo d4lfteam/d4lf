@@ -1,7 +1,7 @@
 import logging
 import time
 
-from src.automation.inventory import InventoryBase
+from src.automation.inventory import Inventory, SlotGrid
 from src.automation.mouse import Mouse
 from src.perception import SearchArgs, window_to_monitor
 from src.settings import get_settings, get_ui_coordinates
@@ -9,9 +9,11 @@ from src.settings import get_settings, get_ui_coordinates
 LOGGER = logging.getLogger(__name__)
 
 
-class Stash(InventoryBase):
+class Stash(Inventory):
+    grid = SlotGrid.STASH
+    junk_template = "junk_stash"
+
     def __init__(self) -> None:
-        super().__init__(5, 10, is_stash=True)
         self.menu_name = "Stash"
         self.is_open_search_args = SearchArgs(
             ref=["stash_menu_icon", "stash_menu_icon_medium"], threshold=0.8, roi="stash_menu_icon", use_grayscale=True

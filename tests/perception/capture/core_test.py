@@ -10,14 +10,7 @@ def camera(monkeypatch):
     cam = Cam()
     worker = CaptureWorker()
     monkeypatch.setattr(Cam, "_capture_worker", worker)
-    cam.window_offset_set = False
-    cam.window_roi = {"top": 0, "left": 0, "width": 0, "height": 0}
-    cam.monitor_x_range = None
-    cam.monitor_y_range = None
-    cam.res_key = ""
-    cam.res_p = ""
-    cam.last_grab = None
-    cam.cached_img = None
+    cam.reset_window_position()
     yield cam
     worker.close()
     cam.reset_window_position()

@@ -1,10 +1,8 @@
 import logging
 from typing import TYPE_CHECKING
 
-import cv2
 import numpy as np
 
-from src.perception.image import alpha_to_mask
 from src.settings import Template, get_ui_coordinates
 
 if TYPE_CHECKING:
@@ -19,13 +17,7 @@ def process_template_refs(ref: TemplateReferences) -> list[Template]:
     templates: list[Template] = []
     for template_ref in [ref] if isinstance(ref, (str, np.ndarray)) else ref:
         if isinstance(template_ref, np.ndarray):
-            templates.append(
-                Template(
-                    img_bgr=template_ref,
-                    img_gray=cv2.cvtColor(template_ref, cv2.COLOR_BGR2GRAY),
-                    alpha_mask=alpha_to_mask(template_ref),
-                )
-            )
+            templates.append(Template.from_image(template_ref))
         elif (template := get_ui_coordinates().templates.get(template_ref.lower())) is not None:
             templates.append(template)
         else:

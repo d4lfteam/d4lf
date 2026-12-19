@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import Enum
 
 import cv2
 import numpy as np
@@ -15,44 +16,52 @@ OCCUPIED_MIN_MEAN_VALUE = 37
 
 @dataclass
 class ItemSlot:
-    bounding_box: tuple[int, int, int, int]
     center: tuple[int, int]
     is_fav: bool = False
     is_junk: bool = False
 
 
-class InventoryBase(Menu):
-    def __init__(self, rows: int = 3, columns: int = 11, is_stash: bool = False) -> None:
-        self.rows = rows
-        self.columns = columns
-        self.slots_roi = getattr(get_ui_coordinates().roi, f"slots_{self.rows}x{self.columns}")
-        self.junk_template = "junk_stash" if is_stash else "junk_inv"
+class SlotGrid(Enum):
+    CHARACTER = (3, 11)
+    STASH = (5, 10)
+    VENDOR = (8, 1)
+
+    def rectangles(self) -> list[tuple[int, int, int, int]]:
+        rows, columns = self.value
+        roi = getattr(get_ui_coordinates().roi, f"slots_{rows}x{columns}")
+        x, y, width, height = map(int, roi)
+        return to_grid((x, y, width, height), rows, columns)
+
+    def centers(self) -> list[tuple[int, int]]:
+        return [get_center(rect) for rect in self.rectangles()]
+
+
+class Inventory(Menu):
+    grid: SlotGrid
+    junk_template: str
 
     def get_item_slots(self, img: np.ndarray | None = None) -> tuple[list[ItemSlot], list[ItemSlot]]:
         if img is None:
             img = capture()
-        slots_roi = (int(self.slots_roi[0]), int(self.slots_roi[1]), int(self.slots_roi[2]), int(self.slots_roi[3]))
-        grid = to_grid(slots_roi, self.rows, self.columns)
+        x, y, width, height = map(int, get_ui_coordinates().roi.rel_fav_flag)
+        fav_roi = (x, y, width, height)
+        junk_config = SearchConfig(threshold=0.65, use_grayscale=True)
         occupied_slots = []
         empty_slots = []
 
-        for slot_roi in grid:
-            item_slot = ItemSlot(bounding_box=slot_roi, center=get_center(slot_roi))
+        for slot_roi in self.grid.rectangles():
+            item_slot = ItemSlot(center=get_center(slot_roi))
             slot_img = crop(img, slot_roi)
 
             hsv_img = cv2.cvtColor(slot_img, cv2.COLOR_BGR2HSV)
             mean_value_overall = np.mean(hsv_img[:, :, 2])
-            rel_fav_flag = get_ui_coordinates().roi.rel_fav_flag
-            fav_roi = (int(rel_fav_flag[0]), int(rel_fav_flag[1]), int(rel_fav_flag[2]), int(rel_fav_flag[3]))
             fav_flag_crop = crop(hsv_img, fav_roi)
             mean_value_fav = cv2.mean(fav_flag_crop)[2]
-
-            res_junk = search(self.junk_template, slot_img, SearchConfig(threshold=0.65, use_grayscale=True))
 
             if mean_value_fav > FAVORITE_FLAG_MIN_MEAN_VALUE:
                 item_slot.is_fav = True
                 occupied_slots.append(item_slot)
-            elif res_junk.success and mean_value_overall < JUNK_MAX_MEAN_VALUE:
+            elif mean_value_overall < JUNK_MAX_MEAN_VALUE and search(self.junk_template, slot_img, junk_config).success:
                 item_slot.is_junk = True
                 occupied_slots.append(item_slot)
             elif mean_value_overall > OCCUPIED_MIN_MEAN_VALUE:
