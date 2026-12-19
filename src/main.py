@@ -11,10 +11,10 @@ from PyQt6.QtWidgets import QApplication
 import src.logger
 from src import __version__
 from src.app import prepare_runtime_directories, run_backend, show_settings_load_error
-from src.app.shell import UnifiedMainWindow
 from src.autoupdater import start_auto_update
 from src.desktop import ICON_PATH
 from src.settings import SettingsLoadError, get_settings
+lazy from src.app.shell import UnifiedMainWindow
 
 if TYPE_CHECKING:
     from collections.abc import Callable

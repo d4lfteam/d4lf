@@ -2,12 +2,12 @@ from collections.abc import Callable
 from urllib.parse import urlparse
 
 from src.importing.contracts import ImportRequest, ImportResult, ImportSession, ImportSource, VariantMetadata
-from src.importing.d2core import D2CoreImportSource, parse_d2core_url
-from src.importing.d4builds import fetch_variants_d4builds, import_d4builds
-from src.importing.d4guides import D4GuidesImportSource
-from src.importing.infinitybuilds import fetch_variants_infinitybuilds, import_infinitybuilds
-from src.importing.maxroll import fetch_variants_maxroll, import_maxroll
-from src.importing.mobalytics import fetch_variants_mobalytics, import_mobalytics
+lazy from src.importing.d2core import D2CoreImportSource, parse_d2core_url
+lazy from src.importing.d4builds import fetch_variants_d4builds, import_d4builds
+lazy from src.importing.d4guides import D4GuidesImportSource
+lazy from src.importing.infinitybuilds import fetch_variants_infinitybuilds, import_infinitybuilds
+lazy from src.importing.maxroll import fetch_variants_maxroll, import_maxroll
+lazy from src.importing.mobalytics import fetch_variants_mobalytics, import_mobalytics
 
 ImportCallable = Callable[[ImportRequest], ImportResult | None]
 VariantFetcher = Callable[[ImportRequest], list[VariantMetadata]]
