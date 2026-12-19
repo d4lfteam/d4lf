@@ -22,7 +22,7 @@ def test_load_talisman_catalog_fetches_from_build_page(mocker) -> None:
 
     catalog = load_talisman_catalog(URL)
 
-    driver.get.assert_called_once_with(URL)
+    driver.execute.assert_called_once_with("get", {"url": URL})
     fetch.assert_called_once_with(driver, CATALOG_URL)
     driver.quit.assert_called_once_with()
     assert list(catalog.seals) == [8]

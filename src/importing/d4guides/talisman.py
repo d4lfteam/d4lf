@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 
+from selenium.webdriver.common.options import PageLoadStrategy
+from selenium.webdriver.remote.webdriver import WebDriver
+
 from src.game_data import GameCatalog, ItemRarity
 from src.importing.d4guides.affixes import to_affix
 from src.importing.filters import create_charm_filter, create_seal_filter, is_unique_like_rarity, match_to_enum
@@ -55,11 +58,10 @@ class TalismanCatalog:
 
 
 def load_talisman_catalog(url: str) -> TalismanCatalog:
-    driver = setup_undetected_webdriver()
+    driver = setup_undetected_webdriver(page_load_strategy=PageLoadStrategy.eager)
     try:
-        # Cloudflare blocks the catalog API for plain HTTP clients and plain Selenium, so request it from a D4Guides
-        # page loaded in an undetected browser.
-        driver.get(url)
+        # SeleniumBase overrides get() and can lose ChromeDriver while switching tabs. Keep the catalog fetch in this tab.
+        WebDriver.get(driver, url)
         data = cast("_CatalogResponse", get_json_in_browser(driver, CATALOG_URL))["data"]
     finally:
         driver.quit()
