@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 
+from selenium.webdriver.common.options import PageLoadStrategy
 from selenium.webdriver.remote.webdriver import WebDriver
 
 from src.game_data import GameCatalog, ItemRarity
@@ -57,7 +58,7 @@ class TalismanCatalog:
 
 
 def load_talisman_catalog(url: str) -> TalismanCatalog:
-    driver = setup_undetected_webdriver()
+    driver = setup_undetected_webdriver(page_load_strategy=PageLoadStrategy.eager)
     try:
         # SeleniumBase overrides get() and can lose ChromeDriver while switching tabs. Keep the catalog fetch in this tab.
         WebDriver.get(driver, url)

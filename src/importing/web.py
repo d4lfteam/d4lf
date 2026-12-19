@@ -184,5 +184,5 @@ def setup_webdriver(*, page_load_strategy: PageLoadStrategy = PageLoadStrategy.n
             return webdriver.Firefox(options=options)
 
 
-def setup_undetected_webdriver() -> WebDriver:
-    return Driver(uc=True, headless=True)
+def setup_undetected_webdriver(*, page_load_strategy: PageLoadStrategy = PageLoadStrategy.normal) -> WebDriver:
+    return Driver(uc=True, headless=True, page_load_strategy=page_load_strategy.value)
