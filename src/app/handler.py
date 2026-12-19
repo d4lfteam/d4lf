@@ -30,8 +30,6 @@ from src.loot import (
 )
 from src.overlay import InventoryExpTracker, is_open, open_overlay, request_close
 from src.overlay import set_busy_checker as set_info_busy_checker
-from src.paragon.overlay import request_close as request_close_paragon
-from src.paragon.overlay import run_paragon_overlay
 from src.settings import (
     HOTKEY_SETTING_KEYS,
     LANGUAGE_SETTING_KEYS,
@@ -43,6 +41,8 @@ from src.settings import (
     has_any_changed,
 )
 from src.settings.hotkeys import add_hotkey, remove_hotkey
+lazy from src.paragon.overlay import request_close as request_close_paragon
+lazy from src.paragon.overlay import run_paragon_overlay
 
 LOGGER = logging.getLogger(__name__)
 LOCK = threading.Lock()
