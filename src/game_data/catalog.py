@@ -18,8 +18,7 @@ class GameCatalog:
     affix_dict: dict[str, str]
     charm_affix_dict: dict[str, str]
     seal_affix_dict: dict[str, str]
-    affix_sigil_dict: dict[str, str]
-    affix_sigil_dict_all: dict[str, dict[str, str]]
+    sigils: dict[str, dict[str, str]]
     aspect_list: list[str]
     aspect_unique_dict: JsonObject
     bad_tts_uniques: dict[str, str]
@@ -28,7 +27,6 @@ class GameCatalog:
     item_type_aliases: dict[str, ItemType]
     item_types_dict: dict[str, str]
     set_list: list[str]
-    tooltips: JsonObject
     tribute_dict: dict[str, str]
 
     _instance: ClassVar[Self | None] = None
@@ -61,14 +59,8 @@ class GameCatalog:
             if item not in ItemType.__members__:
                 LOGGER.warning("%s type not in item_type.py", item)
 
-        self.affix_sigil_dict_all = cast("dict[str, dict[str, str]]", self._load_json(language_dir / "sigils.json"))
-        self.affix_sigil_dict = {
-            key: value
-            for section in ("dungeons", "minor", "major", "positive")
-            for key, value in self.affix_sigil_dict_all[section].items()
-        }
+        self.sigils = cast("dict[str, dict[str, str]]", self._load_json(language_dir / "sigils.json"))
         self.tribute_dict = cast("dict[str, str]", self._load_json(language_dir / "tributes.json"))
-        self.tooltips = cast("JsonObject", self._load_json(language_dir / "tooltips.json"))
         self.aspect_unique_dict = cast("JsonObject", self._load_json(language_dir / "uniques.json"))
         self.set_list = cast("list[str]", self._load_json(language_dir / "sets.json"))
 

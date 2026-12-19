@@ -40,7 +40,7 @@ class SigilItem:
 
 class SigilRules:
     def __init__(self) -> None:
-        sigil_data = GameCatalog().affix_sigil_dict_all
+        sigil_data = GameCatalog().sigils
         self._targets_by_type: dict[SigilRuleTargetType, tuple[SigilRuleTarget, ...]] = {
             "dungeon": self._build_targets(sigil_data["dungeons"], "dungeon"),
             "affix": self._build_targets(

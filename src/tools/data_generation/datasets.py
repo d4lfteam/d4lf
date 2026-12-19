@@ -1,5 +1,4 @@
 from json import JSONDecodeError
-from pathlib import Path
 from time import perf_counter
 from typing import TYPE_CHECKING, cast
 
@@ -11,100 +10,64 @@ from src.tools.data_generation.common import (
     is_placeholder_or_test_name,
     load_json_file,
     remove_content_in_braces,
+    string_list_map,
     write_json_file,
 )
 from src.tools.data_generation.constants import GEAR_TYPES, SIGIL_RARITY_COLOR_TAGS
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
 
-    from src.type_aliases import JsonObject, JsonValue
-
-
-def _run_stage(name: str, function: Callable[..., int], *args: JsonValue | Path, **kwargs: JsonValue | Path) -> int:
-    print(f"START {name}")
-    started = perf_counter()
-    count = function(*args, **kwargs)
-    print(f"FINISH {name}: {count} files, elapsed={perf_counter() - started:.3f}s")
-    return count
+    from src.type_aliases import JsonValue
 
 
 def main(d4data_dir: Path) -> None:
-    lang_arr = ["enUS"]
-
-    for lang in lang_arr:
-        for name in (
-            "affixes",
-            "seals_affixes",
-            "charms_affixes",
-            "aspects",
-            "sets",
-            "uniques",
-            "sigils",
-            "tributes",
-            "item_types",
-            "tooltips",
-        ):
-            Path(f"assets/lang/{lang}/{name}.json").unlink(missing_ok=True)
-        Path(f"assets/lang/{lang}").mkdir(exist_ok=True, parents=True)
-
-    for language in lang_arr:
-        _run_stage("aspects", generate_aspects, d4data_dir, language)
-        _run_stage("uniques", generate_uniques, d4data_dir, language)
-        _run_stage("sets", generate_sets, d4data_dir, language)
-        _run_stage("sigils", generate_sigils, d4data_dir, language)
-
-        print(f"START tributes for {language}")
+    language = "enUS"
+    (D4LF_BASE_DIR / "assets/lang" / language).mkdir(exist_ok=True, parents=True)
+    stages: dict[str, Callable[[Path, str], int]] = {
+        "aspects": generate_aspects,
+        "uniques": generate_uniques,
+        "sets": generate_sets,
+        "sigils": generate_sigils,
+        "tributes": generate_tributes,
+        "item_types": generate_item_types,
+        "affixes": generate_affixes,
+    }
+    for name, generate in stages.items():
+        print(f"START {name}")
         started = perf_counter()
-        tribute_dict = {}
+        count = generate(d4data_dir, language)
+        print(f"FINISH {name}: {count} files, elapsed={perf_counter() - started:.3f}s")
 
-        pattern = f"json/{language}_Text/meta/StringList/Item_*_TributeKeySigil_*.stl.json"
-        json_files = sorted(d4data_dir.glob(pattern, case_sensitive=False))
-        for json_file in json_files:
-            data = cast("dict[str, list[dict[str, str]]]", load_json_file(json_file))
-            name_idx = 0 if data["arStrings"][0]["szLabel"] == "Name" else 1
-            tribute_name = data["arStrings"][name_idx]["szText"].lower().strip().replace("’", "").replace("'", "")  # ruff:ignore[RUF001]
-            tribute_dict[tribute_name.replace(" ", "_").replace("(", "").replace(")", "")] = tribute_name
 
-        merge_custom_data(tribute_dict, "tributes", language)
-        write_json_file(D4LF_BASE_DIR / f"assets/lang/{language}/tributes.json", tribute_dict)
-        print(f"FINISH tributes: {len(json_files)} files, elapsed={perf_counter() - started:.3f}s")
+def generate_tributes(d4data_dir: Path, language: str) -> int:
+    tribute_dict = {}
 
-        print(f"START item_types for {language}")
-        started = perf_counter()
-        whitelist_types = [*GEAR_TYPES, "Elixir", "TemperManual", "Tome"]
-        item_typ_dict = {
-            "Material": "custom type material",
-            "Sigil": "custom type sigil",
-            "Incense": "custom type incense",
-        }
-        pattern = f"json/{language}_Text/meta/StringList/ItemType_*.stl.json"
-        json_files = sorted(d4data_dir.glob(pattern, case_sensitive=False))
-        for json_file in json_files:
-            item_type = json_file.stem.split("_")[1].split(".")[0].strip()
-            data = cast("dict[str, list[dict[str, str]]]", load_json_file(json_file))
-            name_idx = 0 if data["arStrings"][0]["szLabel"] == "Name" else 1
-            name_str = check_ms(data["arStrings"][name_idx]["szText"]).lower().strip()
-            if item_type in whitelist_types:
-                item_typ_dict[item_type] = {"Axe": "axe", "Sword": "sword"}.get(item_type, name_str)
-        merge_custom_data(item_typ_dict, "item_types", language)
-        write_json_file(D4LF_BASE_DIR / f"assets/lang/{language}/item_types.json", item_typ_dict)
-        print(f"FINISH item_types: {len(json_files)} files, elapsed={perf_counter() - started:.3f}s")
+    pattern = f"json/{language}_Text/meta/StringList/Item_*_TributeKeySigil_*.stl.json"
+    json_files = sorted(d4data_dir.glob(pattern, case_sensitive=False))
+    for json_file in json_files:
+        tribute_name = string_list_map(json_file)["Name"].lower().strip().replace("’", "").replace("'", "")  # ruff:ignore[RUF001]
+        tribute_dict[tribute_name.replace(" ", "_").replace("(", "").replace(")", "")] = tribute_name
 
-        print(f"START tooltips for {language}")
-        started = perf_counter()
-        tooltip_dict = {}
-        tooltip_file = d4data_dir / f"json/{language}_Text/meta/StringList/UIToolTips.stl.json"
-        for ar_string in cast("dict[str, list[dict[str, str]]]", load_json_file(tooltip_file))["arStrings"]:
-            if ar_string["szLabel"] == "ItemPower":
-                tooltip_dict["ItemPower"] = remove_content_in_braces(check_ms(ar_string["szText"].lower()))
-        merge_custom_data(tooltip_dict, "tooltips", language)
-        write_json_file(D4LF_BASE_DIR / f"assets/lang/{language}/tooltips.json", tooltip_dict)
-        print(f"FINISH tooltips: 1 files, elapsed={perf_counter() - started:.3f}s")
+    merge_custom_data(tribute_dict, "tributes", language)
+    write_json_file(D4LF_BASE_DIR / f"assets/lang/{language}/tributes.json", tribute_dict)
+    return len(json_files)
 
-        _run_stage("affixes", generate_affixes, d4data_dir, language)
 
-        print("=============================")
+def generate_item_types(d4data_dir: Path, language: str) -> int:
+    whitelist_types = [*GEAR_TYPES, "Elixir", "TemperManual", "Tome"]
+    item_types = {"Material": "custom type material", "Sigil": "custom type sigil", "Incense": "custom type incense"}
+    pattern = f"json/{language}_Text/meta/StringList/ItemType_*.stl.json"
+    json_files = sorted(d4data_dir.glob(pattern, case_sensitive=False))
+    for json_file in json_files:
+        item_type = json_file.stem.split("_")[1].split(".")[0].strip()
+        name_str = check_ms(string_list_map(json_file)["Name"]).lower().strip()
+        if item_type in whitelist_types:
+            item_types[item_type] = {"Axe": "axe", "Sword": "sword"}.get(item_type, name_str)
+    merge_custom_data(item_types, "item_types", language)
+    write_json_file(D4LF_BASE_DIR / f"assets/lang/{language}/item_types.json", item_types)
+    return len(json_files)
 
 
 def generate_aspects(d4data_dir: Path, language: str) -> int:
@@ -168,15 +131,15 @@ def generate_sigils(d4data_dir: Path, language: str) -> int:
             print(f"WARNING: Could not find string list for dungeon affix {json_file}.")
             continue
 
-        data = cast("JsonObject", load_json_file(string_list_file))
-        raw_name = string_list_value(data, "AffixName")
+        data = string_list_map(string_list_file)
+        raw_name = data.get("AffixName", "")
         rarity = None
         for color_tag, sigil_rarity in SIGIL_RARITY_COLOR_TAGS.items():
             if f"{{{color_tag}}}" in raw_name:
                 rarity = sigil_rarity
                 break
         name = remove_content_in_braces(raw_name).replace("(", "").replace(")", "")
-        desc = string_list_value(data, "AffixDesc").lower().strip().replace("’", "").replace("'", "")  # ruff:ignore[RUF001]
+        desc = data.get("AffixDesc", "").lower().strip().replace("’", "").replace("'", "")  # ruff:ignore[RUF001]
         desc = remove_content_in_braces(desc)
         sigil_name_key = clean_item_name(name)
         sigil_dict[affix_type][sigil_name_key] = f"{sigil_name_key.replace('_', ' ')} {desc}"
@@ -189,14 +152,6 @@ def generate_sigils(d4data_dir: Path, language: str) -> int:
 
     write_json_file(D4LF_BASE_DIR / f"assets/lang/{language}/sigils.json", sigil_dict)
     return source_file_count
-
-
-def string_list_value(data: JsonObject, label: str) -> str:
-    entries = cast("list[dict[str, str]]", data.get("arStrings", []))
-    for entry in entries:
-        if entry["szLabel"] == label:
-            return entry["szText"]
-    return ""
 
 
 MAGIC_TYPE_MYTHIC = 4

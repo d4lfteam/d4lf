@@ -1,18 +1,15 @@
 import json
 
 from src.tools.data_generation.affixes import generate_affixes
-from src.tools.data_generation.datasets import generate_aspects, generate_uniques, main, string_list_value
-
-
-def test_get_string_list_name_returns_a_stable_name() -> None:
-    assert string_list_value({"arStrings": [{"szLabel": "name", "szText": "Example"}]}, "name") == "Example"
+from src.tools.data_generation.datasets import generate_aspects, generate_uniques, main
 
 
 def test_main_reports_stage_start_finish_counts_and_elapsed_time(tmp_path, monkeypatch, capsys) -> None:
     string_list_dir = tmp_path / "d4data/json/enUS_Text/meta/StringList"
     string_list_dir.mkdir(parents=True)
-    (string_list_dir / "UIToolTips.stl.json").write_text('{"arStrings": []}', encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
+    (string_list_dir / "Item_Test_TributeKeySigil_1.stl.json").write_text(
+        json.dumps({"arStrings": [{"szLabel": "Name", "szText": "Tribute of Ascendance (Resolute)"}]}), encoding="utf-8"
+    )
     monkeypatch.setattr("src.tools.data_generation.datasets.D4LF_BASE_DIR", tmp_path)
     for stage in ("aspects", "uniques", "sets", "sigils", "affixes"):
         monkeypatch.setattr(f"src.tools.data_generation.datasets.generate_{stage}", lambda *_args, **_kwargs: 7)
@@ -22,9 +19,11 @@ def test_main_reports_stage_start_finish_counts_and_elapsed_time(tmp_path, monke
     output = capsys.readouterr().out
     assert "START aspects" in output
     assert "FINISH aspects: 7 files, elapsed=" in output
-    assert "FINISH tributes:" in output
+    assert "FINISH tributes: 1 files" in output
+    tributes = json.loads((tmp_path / "assets/lang/enUS/tributes.json").read_text(encoding="utf-8"))
+    assert tributes["tribute_of_ascendance_resolute"] == "tribute of ascendance (resolute)"
+    assert not (tmp_path / "assets/lang/enUS/tooltips.json").exists()
     assert "FINISH item_types:" in output
-    assert "FINISH tooltips:" in output
     assert "FINISH affixes: 7 files, elapsed=" in output
 
 
@@ -32,7 +31,6 @@ def test_main_preserves_generic_axe_and_sword_item_type_labels(tmp_path, monkeyp
     d4data = tmp_path / "d4data"
     string_list_dir = d4data / "json/enUS_Text/meta/StringList"
     string_list_dir.mkdir(parents=True)
-    (string_list_dir / "UIToolTips.stl.json").write_text('{"arStrings": []}', encoding="utf-8")
     for item_type, name in (
         ("Axe", "axe"),
         ("Axe_Berserker_Axe", "berserker axe"),
@@ -42,7 +40,6 @@ def test_main_preserves_generic_axe_and_sword_item_type_labels(tmp_path, monkeyp
         (string_list_dir / f"ItemType_{item_type}.stl.json").write_text(
             json.dumps({"arStrings": [{"szLabel": "Name", "szText": name}]}), encoding="utf-8"
         )
-    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("src.tools.data_generation.datasets.D4LF_BASE_DIR", tmp_path)
     for stage in ("aspects", "uniques", "sets", "sigils", "affixes"):
         monkeypatch.setattr(f"src.tools.data_generation.datasets.generate_{stage}", lambda *_args, **_kwargs: 0)
