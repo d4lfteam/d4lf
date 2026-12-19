@@ -10,16 +10,17 @@ The main UI is PyQt6. In-game overlays are tkinter windows rendered above the ga
 
 ## Architecture
 
-Item flow:
-
-- The TTS DLL sends item text over a named pipe to `src/perception/listener.py`.
-- `src/perception/parser/` parses the text into `Item` (`src/item/models.py`).
-- `src/item/filter/` matches items against the profiles from `src/profiles/`.
-- `src/loot/` shows keep/junk overlays (vision modes) or drives `src/automation/` to move items.
-
-Other packages: `app` (PyQt6 shell, hotkeys), `settings` (`params.ini`), `importing` (build planner imports),
-`paragon` (paragon overlay), `overlay` (info panel), `desktop` (shared tkinter UI thread), `game_data` (catalog),
-`tools` (data generation, replay). Repo-specific prek hooks live in `hooks/`.
+- `src/main.py` starts the PyQt6 shell or console mode. `src/app/` owns startup and hotkeys. On macOS and Linux
+  the GUI runs without the Windows backend.
+- `src/perception/backend/windows.py` reads the TTS pipe. `src/perception/listener.py` groups lines and
+  `src/perception/parser/` turns item text into an `Item` from `src/item/models.py`.
+- `src/profiles/` owns YAML validation, saving, and editing. `src/importing/` converts planner builds into profiles.
+  `src/item/filter/` loads active profiles and evaluates items.
+- `src/loot/` shows matches or drives `src/automation/` to mark and transfer items. Both use the same slot grids.
+  `src/desktop/` hosts the tkinter thread shared by loot, Paragon (`src/paragon/`) and info (`src/overlay/`) overlays.
+- `src/settings/` owns `params.ini`, coordinates, and template scaling. `src/game_data/` reads the
+  [generated catalog](assets/lang/enUS/How%20to%20add%20to%20these%20files.md). Screenshot replay tools live in
+  `src/tools/replay/`.
 
 ## Conventions
 
@@ -43,7 +44,8 @@ Other packages: `app` (PyQt6 shell, hotkeys), `settings` (`params.ini`), `import
 - Tests use pytest and mirror the source layout: one test file per source file.
 - At most 300 lines of code per Python file.
 
-## Static checks
+## Checks
 
+Run Python commands through `uv`. Run `uv run pytest -m "not selenium" -n logical` for the local suite.
 Run `prek run -a` before committing. Fix findings properly instead of disabling rules. Formatting done by the hooks is
-authoritative.
+authoritative. Repo-specific hooks live in `hooks/`.
