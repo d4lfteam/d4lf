@@ -30,7 +30,7 @@ To support the project, see [Ko-fi](https://ko-fi.com/d4lfteam).
    [Profiles](#profiles)).
 1. In Settings > Profiles, check the profiles you want to use.
 1. Configure the [game settings](#game-settings) and start Diablo 4.
-1. Press **F9** to preview matches in vision mode. Hover over a few items to check your profile.
+1. Vision mode starts automatically by default; **F9** toggles it on or off. Hover over a few items to check your profile.
 1. Press **F11** to run the automatic filter. It skips items already marked as junk or favorites and marks
    unmatched items as junk according to your loot settings. With the stash open, it checks the configured tabs
    before your inventory.
