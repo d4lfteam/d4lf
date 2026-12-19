@@ -172,7 +172,7 @@ class ProfileRulesRepository:
             if data.charms:
                 charm_filters[data.name] = data.charms
                 sections.append("Charms")
-            if data.sigils and (data.sigils.blacklist or data.sigils.whitelist or data.sigils.rarities):
+            if data.sigils.blacklist or data.sigils.whitelist or data.sigils.rarities:
                 sigil_filters[data.name] = data.sigils
                 sections.append("Sigils")
             if data.tributes is not None:

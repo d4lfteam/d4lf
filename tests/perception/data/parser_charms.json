@@ -3,7 +3,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 523.0,
                     "min_value": 416.0,
                     "name": "lightning_resistance",
@@ -12,7 +11,6 @@
                     "value": 516.0
                 },
                 {
-                    "loc": null,
                     "max_value": 15.0,
                     "min_value": 10.0,
                     "name": "maximum_resource",
@@ -22,7 +20,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": 20.0,
                 "min_value": 15.0,
                 "name": "endurant_faith",
@@ -59,7 +56,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 210.0,
                     "min_value": 165.0,
                     "name": "fire_resistance",
@@ -68,7 +64,6 @@
                     "value": 166.0
                 },
                 {
-                    "loc": null,
                     "max_value": 2.0,
                     "min_value": 1.0,
                     "name": "to_combat_skills",
@@ -119,7 +114,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 523.0,
                     "min_value": 416.0,
                     "name": "cold_resistance",
@@ -128,7 +122,6 @@
                     "value": 478.0
                 },
                 {
-                    "loc": null,
                     "max_value": 8.0,
                     "min_value": 6.5,
                     "name": "total_armor",
@@ -138,7 +131,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": 10.0,
                 "min_value": 7.5,
                 "name": "godslayer_crown",
@@ -175,7 +167,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 630.0,
                     "min_value": 524.0,
                     "name": "shadow_resistance",
@@ -184,7 +175,6 @@
                     "value": 565.0
                 },
                 {
-                    "loc": null,
                     "max_value": 8.0,
                     "min_value": 6.5,
                     "name": "maximum_life",
@@ -232,7 +222,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "to_martial_skills",
@@ -241,7 +230,6 @@
                     "value": 3.0
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "lucky_hit_up_to_a_chance_to_freeze_for_seconds",
@@ -287,7 +275,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 8.0,
                     "min_value": 6.5,
                     "name": "maximum_life",
@@ -296,7 +283,6 @@
                     "value": 8.0
                 },
                 {
-                    "loc": null,
                     "max_value": 4.0,
                     "min_value": 3.0,
                     "name": "lucky_hit_up_to_a_chance_to_daze_for_seconds",
@@ -344,7 +330,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 523.0,
                     "min_value": 416.0,
                     "name": "shadow_resistance",
@@ -353,7 +338,6 @@
                     "value": 426.0
                 },
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "to_martial_skills",
@@ -401,7 +385,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 8.0,
                     "min_value": 7.0,
                     "name": "potion_healing",
@@ -410,7 +393,6 @@
                     "value": 7.7
                 },
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "to_combat_skills",
@@ -458,7 +440,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 9.0,
                     "min_value": 4.8,
                     "name": "crafting_material_drop_rate",
@@ -467,7 +448,6 @@
                     "value": 6.6
                 },
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "to_combat_skills",
@@ -477,7 +457,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": 200.0,
                 "min_value": 180.0,
                 "name": "razorplate",
@@ -514,7 +493,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "to_basic_skills",
@@ -551,7 +529,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 9.0,
                     "min_value": 5.0,
                     "name": "gold_drop_rate",
@@ -560,7 +537,6 @@
                     "value": 7.0
                 },
                 {
-                    "loc": null,
                     "max_value": 16.0,
                     "min_value": 13.0,
                     "name": "movement_speed",
@@ -598,7 +574,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 523.0,
                     "min_value": 416.0,
                     "name": "cold_resistance",
@@ -607,7 +582,6 @@
                     "value": 486.0
                 },
                 {
-                    "loc": null,
                     "max_value": 1000.0,
                     "min_value": 550.0,
                     "name": "lucky_hit_up_to_a_chance_to_deal_physical_damage",
@@ -617,7 +591,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": 50.0,
                 "min_value": 40.0,
                 "name": "tuskhelm_of_joritz_the_mighty",

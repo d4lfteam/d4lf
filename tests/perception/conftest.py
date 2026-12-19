@@ -15,16 +15,9 @@ def _enum_value(enum_type, value):
     return None if value is None else enum_type(value)
 
 
-def _loc(value: JsonValue) -> tuple[int, int] | None:
-    if not isinstance(value, list) or len(value) != 2:
-        return None
-    return cast("int", value[0]), cast("int", value[1])
-
-
 def _affix(data: JsonValue) -> Affix:
     values = cast("dict[str, JsonValue]", data)
     return Affix(
-        loc=_loc(values["loc"]),
         max_value=cast("float | None", values["max_value"]),
         min_value=cast("float | None", values["min_value"]),
         name=cast("str", values["name"]),
@@ -42,7 +35,6 @@ def _item(data: JsonValue) -> Item:
         aspect_values = cast("dict[str, JsonValue]", aspect_data)
         aspect = Aspect(
             name=cast("str", aspect_values["name"]),
-            loc=_loc(aspect_values["loc"]),
             min_value=cast("float | None", aspect_values["min_value"]),
             max_value=cast("float | None", aspect_values["max_value"]),
             text=cast("str", aspect_values["text"]),

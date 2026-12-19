@@ -35,31 +35,16 @@ def check_sigil(rules: LoadedRules, item: Item) -> FilterResult:
         res.keep = True
         res.matched.append(MatchedFilter("Sigils not filtered"))
     for profile_name, profile_filter in rules.sigil_filters.items():
-        blacklist_empty = not profile_filter.blacklist
-        is_in_blacklist = any(sigil_item.matches(rule) for rule in profile_filter.blacklist)
-        blacklist_ok = True if blacklist_empty else not is_in_blacklist
-        whitelist_empty = not profile_filter.whitelist
-        is_in_whitelist = any(sigil_item.matches(rule) for rule in profile_filter.whitelist)
-        rarity_match = bool(profile_filter.rarities) and (
-            sigil_item.rarity is not None and sigil_item.rarity in profile_filter.rarities
-        )
-        if profile_filter.rarities and not rarity_match and not is_in_whitelist:
-            continue
-        whitelist_ok = True if whitelist_empty else is_in_whitelist or rarity_match
-        if (blacklist_empty and not whitelist_empty and not whitelist_ok) or (
-            whitelist_empty and not blacklist_empty and not blacklist_ok
+        whitelisted = any(sigil_item.matches(rule) for rule in profile_filter.whitelist)
+        if (
+            (profile_filter.whitelist or profile_filter.rarities)
+            and not whitelisted
+            and sigil_item.rarity not in profile_filter.rarities
         ):
             continue
-        if not blacklist_empty and not whitelist_empty:
-            if not blacklist_ok and not whitelist_ok:
-                continue
-            if is_in_blacklist and is_in_whitelist:
-                if profile_filter.priority == SigilPriority.whitelist and not whitelist_ok:
-                    continue
-                if profile_filter.priority == SigilPriority.blacklist and not blacklist_ok:
-                    continue
-            elif (is_in_blacklist and not blacklist_ok) or (not is_in_whitelist and not whitelist_ok):
-                continue
+        whitelist_wins = whitelisted and profile_filter.priority == SigilPriority.whitelist
+        if not whitelist_wins and any(sigil_item.matches(rule) for rule in profile_filter.blacklist):
+            continue
         LOGGER.info(f"{item.original_name} -- Matched {profile_name}.Sigils")
         res.keep = True
         res.matched.append(MatchedFilter(profile_name))
@@ -108,7 +93,7 @@ def check_tribute(rules: LoadedRules, item: Item) -> FilterResult:
         res.matched.append(MatchedFilter("Tributes not filtered"))
     for profile_name, filter_item in rules.tribute_filters.items():
         name_match = item.name is not None and any(item.name.startswith(name) for name in filter_item.name)
-        rarity_match = bool(filter_item.rarities) and item.rarity in filter_item.rarities
+        rarity_match = item.rarity in filter_item.rarities
         if not name_match and not rarity_match:
             continue
         LOGGER.info(f"{item.original_name} -- Matched {profile_name}.Tributes")

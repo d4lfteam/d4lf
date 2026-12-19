@@ -54,14 +54,12 @@ class _FilterFixtures(Protocol):
 
 
 class _FixtureConstructor(Protocol):
-    def __call__(self, *args: FixtureValue, **kwargs: FixtureValue) -> FixtureValue: ...
+    def __call__(self, **kwargs: FixtureValue) -> FixtureValue: ...
 
 
 def _type(name: str) -> _FixtureConstructor:
     module, _, qualname = name.rpartition(".")
-    value = importlib.import_module(module)
-    for part in qualname.split("."):
-        value = getattr(value, part)
+    value = getattr(importlib.import_module(module), qualname)
     return cast("_FixtureConstructor", value)
 
 
@@ -127,10 +125,7 @@ def _decode(value: FixtureValue) -> FixtureValue:
     if "__class__" in value:
         cls = _type(cast("str", value["__class__"]))
         fields = _mapping(_decode(value["fields"]))
-        try:
-            return cls(**fields)
-        except TypeError:
-            return cls(fields)
+        return cls(**fields)
     return {key: _decode(item) for key, item in value.items()}
 
 
