@@ -1,6 +1,6 @@
 default_install_hook_types = ["pre-push"]
-default_language_version = { python = "python3.14" }
-minimum_prek_version = "0.4.8"
+default_language_version = { python = "python3.15" }
+minimum_prek_version = "0.6.0"
 
 [[repos]]
 hooks = [
@@ -44,7 +44,7 @@ repo = "local"
 [[repos]]
 hooks = [{ id = "uv-lock", priority = 4294967294 }]
 repo = "https://github.com/astral-sh/uv-pre-commit"
-rev = "0.13.13"
+rev = "0.14.0"
 
 [[repos]]
 hooks = [
@@ -68,12 +68,12 @@ rev = "1.0.0"
 [[repos]]
 hooks = [{ id = "pretty-format-yaml", priority = 4294967294, args = ["--autofix", "--preserve-quotes", "--offset", "2"] }]
 repo = "https://github.com/macisamuele/language-formatters-pre-commit-hooks"
-rev = "v2.16.0"
+rev = "v2.17.0"
 
 [[repos]]
 hooks = [{ id = "clang-format", priority = 4294967294, files = '\.(cpp|h)$' }]
 repo = "https://github.com/pre-commit/mirrors-clang-format"
-rev = "v23.1.5"
+rev = "v23.1.8"
 
 [[repos]]
 hooks = [
@@ -89,9 +89,9 @@ hooks = [
   { id = "ruff-check", priority = 4294967293, args = ["--fix"] },
 ]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
-rev = "v0.17.6"
+rev = "v0.17.8"
 
 [[repos]]
 hooks = [{ id = "tombi-format", exclude = "^uv.lock", priority = 4294967294 }]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
-rev = "v1.11.4"
+rev = "v1.12.1"

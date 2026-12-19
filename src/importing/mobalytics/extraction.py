@@ -42,9 +42,8 @@ PAGE_DIAGNOSTIC_MARKERS = (
 
 
 def _corrections(input_str: str) -> str:
-    match input_str.lower():
-        case "max life":
-            return "maximum life"
+    if input_str.lower() == "max life":
+        return "maximum life"
     return input_str
 
 
