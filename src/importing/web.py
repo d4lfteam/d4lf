@@ -137,11 +137,14 @@ def retry_importer[R](func: Callable[[ImportRequest], R]) -> Callable[[ImportReq
 
 
 def _with_browser[R](
-    func: Callable[[ImportRequest, WebDriver], R], *, undetected: bool
+    func: Callable[[ImportRequest, WebDriver], R],
+    *,
+    undetected: bool = False,
+    strategy: PageLoadStrategy = PageLoadStrategy.normal,
 ) -> Callable[[ImportRequest], R]:
     @functools.wraps(func)
     def wrapper(request: ImportRequest) -> R:
-        driver = setup_undetected_webdriver() if undetected else setup_webdriver()
+        driver = setup_undetected_webdriver() if undetected else setup_webdriver(page_load_strategy=strategy)
         try:
             return _retry_twice(lambda: func(request, driver))
         finally:
@@ -151,7 +154,11 @@ def _with_browser[R](
 
 
 def retry_browser_importer[R](func: Callable[[ImportRequest, WebDriver], R]) -> Callable[[ImportRequest], R]:
-    return _with_browser(func, undetected=False)
+    return _with_browser(func)
+
+
+def retry_eager_browser_importer[R](func: Callable[[ImportRequest, WebDriver], R]) -> Callable[[ImportRequest], R]:
+    return _with_browser(func, strategy=PageLoadStrategy.eager)
 
 
 # For sites behind Cloudflare bot protection, which blocks plain Selenium. Always uses Chrome, because

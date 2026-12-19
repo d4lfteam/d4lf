@@ -57,7 +57,7 @@ def test_retry_browser_importer_closes_its_browser_after_exhausting_retries(mock
 
     assert exc_info.value is errors[-1]
     assert calls == [(request, driver), (request, driver)]
-    setup.assert_called_once_with()
+    setup.assert_called_once_with(page_load_strategy="normal")
     driver.quit.assert_called_once_with()
 
 
