@@ -51,7 +51,6 @@ class EmptyError:
 @dataclass(frozen=True)
 class ValidationError:
     message: str
-    guidance: str = ""
 
 
 LoadResult = Loaded | YamlError | EmptyError | ValidationError
@@ -117,7 +116,7 @@ class ProfileSession:
         except EmptyProfileError as error:
             return EmptyError(message=str(error))
         except ProfileValidationError as error:
-            return ValidationError(message=str(error), guidance=error.guidance)
+            return ValidationError(message=str(error))
 
         self._loaded_profile = loaded_profile
         self._loaded_snapshot = copy.deepcopy(loaded_profile.profile)

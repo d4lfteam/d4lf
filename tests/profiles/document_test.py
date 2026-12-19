@@ -65,7 +65,7 @@ def test_save_existing_writes_loaded_path_and_preserves_original_backup_once(tmp
     assert backup_path.read_text(encoding="utf-8") == "AspectUpgrades:\n- accelerating\n"
 
 
-def test_load_reports_legacy_validation_guidance_with_stable_code(tmp_path: Path) -> None:
+def test_load_explains_misplaced_greater_affix_count(tmp_path: Path) -> None:
     profile_path = tmp_path / "profiles" / "legacy.yaml"
     profile_path.parent.mkdir()
     profile_path.write_text(
@@ -82,8 +82,8 @@ def test_load_reports_legacy_validation_guidance_with_stable_code(tmp_path: Path
     with pytest.raises(ProfileValidationError) as exc_info:
         ProfileDocumentStore(profiles_dir=tmp_path / "profiles", full_dump=False).load(profile_path)
 
-    assert "DELETE THIS LINE" in exc_info.value.guidance
-    assert str(profile_path) in exc_info.value.guidance
+    assert "Move minGreaterAffixCount" in str(exc_info.value)
+    assert str(profile_path) in str(exc_info.value)
 
 
 def test_load_rejects_non_mapping_yaml_as_document_error(tmp_path: Path) -> None:
@@ -97,10 +97,10 @@ def test_load_rejects_non_mapping_yaml_as_document_error(tmp_path: Path) -> None
     assert str(profile_path) in str(exc_info.value)
 
 
-def test_load_migrates_list_shaped_tributes_to_single_object(tmp_path: Path) -> None:
-    profile_path = tmp_path / "profiles" / "tributes_list.yaml"
+def test_load_tribute_names_and_rarities(tmp_path: Path) -> None:
+    profile_path = tmp_path / "profiles" / "tributes.yaml"
     profile_path.parent.mkdir()
-    profile_path.write_text("Tributes:\n- name: harmony\n- rarity: [legendary]\n", encoding="utf-8")
+    profile_path.write_text("Tributes:\n  name: [harmony]\n  rarity: [legendary]\n", encoding="utf-8")
 
     loaded = ProfileDocumentStore(profiles_dir=tmp_path / "profiles", full_dump=False).load(profile_path)
 

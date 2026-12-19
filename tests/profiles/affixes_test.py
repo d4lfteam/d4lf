@@ -28,11 +28,11 @@ class TestAffixAspectFilterModel:
         assert model.value == 50
 
     def test_parse_empty_list_fails(self) -> None:
-        with pytest.raises(ValidationError, match="list, cannot be empty or larger than 2 items"):
+        with pytest.raises(ValidationError, match="list cannot be empty or larger than 2 items"):
             AffixFilterModel.model_validate([])
 
     def test_parse_too_long_list_fails(self) -> None:
-        with pytest.raises(ValidationError, match="list, cannot be empty or larger than 2 items"):
+        with pytest.raises(ValidationError, match="list cannot be empty or larger than 2 items"):
             AffixFilterModel.model_validate(["all_stats", 50, 100])
 
     def test_parse_invalid_type_fails(self) -> None:

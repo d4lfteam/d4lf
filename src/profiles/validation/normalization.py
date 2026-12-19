@@ -8,10 +8,9 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from src.profiles.affixes import AffixFilterCountModel
-    from src.type_aliases import YamlValue
 
 
-def _parse_item_type_or_rarities(data: str | ItemType | Sequence[str | ItemType]) -> list[str]:
+def _normalize_item_types(data: str | ItemType | Sequence[str | ItemType]) -> list[str]:
     values = [data] if isinstance(data, (str, ItemType)) else data
     catalog = GameCatalog()
     normalized: list[str] = []
@@ -63,26 +62,6 @@ def _normalize_tribute_names(data: str | list[str] | None) -> list[str]:
         msg = f"No tribute named {name} or {name_with_tribute} exists"
         raise ValueError(msg)
     return normalized_names
-
-
-def _as_string_keyed_dict(data: YamlValue) -> dict[str, YamlValue] | None:
-    if not isinstance(data, dict):
-        return None
-
-    normalized: dict[str, YamlValue] = {}
-    for key, value in data.items():
-        if not isinstance(key, str):
-            return None
-        normalized[key] = value
-    return normalized
-
-
-def _first_present_key(data: dict[str, YamlValue], *keys: str) -> str | None:
-    return next((key for key in keys if key in data), None)
-
-
-def _legacy_filter_values(value: YamlValue) -> list[YamlValue]:
-    return value if isinstance(value, list) else [value]
 
 
 def _validate_affix_pool_names(

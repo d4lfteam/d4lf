@@ -11,7 +11,6 @@ from src.profiles import (
     ProfileSession,
     Saved,
     SavedProfile,
-    TributeFilterModel,
     ValidationDiffers,
     ValidationError,
     YamlError,
@@ -92,41 +91,13 @@ def test_load_empty_error_result(tmp_path: Path) -> None:
     assert isinstance(result, EmptyError)
 
 
-def test_load_validation_error_with_guidance(tmp_path: Path) -> None:
-    _write_profile(
-        tmp_path,
-        "legacy.yaml",
-        "Affixes:\n"
-        "- Ring:\n"
-        "    itemType: [ring]\n"
-        "    affixPool:\n"
-        "    - count:\n"
-        "      - {name: strength}\n"
-        "      minGreaterAffixCount: 1\n",
-    )
-
-    result = _session(tmp_path, LastOpenedStore()).load("legacy")
-
-    assert isinstance(result, ValidationError)
-    assert "DELETE THIS LINE" in result.guidance
-
-
-def test_load_validation_error_without_guidance(tmp_path: Path) -> None:
+def test_load_validation_error(tmp_path: Path) -> None:
     _write_profile(tmp_path, "not_a_profile.yaml", "- accelerating\n")
 
     result = _session(tmp_path, LastOpenedStore()).load("not_a_profile")
 
     assert isinstance(result, ValidationError)
-    assert not result.guidance
-
-
-def test_load_migrates_list_shaped_tributes_to_single_object(tmp_path: Path) -> None:
-    _write_profile(tmp_path, "legacy_tributes.yaml", "Tributes:\n- name: harmony\n- rarity: [legendary]\n")
-
-    result = _session(tmp_path, LastOpenedStore()).load("legacy_tributes")
-
-    assert isinstance(result, Loaded)
-    assert isinstance(result.loaded_profile.profile.tributes, TributeFilterModel)
+    assert "must be a YAML mapping" in result.message
 
 
 def test_save_returns_saved_and_writes_backup(tmp_path: Path) -> None:

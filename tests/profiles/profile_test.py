@@ -5,13 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from src.game_data import ItemRarity
-from src.profiles import (
-    DynamicCharmFilterModel,
-    DynamicSealFilterModel,
-    GlobalUniqueModel,
-    ProfileModel,
-    TributeFilterModel,
-)
+from src.profiles import DynamicCharmFilterModel, DynamicSealFilterModel, GlobalUniqueModel, ProfileModel
 
 if TYPE_CHECKING:
     from src.type_aliases import JsonValue
@@ -81,27 +75,10 @@ class TestProfileModel:
         assert model.aspect_upgrades == []
         assert len(model.global_uniques) == 1
 
-    def test_tributes_list_shape_is_migrated_to_single_object(self) -> None:
-        model = ProfileModel.model_validate(
-            {"name": "tributes_profile", "Tributes": [{"name": ["harmony"]}, {"rarity": ["legendary"]}]}
-        )
-        assert isinstance(model.tributes, TributeFilterModel)
-        assert model.tributes.name == ["tribute_of_harmony"]
-        assert model.tributes.rarities == [ItemRarity.Legendary]
-
-    @pytest.mark.parametrize(
-        "tributes",
-        [
-            [{"name": 123}],
-            [{"rarity": [123]}],
-            [{"raritty": "legendary"}],
-            [{"rarity": "rare", "rarities": "unique"}],
-            [123],
-        ],
-    )
-    def test_invalid_legacy_tribute_entries_are_rejected(self, tributes: list[JsonValue]) -> None:
-        with pytest.raises(ValidationError):
-            ProfileModel.model_validate({"name": "invalid_tributes", "Tributes": tributes})
+    @pytest.mark.parametrize("section", ["Tributes", "Paragon"])
+    def test_sections_require_mappings(self, section: str) -> None:
+        with pytest.raises(ValidationError, match=section):
+            ProfileModel.model_validate({"name": "test", section: []})
 
     def test_camelcase_top_level_fields(self) -> None:
         profile = ProfileModel(

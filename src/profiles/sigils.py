@@ -7,8 +7,6 @@ from src.profiles.validation import Rarities  # ruff:ignore[TC001]
 from src.profiles.validation.normalization import _normalize_tribute_names
 from src.type_aliases import JsonObject  # ruff:ignore[TC001]
 
-SIGIL_LIST_CONDITION_LENGTH = 2
-
 
 class SigilPriority(enum.StrEnum):
     blacklist = enum.auto()
@@ -31,12 +29,8 @@ class SigilConditionModel(BaseModel):
             if not data:
                 msg = "list cannot be empty"
                 raise ValueError(msg)
-            result = {}
-            if len(data) >= 1:
-                result["name"] = data[0]
-            if len(data) >= SIGIL_LIST_CONDITION_LENGTH:
-                result["condition"] = data[1:]
-            return result
+            name, *conditions = data
+            return {"name": name, "condition": conditions} if conditions else {"name": name}
         msg = "must be str or list"
         raise ValueError(msg)
 
