@@ -271,8 +271,5 @@ def _merge_nested_dict[DataT](
 
 
 def get_string_list_name(string_list_file: Path) -> str | None:
-    data = cast("dict[str, list[dict[str, str]]]", load_json_file(string_list_file))
-    name_item = [item for item in data["arStrings"] if item["szLabel"] == "Name"]
-    if not name_item:
-        return None
-    return clean_item_name(name_item[0]["szText"])
+    name = string_list_map(string_list_file).get("Name")
+    return clean_item_name(name) if name is not None else None
