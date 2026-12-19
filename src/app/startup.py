@@ -60,9 +60,8 @@ def check_for_proper_tts_configuration() -> None:
                 LOGGER.debug(f"{tts_dll} is locally signed and valid.")
             else:
                 LOGGER.error(
-                    f"As of season 12, the saapi64.dll must be locally signed. Follow all instructions in "
-                    f"{SETUP_INSTRUCTIONS_URL} to get the dll signed (specifically, run install_dll.bat). "
-                    f"It currently has a status of {status}"
+                    f"saapi64.dll must be signed locally (current status: {status}). "
+                    f"Run install_dll.cmd as described in {SETUP_INSTRUCTIONS_URL}"
                 )
         except (OSError, subprocess.CalledProcessError) as error:
             LOGGER.error(f"Error checking saapi64.dll signature: {error}")

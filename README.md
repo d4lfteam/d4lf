@@ -1,6 +1,7 @@
 # ![logo](assets/logo.png)
 
-Filter Diablo 4 items, sigils, and tributes in your inventory and stash based on affixes, aspects, and roll values.
+D4LF is a Windows loot filter for Diablo 4. Preview matches as you hover over items, or run the filter on your
+inventory and stash to mark items automatically.
 For questions, feature requests, or bug reports, join the [discord](https://discord.gg/YyzaPhAN6T) or open a GitHub issue.
 To support the project, see [Ko-fi](https://ko-fi.com/d4lfteam).
 
@@ -29,9 +30,13 @@ To support the project, see [Ko-fi](https://ko-fi.com/d4lfteam).
    [Profiles](#profiles)).
 1. In Settings > Profiles, check the profiles you want to use.
 1. Configure the [game settings](#game-settings) and start Diablo 4.
-1. Use the hotkeys listed in `d4lf.exe`. By default, F11 runs the loot filter and F9 toggles vision mode.
+1. Vision mode starts automatically by default; **F9** toggles it on or off. Hover over a few items to check your profile.
+1. Press **F11** to run the automatic filter. It skips items already marked as junk or favorites and marks
+   unmatched items as junk according to your loot settings. With the stash open, it checks the configured tabs
+   before your inventory.
 
-If something is wrong, D4LF usually logs an error or warning on startup.
+See Settings > Hotkeys for the full list. Settings > Automation > Vision Mode Only disables automatic filtering
+and item transfers.
 
 ### Game Settings
 
@@ -87,9 +92,9 @@ copies it to the game directory, downloads `signtool`, and signs it.
 
 Profiles are YAML files in `C:/Users/<WINDOWS_USER>/.d4lf/profiles`, where imported profiles are saved automatically. Profiles are validated on startup and errors explain what is wrong.
 
-All filters are whitelists. An item in an enabled category is kept if any active profile keeps it and is discarded
-otherwise. If no active profile has a `Sigils` or `Tributes` section, all sigils or tributes are kept. Mythics are
-always kept.
+A match in any active profile keeps the item. Loot Behavior controls how D4LF handles unmatched uniques, aspect
+upgrades, and cosmetics. Mythics are always kept. If no active profile filters sigils or tributes, D4LF keeps all
+items in that category.
 
 Names in profiles are lowercase with spaces replaced by underscores. Valid names are in
 [assets/lang/enUS](assets/lang/enUS): `affixes.json`, `aspects.json`, `uniques.json`, `item_types.json`,
@@ -110,8 +115,8 @@ Names in profiles are lowercase with spaces replaced by underscores. Valid names
 | `inherentPool`         | Like `affixPool`, but matched against inherent affixes                                           |
 | `uniqueAspect`         | List of uniques (`name`, optional `value` or `minPercentOfAspect`); the item must be one of them |
 
-A `count` group lists affixes and optional `minCount`/`maxCount` (both default to the number of listed affixes). Each
-affix has a `name` and optionally one of:
+A `count` group lists affixes and optional `minCount`/`maxCount` (omit both to require every listed affix).
+Each affix has a `name`. You can use `want_greater` alongside either `value` or `minPercentOfAffix`.
 
 - `value`: minimum roll. When lower is better for that affix, it is a maximum instead.
 - `minPercentOfAffix`: minimum position in the roll range, for example 50 keeps strength 125+ when the range is
@@ -249,8 +254,9 @@ Sigils:
 
 ### Tributes
 
-`Tributes` has a `name` list and a `rarity` list. A tribute is kept if it matches either list. `Tributes: {}` keeps
-nothing. The `tribute_of_` prefix may be omitted, and United/Resolute variants are part of the name.
+A tribute matches if its name starts with a listed `name` or its rarity appears in `rarity`. You can omit the
+`tribute_of_` prefix. Use the names in [tributes.json](assets/lang/enUS/tributes.json), including variant suffixes
+such as `_resolute`. An empty filter (`Tributes: {}`) matches nothing. Mythics are always kept.
 
 ```yaml
 Tributes:
@@ -316,6 +322,9 @@ uv run python -m src.main
 On macOS/Linux the app starts in GUI-only mode: settings and profiles work, but TTS, window detection, overlays,
 hotkeys, and automation are disabled. If installation asks for Visual Studio, install the Build Tools with "MSVC C++"
 and "Windows 11 SDK".
+
+See [AGENTS.md](AGENTS.md) for the code layout and conventions, and the
+[game data guide](assets/lang/enUS/How%20to%20add%20to%20these%20files.md) for catalog updates.
 
 Before submitting a PR:
 

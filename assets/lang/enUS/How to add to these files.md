@@ -1,20 +1,21 @@
-These files are generated from [d4data](https://github.com/DiabloTools/d4data) and manual edits are overwritten. To
-regenerate them, clone d4data and run:
+# Updating the English game catalog
+
+Edit [corrections.json](corrections.json) directly for TTS corrections and item type aliases. The generator
+overwrites the other JSON files in this directory.
+
+For missing game data, add an entry to [custom_enUS.json](../../../src/tools/data/custom_enUS.json). Use the
+target filename without `.json` as the section name and follow that file's structure. For example, a dungeon
+belongs under `sigils.dungeons`, while an aspect belongs in the `aspects` list.
+
+## Regenerate and check
+
+Clone [d4data](https://github.com/DiabloTools/d4data) alongside the D4LF checkout. From the D4LF root, run
 
 ```bash
-uv run python -m src.tools.data_generation C:\path\to\d4data
+uv run python -m src.tools.data_generation
+git diff -- assets/lang/enUS
+uv run pytest tests/tools/data_generation tests/game_data tests/profiles
 ```
 
-Data missing from d4data goes into [src/tools/data/custom_enUS.json](/src/tools/data/custom_enUS.json): one JSON
-object whose sections are named after the target file and match its structure (list or object). For example:
-
-```json
-{
-    "affixes": { "mana_per_second": "mana per second" },
-    "aspects": ["aspect_of_inner_calm"],
-    "sigils": { "dungeons": { "aldurwood": "aldurwood" } },
-    "uniques": { "harlequin_crest": { "num_inherents": 2 } }
-}
-```
-
-`corrections.json` is not generated and is edited directly, for example to fix a bad TTS name for a unique.
+If the checkout is elsewhere, pass its directory as the final argument to the generation command. Review the
+diff for unintended removals and include the regenerated files with your changes.
