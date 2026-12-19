@@ -126,7 +126,7 @@ def test_import_mobalytics_names_unresolved_weapon_filter_by_slot(mock_ini_loade
     profile_store = mocker.Mock()
     profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
     mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
-    mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
+    setup = mocker.patch("src.importing.web.setup_webdriver", return_value=driver)
     result = import_mobalytics(
         _request(
             url="https://mobalytics.gg/diablo-4/builds/druid-zaior-pulverize-druid",
@@ -138,6 +138,7 @@ def test_import_mobalytics_names_unresolved_weapon_filter_by_slot(mock_ini_loade
             export_paragon=True,
         )
     )
+    setup.assert_called_once_with(page_load_strategy="eager")
     assert result is not None
     assert result.source_name == "mobalytics"
     assert not result.selected_variant
