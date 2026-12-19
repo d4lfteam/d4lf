@@ -47,18 +47,3 @@ Other packages: `app` (PyQt6 shell, hotkeys), `settings` (`params.ini`), `import
 
 Run `prek run -a` before committing. Fix findings properly instead of disabling rules. Formatting done by the hooks is
 authoritative.
-
-## Agent skills
-
-### Issue tracker
-
-Issues are local markdown files under `.scratch/` (gitignored). See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See
-`docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context layout: `GLOSSARY.md` at the repo root and `docs/adr/` for ADRs. See `docs/agents/domain.md`.

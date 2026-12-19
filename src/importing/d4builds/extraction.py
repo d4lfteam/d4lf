@@ -39,11 +39,10 @@ LOGGER = logging.getLogger(__name__)
 
 def _corrections(input_str: str) -> str:
     input_str = input_str.lower()
-    match input_str:
-        case "max life":
-            return "maximum life"
-        case "total armor":
-            return "armor"
+    if input_str == "max life":
+        return "maximum life"
+    if input_str == "total armor":
+        return "armor"
     if "ranks to" in input_str or "ranks of" in input_str or "ranks" in input_str:
         return input_str.replace("ranks to", "to").replace("ranks of", "to").replace("ranks", "to")
     if "charm slot" in input_str:

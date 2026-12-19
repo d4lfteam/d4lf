@@ -82,8 +82,9 @@ def validate_catalog(kind: str, value: JsonValue) -> JsonObject:
             return indexed
         case "paragon" if any(_valid_paragon_class(item) for item in source.values()):
             return {str(key): item for key, item in source.items()}
-    message = f"{kind} collections missing"
-    raise ValueError(message)
+        case _:
+            message = f"{kind} collections missing"
+            raise ValueError(message)
 
 
 def _index_records(records: JsonValue) -> JsonObject:

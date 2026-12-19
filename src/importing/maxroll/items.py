@@ -35,7 +35,8 @@ def _attribute_description_corrections(input_str: str) -> str:
             return "On_Hit_Vulnerable_Proc".lower()
         case "Movement_Bonus_On_Elite_Kill":
             return "Movement_Speed_Bonus_On_Elite_Kill".lower()
-    return input_str.lower()
+        case _:
+            return input_str.lower()
 
 
 def _find_item_rarity(resolved_item_id: str, mapping_data: Mapping[str, JsonValue]) -> ItemRarity:
@@ -259,7 +260,8 @@ def _find_affix_description_from_attribute_name(
         case "Skill_Rank_Skill_Tag_Bonus":
             label = _find_skill_rank_label_from_sibling_affix_keys(mapping_data, param)
             return f"to {label} skills" if label else ""
-    return ""
+        case _:
+            return ""
 
 
 def _find_skill_rank_label_from_sibling_affix_keys(mapping_data: Mapping[str, JsonValue], param: JsonValue) -> str:
