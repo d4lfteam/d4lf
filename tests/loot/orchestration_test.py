@@ -25,8 +25,8 @@ def test_loot_filter_processes_stash_tabs_before_inventory(monkeypatch) -> None:
             raise AssertionError
 
     monkeypatch.setattr(_orchestration, "get_settings", Settings)
-    monkeypatch.setattr(_orchestration, "stash_inventory", Stash)
-    monkeypatch.setattr(_orchestration, "character_inventory", Inventory)
+    monkeypatch.setattr(_orchestration, "Stash", Stash)
+    monkeypatch.setattr(_orchestration, "CharInventory", Inventory)
     monkeypatch.setattr(_orchestration, "move_pointer", lambda *pos: calls.append(("pointer", pos)))
     monkeypatch.setattr(_orchestration, "abs_window_to_monitor", lambda pos: pos)
     monkeypatch.setattr(_orchestration, "check_items", lambda *args, **kwargs: calls.append(("check", args, kwargs)))

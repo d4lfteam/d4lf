@@ -3,8 +3,8 @@ import logging
 import cv2
 import numpy as np
 
-from src.settings.coordinates import COLORS, POSITIONS, Template, load_templates
-from src.settings.models.ui import ColorsModel, UiOffsetsModel, UiPosModel, UiRoiModel
+from src.settings.coordinates import POSITIONS, Template, load_templates
+from src.settings.models.ui import UiOffsetsModel, UiPosModel, UiRoiModel
 from src.singleton import singleton
 
 LOGGER = logging.getLogger("d4lf")
@@ -13,7 +13,6 @@ LOGGER = logging.getLogger("d4lf")
 class _ResTransformer:
     def __init__(self, resolution: str) -> None:
         self._target_width, self._target_height = map(int, resolution.split("x"))
-        self._scale_x = self._target_width / POSITIONS[0][0]
         self._scale_y = self._target_height / POSITIONS[0][1]
         self._highest_ratio = 27 / 9
 
@@ -56,7 +55,6 @@ class _ResTransformer:
             else:
                 result[key] = Template(
                     name=value.name,
-                    img_bgra=self._resize_optional_image(src=value.img_bgra),
                     img_bgr=self._resize_optional_image(src=value.img_bgr),
                     img_gray=self._resize_optional_image(src=value.img_gray),
                     alpha_mask=self._resize_optional_image(src=value.alpha_mask),
@@ -75,7 +73,6 @@ class _ResTransformer:
             item_descr_off_bottom_edge=self._transform(value=POSITIONS[1].item_descr_off_bottom_edge),
             item_descr_pad=self._transform(value=POSITIONS[1].item_descr_pad),
             item_descr_width=self._transform(value=POSITIONS[1].item_descr_width),
-            vendor_center_item_x=self._transform(value=POSITIONS[1].vendor_center_item_x),
         )
         pos = UiPosModel(
             possible_centers=self._transform_list_of_tuples(value=POSITIONS[2].possible_centers),
@@ -91,7 +88,6 @@ class _ResTransformer:
             sort_icon=self._transform_array(value=POSITIONS[3].sort_icon),
             stash_menu_icon=self._transform_array(value=POSITIONS[3].stash_menu_icon),
             tab_slots=self._transform_array(value=POSITIONS[3].tab_slots),
-            vendor_menu_icon=self._transform_array(value=POSITIONS[3].vendor_menu_icon),
         )
         templates = self._transform_templates(load_templates())
         return offsets, pos, roi, templates
@@ -120,10 +116,6 @@ class _ResManager:
     @property
     def roi(self) -> UiRoiModel:
         return self._roi
-
-    @property
-    def colors(self) -> ColorsModel:
-        return COLORS
 
     @property
     def templates(self) -> dict[str, Template]:

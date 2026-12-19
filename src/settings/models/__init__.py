@@ -18,7 +18,7 @@ from .core import (
     VisionModeType,
 )
 from .general import GeneralModel
-from .ui import ColorsModel, HSVRangeModel, UiOffsetsModel, UiPosModel, UiRoiModel
+from .ui import UiOffsetsModel, UiPosModel, UiRoiModel
 
 type SectionModel = AdvancedOptionsModel | CharModel | GeneralModel
 # INI section name -> settings model, in settings GUI order
@@ -39,10 +39,8 @@ __all__ = [
     "AspectFilterType",
     "BrowserType",
     "CharModel",
-    "ColorsModel",
     "CosmeticFilterType",
     "GeneralModel",
-    "HSVRangeModel",
     "ItemRefreshType",
     "LogLevels",
     "MoveItemsType",

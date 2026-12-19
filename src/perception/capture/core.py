@@ -30,12 +30,8 @@ class Cam:
     cached_img: np.ndarray | None = None
     window_offset_set: bool = False
     window_roi: WindowROI
-    monitor_x_range: tuple[int, int] | None = None
-    monitor_y_range: tuple[int, int] | None = None
-    res_key = ""
     _window_generation: int = 0
 
-    _initialized: bool = False
     _instance: ClassVar[Self | None] = None
     _capture_worker: ClassVar[CaptureWorker] = CaptureWorker()
 
@@ -47,34 +43,16 @@ class Cam:
 
     def update_window_pos(self, offset_x: int, offset_y: int, width: int, height: int) -> None:
         with cached_img_lock:
-            if (
-                self.window_offset_set
-                and self.window_roi["top"] == offset_y
-                and self.window_roi["left"] == offset_x
-                and self.window_roi["width"] == width
-                and self.window_roi["height"] == height
-            ):
+            roi = WindowROI(top=offset_y, left=offset_x, width=width, height=height)
+            if self.window_offset_set and self.window_roi == roi:
                 return
-            self.res_key = f"{width}x{height}"
-            self.res_p = f"{height}p"
-            self.window_roi["top"] = offset_y
-            self.window_roi["left"] = offset_x
-            self.window_roi["width"] = width
-            self.window_roi["height"] = height
-            self.monitor_x_range = (
-                self.window_roi["left"] + 10,
-                self.window_roi["left"] + self.window_roi["width"] - 10,
-            )
-            self.monitor_y_range = (
-                self.window_roi["top"] + 10,
-                self.window_roi["top"] + self.window_roi["height"] - 10,
-            )
+            self.window_roi = roi
             self.window_offset_set = True
             self._window_generation += 1
             self.last_grab = None
             self.cached_img = None
-            res_key = self.res_key
 
+        res_key = f"{width}x{height}"
         LOGGER.debug(f"Found Window Res: {res_key}")
 
         get_ui_coordinates().set_resolution(res_key)
@@ -87,10 +65,6 @@ class Cam:
                 return
             self.window_offset_set = False
             self.window_roi = {"top": 0, "left": 0, "width": 0, "height": 0}
-            self.monitor_x_range = None
-            self.monitor_y_range = None
-            self.res_key = ""
-            self.res_p = ""
             self._window_generation += 1
             self.last_grab = None
             self.cached_img = None

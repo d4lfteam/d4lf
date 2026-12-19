@@ -34,11 +34,11 @@ class _OverlayUI(BossTimerContract):
         self.wb_timer = self._add_label(self.wb_group, "--:--:--")
 
         self.legion_group = tk.Frame(self.overlay_frame, bg=CARD_BG)
-        self.lbl_legion = self._add_label(self.legion_group, "Legion:", title_fg)
+        self._add_label(self.legion_group, "Legion:", title_fg)
         self.legion_timer = self._add_label(self.legion_group, "--:--:--")
 
         self.ht_group = tk.Frame(self.overlay_frame, bg=CARD_BG)
-        self.lbl_ht = self._add_label(self.ht_group, "Helltide:", colors.no_match if is_colorblind else HELLTIDE_RED)
+        self._add_label(self.ht_group, "Helltide:", colors.no_match if is_colorblind else HELLTIDE_RED)
         self.ht_timer = self._add_label(self.ht_group, "--:--:--")
 
         self.stats_group = tk.Frame(self.overlay_frame, bg=CARD_BG)

@@ -1,8 +1,7 @@
 import cv2
 import pytest
 
-from src.automation import character_inventory
-from src.automation.character import CharInventory
+from src.automation import CharInventory
 from src.perception import update_window_position
 from src.settings import BASE_DIR
 
@@ -10,11 +9,6 @@ BASE_PATH = BASE_DIR / "tests/assets/ui"
 
 
 def test_character_inventory_uses_character_menu_name(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "src.automation.character.get_ui_coordinates",
-        type("C", (), {"roi": type("R", (), {"sort_icon": (1, 2, 3, 4)})()}),
-    )
-    monkeypatch.setattr("src.automation.character.SearchArgs", lambda **kwargs: kwargs)
     monkeypatch.setattr(
         "src.automation.character.get_settings", type("S", (), {"char": type("C", (), {"inventory": "i"})()})
     )
@@ -37,7 +31,7 @@ def test_character_inventory_detects_open_inventory(img_res, input_img) -> None:
     update_window_position(0, 0, *img_res)
     image = cv2.imread(input_img)
 
-    assert character_inventory().is_open(image)
+    assert CharInventory().is_open(image)
 
 
 @pytest.mark.parametrize(
@@ -54,7 +48,7 @@ def test_character_inventory_classifies_item_slots(img_res, input_img, occupied,
     if image is None:
         pytest.fail(f"Unable to load test image: {input_img}")
 
-    occupied_slots, _ = character_inventory().get_item_slots(image)
+    occupied_slots, _ = CharInventory().get_item_slots(image)
 
     assert len(occupied_slots) == occupied
     assert sum(slot.is_junk for slot in occupied_slots) == junk

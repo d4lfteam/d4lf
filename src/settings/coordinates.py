@@ -6,18 +6,10 @@ import numpy as np
 
 from src.settings.constants import BASE_DIR
 from src.settings.loader import IniConfigLoader
-from src.settings.models.ui import ColorsModel, HSVRangeModel, UiOffsetsModel, UiPosModel, UiRoiModel
+from src.settings.models.ui import UiOffsetsModel, UiPosModel, UiRoiModel
 from src.settings.types import Template
 
 LOGGER = logging.getLogger("d4lf")
-BGRA_CHANNEL_COUNT = 4
-
-COLORS = ColorsModel(
-    material_color=HSVRangeModel(h_s_v_min=np.array([86, 110, 190]), h_s_v_max=np.array([114, 220, 255])),
-    unique_gold=HSVRangeModel(h_s_v_min=np.array([4, 45, 125]), h_s_v_max=np.array([26, 155, 250])),
-    unusable_red=HSVRangeModel(h_s_v_min=np.array([0, 210, 110]), h_s_v_max=np.array([10, 255, 210])),
-)
-
 TAB_SLOTS_COORDS = {6: np.array([300, 284, 800, 102]), 7: np.array([240, 292, 930, 106])}
 
 POSITIONS = (
@@ -29,7 +21,6 @@ POSITIONS = (
         item_descr_off_bottom_edge=104,
         item_descr_pad=30,
         item_descr_width=780,
-        vendor_center_item_x=1232,
     ),
     UiPosModel(
         possible_centers=[
@@ -68,7 +59,6 @@ POSITIONS = (
         sort_icon=np.array([2440, 1332, 126, 124]),
         stash_menu_icon=np.array([592, 144, 218, 96]),
         tab_slots=TAB_SLOTS_COORDS[IniConfigLoader().general.max_stash_tabs],
-        vendor_menu_icon=np.array([182, 757, 220, 90]),
     ),
 )
 
@@ -81,18 +71,5 @@ def load_templates() -> dict[str, Template]:
         if template_img is None:
             LOGGER.error(f"Could not load image: {template}")
             continue
-        result[template.stem.lower()] = Template(
-            name=template.stem.lower(),
-            img_bgra=template_img,
-            img_bgr=cv2.cvtColor(template_img, cv2.COLOR_BGRA2BGR),
-            img_gray=cv2.cvtColor(template_img, cv2.COLOR_BGRA2GRAY),
-            alpha_mask=_alpha_to_mask(template_img),
-        )
+        result[template.stem.lower()] = Template.from_image(template_img, name=template.stem.lower())
     return result
-
-
-def _alpha_to_mask(image: np.ndarray) -> np.ndarray | None:
-    if image.shape[2] == BGRA_CHANNEL_COUNT and np.min(image[:, :, 3]) == 0:
-        _, mask = cv2.threshold(image[:, :, 3], 1, 255, cv2.THRESH_BINARY)
-        return mask
-    return None

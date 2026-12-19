@@ -35,4 +35,9 @@ def test_transformation(result) -> None:
 
 
 def test_templates() -> None:
-    assert len(ResManager().templates) == 74
+    templates = ResManager().templates
+    assert {"sort_icon", "junk_inv", "junk_stash"} <= templates.keys()
+    for template in templates.values():
+        assert template.img_bgr is not None
+        assert template.img_gray is not None
+        assert template.img_gray.shape == template.img_bgr.shape[:2]

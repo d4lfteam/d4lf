@@ -1,4 +1,3 @@
-import operator
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -31,20 +30,16 @@ def intersect(*rects: Sequence[int]) -> Rectangle | None:
 
 def to_grid(roi: Rectangle, rows: int, columns: int) -> list[Rectangle]:
     x_min, y_min, width, height = roi
-    base_cell_width = width // columns
-    base_cell_height = height // rows
-
-    extra_width = width % columns
-    extra_height = height % rows
-
+    cell_width, extra_width = divmod(width, columns)
+    cell_height, extra_height = divmod(height, rows)
     rectangles: list[Rectangle] = []
-    for i in range(rows):
-        for j in range(columns):
-            cell_width = base_cell_width + (1 if j < extra_width else 0)
-            cell_height = base_cell_height + (1 if i < extra_height else 0)
-            cell_x_min = x_min + sum(base_cell_width + (1 if k < extra_width else 0) for k in range(j))
-            cell_y_min = y_min + sum(base_cell_height + (1 if k < extra_height else 0) for k in range(i))
-            rectangles.append((cell_x_min, cell_y_min, cell_width, cell_height))
-
-    rectangles.sort(key=operator.itemgetter(1, 0))
+    y = y_min
+    for row in range(rows):
+        h = cell_height + (row < extra_height)
+        x = x_min
+        for column in range(columns):
+            w = cell_width + (column < extra_width)
+            rectangles.append((x, y, w, h))
+            x += w
+        y += h
     return rectangles

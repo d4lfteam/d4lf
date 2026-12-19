@@ -16,7 +16,7 @@ from src.settings import MoveItemsType
 
 def test_move_items_returns_unhandled_slots_when_type_does_not_match(monkeypatch) -> None:
     inv = type("Inventory", (), {"hover_item": lambda *_: None})()
-    slot = ItemSlot((0, 0, 1, 1), (0, 0))
+    slot = ItemSlot((0, 0))
     monkeypatch.setattr("src.automation.loot_mover.Mouse.click", lambda *_: None)
     moved, remaining = _move_items(cast("CharInventory", inv), [slot], 1, [MoveItemsType.favorites])
     assert moved == 0

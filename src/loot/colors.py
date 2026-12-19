@@ -13,8 +13,7 @@ from src.settings.hotkeys import press, release, send
 if TYPE_CHECKING:
     import tkinter as tk
 
-    from src.automation.contracts import Inventory
-    from src.automation.inventory import ItemSlot
+    from src.automation import Inventory, ItemSlot
 
 LOGGER = logging.getLogger(__name__)
 ACCENT_BLUE = "#56B4E9"
@@ -25,13 +24,12 @@ class FilterColors:
     matched: str
     no_match: str
     codex_upgrade: str
-    processing: str
     unhandled: str
     missing: str
 
 
-FILTER_COLORS_DEFAULT = FilterColors("#23fc5d", "#fc2323", "#fca503", "#888888", "#00b3b3", "#8b2e2e")
-FILTER_COLORS_COLORBLIND = FilterColors(ACCENT_BLUE, "#D55E00", "#E69F00", "#888888", "#CC79A7", "#8a4b1e")
+FILTER_COLORS_DEFAULT = FilterColors("#23fc5d", "#fc2323", "#fca503", "#00b3b3", "#8b2e2e")
+FILTER_COLORS_COLORBLIND = FilterColors(ACCENT_BLUE, "#D55E00", "#E69F00", "#CC79A7", "#8a4b1e")
 
 
 def get_filter_colors() -> FilterColors:
