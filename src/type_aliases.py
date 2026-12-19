@@ -8,5 +8,4 @@ type YamlScalar = bool | int | float | str | None
 type YamlValue = YamlScalar | list[YamlValue] | dict[YamlScalar, YamlValue]
 type YamlObject = dict[YamlScalar, YamlValue]
 
-type Numeric = int | float
 type Point = tuple[float, float]

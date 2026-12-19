@@ -3,7 +3,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 340.0,
                     "min_value": 305.0,
                     "name": "maximum_life",
@@ -12,7 +11,6 @@
                     "value": 305.0
                 },
                 {
-                    "loc": null,
                     "max_value": 125.0,
                     "min_value": 98.0,
                     "name": "damage_for_seconds_after_picking_up_a_blood_orb",
@@ -21,7 +19,6 @@
                     "value": 125.0
                 },
                 {
-                    "loc": null,
                     "max_value": 12.0,
                     "min_value": 8.0,
                     "name": "blood_orbs_restore_essence",
@@ -30,7 +27,6 @@
                     "value": 9.0
                 },
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "to_bone_spirit",
@@ -40,7 +36,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "blood_artisans_cuirass",
@@ -82,7 +77,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 180.0,
                     "min_value": 150.0,
                     "name": "willpower",
@@ -91,7 +85,6 @@
                     "value": 180.0
                 },
                 {
-                    "loc": null,
                     "max_value": 1225.0,
                     "min_value": 981.0,
                     "name": "armor",
@@ -100,7 +93,6 @@
                     "value": 1225.0
                 },
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 8.0,
                     "name": "attack_speed",
@@ -109,7 +101,6 @@
                     "value": 10.0
                 },
                 {
-                    "loc": null,
                     "max_value": 24.0,
                     "min_value": 14.0,
                     "name": "shadow_damage_multiplier",
@@ -119,7 +110,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "blood-mad_idol",
@@ -160,7 +150,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 1760.0,
                     "min_value": 1760.0,
                     "name": "maximum_life",
@@ -169,7 +158,6 @@
                     "value": 1760.0
                 },
                 {
-                    "loc": null,
                     "max_value": 26.0,
                     "min_value": 26.0,
                     "name": "maximum_resource",
@@ -178,7 +166,6 @@
                     "value": 26.0
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "armor",
@@ -187,7 +174,6 @@
                     "value": 682.0
                 },
                 {
-                    "loc": null,
                     "max_value": 29.0,
                     "min_value": 29.0,
                     "name": "cooldown_reduction",
@@ -197,7 +183,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "harlequin_crest",
@@ -241,7 +226,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 127.0,
                     "min_value": 76.0,
                     "name": "weapon_damage",
@@ -250,7 +234,6 @@
                     "value": 105.0
                 },
                 {
-                    "loc": null,
                     "max_value": 149.0,
                     "min_value": 125.0,
                     "name": "strength",
@@ -259,7 +242,6 @@
                     "value": 128.0
                 },
                 {
-                    "loc": null,
                     "max_value": 1830.0,
                     "min_value": 1526.0,
                     "name": "maximum_life",
@@ -302,7 +284,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 102.0,
                     "min_value": 85.0,
                     "name": "strength",
@@ -311,7 +292,6 @@
                     "value": 93.0
                 },
                 {
-                    "loc": null,
                     "max_value": 579.0,
                     "min_value": 386.0,
                     "name": "thorns",
@@ -320,7 +300,6 @@
                     "value": 514.0
                 },
                 {
-                    "loc": null,
                     "max_value": 11.0,
                     "min_value": 7.0,
                     "name": "healing_received",
@@ -329,7 +308,6 @@
                     "value": 7.0
                 },
                 {
-                    "loc": null,
                     "max_value": 11.0,
                     "min_value": 7.0,
                     "name": "damage_reduction",
@@ -339,7 +317,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "conceited",
@@ -390,7 +367,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 157.0,
                     "min_value": 94.0,
                     "name": "weapon_damage",
@@ -399,7 +375,6 @@
                     "value": 124.0
                 },
                 {
-                    "loc": null,
                     "max_value": 180.0,
                     "min_value": 150.0,
                     "name": "strength",
@@ -408,7 +383,6 @@
                     "value": 160.0
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "lucky_hit_up_to_a_chance_to_restore_primary_resource",
@@ -452,7 +426,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 383.0,
                     "min_value": 230.0,
                     "name": "weapon_damage",
@@ -461,7 +434,6 @@
                     "value": 378.0
                 },
                 {
-                    "loc": null,
                     "max_value": 20.0,
                     "min_value": 14.0,
                     "name": "poison_damage_multiplier",
@@ -533,7 +505,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 526.0,
                     "min_value": 438.0,
                     "name": "life_on_hit",
@@ -542,7 +513,6 @@
                     "value": 450.0
                 },
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 7.0,
                     "name": "physical_damage_multiplier",
@@ -551,7 +521,6 @@
                     "value": 10.0
                 },
                 {
-                    "loc": null,
                     "max_value": 4.0,
                     "min_value": 3.0,
                     "name": "lucky_hit_up_to_a_chance_to_restore_primary_resource",
@@ -594,7 +563,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 383.0,
                     "min_value": 230.0,
                     "name": "weapon_damage",
@@ -603,7 +571,6 @@
                     "value": 270.0
                 },
                 {
-                    "loc": null,
                     "max_value": 360.0,
                     "min_value": 300.0,
                     "name": "strength",
@@ -612,7 +579,6 @@
                     "value": 320.0
                 },
                 {
-                    "loc": null,
                     "max_value": 4400.0,
                     "min_value": 3662.0,
                     "name": "maximum_life",
@@ -621,7 +587,6 @@
                     "value": 3846.0
                 },
                 {
-                    "loc": null,
                     "max_value": 20.0,
                     "min_value": 14.0,
                     "name": "physical_damage_multiplier",
@@ -631,7 +596,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "of_channeling",
@@ -673,7 +637,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 121.0,
                     "min_value": 100.0,
                     "name": "strength",
@@ -682,7 +645,6 @@
                     "value": 105.0
                 },
                 {
-                    "loc": null,
                     "max_value": 1450.0,
                     "min_value": 1226.0,
                     "name": "maximum_life",
@@ -691,7 +653,6 @@
                     "value": 1448.0
                 },
                 {
-                    "loc": null,
                     "max_value": 15.0,
                     "min_value": 10.0,
                     "name": "barrier_generation",
@@ -700,7 +661,6 @@
                     "value": 10.5
                 },
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 8.0,
                     "name": "impairment_reduction",
@@ -710,7 +670,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "embattled",
@@ -751,7 +710,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 6.0,
                     "min_value": 4.0,
                     "name": "fire_damage_multiplier",
@@ -789,7 +747,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 127.0,
                     "min_value": 76.0,
                     "name": "weapon_damage",
@@ -798,7 +755,6 @@
                     "value": 118.0
                 },
                 {
-                    "loc": null,
                     "max_value": 149.0,
                     "min_value": 125.0,
                     "name": "strength",
@@ -807,7 +763,6 @@
                     "value": 137.0
                 },
                 {
-                    "loc": null,
                     "max_value": 1830.0,
                     "min_value": 1526.0,
                     "name": "maximum_life",
@@ -851,7 +806,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 20.0,
                     "min_value": 18.0,
                     "name": "strength",
@@ -860,7 +814,6 @@
                     "value": 19.0
                 },
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 8.0,
                     "name": "maximum_life",
@@ -869,7 +822,6 @@
                     "value": 8.0
                 },
                 {
-                    "loc": null,
                     "max_value": 1.0,
                     "min_value": 1.0,
                     "name": "faith_on_kill",
@@ -878,7 +830,6 @@
                     "value": 1.0
                 },
                 {
-                    "loc": null,
                     "max_value": 11.6,
                     "min_value": 6.6,
                     "name": "movement_speed",
@@ -887,7 +838,6 @@
                     "value": 10.1
                 },
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 10.0,
                     "name": "hunger_increased_chance_for_rampage_items_during_kill_streaks",
@@ -897,7 +847,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "of_pilgrims_progress",
@@ -939,7 +888,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 26.0,
                     "min_value": 24.0,
                     "name": "strength",
@@ -948,7 +896,6 @@
                     "value": 24.0
                 },
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 8.0,
                     "name": "maximum_life",
@@ -957,7 +904,6 @@
                     "value": 9.0
                 },
                 {
-                    "loc": null,
                     "max_value": 2.5,
                     "min_value": 2.2,
                     "name": "resource_cost_reduction",
@@ -966,7 +912,6 @@
                     "value": 2.5
                 },
                 {
-                    "loc": null,
                     "max_value": 8.0,
                     "min_value": 8.0,
                     "name": "rampage_critical_strike_chance_per_kill_streak_tier",
@@ -1008,7 +953,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 980.0,
                     "min_value": 780.0,
                     "name": "armor",
@@ -1017,7 +961,6 @@
                     "value": 933.0
                 },
                 {
-                    "loc": null,
                     "max_value": 24.0,
                     "min_value": 20.0,
                     "name": "movement_speed",
@@ -1026,7 +969,6 @@
                     "value": 22.0
                 },
                 {
-                    "loc": null,
                     "max_value": 523.0,
                     "min_value": 416.0,
                     "name": "shadow_resistance",
@@ -1035,7 +977,6 @@
                     "value": 439.0
                 },
                 {
-                    "loc": null,
                     "max_value": 125.0,
                     "min_value": 100.0,
                     "name": "evade_grants_movement_speed_for_seconds",
@@ -1077,7 +1018,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 149.0,
                     "min_value": 125.0,
                     "name": "dexterity",
@@ -1086,7 +1026,6 @@
                     "value": 126.0
                 },
                 {
-                    "loc": null,
                     "max_value": 1830.0,
                     "min_value": 1526.0,
                     "name": "maximum_life",
@@ -1095,7 +1034,6 @@
                     "value": 1759.0
                 },
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 6.0,
                     "name": "all_damage_multiplier",
@@ -1138,7 +1076,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 121.0,
                     "min_value": 100.0,
                     "name": "strength",
@@ -1147,7 +1084,6 @@
                     "value": 121.0
                 },
                 {
-                    "loc": null,
                     "max_value": 20.0,
                     "min_value": 15.0,
                     "name": "maximum_resource",
@@ -1156,7 +1092,6 @@
                     "value": 17.0
                 },
                 {
-                    "loc": null,
                     "max_value": 4.0,
                     "min_value": 3.0,
                     "name": "fury_regeneration",
@@ -1165,7 +1100,6 @@
                     "value": 4.0
                 },
                 {
-                    "loc": null,
                     "max_value": 15.0,
                     "min_value": 10.0,
                     "name": "barrier_generation",
@@ -1175,7 +1109,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "of_tempering_blows",
@@ -1215,7 +1148,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 220.0,
                     "min_value": 220.0,
                     "name": "all_stats",
@@ -1224,7 +1156,6 @@
                     "value": 275.0
                 },
                 {
-                    "loc": null,
                     "max_value": 6565.0,
                     "min_value": 6565.0,
                     "name": "maximum_life",
@@ -1233,7 +1164,6 @@
                     "value": 8206.0
                 },
                 {
-                    "loc": null,
                     "max_value": 20.0,
                     "min_value": 20.0,
                     "name": "maximum_resource",
@@ -1242,7 +1172,6 @@
                     "value": 25.0
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "damage",
@@ -1251,7 +1180,6 @@
                     "value": 600.0
                 },
                 {
-                    "loc": null,
                     "max_value": 5.0,
                     "min_value": 2.0,
                     "name": "critical_strike_chance",
@@ -1261,7 +1189,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "the_grandfather",
@@ -1272,7 +1199,6 @@
             "cosmetic_upgrade": false,
             "inherent": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "indestructible",
@@ -1319,7 +1245,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 1830.0,
                     "min_value": 1526.0,
                     "name": "maximum_life",
@@ -1328,7 +1253,6 @@
                     "value": 1802.0
                 },
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 6.0,
                     "name": "all_damage_multiplier",
@@ -1337,7 +1261,6 @@
                     "value": 7.0
                 },
                 {
-                    "loc": null,
                     "max_value": 25.0,
                     "min_value": 13.0,
                     "name": "critical_strike_damage_multiplier",
@@ -1346,7 +1269,6 @@
                     "value": 24.0
                 },
                 {
-                    "loc": null,
                     "max_value": 4.0,
                     "min_value": 3.0,
                     "name": "lucky_hit_up_to_a_chance_to_restore_primary_resource",
@@ -1470,7 +1392,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 99.0,
                     "min_value": 89.0,
                     "name": "strength",
@@ -1479,7 +1400,6 @@
                     "value": 90.0
                 },
                 {
-                    "loc": null,
                     "max_value": 7.0,
                     "min_value": 6.0,
                     "name": "critical_strike_chance",
@@ -1488,7 +1408,6 @@
                     "value": 7.0
                 },
                 {
-                    "loc": null,
                     "max_value": 45.0,
                     "min_value": 35.0,
                     "name": "vulnerable_damage",
@@ -1497,7 +1416,6 @@
                     "value": 39.0
                 },
                 {
-                    "loc": null,
                     "max_value": 350.0,
                     "min_value": 321.0,
                     "name": "lightning_resistance",
@@ -1507,7 +1425,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "of_celestial_strife",
@@ -1552,7 +1469,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 8.7,
                     "min_value": 0.1,
                     "name": "attack_speed",
@@ -1561,7 +1477,6 @@
                     "value": 2.6
                 },
                 {
-                    "loc": null,
                     "max_value": 8.7,
                     "min_value": 0.1,
                     "name": "critical_strike_chance",
@@ -1570,7 +1485,6 @@
                     "value": 8.1
                 },
                 {
-                    "loc": null,
                     "max_value": 51.8,
                     "min_value": 1.0,
                     "name": "lucky_hit_chance",
@@ -1579,7 +1493,6 @@
                     "value": 51.0
                 },
                 {
-                    "loc": null,
                     "max_value": 51.8,
                     "min_value": 1.0,
                     "name": "lucky_hit_up_to_a_chance_to_make_enemies_vulnerable_for_seconds",
@@ -1589,7 +1502,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": 300.0,
                 "min_value": 200.0,
                 "name": "fists_of_fate",
@@ -1636,7 +1548,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "willpower",
@@ -1645,7 +1556,6 @@
                     "value": 212.0
                 },
                 {
-                    "loc": null,
                     "max_value": 457.0,
                     "min_value": 424.0,
                     "name": "maximum_life",
@@ -1654,7 +1564,6 @@
                     "value": 555.0
                 },
                 {
-                    "loc": null,
                     "max_value": 6.0,
                     "min_value": 5.2,
                     "name": "critical_strike_chance",
@@ -1663,7 +1572,6 @@
                     "value": 7.5
                 },
                 {
-                    "loc": null,
                     "max_value": 47.2,
                     "min_value": 43.3,
                     "name": "lucky_hit_up_to_a_chance_to_make_enemies_vulnerable_for_seconds",
@@ -1673,7 +1581,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "of_the_rabid_beast",
@@ -1715,7 +1622,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 55.0,
                     "min_value": 37.0,
                     "name": "all_stats",
@@ -1724,7 +1630,6 @@
                     "value": 41.0
                 },
                 {
-                    "loc": null,
                     "max_value": 12.5,
                     "min_value": 8.0,
                     "name": "attack_speed",
@@ -1733,7 +1638,6 @@
                     "value": 12.5
                 },
                 {
-                    "loc": null,
                     "max_value": 7.0,
                     "min_value": 6.0,
                     "name": "critical_strike_chance",
@@ -1742,7 +1646,6 @@
                     "value": 6.8
                 },
                 {
-                    "loc": null,
                     "max_value": 7.0,
                     "min_value": 6.0,
                     "name": "lucky_hit_chance",
@@ -1752,7 +1655,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": 60.0,
                 "min_value": 30.0,
                 "name": "mothers_embrace",
@@ -1792,7 +1694,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 15.0,
                     "min_value": 12.0,
                     "name": "maximum_life",
@@ -1801,7 +1702,6 @@
                     "value": 14.0
                 },
                 {
-                    "loc": null,
                     "max_value": 4.5,
                     "min_value": 4.0,
                     "name": "critical_strike_chance",
@@ -1810,7 +1710,6 @@
                     "value": 4.3
                 },
                 {
-                    "loc": null,
                     "max_value": 3.4,
                     "min_value": 3.0,
                     "name": "cooldown_reduction",
@@ -1820,7 +1719,6 @@
                 }
             ],
             "aspect": {
-                "loc": null,
                 "max_value": null,
                 "min_value": null,
                 "name": "shepherds",

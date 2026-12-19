@@ -3,7 +3,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 25.0,
                     "min_value": 13.0,
                     "name": "critical_strike_damage",
@@ -12,7 +11,6 @@
                     "value": 18.0
                 },
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "arms_of_arreat_maximum_resolve",
@@ -21,7 +19,6 @@
                     "value": 2.0
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "charm_slot",
@@ -35,7 +32,6 @@
             "cosmetic_upgrade": false,
             "inherent": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "charm_slot",
@@ -71,7 +67,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 8.0,
                     "min_value": 5.0,
                     "name": "attack_speed",
@@ -80,7 +75,6 @@
                     "value": 5.4
                 },
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "legacy_of_the_sightless_ultimate_skills",
@@ -89,7 +83,6 @@
                     "value": 2.0
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "charm_slot",
@@ -103,7 +96,6 @@
             "cosmetic_upgrade": false,
             "inherent": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "charm_slot",
@@ -140,7 +132,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 7.5,
                     "name": "resistance_to_all_elements",
@@ -149,7 +140,6 @@
                     "value": 8.5
                 },
                 {
-                    "loc": null,
                     "max_value": 4.0,
                     "min_value": 3.0,
                     "name": "cains_wild_lightning_mana_per_second",
@@ -158,7 +148,6 @@
                     "value": 3.0
                 },
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "tal_rashas_threefold_way_to_ball_lightning",
@@ -172,7 +161,6 @@
             "cosmetic_upgrade": false,
             "inherent": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "charm_slot",
@@ -208,7 +196,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 10.0,
                     "min_value": 7.5,
                     "name": "resistance_to_all_elements",
@@ -217,7 +204,6 @@
                     "value": 7.5
                 },
                 {
-                    "loc": null,
                     "max_value": 11.0,
                     "min_value": 7.0,
                     "name": "sescherons_fury_damage_reduction",
@@ -226,7 +212,6 @@
                     "value": 8.0
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "charm_slot",
@@ -240,7 +225,6 @@
             "cosmetic_upgrade": false,
             "inherent": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "charm_slot",
@@ -276,7 +260,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 12.0,
                     "min_value": 8.0,
                     "name": "barrier_generation",
@@ -285,7 +268,6 @@
                     "value": 11.6
                 },
                 {
-                    "loc": null,
                     "max_value": 11.0,
                     "min_value": 8.0,
                     "name": "sescherons_fury_fury_generation",
@@ -294,7 +276,6 @@
                     "value": 9.0
                 },
                 {
-                    "loc": null,
                     "max_value": 9.0,
                     "min_value": 7.0,
                     "name": "berserkers_crucible_lucky_hit_up_to_a_chance_to_become_berserking",
@@ -308,7 +289,6 @@
             "cosmetic_upgrade": false,
             "inherent": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "charm_slot",
@@ -344,7 +324,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": 8.0,
                     "min_value": 6.5,
                     "name": "maximum_life",
@@ -353,7 +332,6 @@
                     "value": 8.0
                 },
                 {
-                    "loc": null,
                     "max_value": 3.0,
                     "min_value": 2.0,
                     "name": "arms_of_arreat_maximum_resolve",
@@ -367,7 +345,6 @@
             "cosmetic_upgrade": false,
             "inherent": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "charm_slot",

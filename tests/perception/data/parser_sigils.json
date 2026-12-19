@@ -3,7 +3,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "obols_reserve",
@@ -12,7 +11,6 @@
                     "value": null
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "profane_aegis",
@@ -59,7 +57,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "hidden_armory",
@@ -68,7 +65,6 @@
                     "value": null
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "deathly_shadows",
@@ -111,7 +107,6 @@
         "expected": {
             "affixes": [
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "hidden_armory",
@@ -120,7 +115,6 @@
                     "value": null
                 },
                 {
-                    "loc": null,
                     "max_value": null,
                     "min_value": null,
                     "name": "deathly_shadows",
