@@ -16,7 +16,7 @@ MAX_PERCENT = 100
 
 class ThresholdWidget(QWidget):
     def __init__(self, threshold: AffixFilterModel | AspectUniqueFilterModel, parent: QWidget | None = None) -> None:
-        super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
+        super().__init__(parent)
         self.threshold = threshold
         self.mode_combo = IgnoreScrollWheelComboBox()
         self.mode_combo.setFixedSize(100, self.mode_combo.sizeHint().height())

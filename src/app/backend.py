@@ -19,7 +19,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class BackendWorker(QObject):
-    finished = pyqtSignal()  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
+    finished = pyqtSignal()
     script_handler = None
 
     def run(self) -> None:

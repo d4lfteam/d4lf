@@ -17,7 +17,7 @@ def _header_label(text: str) -> QLabel:
 
 class AffixPoolWidget(QWidget):
     def __init__(self, pool: AffixFilterCountModel, parent: QWidget | None = None) -> None:
-        super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
+        super().__init__(parent)
         self.pool = pool
         self.setup_ui()
 

@@ -18,4 +18,4 @@ jobs:
       - name: Setup env
         uses: $/.github/actions/setup_env
       - name: Run prek
-        uses: j178/prek-action@v3.1.2
+        uses: j178/prek-action@v3.1.3

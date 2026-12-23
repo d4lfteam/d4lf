@@ -35,7 +35,7 @@ jobs:
           } else {
             echo "IS_BETA=false" | Out-File -Append -FilePath $env:GITHUB_ENV -Encoding utf8
           }
-      - uses: softprops/action-gh-release@v3.0.5
+      - uses: softprops/action-gh-release@v3.1.0
         id: create_release
         with:
           files: ${{ steps.build_zip.outputs.zip_path }}

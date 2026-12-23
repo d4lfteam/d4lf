@@ -5,7 +5,7 @@ from src.profiles.editor.pickers import SelectToDeleteDialog
 
 class TabGroupWidget[ModelT](QWidget):
     def __init__(self, models: list[ModelT], parent: QWidget | None = None) -> None:
-        super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
+        super().__init__(parent)
         self.models = models
         self.loaded = False
         self.warning_label: QLabel | None = None
