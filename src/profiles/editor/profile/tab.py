@@ -36,7 +36,7 @@ PROFILE_TABNAME = "edit profile (beta)"
 
 
 class ProfileTab(QWidget):
-    profile_saved = pyqtSignal(str)  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
+    profile_saved = pyqtSignal(str)
 
     def __init__(self, initial_profile_name: str | None = None) -> None:
         super().__init__()

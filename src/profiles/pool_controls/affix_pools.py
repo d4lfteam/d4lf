@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 
 class AffixPoolSection(Container):
-    pools_removed = pyqtSignal()  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
+    pools_removed = pyqtSignal()
 
     def __init__(
         self, title: str, pools: list[AffixFilterCountModel], default_affix: str, inherent: bool = False
@@ -48,7 +48,7 @@ class AffixPoolSection(Container):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         for index in reversed(dialog.get_value()):
-            self._entries.pop(index)[0].setParent(None)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
+            self._entries.pop(index)[0].setParent(None)
             self._pools.pop(index)
         for index, (container, _) in enumerate(self._entries):
             container.header.set_name(f"Count {index}")

@@ -2,6 +2,20 @@ default_install_hook_types = ["pre-push"]
 default_language_version = { python = "python3.15" }
 minimum_prek_version = "0.6.0"
 
+[priorities]
+# These fixers overlap. Strip whitespace from blank lines before fixing EOF.
+strip-bom = 0
+trim-whitespace = 10
+fix-eof = 20
+# Format pyproject.toml before Ruff and uv read it.
+format = 30
+ruff-fix = 40
+ruff-format = 50
+# uv can read the project version from src/__init__.py when locking.
+lock = 60
+# ty syncs from uv.lock, which the TOML and file size checks also inspect.
+check = 70
+
 [[repos]]
 hooks = [
   {
@@ -10,7 +24,7 @@ hooks = [
     entry = "uv run --no-project hooks/check_docstrings.py",
     language = "system",
     types_or = ["python", "pyi"],
-    priority = 4294967295,
+    priority = "lock",
   },
   {
     id = "check_lines",
@@ -18,7 +32,7 @@ hooks = [
     entry = "uv run --no-project hooks/check_lines.py",
     language = "system",
     pass_filenames = false,
-    priority = 4294967295,
+    priority = "lock",
   },
   {
     id = "show-comments",
@@ -29,6 +43,7 @@ hooks = [
     stages = ["manual"],
     types_or = ["python", "pyi"],
     verbose = true,
+    priority = "lock",
   },
   {
     id = "ty",
@@ -36,62 +51,64 @@ hooks = [
     entry = "uv run --frozen --all-extras --all-groups ty check .",
     language = "system",
     pass_filenames = false,
-    priority = 4294967295,
+    priority = "check",
   }
 ]
 repo = "local"
 
 [[repos]]
-hooks = [{ id = "uv-lock", priority = 4294967294 }]
+hooks = [{ id = "uv-lock", priority = "lock" }]
 repo = "https://github.com/astral-sh/uv-pre-commit"
 rev = "0.14.0"
 
 [[repos]]
 hooks = [
-  { id = "check-added-large-files", priority = 4294967295 },
-  { id = "check-case-conflict", priority = 4294967295 },
-  { id = "check-executables-have-shebangs", priority = 4294967295 },
-  { id = "check-json", priority = 4294967295 },
-  { id = "check-toml", priority = 4294967295 },
-  { id = "check-yaml", priority = 4294967295 },
-  { id = "end-of-file-fixer" },
-  { id = "fix-byte-order-marker", exclude = "^tts/sign_dll.ps1" },
-  { id = "trailing-whitespace" },
+  { id = "check-added-large-files", priority = "check" },
+  { id = "check-case-conflict", priority = "strip-bom" },
+  { id = "check-executables-have-shebangs", priority = "check" },
+  { id = "check-json", priority = "ruff-fix" },
+  { id = "check-toml", priority = "check" },
+  { id = "check-yaml", priority = "ruff-fix" },
+  { id = "end-of-file-fixer", priority = "fix-eof" },
+  { id = "fix-byte-order-marker", exclude = "^tts/sign_dll.ps1", priority = "strip-bom" },
+  { id = "trailing-whitespace", priority = "trim-whitespace" },
 ]
 repo = "builtin"
 
 [[repos]]
-hooks = [{ id = "mdformat", priority = 4294967294, additional_dependencies = ["mdformat-gfm"] }]
+hooks = [{ id = "mdformat", priority = "format", additional_dependencies = ["mdformat-gfm"] }]
 repo = "https://github.com/executablebooks/mdformat"
 rev = "1.0.0"
 
 [[repos]]
-hooks = [{ id = "pretty-format-yaml", priority = 4294967294, args = ["--autofix", "--preserve-quotes", "--offset", "2"] }]
+hooks = [
+  { id = "pretty-format-yaml", priority = "format", args = ["--autofix", "--preserve-quotes", "--offset", "2"] },
+]
 repo = "https://github.com/macisamuele/language-formatters-pre-commit-hooks"
 rev = "v2.17.0"
 
 [[repos]]
-hooks = [{ id = "clang-format", priority = 4294967294, files = '\.(cpp|h)$' }]
+hooks = [{ id = "clang-format", priority = "format", files = '\.(cpp|h)$' }]
 repo = "https://github.com/pre-commit/mirrors-clang-format"
 rev = "v23.1.8"
 
 [[repos]]
 hooks = [
-  { id = "check-ast", priority = 4294967295 },
-  { id = "pretty-format-json", args = ["--autofix", "--indent=4", "--no-ensure-ascii"], priority = 4294967294 },
+  { id = "check-ast", priority = "lock" },
+  { id = "pretty-format-json", priority = "format", args = ["--autofix", "--indent=4", "--no-ensure-ascii"] },
 ]
 repo = "https://github.com/pre-commit/pre-commit-hooks"
 rev = "v6.0.0"
 
 [[repos]]
 hooks = [
-  { id = "ruff-format", priority = 4294967294 },
-  { id = "ruff-check", priority = 4294967293, args = ["--fix"] },
+  { id = "ruff-check", priority = "ruff-fix", args = ["--fix"] },
+  { id = "ruff-format", priority = "ruff-format" },
 ]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
 rev = "v0.17.8"
 
 [[repos]]
-hooks = [{ id = "tombi-format", exclude = "^uv.lock", priority = 4294967294 }]
+hooks = [{ id = "tombi-format", exclude = "^uv.lock", priority = "format" }]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
-rev = "v1.12.1"
+rev = "v1.12.2"

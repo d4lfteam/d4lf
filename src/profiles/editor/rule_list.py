@@ -21,7 +21,7 @@ type DialogFactory = Callable[[], QDialog]
 
 class RuleListTab[ItemType](QWidget):
     def __init__(self, items: list[ItemType], parent: QWidget | None = None) -> None:
-        super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
+        super().__init__(parent)
         self.items = items
         self.list_widget = QListWidget()
         self.loaded = False

@@ -43,7 +43,7 @@ def test_import_result_exposes_normalized_profile_and_optional_paragon() -> None
 
 
 class ImporterWindowStub(QObject):
-    import_completed = pyqtSignal()  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
+    import_completed = pyqtSignal()
 
 
 class CompletionRecorder(QObject):

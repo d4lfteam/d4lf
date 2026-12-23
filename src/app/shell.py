@@ -53,8 +53,8 @@ def _show_status(indicator: QLabel, name: str, state: bool | None, on_text: str,
 
 
 class UnifiedMainWindow(UnifiedWindowLifecycle):
-    profile_load_report_signal = pyqtSignal(object)  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
-    settings_load_error_signal = pyqtSignal(object)  # ty: ignore[missing-argument]  # PyQt6 stub bug, see #912
+    profile_load_report_signal = pyqtSignal(object)
+    settings_load_error_signal = pyqtSignal(object)
 
     def __init__(self) -> None:
         super().__init__()

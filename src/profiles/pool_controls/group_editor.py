@@ -38,7 +38,7 @@ class GroupEditor[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterModel]
         aspect_prefix: str = "",
         parent: QWidget | None = None,
     ) -> None:
-        super().__init__(parent)  # ty: ignore[invalid-argument-type]  # PyQt6 stub bug, see #912
+        super().__init__(parent)
         self.item_name, self.config = next(iter(dynamic_filter.root.items()))
         self.setSizePolicy(QSizePolicy.Policy.MinimumExpanding, QSizePolicy.Policy.MinimumExpanding)
 
