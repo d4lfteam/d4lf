@@ -5,6 +5,12 @@ from src.tools.benchmark import Case, Timings, cases, replay
 from src.tools.replay.common import game_resolution
 
 
+def test_every_tooltip_fixture_has_one_replay_case() -> None:
+    names = sorted(case.name for case in cases())
+    assert names
+    assert names == sorted(path.stem for path in benchmark.DATA.glob("*.webp"))
+
+
 @pytest.mark.parametrize("case", cases(), ids=lambda case: case.name)
 def test_benchmark_replays_reference_geometry(case: Case) -> None:
     with game_resolution("3840x2160"):
