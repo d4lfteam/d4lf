@@ -40,10 +40,16 @@ def get_process_from_window_name(hwnd: int) -> str:
 
 
 def get_window_spec_id(window_spec: WindowSpec) -> int | None:
-    for hwnd in list_active_window_ids():
+    cached = window_spec.cached_handle
+    if cached is not None and window_spec.match(cached):
+        return cached
+    window_spec.cached_handle = None
+    handles = list_active_window_ids()
+    for hwnd in handles:
         if window_spec.match(hwnd):
+            window_spec.cached_handle = hwnd
             return hwnd
-    for hwnd in list_active_window_ids():
+    for hwnd in handles:
         if window_spec.match(hwnd, check_window_name=False):
             return hwnd
     return None

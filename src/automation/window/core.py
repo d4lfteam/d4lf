@@ -1,5 +1,5 @@
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 if sys.platform == "win32":
     from src.automation.window import backend_windows as platform_backend
@@ -10,6 +10,7 @@ else:
 @dataclass
 class WindowSpec:
     process_name: str
+    cached_handle: int | None = field(default=None, init=False, compare=False)
 
     def match(self, hwnd: int, check_window_name: bool = True) -> bool:
         window_name_ok = not check_window_name or "diablo" in platform_backend.get_window_name_from_id(hwnd).lower()

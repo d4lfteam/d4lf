@@ -72,3 +72,15 @@ def test_resets_window_position_when_diablo_window_closes_during_geometry_lookup
     backend.find_and_set_window_position(WindowSpec("Diablo IV.exe"))
 
     reset.assert_called_once_with()
+
+
+def test_revalidates_handle_and_rediscovers_restarted_game(backend, mocker) -> None:
+    spec = WindowSpec("Diablo IV.exe")
+    handles = mocker.patch.object(backend, "list_active_window_ids", side_effect=[[7], [9]])
+    process = mocker.patch.object(backend, "get_process_from_window_name", return_value="diablo iv.exe")
+    assert backend.get_window_spec_id(spec) == 7
+    assert backend.get_window_spec_id(spec) == 7
+    handles.assert_called_once()
+    process.side_effect = ["other.exe", "diablo iv.exe"]
+    assert backend.get_window_spec_id(spec) == 9
+    assert handles.call_count == 2

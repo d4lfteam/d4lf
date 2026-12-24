@@ -39,6 +39,7 @@ def test_start_subscribes_to_item_events(monkeypatch, mocker: MockerFixture) -> 
     monkeypatch.setattr(vision_mode_module, "Publisher", mocker.Mock(return_value=publisher))
     mode = _RecordingMode(mocker.Mock(), mocker.Mock())
 
+    monkeypatch.setattr(vision_mode_module, "post_to_ui_thread", lambda fn: fn())
     mode.start()
 
     assert mode.running()
@@ -50,6 +51,7 @@ def test_stop_cleans_up_before_unsubscribing(monkeypatch, mocker: MockerFixture)
     mode = _RecordingMode(mocker.Mock(), mocker.Mock())
     publisher.unsubscribe_item.side_effect = lambda _callback: mode.events.append("unsubscribe")
     monkeypatch.setattr(vision_mode_module, "Publisher", mocker.Mock(return_value=publisher))
+    monkeypatch.setattr(vision_mode_module, "post_to_ui_thread", lambda fn: fn())
     mode.start()
 
     mode.stop()
@@ -79,6 +81,7 @@ def test_draw_from_queue_reschedules_and_logs_when_drawing_fails(
     canvas = mocker.Mock()
     mode = _RecordingMode(mocker.Mock(), canvas)
     canvas.after.reset_mock()
+    mode.is_running = True
     mode.fail = True
     mode.submit("first")
 
@@ -90,18 +93,18 @@ def test_draw_from_queue_reschedules_and_logs_when_drawing_fails(
     assert "boom" in caplog.text
 
 
-def test_draw_from_queue_reschedules_when_queue_is_empty(mocker: MockerFixture) -> None:
+def test_stopped_mode_does_not_reschedule_an_empty_queue(mocker: MockerFixture) -> None:
     canvas = mocker.Mock()
     mode = _RecordingMode(mocker.Mock(), canvas)
     canvas.after.reset_mock()
 
     mode.draw_from_queue()
 
-    canvas.after.assert_called_once_with(10, mode.draw_from_queue)
+    canvas.after.assert_not_called()
     assert mode.events == []
 
 
-def test_create_on_ui_thread_builds_mode_with_overlay_window_and_schedules_draw_loop(
+def test_create_on_ui_thread_builds_mode_with_overlay_window_without_polling(
     monkeypatch, mocker: MockerFixture
 ) -> None:
     root, canvas, parent = mocker.Mock(), mocker.Mock(), mocker.Mock()
@@ -115,4 +118,24 @@ def test_create_on_ui_thread_builds_mode_with_overlay_window_and_schedules_draw_
     create_overlay_toplevel.assert_called_once_with(parent)
     assert mode.root is root
     assert mode.canvas is canvas
-    canvas.after.assert_called_once_with(0, mode.draw_from_queue)
+    canvas.after.assert_not_called()
+
+
+def test_restart_keeps_one_tk_loop_and_drains_final_clear(mocker: MockerFixture) -> None:
+    mocker.patch.object(vision_mode_module, "Publisher")
+    mocker.patch.object(vision_mode_module, "post_to_ui_thread", side_effect=lambda fn: fn())
+    canvas = mocker.Mock()
+    mode = _RecordingMode(mocker.Mock(), canvas)
+    mode.start()
+    mode.stop()
+    mode.start()
+    canvas.after.assert_called_once_with(10, mode.draw_from_queue)
+    mode.submit("render")
+    mode.submit("clear")
+    mode.stop()
+    mode.draw_from_queue()
+    mode.draw_from_queue()
+    assert mode.events[-2:] == ["draw render", "draw clear"]
+    assert canvas.after.call_count == 2
+    mode.start()
+    assert canvas.after.call_count == 3

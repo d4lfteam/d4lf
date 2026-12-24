@@ -3,7 +3,7 @@ import queue
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
-from src.desktop import call_on_ui_thread, create_overlay_toplevel, get_root
+from src.desktop import call_on_ui_thread, create_overlay_toplevel, get_root, post_to_ui_thread
 from src.perception import Publisher
 
 if TYPE_CHECKING:
@@ -19,8 +19,11 @@ class VisionMode[C](ABC):
         self.canvas = canvas
         self.is_running = False
         self._queue: queue.Queue[C] = queue.Queue()
-        # Runs on the Tk loop once the subclass is fully constructed, so the draw loop never sees a half-built mode.
-        canvas.after(0, self.draw_from_queue)
+        self._draw_pending = False
+
+    def _start_drawing(self) -> None:
+        if not self._draw_pending:
+            self.draw_from_queue()
 
     def submit(self, command: C) -> None:
         self._queue.put(command)
@@ -33,8 +36,10 @@ class VisionMode[C](ABC):
         except Exception:
             LOGGER.exception("Error while drawing vision mode overlay")
         finally:
-            # Always reschedule, otherwise a single drawing error would stop the redraw loop for good.
-            self.canvas.after(10, self.draw_from_queue)
+            # Stop can leave a final clear command behind a pending render.
+            self._draw_pending = self.is_running or not self._queue.empty()
+            if self._draw_pending:
+                self.canvas.after(10, self.draw_from_queue)
 
     @abstractmethod
     def draw(self, command: C) -> None: ...
@@ -50,6 +55,7 @@ class VisionMode[C](ABC):
         LOGGER.info("Starting Vision Mode")
         Publisher().subscribe_item(self.on_tts)
         self.is_running = True
+        post_to_ui_thread(self._start_drawing)
 
     def stop(self) -> None:
         LOGGER.info("Stopping Vision Mode")
