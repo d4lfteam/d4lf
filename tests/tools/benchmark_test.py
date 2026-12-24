@@ -1,5 +1,7 @@
 import pytest
 
+from src.perception import update_window_position
+from src.perception.capture import Cam
 from src.tools import benchmark
 from src.tools.benchmark import Case, Timings, cases, replay
 from src.tools.replay.common import game_resolution
@@ -31,3 +33,30 @@ def test_live_benchmark_requests_fresh_frames_and_excludes_warmup(mocker) -> Non
     assert capture.call_count == 12
     assert all(call.kwargs["force_new"] for call in capture.call_args_list)
     assert capture.call_args.kwargs["region"] == (2440, 1332, 126, 124)
+
+
+def test_live_startup_waits_for_1080p_coordinates(mocker, monkeypatch) -> None:
+    mocker.patch.object(Cam, "_instance", None)
+    mocker.patch.object(
+        benchmark, "start_detecting_window", side_effect=lambda _: update_window_position(0, 0, 1920, 1080)
+    )
+    mocker.patch.object(benchmark, "is_window_foreground")
+    capture = mocker.patch.object(benchmark, "capture")
+    with game_resolution("3840x2160"):
+        ui = benchmark.get_ui_coordinates()
+        scale = ui.set_resolution
+
+        def check_readiness(resolution: str) -> None:
+            assert not benchmark.game_window_ready()
+            scale(resolution)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ui, "set_resolution", check_readiness)
+            benchmark.live(1)
+
+    assert [call.kwargs.get("region") for call in capture.call_args_list] == [
+        None,
+        (825, 0, 487, 1080),
+        (1268, 722, 607, 243),
+        (1220, 666, 63, 62),
+    ] * 2
