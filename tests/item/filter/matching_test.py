@@ -1,8 +1,8 @@
 import pytest
 
-from src.item import Affix, Item
+from src.item import Affix, AffixType, Item
 from src.item.filter.evaluator import FilterEvaluator
-from src.item.filter.matching import missing_affix_names
+from src.item.filter.matching import match_affixes_count, missing_affix_names
 from src.profiles import AffixFilterCountModel, AffixFilterModel
 
 from .conftest import _rules, aspects, charms, filters, seals
@@ -95,3 +95,16 @@ def test_missing_affix_names(
     pool = [AffixFilterCountModel(count=expected, min_count=1, max_count=max_count)]
 
     assert missing_affix_names(pool, item_affixes) == missing
+
+
+def test_tied_assignments_use_item_order_for_greater_affix_constraint() -> None:
+    pool = [
+        AffixFilterCountModel(count=[AffixFilterModel(name="armor"), AffixFilterModel(name="armor", want_greater=True)])
+    ]
+    normal_armor = Affix(name="armor")
+    greater_armor = Affix(name="armor", type=AffixType.greater)
+
+    matched = match_affixes_count(pool, [normal_armor, greater_armor], min_greater_affix_count=1)
+
+    assert matched == [normal_armor, greater_armor]
+    assert match_affixes_count(pool, [greater_armor, normal_armor], min_greater_affix_count=1) == []
