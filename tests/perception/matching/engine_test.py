@@ -125,3 +125,41 @@ def test_process_template_refs_preserves_transparent_template_mask() -> None:
     assert isinstance(template.alpha_mask, np.ndarray)
     assert template.alpha_mask[0, 0] == 0
     assert template.alpha_mask[1, 1] == 255
+
+
+def test_first_search_stops_after_one_peak(mocker) -> None:
+    peaks = mocker.spy(cv2, "minMaxLoc")
+    image = _read_test_image("stash_slots.png")
+    empty = _read_test_image("stash_slot_empty.png")
+    result = matching.search(empty, image, SearchConfig(threshold=0.98))
+    assert len(result.matches) == 1
+    assert peaks.call_count == 1
+
+
+def test_multi_template_grayscale_search_converts_roi_once(mocker) -> None:
+    image = _read_test_image("stash_slots.png")
+    empty = _read_test_image("stash_slot_empty.png")
+    slash = _read_test_image("stash_slot_slash.png")
+    roi = [1, 2, image.shape[1] - 1, image.shape[0] - 2]
+    config = SearchConfig(roi=roi, use_grayscale=True, mode="all", threshold=0.8)
+    expected = [match.region for img in (empty, slash) for match in matching.search(img, image, config).matches]
+    templates = [Template.from_image(img) for img in (empty, slash)]
+    mocker.patch.object(matching, "process_template_refs", return_value=templates)
+    conversions = mocker.spy(cv2, "cvtColor")
+    result = matching.search(["empty", "slash"], image, config)
+    assert sorted(match.region for match in result.matches) == sorted(expected)
+    assert conversions.call_count == 1
+    assert conversions.call_args.args[0].shape == (roi[3], roi[2], 3)
+
+
+def test_parallel_stop_condition_limits_pending_searches(mocker) -> None:
+    names = [str(index) for index in range(35)]
+    templates = [Template(name=name) for name in names]
+    mocker.patch.object(matching, "process_template_refs", return_value=templates)
+    find = mocker.patch(
+        "src.perception.matching.executor.find_image_matches", return_value=[ImageMatch((0, 0, 4, 4), 0.9)]
+    )
+    config = SearchConfig(mode="all", stop_condition=bool)
+    result = matching.search(names, np.zeros((10, 10, 3), dtype=np.uint8), config)
+    assert [match.name for match in result.matches] == ["0"]
+    assert find.call_count < len(templates)

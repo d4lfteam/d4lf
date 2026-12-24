@@ -1,5 +1,8 @@
 from typing import TYPE_CHECKING
 
+import cv2
+import numpy as np
+
 from src.perception.matching.resources import process_template_refs, resolve_roi
 from src.perception.roi import get_center
 
@@ -7,8 +10,6 @@ from .executor import find_matches_for_templates
 from .models import SearchResult, TemplateMatch
 
 if TYPE_CHECKING:
-    import numpy as np
-
     from src.settings import Template
 
     from .config import SearchConfig
@@ -17,10 +18,25 @@ if TYPE_CHECKING:
 
 def _collect_matches(templates: list[Template], img: np.ndarray, config: SearchConfig) -> list[TemplateMatch]:
     matches: list[TemplateMatch] = []
-    image_matches = find_matches_for_templates(templates, img, config, resolve_roi(config.roi))
+    roi = resolve_roi(config.roi)
+    x = y = 0
+    if len(templates) > 1:
+        if roi is not None:
+            x, y, width, height = (max(0, int(value)) for value in roi)
+            img = img[y : y + height, x : x + width]
+            roi = None
+        if not img.size:
+            return matches
+        # MSS frames have a fourth byte per pixel. Pack the search area once for all workers.
+        if config.use_grayscale:
+            img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        elif img.strides[1] != img.itemsize * img.shape[2]:
+            img = np.ascontiguousarray(img)
+    image_matches = find_matches_for_templates(templates, img, config, roi)
     for template, template_matches in zip(templates, image_matches, strict=True):
         for image_match in template_matches:
-            region = image_match.region
+            left, top, width, height = image_match.region
+            region = (left + x, top + y, width, height)
             matches.append(
                 TemplateMatch(
                     center=get_center(region), name=template.name, region=list(region), score=image_match.score

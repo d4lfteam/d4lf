@@ -112,7 +112,7 @@ def _find_descr_core(img: np.ndarray, anchor: tuple[int, int], *, collect_diagno
                 res_bottom := search(
                     ref=["item_bottom_edge"],
                     inp_img=img,
-                    config=SearchConfig(threshold=ITEM_BOTTOM_EDGE_THRESHOLD, roi=roi, use_grayscale=True, mode="all"),
+                    config=SearchConfig(threshold=ITEM_BOTTOM_EDGE_THRESHOLD, roi=roi, use_grayscale=True),
                 )
             ).success:
                 bottom_match = res_bottom.matches[0]

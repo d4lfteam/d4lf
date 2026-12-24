@@ -28,10 +28,11 @@ def get_cv_result(
     img = inp_img[ry : ry + rh, rx : rx + rw]
     if img.shape[0] <= template_img.shape[0] or img.shape[1] <= template_img.shape[1]:
         return None, template_img, resolved_roi
-    if use_grayscale:
+    if use_grayscale and img.ndim != template_img.ndim:
         img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     result = cv2.matchTemplate(img, template_img, cv2.TM_CCOEFF_NORMED, mask=template.alpha_mask)
-    np.nan_to_num(result, copy=False, nan=0.0, posinf=0.0, neginf=0.0)
+    if template.alpha_mask is not None:
+        result[~np.isfinite(result)] = 0
     return result, template_img, resolved_roi
 
 
@@ -41,6 +42,8 @@ def find_image_matches(
     roi: Sequence[int | float] | np.ndarray | None,
     use_grayscale: bool,
     threshold: float,
+    *,
+    first_only: bool = False,
 ) -> list[ImageMatch]:
     res, template_img, resolved_roi = get_cv_result(template, inp_img, roi, use_grayscale)
     matches: list[ImageMatch] = []
@@ -55,6 +58,8 @@ def find_image_matches(
             int(template_img.shape[0]),
         )
         matches.append(ImageMatch(region=region, score=float(max_value)))
+        if first_only:
+            break
         cv2.rectangle(
             res,
             (max_position[0] - template_img.shape[1] // 2, max_position[1] - template_img.shape[0] // 2),

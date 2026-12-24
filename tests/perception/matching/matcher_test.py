@@ -33,3 +33,10 @@ def test_get_cv_result_keeps_roi_offset_in_result_metadata() -> None:
     _, score, _, position = cv2.minMaxLoc(result)
     assert position == (2, 1)
     assert score == pytest.approx(1.0)
+
+
+def test_masked_search_clears_undefined_scores() -> None:
+    template = Template.from_image(np.zeros((3, 3, 4), dtype=np.uint8))
+    result, _, _ = get_cv_result(template, np.zeros((6, 6, 3), dtype=np.uint8))
+    assert result is not None
+    assert not result.any()

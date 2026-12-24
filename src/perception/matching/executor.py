@@ -1,7 +1,8 @@
-from concurrent.futures import FIRST_COMPLETED, Executor, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from typing import TYPE_CHECKING
 
 from .matcher import find_image_matches
+from .resources import process_template_refs
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
@@ -14,13 +15,26 @@ if TYPE_CHECKING:
     from .models import ImageMatch
 
 
-def _run_parallel(
-    templates: list[Template], worker: Callable[[Template], list[ImageMatch]], first_only: bool, executor: Executor
+_POOL = ThreadPoolExecutor(max_workers=12, thread_name_prefix="Template")
+
+
+def match_grayscale_regions(ref: str, regions: list[np.ndarray], threshold: float) -> list[bool]:
+    templates = process_template_refs(ref)
+    if not templates:
+        return [False] * len(regions)
+
+    def matches(region: np.ndarray) -> bool:
+        return bool(
+            find_image_matches(templates[0], region, None, use_grayscale=True, threshold=threshold, first_only=True)
+        )
+
+    return list(_POOL.map(matches, regions))
+
+
+def _first_parallel(
+    templates: list[Template], worker: Callable[[Template], list[ImageMatch]]
 ) -> list[list[ImageMatch]]:
-    futures = [executor.submit(worker, template) for template in templates]
-    if not first_only:
-        # Reading futures in template order makes stop conditions deterministic even when workers finish out of order.
-        return [future.result() for future in futures]
+    futures = [_POOL.submit(worker, template) for template in templates]
     pending = set(futures)
     while pending:
         done, pending = wait(pending, return_when=FIRST_COMPLETED)
@@ -40,12 +54,13 @@ def find_matches_for_templates(
     resolved_roi: Sequence[int | float] | np.ndarray | None,
 ) -> Iterable[list[ImageMatch]]:
     def worker(template: Template) -> list[ImageMatch]:
-        return find_image_matches(template, img, resolved_roi, config.use_grayscale, config.threshold)
+        return find_image_matches(
+            template, img, resolved_roi, config.use_grayscale, config.threshold, first_only=config.mode == "first"
+        )
 
     if not config.use_parallel or len(templates) <= 1:
         return (worker(template) for template in templates)
-    executor = ThreadPoolExecutor(max_workers=min(32, len(templates)))
-    try:
-        return _run_parallel(templates, worker, config.mode == "first" and config.stop_condition is None, executor)
-    finally:
-        executor.shutdown(wait=False, cancel_futures=True)
+    if config.mode == "first" and config.stop_condition is None:
+        return _first_parallel(templates, worker)
+    # Preserve template order while limiting speculative work when enough rows may be found early.
+    return _POOL.map(worker, templates, buffersize=4 if config.stop_condition is not None else None)
