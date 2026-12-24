@@ -74,7 +74,8 @@ def test_duplicate_affix_requirements_match_distinct_item_rows() -> None:
     assert result.matched[0].matched_affixes[1] is second_armor
 
 
-def test_duplicate_affix_requirements_assign_value_and_greater_constraints() -> None:
+@pytest.mark.parametrize("greater_first", [False, True], ids=["direct_match", "requires_backtracking"])
+def test_duplicate_affix_requirements_assign_value_and_greater_constraints(greater_first: bool) -> None:
     profile = ProfileModel(
         name="duplicates",
         affixes=[
@@ -96,15 +97,17 @@ def test_duplicate_affix_requirements_assign_value_and_greater_constraints() -> 
     )
     test_filter = FilterEvaluator(_rules(affix_filters={profile.name: profile.affixes}))
 
-    first_armor = Affix(name="armor", value=100)
-    second_armor = Affix(name="armor", value=200, type=AffixType.greater)
-    item = Item(item_type=ItemType.Helm, power=900, rarity=ItemRarity.Rare, affixes=[first_armor, second_armor])
+    normal_armor = Affix(name="armor", value=100)
+    greater_armor = Affix(name="armor", value=200, type=AffixType.greater)
+    affixes = [greater_armor, normal_armor] if greater_first else [normal_armor, greater_armor]
+    item = Item(item_type=ItemType.Helm, power=900, rarity=ItemRarity.Rare, affixes=affixes)
 
     result = test_filter.should_keep(item)
 
     assert result.keep
-    assert result.matched[0].matched_affixes == [first_armor, second_armor]
-    assert result.matched[0].matched_affixes[1] is second_armor
+    assert result.matched[0].matched_affixes == [normal_armor, greater_armor]
+    assert result.matched[0].matched_affixes[0] is normal_armor
+    assert result.matched[0].matched_affixes[1] is greater_armor
 
 
 def test_filter_loads_typed_paragon_payload(tmp_path, fresh_filter: Filter, mocker: MockerFixture) -> None:

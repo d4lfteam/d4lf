@@ -47,35 +47,44 @@ def unique_aspects_match(item: Item, unique_aspects: list[AspectUniqueFilterMode
 def _match_count_group(
     count_group: AffixFilterCountModel, item_affixes: list[Affix]
 ) -> list[tuple[AffixFilterModel, Affix]]:
-    candidates = [
-        [
-            item_index
-            for item_index, item_affix in enumerate(item_affixes)
-            if aspect_or_affix_matches(expected, item_affix)
+    indices_by_name: dict[str, list[int]] = {}
+    for item_index, affix in enumerate(item_affixes):
+        indices_by_name.setdefault(affix.name, []).append(item_index)
+
+    candidates: list[tuple[AffixFilterModel, list[int]]] = []
+    candidate_item_indices: set[int] = set()
+    for expected in count_group.count:
+        indices = [
+            index
+            for index in indices_by_name.get(expected.name, [])
+            if aspect_or_affix_matches(expected, item_affixes[index])
         ]
-        for expected in count_group.count
-    ]
+        candidates.append((expected, indices))
+        candidate_item_indices.update(indices)
+
+    match_limit = min(count_group.max_count, len(candidate_item_indices))
     best_matches: list[tuple[AffixFilterModel, Affix]] = []
 
-    def search(expected_index: int, used_item_indices: set[int], matches: list[tuple[AffixFilterModel, Affix]]) -> None:
+    def search(expected_index: int, used_item_indices: set[int], matches: list[tuple[AffixFilterModel, Affix]]) -> bool:
         nonlocal best_matches
-        if len(matches) > count_group.max_count:
-            return
-        if len(matches) + len(count_group.count) - expected_index < count_group.min_count:
-            return
+        possible_count = len(matches) + len(candidates) - expected_index
+        if possible_count < count_group.min_count:
+            return False
         if len(matches) > len(best_matches):
             best_matches = matches.copy()
-        if expected_index == len(count_group.count):
-            return
+        if len(matches) == match_limit:
+            return True
+        if possible_count <= len(best_matches):
+            return False
 
-        expected = count_group.count[expected_index]
-        for item_index in candidates[expected_index]:
-            if item_index in used_item_indices:
-                continue
-            search(
+        # Keep the original candidate order so tied matches select the same affixes and GA flags.
+        expected, indices = candidates[expected_index]
+        for item_index in indices:
+            if item_index not in used_item_indices and search(
                 expected_index + 1, used_item_indices | {item_index}, [*matches, (expected, item_affixes[item_index])]
-            )
-        search(expected_index + 1, used_item_indices, matches)
+            ):
+                return True
+        return search(expected_index + 1, used_item_indices, matches)
 
     search(0, set(), [])
     return best_matches
