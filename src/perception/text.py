@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 import rapidfuzz
 import rapidfuzz.distance.Levenshtein
 
-from src.game_data import GameCatalog
+from src.game_data import AffixLabels, GameCatalog
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -25,6 +25,8 @@ def correct_name(name: str) -> str:
 
 
 def closest_match(target: str, candidates: Mapping[str, str]) -> str | None:
+    if isinstance(candidates, AffixLabels) and target in candidates.first_key:
+        return candidates.first_key[target]
     result = rapidfuzz.process.extractOne(
         target, candidates, scorer=rapidfuzz.distance.Levenshtein.distance, score_cutoff=100
     )
