@@ -22,6 +22,7 @@ from src.loot.highlighting.worker import (
     check_for_thread_cancellation,
     stop_thread_and_wait,
 )
+from src.perception import DescrDetection, TemplateMatch
 
 CENTERS = np.array([[0, 0]])
 
@@ -85,10 +86,11 @@ def test_filter_result_submits_only_normal_highlighting_results(
     cleared.set()
     monkeypatch.setattr(overlay, "clear", lambda: cleared)
 
-    detection = SimpleNamespace(found=True, cropped_descr=object(), crop_roi=(0, 0, 10, 10))
+    frame = np.zeros((10, 10, 3), dtype=np.uint8)
+    detection = DescrDetection(found=True, cropped_descr=frame, crop_roi=[0, 0, 10, 10])
     monkeypatch.setattr(worker_module, "pointer_position", lambda: (0, 0))
     monkeypatch.setattr(worker_module, "monitor_to_window", lambda position: position)
-    monkeypatch.setattr(worker_module, "capture", lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(worker_module, "capture", lambda *_args, **_kwargs: frame)
     monkeypatch.setattr(worker_module, "find_descr_with_diagnostics", lambda *_args: detection)
     monkeypatch.setattr(worker_module, "find_descr", lambda *_args: (True, object(), None))
     monkeypatch.setattr(worker_module, "compare_histograms", lambda *_args: 1.0)
@@ -164,3 +166,39 @@ def test_cancellation_ends_thread_waiting_for_clear(monkeypatch, mocker: MockerF
     assert not stopper.is_alive()
     assert not thread.is_alive()
     assert drawn_at_detection == []
+
+
+def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(mocker: MockerFixture) -> None:
+    frame = np.zeros((100, 100, 3), dtype=np.uint8)
+    detection = DescrDetection(
+        found=True,
+        top_left_match=TemplateMatch(center=(5, 5), name="border", region=[0, 0, 10, 10], score=1.0),
+        separator_match=TemplateMatch(center=(10, 20), name="separator", region=[0, 18, 20, 4], score=1.0),
+    )
+    presence = worker_module._TooltipPresence(frame, detection)
+    changed_background = frame.copy()
+    changed_background[90, 90] = 255
+    moved_tooltip = frame.copy()
+    moved_tooltip[5, 5] = 255
+    gone = moved_tooltip.copy()
+    gone[20, 10] = 255
+    capture = mocker.patch.object(
+        worker_module, "capture", side_effect=[frame, changed_background, moved_tooltip, moved_tooltip, gone]
+    )
+    detect = mocker.patch.object(
+        worker_module, "find_descr_with_diagnostics", side_effect=[detection, DescrDetection(found=False)]
+    )
+    overlay = _RecordingOverlay(None, mocker)
+    clear = mocker.spy(overlay, "clear")
+    cancel = Event()
+    mocker.patch.object(cancel, "wait", return_value=False)
+    anchor = (10, 10)
+
+    HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(anchor, presence, cancel)
+
+    assert capture.call_count == 5
+    assert [
+        call.args[0] is expected for call, expected in zip(detect.call_args_list, (moved_tooltip, gone), strict=True)
+    ] == [True, True]
+    assert all(call.args[1] == anchor for call in detect.call_args_list)
+    clear.assert_called_once()

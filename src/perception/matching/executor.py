@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from .matcher import find_image_matches
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
     import numpy as np
 
@@ -38,12 +38,12 @@ def find_matches_for_templates(
     img: np.ndarray,
     config: SearchConfig,
     resolved_roi: Sequence[int | float] | np.ndarray | None,
-) -> list[list[ImageMatch]]:
+) -> Iterable[list[ImageMatch]]:
     def worker(template: Template) -> list[ImageMatch]:
         return find_image_matches(template, img, resolved_roi, config.use_grayscale, config.threshold)
 
     if not config.use_parallel or len(templates) <= 1:
-        return [worker(template) for template in templates]
+        return (worker(template) for template in templates)
     executor = ThreadPoolExecutor(max_workers=min(32, len(templates)))
     try:
         return _run_parallel(templates, worker, config.mode == "first" and config.stop_condition is None, executor)
