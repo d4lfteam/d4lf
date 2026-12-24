@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 
 def test_bezier_points_include_endpoints() -> None:
-    assert bezier_points(2, [(0, 0), (10, 10)]) == [(0.0, 0.0), (10.0, 10.0)]
+    assert bezier_points(2, [(0, 0), (10, 10)], 2) == [(0.0, 0.0), (10.0, 10.0)]
 
 
 def test_ease_out_quad_decelerates_between_zero_and_one() -> None:
@@ -20,7 +20,7 @@ def test_ease_out_quad_decelerates_between_zero_and_one() -> None:
 
 def test_human_curve_samples_distorted_points_with_ease_out(mocker: MockerFixture) -> None:
     rng = mocker.patch("src.automation.mouse.np.random.default_rng").return_value
-    rng.choice.side_effect = [(3, 6), (3, 6)]
+    rng.integers.side_effect = [(3, 6), (3, 6)]
     rng.random.side_effect = [0.0, 0.9] * 3 + [0.0]
     rng.normal.return_value = 2.0
 

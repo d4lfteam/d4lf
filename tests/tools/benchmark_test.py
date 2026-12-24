@@ -7,6 +7,13 @@ from src.tools.benchmark import Case, Timings, cases, replay
 from src.tools.replay.common import game_resolution
 
 
+def test_stash_replay_checks_occupied_slots_and_discards_warmup():
+    times = Timings()
+    benchmark.replay_stash(2, times)
+    assert set(times.samples) == {"stash_partial", "stash_unchanged", "stash_emptied", "stash_capacity"}
+    assert all(len(values) == 2 for values in times.samples.values())
+
+
 def test_every_tooltip_fixture_has_one_replay_case() -> None:
     names = sorted(case.name for case in cases())
     assert names

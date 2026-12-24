@@ -19,6 +19,7 @@ _KNOTS_COUNT = 2
 _DISTORTION_MEAN = 1
 _DISTORTION_STDEV = 1
 _DISTORTION_FREQUENCY = 0.4
+_MAX_CURSOR_ERROR = 5
 
 # SendInput-based absolute mouse move so Diablo 4's DirectInput/Raw Input pipeline
 # detects the cursor travel (SetCursorPos alone is not seen by the game).
@@ -63,11 +64,11 @@ def ease_out_quad(n: float) -> float:
     return -n * (n - 2)
 
 
-def bezier_points(n: int, control_points: list[Point]) -> list[Point]:
+def bezier_points(n: int, control_points: list[Point], samples: int) -> list[Point]:
     degree = len(control_points) - 1
     points: list[Point] = []
-    for i in range(n):
-        t = i / (n - 1)
+    for i in range(samples):
+        t = int(ease_out_quad(i / (samples - 1)) * (n - 1)) / (n - 1)
         x = y = 0.0
         for k, (px, py) in enumerate(control_points):
             bern = math.comb(degree, k) * t**k * (1 - t) ** (degree - k)
@@ -83,20 +84,28 @@ def human_curve(from_point: Point, to_point: Point, offset_boundary: int, target
     right = int(max(from_point[0], to_point[0])) + offset_boundary
     down = int(min(from_point[1], to_point[1])) - offset_boundary
     up = int(max(from_point[1], to_point[1])) + offset_boundary
-    knots_x = rng.choice(range(left, right), size=_KNOTS_COUNT)
-    knots_y = rng.choice(range(down, up), size=_KNOTS_COUNT)
+    knots_x = rng.integers(left, right, size=_KNOTS_COUNT)
+    knots_y = rng.integers(down, up, size=_KNOTS_COUNT)
     knots = [(float(x), float(y)) for x, y in zip(knots_x, knots_y, strict=True)]
 
     count = int(max(abs(from_point[0] - to_point[0]), abs(from_point[1] - to_point[1]), 2))
-    points = bezier_points(count, [from_point, *knots, to_point])
+    points = bezier_points(count, [from_point, *knots, to_point], target_points)
     points[1:-1] = [
         (x, y + rng.normal(_DISTORTION_MEAN, _DISTORTION_STDEV)) if rng.random() < _DISTORTION_FREQUENCY else (x, y)
         for x, y in points[1:-1]
     ]
-    return [points[int(ease_out_quad(i / (target_points - 1)) * (len(points) - 1))] for i in range(target_points)]
+    return points
 
 
 class Mouse:
+    @staticmethod
+    def move_direct(x: int, y: int) -> None:
+        _move_mouse_abs(int(x), int(y))
+
+    @staticmethod
+    def at(x: int, y: int) -> bool:
+        return math.dist(Mouse.get_position(), (x, y)) <= _MAX_CURSOR_ERROR
+
     @staticmethod
     def move(x: int, y: int, randomize: int = 5, delay_factor: tuple[float, float] = (0.2, 0.3)) -> None:
         from_point = Mouse.get_position()
@@ -123,4 +132,5 @@ class Mouse:
 
     @staticmethod
     def get_position() -> tuple[int, int]:
-        return int(_MOUSE.position[0]), int(_MOUSE.position[1])
+        x, y = _MOUSE.position
+        return int(x), int(y)

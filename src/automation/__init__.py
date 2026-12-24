@@ -1,5 +1,5 @@
 from src.automation.character import CharInventory
-from src.automation.inventory import Inventory, ItemSlot, SlotGrid
+from src.automation.inventory import Inventory, ItemSlot, SlotGrid, TransferGrid
 from src.automation.loot_mover import move_items_to_inventory, move_items_to_stash
 from src.automation.mouse import Mouse
 from src.automation.process import kill_thread, safe_exit
@@ -16,6 +16,7 @@ __all__ = [
     "ItemSlot",
     "SlotGrid",
     "Stash",
+    "TransferGrid",
     "WindowSpec",
     "click_pointer",
     "is_self_foreground",

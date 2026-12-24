@@ -17,8 +17,9 @@ def test_loot_filter_processes_stash_tabs_before_inventory(monkeypatch) -> None:
         def is_open(self) -> bool:
             return True
 
-        def switch_to_tab(self, tab) -> None:
+        def switch_to_tab(self, tab) -> bool:
             calls.append(("tab", tab))
+            return True
 
     class Inventory:
         def open(self) -> Never:
