@@ -108,3 +108,12 @@ def test_tied_assignments_use_item_order_for_greater_affix_constraint() -> None:
 
     assert matched == [normal_armor, greater_armor]
     assert match_affixes_count(pool, [greater_armor, normal_armor], min_greater_affix_count=1) == []
+
+
+def test_threshold_failure_leaves_affix_available_for_later_requirement() -> None:
+    armor = Affix(name="armor", value=30)
+    group = AffixFilterCountModel(
+        count=[AffixFilterModel(name="armor", value=40), AffixFilterModel(name="armor", value=20)], min_count=1
+    )
+    assert match_affixes_count([group], [armor]) == [armor]
+    assert missing_affix_names([group], [armor]) == ["armor"]

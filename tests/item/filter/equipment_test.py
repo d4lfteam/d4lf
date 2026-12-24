@@ -139,3 +139,14 @@ def test_affix_match_reports_filter_inherents_missing_from_item() -> None:
 
     assert [affix.name for affix in result.matched[0].matched_affixes] == ["dexterity", "armor"]
     assert result.matched[0].missing_affixes == ["maximum_life"]
+
+
+def test_equipment_index_preserves_wildcard_order_and_deduplicates_types() -> None:
+    profile = ProfileModel.model_validate(
+        {"name": "mixed", "affixes": [{"first": {}}, {"ring": {"item_type": ["ring", "ring"]}}, {"last": {}}]}
+    )
+    evaluator = FilterEvaluator(_rules(affix_filters={profile.name: profile.affixes}))
+    ring = evaluator.should_keep(Item(item_type=ItemType.Ring, power=800))
+    helm = evaluator.should_keep(Item(item_type=ItemType.Helm, power=800))
+    assert [match.profile for match in ring.matched] == ["mixed.first", "mixed.ring", "mixed.last"]
+    assert [match.profile for match in helm.matched] == ["mixed.first", "mixed.last"]

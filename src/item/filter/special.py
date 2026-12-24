@@ -34,8 +34,8 @@ def check_sigil(rules: LoadedRules, item: Item) -> FilterResult:
         LOGGER.info(f"{item.original_name} -- Matched Sigils")
         res.keep = True
         res.matched.append(MatchedFilter("Sigils not filtered"))
-    for profile_name, profile_filter in rules.sigil_filters.items():
-        whitelisted = any(sigil_item.matches(rule) for rule in profile_filter.whitelist)
+    for profile_name, profile_filter, whitelist, blacklist in rules.sigil_conditions:
+        whitelisted = whitelist.matches(sigil_item)
         if (
             (profile_filter.whitelist or profile_filter.rarities)
             and not whitelisted
@@ -43,7 +43,7 @@ def check_sigil(rules: LoadedRules, item: Item) -> FilterResult:
         ):
             continue
         whitelist_wins = whitelisted and profile_filter.priority == SigilPriority.whitelist
-        if not whitelist_wins and any(sigil_item.matches(rule) for rule in profile_filter.blacklist):
+        if not whitelist_wins and blacklist.matches(sigil_item):
             continue
         LOGGER.info(f"{item.original_name} -- Matched {profile_name}.Sigils")
         res.keep = True
@@ -61,16 +61,16 @@ def check_seal_charm_filters(
     for profile_name, profile_filter in seal_or_charm_filters.items():
         for filter_item in profile_filter:
             filter_name, filter_spec = single_entry(filter_item.root)
+            sets = filter_spec.set if isinstance(filter_spec, CharmFilterModel) else []
+            if sets and seal_or_charm.set not in sets:
+                continue
             full_name = f"{profile_name}.{section_name}.{filter_name}"
             matched = match_entry(
                 full_name, seal_or_charm, filter_spec, [(filter_spec.affix_pool, seal_or_charm.affixes)]
             )
             if matched is None:
                 continue
-            if isinstance(filter_spec, CharmFilterModel) and filter_spec.set:
-                if seal_or_charm.set is None or seal_or_charm.set not in filter_spec.set:
-                    continue
-                matched.set_match = True
+            matched.set_match = bool(sets)
             LOGGER.info(
                 f"{seal_or_charm.original_name} -- Matched {full_name}: "
                 f"{[affix.name for affix in matched.matched_affixes]}"
