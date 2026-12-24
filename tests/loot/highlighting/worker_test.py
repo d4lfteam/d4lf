@@ -96,7 +96,6 @@ def test_filter_result_submits_only_normal_highlighting_results(
     monkeypatch.setattr(worker_module, "compare_histograms", lambda *_args: 1.0)
     monkeypatch.setattr(worker_module, "is_ignored_item", lambda _item: False)
     monkeypatch.setattr(worker_module, "Filter", lambda: SimpleNamespace(should_keep=lambda _item: filter_result))
-    monkeypatch.setattr(worker_module.time, "sleep", lambda _seconds: None)
     monkeypatch.setattr(
         worker_module.threading, "Thread", lambda *_args, **_kwargs: SimpleNamespace(start=lambda: None)
     )
@@ -202,3 +201,22 @@ def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(m
     ] == [True, True]
     assert all(call.args[1] == anchor for call in detect.call_args_list)
     clear.assert_called_once()
+
+
+def test_missing_tooltip_retry_waits_on_cancellation(mocker: MockerFixture) -> None:
+    item = Item(name="helm")
+    overlay = _RecordingOverlay(item, mocker)
+    cleared = Event()
+    cleared.set()
+    mocker.patch.object(overlay, "clear", return_value=cleared)
+    mocker.patch.object(worker_module, "pointer_position", return_value=(0, 0))
+    mocker.patch.object(worker_module, "monitor_to_window", return_value=(0, 0))
+    mocker.patch.object(worker_module, "capture")
+    detect = mocker.patch.object(worker_module, "find_descr_with_diagnostics", return_value=DescrDetection(found=False))
+    cancel = Event()
+    wait = mocker.patch.object(cancel, "wait", side_effect=lambda _: cancel.set())
+
+    HighlightingWorker(overlay, CENTERS, CENTERS).evaluate_item_and_queue_draw(item, cancel)
+
+    wait.assert_called_once()
+    detect.assert_called_once()

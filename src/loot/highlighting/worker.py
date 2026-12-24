@@ -1,6 +1,5 @@
 import logging
 import threading
-import time
 from threading import Event, Thread
 from typing import TYPE_CHECKING
 
@@ -157,10 +156,10 @@ class HighlightingWorker:
                 if detection.cropped_descr is None or detection.crop_roi is None:
                     clear_done = self._overlay.clear()
                     check_for_thread_cancellation(cancel_event)
-                    time.sleep(0.15)
+                    cancel_event.wait(0.15)
                     continue
 
-                time.sleep(_FRAME_RETRY_DELAY_SECONDS)
+                cancel_event.wait(_FRAME_RETRY_DELAY_SECONDS)
                 check_for_thread_cancellation(cancel_event)
                 _, cropped_descr_check, _ = find_descr(capture(force_new=True), item_center)
                 if (
@@ -231,7 +230,7 @@ class HighlightingWorker:
             locator_result = locate(detection, tooltip_image)
             if not locator_result.reliable:
                 # Bullet templates may still be fading after the tooltip is confirmed.
-                time.sleep(_FRAME_RETRY_DELAY_SECONDS)
+                cancel_event.wait(_FRAME_RETRY_DELAY_SECONDS)
                 check_for_thread_cancellation(cancel_event)
                 retry_detection = find_descr_with_diagnostics(capture(), item_center)
                 if retry_detection.cropped_descr is not None and retry_detection.crop_roi is not None:
