@@ -26,7 +26,14 @@ from .polling import run_until_condition
 from .roi import get_center, to_grid
 from .screenshot import screenshot
 from .text import clean_str, closest_match, correct_name
-from .tooltip import DescrDetection, find_descr, find_descr_with_diagnostics, get_separator_match_in_crop
+from .tooltip import (
+    DescrDetection,
+    confirmation_crop,
+    find_descr,
+    find_descr_with_diagnostics,
+    get_separator_match_in_crop,
+    tooltip_region,
+)
 
 Publisher = _listener.Publisher
 
@@ -47,8 +54,8 @@ def start_connection() -> None:
     _listener.start_connection()
 
 
-def capture(force_new: bool = False) -> np.ndarray:
-    return Cam().grab(force_new=force_new)
+def capture(force_new: bool = False, *, region: tuple[int, int, int, int] | None = None) -> np.ndarray:
+    return Cam().grab(force_new=force_new, region=region)
 
 
 def game_window_ready() -> bool:
@@ -98,6 +105,7 @@ __all__ = [
     "clean_str",
     "closest_match",
     "compare_histograms",
+    "confirmation_crop",
     "correct_name",
     "crop",
     "find_descr",
@@ -120,6 +128,7 @@ __all__ = [
     "search",
     "start_connection",
     "to_grid",
+    "tooltip_region",
     "update_window_position",
     "window_to_monitor",
 ]

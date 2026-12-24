@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, ClassVar, Self, TypedDict
 
 import numpy as np
 
+from src.perception.image import crop
+from src.perception.roi import intersect
 from src.settings import get_ui_coordinates
 
 from .worker import CaptureWorker
@@ -73,10 +75,17 @@ class Cam:
     def is_offset_set(self) -> bool:
         return self.window_offset_set
 
-    def grab(self, force_new: bool = False) -> np.ndarray:
+    def grab(self, force_new: bool = False, region: tuple[int, int, int, int] | None = None) -> np.ndarray:
         waiting_for_window = False
         while True:
             with cached_img_lock:
+                if region is not None and self.window_offset_set:
+                    bounds = intersect(region, (0, 0, self.window_roi["width"], self.window_roi["height"]))
+                    if bounds is None:
+                        msg = "Capture region is outside the game window"
+                        raise ValueError(msg)
+                else:
+                    bounds = None
                 if (
                     self.window_offset_set
                     and not force_new
@@ -84,7 +93,7 @@ class Cam:
                     and self.last_grab is not None
                     and time.perf_counter() - self.last_grab < CACHED_FRAME_MAX_AGE_SECONDS
                 ):
-                    return self.cached_img
+                    return self.cached_img if bounds is None else crop(self.cached_img, bounds)
                 window_ready = self.window_offset_set
                 window_roi = self.window_roi.copy()
                 generation = self._window_generation
@@ -99,10 +108,17 @@ class Cam:
                 LOGGER.debug("Found window, continue grabbing")
                 waiting_for_window = False
 
+            if bounds is not None:
+                x, y, width, height = bounds
+                window_roi = WindowROI(
+                    left=window_roi["left"] + x, top=window_roi["top"] + y, width=width, height=height
+                )
             img = self._capture_worker.grab(window_roi)
             with cached_img_lock:
                 if not self.window_offset_set or self._window_generation != generation:
                     continue
+                if region is not None:
+                    return img
                 self.last_grab = time.perf_counter()
                 self.cached_img = img
                 return self.cached_img

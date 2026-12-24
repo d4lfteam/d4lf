@@ -35,4 +35,18 @@ def test_grab_discards_frame_captured_before_window_restart(camera, mocker) -> N
 
     image = camera.grab()
 
-    np.testing.assert_array_equal(image, new_frame[:, :, :3])
+    np.testing.assert_array_equal(image, new_frame)
+
+
+def test_partial_capture_uses_screen_offset_and_keeps_full_frame_cache(camera, mocker) -> None:
+    camera.update_window_pos(110, 60, 1920, 1080)
+    partial = np.zeros((10, 20, 4), dtype=np.uint8)
+    full = np.ones((1080, 1920, 4), dtype=np.uint8)
+    grab = mocker.patch.object(camera._capture_worker, "grab", side_effect=[partial, full, partial])
+    region = (40, 30, 20, 10)
+    assert camera.grab(region=region) is partial
+    grab.assert_called_once_with({"left": 150, "top": 90, "width": 20, "height": 10})
+    assert camera.grab() is full
+    assert np.shares_memory(camera.grab(region=region), full)
+    assert camera.grab(force_new=True, region=region) is partial
+    assert camera.cached_img is full

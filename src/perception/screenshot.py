@@ -11,6 +11,7 @@ from src.perception.capture.core import Cam
 if TYPE_CHECKING:
     import numpy as np
 
+GRAYSCALE_DIMENSIONS = 2
 LOGGER = logging.getLogger(__name__)
 
 
@@ -31,5 +32,5 @@ def screenshot(
         return
     if file_path.exists():
         LOGGER.warning(f"{name} already exists, overwriting.")
-    cv2.imwrite(str(file_path), img)
+    cv2.imwrite(str(file_path), img[..., :3] if img.ndim != GRAYSCALE_DIMENSIONS else img)
     LOGGER.debug(f"Saved screenshot: {file_path}")

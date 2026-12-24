@@ -38,8 +38,8 @@ def test_capture_worker_reuses_mss_and_returns_views_of_independent_frames(mocke
     assert threads[0] is threads[1] is threads[2]
     assert threads[0] is not current_thread()
     assert np.shares_memory(first_image, np.frombuffer(first.raw, dtype=np.uint8))
-    np.testing.assert_array_equal(first_image, [[[1, 2, 3]]])
-    np.testing.assert_array_equal(second_image, [[[4, 5, 6]]])
+    np.testing.assert_array_equal(first_image, [[[1, 2, 3, 0]]])
+    np.testing.assert_array_equal(second_image, [[[4, 5, 6, 0]]])
 
 
 def test_capture_worker_reopens_mss_after_failed_grab(mocker) -> None:
@@ -63,4 +63,4 @@ def test_capture_worker_reopens_mss_after_failed_grab(mocker) -> None:
     assert mss_factory.call_count == 2
     replacement.__enter__.assert_called_once()
     replacement.__exit__.assert_called_once()
-    np.testing.assert_array_equal(image, [[[1, 2, 3]]])
+    np.testing.assert_array_equal(image, [[[1, 2, 3, 0]]])

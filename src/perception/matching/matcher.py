@@ -30,6 +30,8 @@ def get_cv_result(
         return None, template_img, resolved_roi
     if use_grayscale and img.ndim != template_img.ndim:
         img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    elif not use_grayscale:
+        img = img[:, :, :3]
     result = cv2.matchTemplate(img, template_img, cv2.TM_CCOEFF_NORMED, mask=template.alpha_mask)
     if template.alpha_mask is not None:
         result[~np.isfinite(result)] = 0

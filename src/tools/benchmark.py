@@ -16,10 +16,11 @@ from src.item import Affix, Item
 from src.perception import (
     closest_match,
     compare_histograms,
-    find_descr,
+    confirmation_crop,
     find_descr_with_diagnostics,
     get_separator_match_in_crop,
     locate_affix_markers,
+    tooltip_region,
 )
 from src.settings import BASE_DIR, get_ui_coordinates
 
@@ -48,7 +49,7 @@ class Case(BaseModel):
         image = read(DATA / f"{self.name}.webp")
         x, y = self.corner
         frame[y : y + image.shape[0], x : x + image.shape[1], :3] = image
-        return frame[:, :, :3]
+        return frame
 
 
 def read(path: Path) -> np.ndarray:
@@ -77,18 +78,20 @@ class Timings:
 
 
 def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
-    detection = times.measure("detect", lambda: find_descr_with_diagnostics(frame, case.anchor))
+    left, _, width, _ = tooltip_region(case.anchor)
+    strip = frame[:, left : left + width]
+    detection = times.measure("detect", lambda: find_descr_with_diagnostics(strip, case.anchor, left))
     tooltip = detection.cropped_descr
     separator = get_separator_match_in_crop(detection)
     if (
         tooltip is None
-        or detection.crop_roi != list(case.crop)
+        or detection.crop_roi != [case.crop[0] - left, *case.crop[1:]]
         or separator is None
         or separator.center != case.separator
     ):
         msg = f"{case.name} changed detection {detection.crop_roi}, separator {separator}"
         raise ValueError(msg)
-    second = times.measure("confirm", lambda: find_descr(frame, case.anchor)[1])
+    second = times.measure("confirm", lambda: confirmation_crop(strip, strip, case.anchor, detection, left))
     if second is None or times.measure("histogram", lambda: compare_histograms(tooltip, second)) < MIN_CORRELATION:
         msg = f"{case.name} failed stable frame confirmation"
         raise ValueError(msg)
@@ -116,7 +119,7 @@ def run(rounds: int) -> dict[str, float]:
             replay(case, frame, times)
     inventory = CharInventory()
     image = read(BASE_DIR / "tests/assets/ui/char_inv_open_2160p.png")
-    screen = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)[:, :, :3]
+    screen = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)
     catalog = GameCatalog().affix_dict
     labels = [label if i % 4 else label + "x" for i, label in enumerate(list(catalog.values())[::10])]
     for iteration in range(rounds + 1):
