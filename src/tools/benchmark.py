@@ -1,0 +1,139 @@
+import argparse
+import json
+from collections import defaultdict
+from dataclasses import dataclass, field
+from statistics import median
+from time import perf_counter_ns
+from typing import TYPE_CHECKING
+
+import cv2
+import numpy as np
+from pydantic import BaseModel, TypeAdapter
+
+from src.automation import CharInventory
+from src.game_data import GameCatalog
+from src.item import Affix, Item
+from src.perception import (
+    closest_match,
+    compare_histograms,
+    find_descr,
+    find_descr_with_diagnostics,
+    get_separator_match_in_crop,
+    locate_affix_markers,
+)
+from src.settings import BASE_DIR, get_ui_coordinates
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+DATA = BASE_DIR / "tests/assets/benchmark"
+
+
+MIN_CORRELATION = 0.99
+
+
+class Case(BaseModel):
+    name: str
+    anchor: tuple[int, int]
+    corner: tuple[int, int]
+    crop: tuple[int, int, int, int]
+    separator: tuple[int, int]
+    bullets: list[tuple[int, int]]
+    inherent: int = 0
+
+    def frame(self) -> np.ndarray:
+        width, height = get_ui_coordinates().resolution
+        frame = np.zeros((height, width, 4), np.uint8)
+        image = read(DATA / f"{self.name}.webp")
+        x, y = self.corner
+        frame[y : y + image.shape[0], x : x + image.shape[1], :3] = image
+        return frame[:, :, :3]
+
+
+def read(path: Path) -> np.ndarray:
+    image = cv2.imread(str(path))
+    if image is None:
+        raise FileNotFoundError(path)
+    return image
+
+
+def cases() -> list[Case]:
+    return TypeAdapter(list[Case]).validate_json((DATA / "cases.json").read_bytes())
+
+
+@dataclass
+class Timings:
+    samples: dict[str, list[float]] = field(default_factory=lambda: defaultdict(list))
+
+    def measure[T](self, name: str, fn: Callable[[], T]) -> T:
+        start = perf_counter_ns()
+        result = fn()
+        self.samples[name].append((perf_counter_ns() - start) / 1e6)
+        return result
+
+    def report(self) -> dict[str, float]:
+        return {name: round(median(values), 4) for name, values in self.samples.items()}
+
+
+def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
+    detection = times.measure("detect", lambda: find_descr_with_diagnostics(frame, case.anchor))
+    tooltip = detection.cropped_descr
+    separator = get_separator_match_in_crop(detection)
+    if (
+        tooltip is None
+        or detection.crop_roi != list(case.crop)
+        or separator is None
+        or separator.center != case.separator
+    ):
+        msg = f"{case.name} changed detection {detection.crop_roi}, separator {separator}"
+        raise ValueError(msg)
+    second = times.measure("confirm", lambda: find_descr(frame, case.anchor)[1])
+    if second is None or times.measure("histogram", lambda: compare_histograms(tooltip, second)) < MIN_CORRELATION:
+        msg = f"{case.name} failed stable frame confirmation"
+        raise ValueError(msg)
+    affixes = [Affix(name=str(i)) for i in range(len(case.bullets))]
+    item = Item(inherent=affixes[: case.inherent], affixes=affixes[case.inherent :])
+    result = times.measure(
+        "markers",
+        lambda: locate_affix_markers(
+            tooltip_image=tooltip, item=item, matched_affixes=affixes, short_separator_match=separator
+        ),
+    )
+    centers = [m.center for m in result.markers]
+    if centers != case.bullets:
+        msg = f"{case.name} changed markers {centers}"
+        raise ValueError(msg)
+
+
+def run(rounds: int) -> dict[str, float]:
+    get_ui_coordinates().set_resolution("3840x2160")
+    times = Timings()
+    for case in cases():
+        frame = case.frame()
+        replay(case, frame, Timings())
+        for _ in range(rounds):
+            replay(case, frame, times)
+    inventory = CharInventory()
+    image = read(BASE_DIR / "tests/assets/ui/char_inv_open_2160p.png")
+    screen = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)[:, :, :3]
+    catalog = GameCatalog().affix_dict
+    labels = [label if i % 4 else label + "x" for i, label in enumerate(list(catalog.values())[::10])]
+    for iteration in range(rounds + 1):
+        sample = times if iteration else Timings()
+        sample.measure("inventory", lambda: inventory.get_item_slots(screen))
+        sample.measure("import", lambda: [closest_match(label, catalog) for label in labels])
+    return times.report()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Replay D4LF fixtures and print median milliseconds.")
+    parser.add_argument("--rounds", type=int, default=5)
+    args = parser.parse_args()
+    if args.rounds < 1:
+        parser.error("Use at least one round")
+    print(json.dumps(run(args.rounds), indent=2))
+
+
+if __name__ == "__main__":
+    main()
