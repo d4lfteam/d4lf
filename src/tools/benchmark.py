@@ -1,7 +1,10 @@
 import argparse
+import ctypes
 import json
+import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
+from pathlib import Path
 from statistics import median
 from time import perf_counter_ns
 from typing import TYPE_CHECKING
@@ -10,23 +13,26 @@ import cv2
 import numpy as np
 from pydantic import BaseModel, TypeAdapter
 
-from src.automation import CharInventory
+from src.automation import CharInventory, WindowSpec, is_window_foreground, start_detecting_window
 from src.game_data import GameCatalog
 from src.item import Affix, Item
 from src.perception import (
+    capture,
     closest_match,
     compare_histograms,
     confirmation_crop,
     find_descr_with_diagnostics,
+    game_window_ready,
     get_separator_match_in_crop,
     locate_affix_markers,
+    run_until_condition,
     tooltip_region,
 )
-from src.settings import BASE_DIR, get_ui_coordinates
+from src.settings import BASE_DIR, get_settings, get_ui_coordinates
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
+
 
 DATA = BASE_DIR / "tests/assets/benchmark"
 
@@ -109,7 +115,7 @@ def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
         raise ValueError(msg)
 
 
-def run(rounds: int) -> dict[str, float]:
+def run(rounds: int) -> Timings:
     get_ui_coordinates().set_resolution("3840x2160")
     times = Timings()
     for case in cases():
@@ -126,16 +132,56 @@ def run(rounds: int) -> dict[str, float]:
         sample = times if iteration else Timings()
         sample.measure("inventory", lambda: inventory.get_item_slots(screen))
         sample.measure("import", lambda: [closest_match(label, catalog) for label in labels])
-    return times.report()
+    return times
+
+
+def live(rounds: int) -> Timings:
+    spec = WindowSpec(get_settings().advanced_options.process_name)
+    start_detecting_window(spec)
+    _, ready = run_until_condition(game_window_ready, bool)
+    if not ready:
+        msg = "No Diablo IV window detected"
+        raise RuntimeError(msg)
+    times = Timings()
+    grid = CharInventory().grid
+    strip = tooltip_region(grid.centers()[0])
+    x, y, w, h = map(int, get_ui_coordinates().roi.sort_icon)
+    icon = (x, y, w, h)
+    for iteration in range(rounds + 1):
+        sample = times if iteration else Timings()
+        sample.measure("foreground", lambda: is_window_foreground(spec))
+        sample.measure("full", lambda: capture(force_new=True))
+        sample.measure("strip", lambda: capture(force_new=True, region=strip))
+        sample.measure("grid", lambda: capture(force_new=True, region=grid.bounds()))
+        sample.measure("icon", lambda: capture(force_new=True, region=icon))
+    return times
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Replay D4LF fixtures and print median milliseconds.")
     parser.add_argument("--rounds", type=int, default=5)
+    parser.add_argument("--samples", type=Path, help="Write raw millisecond samples to JSON")
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Measure fresh captures and foreground checks on Windows instead of replaying fixtures",
+    )
     args = parser.parse_args()
     if args.rounds < 1:
         parser.error("Use at least one round")
-    print(json.dumps(run(args.rounds), indent=2))
+    if args.live:
+        if sys.platform != "win32":
+            parser.error("Live capture requires Windows")
+        ctypes.windll.user32.SetProcessDPIAware()
+        try:
+            times = live(args.rounds)
+        except RuntimeError as exc:
+            parser.error(str(exc))
+    else:
+        times = run(args.rounds)
+    if args.samples:
+        args.samples.write_text(json.dumps(times.samples, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(times.report(), indent=2))
 
 
 if __name__ == "__main__":
