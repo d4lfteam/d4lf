@@ -91,3 +91,10 @@ def test_affix_lookup_reloads_labels_and_preserves_name_order(monkeypatch) -> No
     seal = catalog.affix_lookup(ItemType.HoradricSeal)
     assert seal.labels == {"seal", "general", "extra"}
     assert seal.names == ("first", "second", "third")
+
+
+def test_translated_names_refresh_without_shadowing_canonical_names(monkeypatch) -> None:
+    catalog = GameCatalog()
+    monkeypatch.setattr(catalog, "item_types_dict", {"Amulet": "helm", "Helm": " Casque "})
+    assert catalog.item_type_from_text("helm") is ItemType.Helm
+    assert "casque" in catalog.item_type_names(ItemType.Helm)

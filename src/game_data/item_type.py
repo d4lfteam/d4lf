@@ -1,7 +1,6 @@
 from enum import Enum
 
 
-# Values are replaced with the localized labels when GameCatalog loads a language.
 class ItemType(Enum):
     Amulet = "amulet"
     Axe = "axe"
@@ -50,15 +49,13 @@ class ItemType(Enum):
     WhisperingWood = "whispering wood"
 
 
+_ARMOR = frozenset(
+    (ItemType.Boots, ItemType.ChestArmor, ItemType.Gloves, ItemType.Helm, ItemType.Legs, ItemType.Shield)
+)
+
+
 def is_armor(item_type: ItemType | None) -> bool:
-    return item_type in [
-        ItemType.Boots,
-        ItemType.ChestArmor,
-        ItemType.Gloves,
-        ItemType.Helm,
-        ItemType.Legs,
-        ItemType.Shield,
-    ]
+    return item_type in _ARMOR
 
 
 def is_consumable(item_type: ItemType | None) -> bool:
@@ -109,5 +106,8 @@ WEAPON_TYPES = [
 ]
 
 
+_WEAPONS = frozenset(WEAPON_TYPES)
+
+
 def is_weapon(item_type: ItemType | None) -> bool:
-    return item_type in WEAPON_TYPES
+    return item_type in _WEAPONS

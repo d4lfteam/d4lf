@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 from src.perception.parser.base import _AFFIX_RE, _AFFIX_REPLACEMENTS, _ASPECT_RE, _FOR_SECONDS_RE, _REPLACE_COMPARE_RE
 
 LOGGER = logging.getLogger(__name__)
+_RARITIES = {rarity.value: rarity for rarity in ItemRarity}
 
 
 def _get_affix_starting_location_from_tts_section(tts_section: list[str], item: Item) -> int:
@@ -97,17 +98,24 @@ def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
         for x in [f"for {for_seconds_match} Seconds", f"[{for_seconds_match}]"]:
             text = text.replace(x, "")
 
-    groups: dict[str, str] = {}
+    last = None
     for match in _AFFIX_RE.finditer(text):
-        groups = {name: value for name, value in match.groupdict().items() if value is not None}
-    if not groups and _has_numbers(text):
+        last = match
+    if last is None and _has_numbers(text):
         msg = f"Could not match affix text: {text}"
         raise Exception(msg)
-    result.min_value = _first_float(groups, "minvalue1", "minvalue2", "onlyvalue")
-    result.max_value = _first_float(groups, "maxvalue1", "maxvalue2", "onlyvalue")
-    result.value = _first_float(groups, "affixvalue1", "affixvalue2", "affixvalue3", "affixvalue4", "greateraffix2")
-    if "greateraffix1" in groups or "greateraffix2" in groups:
-        result.type = AffixType.greater
+    if last is not None:
+        result.min_value = _as_float(last["minvalue1"] or last["minvalue2"] or last["onlyvalue"])
+        result.max_value = _as_float(last["maxvalue1"] or last["maxvalue2"] or last["onlyvalue"])
+        result.value = _as_float(
+            last["affixvalue1"]
+            or last["affixvalue2"]
+            or last["affixvalue3"]
+            or last["affixvalue4"]
+            or last["greateraffix2"]
+        )
+        if last["greateraffix1"] is not None or last["greateraffix2"] is not None:
+            result.type = AffixType.greater
 
     if "Charm Slot" in text:  # These are never greater even if they look like they are greater
         result.type = AffixType.normal
@@ -122,8 +130,8 @@ def _match_affix_name(label: str, names: tuple[str, ...]) -> str:
     return rapidfuzz.process.extractOne(label, names, scorer=rapidfuzz.distance.Levenshtein.distance)[0]
 
 
-def _first_float(groups: dict[str, str], *names: str) -> float | None:
-    return next((float(groups[name]) for name in names if name in groups), None)
+def _as_float(value: str | None) -> float | None:
+    return float(value) if value is not None else None
 
 
 def _has_numbers(affix_text: str) -> bool:
@@ -162,17 +170,13 @@ def _get_aspect_from_name(text: str, name: str) -> Aspect | None:
 
 
 def _get_item_rarity(data: str) -> ItemRarity:
-    return next((rar for rar in ItemRarity if rar.value == data.lower()), ItemRarity.Common)
-
-
-def _item_type_names(item_type: ItemType) -> list[str]:
-    return [name.strip().casefold() for name in GameCatalog().item_type_names(item_type)]
+    return _RARITIES.get(data.lower(), ItemRarity.Common)
 
 
 def _has_type_name(data: str, item_type: ItemType, *, prefix: bool = False, extra: tuple[str, ...] = ()) -> bool:
     normalized = data.strip().casefold()
-    names = (*_item_type_names(item_type), *extra)
-    return any(normalized.startswith(name) if prefix else normalized.endswith(name) for name in names)
+    names = GameCatalog().item_type_names(item_type) + extra
+    return normalized.startswith(names) if prefix else normalized.endswith(names)
 
 
 def _is_codex_upgrade(tts_section: list[str]) -> bool:

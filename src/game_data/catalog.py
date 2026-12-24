@@ -37,7 +37,9 @@ class GameCatalog:
     filter_after_keyword: list[str]
     filter_words: list[str]
     item_type_aliases: dict[str, ItemType]
-    item_types_dict: dict[str, str]
+    _item_types_dict: dict[str, str]
+    _type_names: dict[ItemType, tuple[str, ...]]
+    _types_by_name: dict[str, ItemType]
     set_list: list[str]
     tribute_dict: dict[str, str]
 
@@ -97,25 +99,36 @@ class GameCatalog:
     def affix_lookup(self, item_type: ItemType | None) -> AffixLookup:
         return self._affix_lookups.get(item_type, self._affix_lookups[None])
 
+    @property
+    def item_types_dict(self) -> dict[str, str]:
+        return self._item_types_dict
+
+    @item_types_dict.setter
+    def item_types_dict(self, labels: dict[str, str]) -> None:
+        self._item_types_dict = labels
+        self._types_by_name = {}
+        self._type_names = {}
+        # Canonical names take precedence over translated labels and aliases.
+        for item_type in ItemType:
+            names = (item_type.name.casefold(), item_type.value.casefold())
+            for name in names:
+                self._types_by_name.setdefault(name, item_type)
+            label = self.item_type_label(item_type).strip().casefold()
+            self._type_names[item_type] = tuple(dict.fromkeys((*names, label)))
+        for item_type in ItemType:
+            self._types_by_name.setdefault(self.item_type_label(item_type).strip().casefold(), item_type)
+
     def item_type_label(self, item_type: ItemType) -> str:
         return self.item_types_dict.get(item_type.name, item_type.value)
 
     def item_type_names(self, item_type: ItemType) -> tuple[str, ...]:
-        return tuple(dict.fromkeys((item_type.name, item_type.value, self.item_type_label(item_type))))
+        return self._type_names[item_type]
 
     def item_type_from_text(self, value: str) -> ItemType | None:
         normalized = value.strip().casefold()
         if not normalized:
             return None
-
-        for item_type in ItemType:
-            if normalized in {item_type.name.casefold(), item_type.value.casefold()}:
-                return item_type
-
-        for item_type in ItemType:
-            if normalized == self.item_type_label(item_type).strip().casefold():
-                return item_type
-        return self.item_type_aliases.get(normalized)
+        return self._types_by_name.get(normalized) or self.item_type_aliases.get(normalized)
 
     @staticmethod
     def _load_json(path: pathlib.Path) -> JsonValue:

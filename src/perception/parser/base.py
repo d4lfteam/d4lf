@@ -81,7 +81,7 @@ def _get_affix_counts(tts_section: list[str], item: Item, start: int) -> tuple[i
     if (
         item.rarity in [ItemRarity.Magic, ItemRarity.Rare]
         and next_line_index < len(tts_section)
-        and not any(tts_section[next_line_index].lower().startswith(x) for x in _AFFIX_STOP_MARKERS)
+        and not tts_section[next_line_index].lower().startswith(_AFFIX_STOP_MARKERS)
     ):
         affixes_num = affixes_num + 1
     elif item.rarity == ItemRarity.Legendary and tts_section[start + inherent_num + affixes_num - 1].lower().startswith(
@@ -93,7 +93,7 @@ def _get_affix_counts(tts_section: list[str], item: Item, start: int) -> tuple[i
         while (
             next_line_index < len(tts_section)
             and _is_known_affix_text(tts_section[next_line_index], item.item_type)
-            and not any(tts_section[next_line_index].lower().startswith(x) for x in _AFFIX_STOP_MARKERS)
+            and not tts_section[next_line_index].lower().startswith(_AFFIX_STOP_MARKERS)
         ):
             affixes_num += 1
             next_line_index += 1
@@ -190,7 +190,7 @@ def _create_base_item_from_tts(tts_item: list[str]) -> Item | None:
         item.item_type = ItemType.EscalationSigil
         return item
     rarity_text, _, descriptor = metadata.partition(" ")
-    tribute_names = _item_type_names(ItemType.Tribute)
+    tribute_names = GameCatalog().item_type_names(ItemType.Tribute)
     if _has_type_name(descriptor, ItemType.Tribute) or any(
         part.strip().casefold() in tribute_names for part in descriptor.split(" ") if descriptor
     ):
@@ -256,5 +256,4 @@ from src.perception.parser.details import (  # ruff:ignore[E402]
     _get_item_rarity,
     _has_type_name,
     _is_known_affix_text,
-    _item_type_names,
 )

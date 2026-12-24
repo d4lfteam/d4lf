@@ -30,13 +30,13 @@ ITEM_START_PREFIXES = ("Compass", "Escalation Sigil", "Nightmare Sigil", "TRIBUT
 
 
 def find_item_start(data: list[str]) -> int | None:
-    ignored_words = ["COMPASS AFFIXES", "DUNGEON AFFIXES", "AFFIXES", "SELECT ALL"]
-    for index, item in reversed(list(enumerate(data))):
-        if any(ignored in item for ignored in ignored_words):
+    for index in range(len(data) - 1, -1, -1):
+        item = data[index]
+        if "AFFIXES" in item or "SELECT ALL" in item:
             continue
         if item.startswith(ITEM_START_PREFIXES):
             return index
-        if len(re.sub(r"[^A-Za-z]", "", item)) >= MIN_UPPERCASE_LETTER_COUNT and item.isupper():
+        if item.isupper() and len(re.sub(r"[^A-Za-z]", "", item)) >= MIN_UPPERCASE_LETTER_COUNT:
             return index
     return None
 
@@ -71,16 +71,16 @@ class Publisher:
         local_cache: list[str] = []
         while True:
             data = fix_data(_DATA_QUEUE.get())
-            if "gold" in data.lower() or "experience" in data.lower():
+            lower = data.lower()
+            if "gold" in lower or "experience" in lower:
                 self.publish_info(data)
             local_cache.append(data)
-            if filter_data(data) or not any(word in data.lower() for word in ["mouse button", "action button"]):
+            if filter_data(data) or ("mouse button" not in lower and "action button" not in lower):
                 continue
             start = find_item_start(local_cache)
-            if start is None:
-                continue
-            STATE.last_item = local_cache[start:]
-            self.publish_item(STATE.last_item)
+            if start is not None:
+                STATE.last_item = local_cache[start:]
+                self.publish_item(STATE.last_item)
             local_cache = []
 
     def publish_item(self, data: list[str]) -> None:
