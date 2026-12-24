@@ -57,7 +57,7 @@ class CaptureWorker:
                     if capture is None:
                         capture = stack.enter_context(MSS())
                     # MSS gives each screenshot its own BGRA buffer.
-                    image = np.asarray(capture.grab(dict(roi)))[:, :, :3]
+                    image = np.asarray(capture.grab(dict(roi)))
                 except Exception as error:
                     LOGGER.debug("Screen capture failed", exc_info=True)
                     result.set_exception(error)

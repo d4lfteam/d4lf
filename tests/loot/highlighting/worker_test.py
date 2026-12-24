@@ -92,7 +92,7 @@ def test_filter_result_submits_only_normal_highlighting_results(
     monkeypatch.setattr(worker_module, "monitor_to_window", lambda position: position)
     monkeypatch.setattr(worker_module, "capture", lambda *_args, **_kwargs: frame)
     monkeypatch.setattr(worker_module, "find_descr_with_diagnostics", lambda *_args: detection)
-    monkeypatch.setattr(worker_module, "find_descr", lambda *_args: (True, object(), None))
+    monkeypatch.setattr(worker_module, "confirmation_crop", lambda *_args: frame)
     monkeypatch.setattr(worker_module, "compare_histograms", lambda *_args: 1.0)
     monkeypatch.setattr(worker_module, "is_ignored_item", lambda _item: False)
     monkeypatch.setattr(worker_module, "Filter", lambda: SimpleNamespace(should_keep=lambda _item: filter_result))
@@ -174,7 +174,9 @@ def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(m
         top_left_match=TemplateMatch(center=(5, 5), name="border", region=[0, 0, 10, 10], score=1.0),
         separator_match=TemplateMatch(center=(10, 20), name="separator", region=[0, 18, 20, 4], score=1.0),
     )
-    presence = worker_module._TooltipPresence(frame, detection)
+    strip = (320, 0, 100, 100)
+    mocker.patch.object(worker_module, "tooltip_region", return_value=strip)
+    presence = worker_module._TooltipPresence(frame, detection, strip)
     changed_background = frame.copy()
     changed_background[90, 90] = 255
     moved_tooltip = frame.copy()
@@ -182,7 +184,9 @@ def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(m
     gone = moved_tooltip.copy()
     gone[20, 10] = 255
     capture = mocker.patch.object(
-        worker_module, "capture", side_effect=[frame, changed_background, moved_tooltip, moved_tooltip, gone]
+        worker_module,
+        "capture",
+        side_effect=[frame, changed_background, moved_tooltip, moved_tooltip, moved_tooltip, gone, gone],
     )
     detect = mocker.patch.object(
         worker_module, "find_descr_with_diagnostics", side_effect=[detection, DescrDetection(found=False)]
@@ -195,7 +199,9 @@ def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(m
 
     HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(anchor, presence, cancel)
 
-    assert capture.call_count == 5
+    assert capture.call_count == 7
+    assert capture.call_args_list[0].kwargs["region"] == (320, 0, 20, 22)
+    assert capture.call_args_list[-1].kwargs["region"] == strip
     assert [
         call.args[0] is expected for call, expected in zip(detect.call_args_list, (moved_tooltip, gone), strict=True)
     ] == [True, True]

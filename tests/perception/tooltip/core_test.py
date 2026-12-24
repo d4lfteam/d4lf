@@ -7,6 +7,7 @@ from src.perception.tooltip.core import (
     DescrDetection,
     _choose_best_match,
     _find_descr_core,
+    confirmation_crop,
     find_descr,
     find_descr_with_diagnostics,
     get_separator_match_in_crop,
@@ -108,7 +109,7 @@ def test_find_descr_with_diagnostics_uses_shared_core_with_diagnostics(mocker) -
     result = find_descr_with_diagnostics(image, (100, 200))
 
     assert result is detection
-    core.assert_called_once_with(image, (100, 200), collect_diagnostics=True)
+    core.assert_called_once_with(image, (100, 200), collect_diagnostics=True, left=0)
 
 
 def test_get_separator_match_in_crop_translates_full_image_coordinates() -> None:
@@ -157,3 +158,25 @@ def test_find_descr_clips_crop_to_image_before_translating_separator(mocker) -> 
     translated_match = get_separator_match_in_crop(detection)
     assert translated_match is not None
     assert translated_match.center == (5, 20)
+
+
+def test_confirmation_reads_new_pixels_and_redetects_changed_border(mocker) -> None:
+    old = np.zeros((100, 100, 4), dtype=np.uint8)
+    second = old.copy()
+    second[30, 30] = 255
+    detection = DescrDetection(
+        True,
+        old[20:80, 20:80],
+        [20, 20, 60, 60],
+        _make_match((10, 10), 1),
+        _make_match((25, 25), 1),
+        _make_match((90, 90), 1),
+    )
+    detect = mocker.patch("src.perception.tooltip.core._find_descr_core", return_value=DescrDetection(False))
+    result = confirmation_crop(old, second, (300, 200), detection, 100)
+    assert result is not None
+    assert np.shares_memory(result, second)
+    detect.assert_not_called()
+    second[90, 90] = 255
+    assert confirmation_crop(old, second, (300, 200), detection, 100) is None
+    detect.assert_called_once_with(second, (300, 200), collect_diagnostics=False, left=100)

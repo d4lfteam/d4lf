@@ -25,6 +25,7 @@ _SHORT_SEPARATOR_TEMPLATE_REFS = [
     "item_seperator_short_rare",
 ]
 
+MIN_SEPARATOR_SEARCH_WIDTH = 60
 ITEM_SEP_SHORT_THRESHOLD = 0.85
 ITEM_SEP_LONG_THRESHOLD = 0.7
 BULLET_THRESHOLD = 0.75
@@ -73,18 +74,20 @@ def find_seperator_long(
         img_item_descr.shape[1],
         img_item_descr.shape[0] - short_separator_match.center[1],
     ]
-    if not (
-        long_separator := search(
-            ref=_LONG_SEPARATOR_TEMPLATE_REFS,
-            inp_img=img_item_descr,
-            config=SearchConfig(
-                threshold=ITEM_SEP_LONG_THRESHOLD, roi=roi, use_grayscale=True, mode="all", use_parallel=False
+    width = roi[2]
+    center_band = [width * 270 // 720, roi[1], width * 160 // 720, roi[3]]
+    for area in (center_band, roi) if center_band[2] > MIN_SEPARATOR_SEARCH_WIDTH else (roi,):
+        result = search(
+            _LONG_SEPARATOR_TEMPLATE_REFS,
+            img_item_descr,
+            SearchConfig(
+                threshold=ITEM_SEP_LONG_THRESHOLD, roi=area, use_grayscale=True, mode="all", use_parallel=False
             ),
         )
-    ).success:
-        return None
-    matches = sorted(_dedupe_matches(long_separator.matches), key=lambda match: match.region[1])
-    return matches[match_index] if match_index < len(matches) else None
+        matches = sorted(_dedupe_matches(result.matches), key=lambda match: match.region[1])
+        if len(matches) > match_index:
+            return matches[match_index]
+    return None
 
 
 def find_bullets_for_templates(
@@ -146,17 +149,23 @@ def find_bullets_for_templates_traced(
     def has_expected_bullet_rows(matches: list[TemplateMatch]) -> bool:
         return expected_count is not None and len(_filter_and_dedupe_matches(matches)[1]) >= expected_count
 
-    raw = search(
-        ref=template_list,
-        inp_img=img_item_descr,
-        config=SearchConfig(
-            threshold=BULLET_THRESHOLD,
-            roi=roi_bullets,
-            use_grayscale=True,
-            mode="all",
-            stop_condition=has_expected_bullet_rows if expected_count is not None else None,
-        ),
-    ).matches
+    def scan(width: int) -> list[TemplateMatch]:
+        return search(
+            template_list,
+            img_item_descr,
+            SearchConfig(
+                threshold=BULLET_THRESHOLD,
+                roi=[*roi_bullets[:2], width, roi_bullets[3]],
+                use_grayscale=True,
+                mode="all",
+                stop_condition=has_expected_bullet_rows if expected_count is not None else None,
+            ),
+        ).matches
+
+    full_width = roi_bullets[2]
+    raw = scan(full_width * 66 // 150) if expected_count is not None else []
+    if not raw or not has_expected_bullet_rows(raw):
+        raw = scan(full_width)
     if not raw:
         return [], BulletSearchTrace()
 

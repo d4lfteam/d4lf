@@ -20,13 +20,14 @@ from src.loot.highlighting.pipeline import (
 from src.perception import (
     capture,
     compare_histograms,
+    confirmation_crop,
     crop,
-    find_descr,
     find_descr_with_diagnostics,
     get_separator_match_in_crop,
     locate_affix_markers,
     monitor_to_window,
     screenshot,
+    tooltip_region,
 )
 
 if TYPE_CHECKING:
@@ -58,28 +59,35 @@ def stop_thread_and_wait(thread: Thread | None, cancel_event: Event | None) -> N
 
 
 class _TooltipPresence:
-    def __init__(self, frame: np.ndarray, detection: DescrDetection) -> None:
-        self.regions: list[tuple[tuple[int, int, int, int], np.ndarray]] = []
+    def __init__(self, frame: np.ndarray, detection: DescrDetection, strip: ItemRoi) -> None:
+        self.strip = strip
+        self.regions: list[tuple[ItemRoi, np.ndarray]] = []
         self._remember(frame, detection)
 
     def _remember(self, frame: np.ndarray, detection: DescrDetection) -> None:
-        self.shape = frame.shape
         self.regions.clear()
-        if detection.top_left_match is not None and detection.separator_match is not None:
-            for match in (detection.top_left_match, detection.separator_match):
-                x, y, width, height = match.region
-                region = (x, y, width, height)
-                self.regions.append((region, crop(frame, region).copy()))
+        if detection.top_left_match is None or detection.separator_match is None:
+            return
+        border = detection.top_left_match.region
+        line = detection.separator_match.region
+        left = min(border[0], line[0])
+        top = min(border[1], line[1])
+        right = max(border[0] + border[2], line[0] + line[2])
+        bottom = max(border[1] + border[3], line[1] + line[3])
+        self.patch = (self.strip[0] + left, top, right - left, bottom - top)
+        for region in (border, line):
+            x, y, w, h = region
+            self.regions.append(((x - left, y - top, w, h), crop(frame, region).copy()))
 
-    def is_visible(self, frame: np.ndarray, item_center: Point) -> bool:
-        # Unchanged border and separator pixels still provide the evidence that established visibility.
-        if (
-            frame.shape == self.shape
-            and bool(self.regions)
-            and all(np.array_equal(crop(frame, region), pixels) for region, pixels in self.regions)
-        ):
-            return True
-        detection = find_descr_with_diagnostics(frame, item_center)
+    def is_visible(self, item_center: Point) -> bool:
+        if self.strip != tooltip_region(item_center):
+            return False
+        if self.regions:
+            patch = capture(region=self.patch)
+            if all(np.array_equal(crop(patch, region), pixels) for region, pixels in self.regions):
+                return True
+        frame = capture(region=self.strip, force_new=True)
+        detection = find_descr_with_diagnostics(frame, item_center, self.strip[0])
         if detection.found:
             self._remember(frame, detection)
         return detection.found
@@ -151,8 +159,9 @@ class HighlightingWorker:
                 check_for_thread_cancellation(cancel_event)
                 while not clear_done.wait(0.10):
                     check_for_thread_cancellation(cancel_event)
-                frame = capture()
-                detection = find_descr_with_diagnostics(frame, item_center)
+                strip = tooltip_region(item_center)
+                frame = capture(region=strip)
+                detection = find_descr_with_diagnostics(frame, item_center, strip[0])
                 if detection.cropped_descr is None or detection.crop_roi is None:
                     clear_done = self._overlay.clear()
                     check_for_thread_cancellation(cancel_event)
@@ -161,7 +170,10 @@ class HighlightingWorker:
 
                 cancel_event.wait(_FRAME_RETRY_DELAY_SECONDS)
                 check_for_thread_cancellation(cancel_event)
-                _, cropped_descr_check, _ = find_descr(capture(force_new=True), item_center)
+                if strip != tooltip_region(item_center):
+                    continue
+                second = capture(force_new=True, region=strip)
+                cropped_descr_check = confirmation_crop(frame, second, item_center, detection, strip[0])
                 if (
                     cropped_descr_check is not None
                     and compare_histograms(detection.cropped_descr, cropped_descr_check) >= _MIN_STABLE_HISTOGRAM_SCORE
@@ -171,8 +183,8 @@ class HighlightingWorker:
                         item_center,
                         detection,
                         detection.cropped_descr,
-                        as_item_roi(detection.crop_roi),
-                        _TooltipPresence(frame, detection),
+                        as_item_roi(detection.crop_roi, strip[0]),
+                        _TooltipPresence(frame, detection, strip),
                         cancel_event,
                     )
                     return
@@ -232,20 +244,20 @@ class HighlightingWorker:
                 # Bullet templates may still be fading after the tooltip is confirmed.
                 cancel_event.wait(_FRAME_RETRY_DELAY_SECONDS)
                 check_for_thread_cancellation(cancel_event)
-                retry_detection = find_descr_with_diagnostics(capture(), item_center)
+                retry_detection = find_descr_with_diagnostics(
+                    capture(region=presence.strip), item_center, presence.strip[0]
+                )
                 if retry_detection.cropped_descr is not None and retry_detection.crop_roi is not None:
                     locator_result = locate(retry_detection, retry_detection.cropped_descr)
-                    item_roi = as_item_roi(retry_detection.crop_roi)
+                    item_roi = as_item_roi(retry_detection.crop_roi, presence.strip[0])
 
         self._overlay.submit(RenderCommand(item_descr, item_roi, evaluation, locator_result))
 
     def check_for_item_still_selected(
         self, item_center: Point, presence: _TooltipPresence, cancel_event: Event
     ) -> None:
-        while not cancel_event.is_set():
-            if not presence.is_visible(capture(), item_center):
+        while not cancel_event.wait(0.15):
+            if not presence.is_visible(item_center):
                 self._overlay.clear()
-                break
-            if cancel_event.wait(0.15):
                 break
         self.clear_when_item_not_selected_thread = None

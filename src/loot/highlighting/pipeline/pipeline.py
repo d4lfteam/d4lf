@@ -28,9 +28,9 @@ def select_target_center(
     return int(x), int(y)
 
 
-def as_item_roi(crop_roi: list[int]) -> ItemRoi:
+def as_item_roi(crop_roi: list[int], left: int = 0) -> ItemRoi:
     x, y, w, h = crop_roi
-    return x, y, w, h
+    return x + left, y, w, h
 
 
 class FilterOutcome(StrEnum):
