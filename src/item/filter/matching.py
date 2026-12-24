@@ -2,7 +2,7 @@ import logging
 import sys
 from typing import TYPE_CHECKING
 
-from src.game_data import ItemRarity, ItemType
+from src.game_data import ItemRarity
 from src.item.data.affix import Affix, AffixType
 from src.item.data.aspect import Aspect  # ruff:ignore[TC001]
 from src.item.models import FilterResult, MatchedFilter
@@ -45,8 +45,23 @@ def unique_aspects_match(item: Item, unique_aspects: list[AspectUniqueFilterMode
 
 
 def _match_count_group(
-    count_group: AffixFilterCountModel, item_affixes: list[Affix]
+    count_group: AffixFilterCountModel, item_affixes: list[Affix], *, uncapped: bool = False
 ) -> list[tuple[AffixFilterModel, Affix]]:
+    limit = sys.maxsize if uncapped else count_group.max_count
+    by_name = {affix.name: affix for affix in item_affixes}
+    # With one candidate per name, the first eligible rule always wins ties.
+    if len(by_name) == len(item_affixes):
+        matches = []
+        for expected in count_group.count:
+            if len(matches) == limit:
+                break
+            candidate = by_name.get(expected.name)
+            if candidate is not None and aspect_or_affix_matches(expected, candidate):
+                matches.append((expected, candidate))
+                del by_name[expected.name]
+        if not uncapped or len(matches) >= count_group.min_count:
+            return matches
+
     indices_by_name: dict[str, list[int]] = {}
     for item_index, affix in enumerate(item_affixes):
         indices_by_name.setdefault(affix.name, []).append(item_index)
@@ -62,7 +77,7 @@ def _match_count_group(
         candidates.append((expected, indices))
         candidate_item_indices.update(indices)
 
-    match_limit = min(count_group.max_count, len(candidate_item_indices))
+    match_limit = min(limit, len(candidate_item_indices))
     best_matches: list[tuple[AffixFilterModel, Affix]] = []
 
     def search(expected_index: int, used_item_indices: set[int], matches: list[tuple[AffixFilterModel, Affix]]) -> bool:
@@ -99,8 +114,9 @@ def match_affixes_count(
         if len(best_matches) < count_group.min_count:
             return []
 
-        want_greater_count = sum(expected.want_greater for expected in count_group.count)
-        if want_greater_count > 0 and min_greater_affix_count > 0:
+        if min_greater_affix_count > 0 and (
+            want_greater_count := sum(expected.want_greater for expected in count_group.count)
+        ):
             if min_greater_affix_count > want_greater_count:
                 for expected, matched_item_affix in best_matches:
                     if expected.want_greater and matched_item_affix.type != AffixType.greater:
@@ -120,14 +136,15 @@ def match_affixes_count(
 def missing_affix_names(expected_affixes: list[AffixFilterCountModel], item_affixes: list[Affix]) -> list[str]:
     missing: list[str] = []
     for count_group in expected_affixes:
-        uncapped_group = count_group.model_copy(update={"max_count": sys.maxsize})
-        matched_ids = {id(expected) for expected, _ in _match_count_group(uncapped_group, item_affixes)}
+        matched_ids = {id(expected) for expected, _ in _match_count_group(count_group, item_affixes, uncapped=True)}
         missing.extend(expected.name for expected in count_group.count if id(expected) not in matched_ids)
     return missing
 
 
 def greater_affix_count_ok(expected_min_count: int, item_affixes: list[Affix]) -> bool:
-    return expected_min_count <= len([x for x in item_affixes if x.type == AffixType.greater])
+    return expected_min_count == 0 or expected_min_count <= len(
+        [x for x in item_affixes if x.type == AffixType.greater]
+    )
 
 
 def roll_in_percent_range(expected_percent: int, item_aspect_or_affix: Aspect | Affix) -> bool:
@@ -181,12 +198,6 @@ def item_power_ok(min_power: int, item_power: int | None) -> bool:
     if item_power is None:
         return False
     return min_power <= item_power
-
-
-def item_type_ok(expected_item_types: list[ItemType], item_type: ItemType | None) -> bool:
-    if not expected_item_types:
-        return True
-    return item_type in expected_item_types
 
 
 def match_entry(
