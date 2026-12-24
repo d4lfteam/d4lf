@@ -1,9 +1,9 @@
 import logging
 import re
 
-from src.game_data import GameCatalog, ItemRarity, ItemType, SigilRules, is_seal_or_charm
+from src.game_data import GameCatalog, ItemRarity, ItemType, SigilRules, is_seal_or_charm, keep_letters_and_spaces
 from src.item import Affix, AffixType, Aspect, Item, SeasonalAttribute
-from src.perception.text import correct_name, find_number, keep_letters_and_spaces
+from src.perception.text import correct_name, find_number
 
 _AFFIX_RE = re.compile(
     r"(?P<affixvalue1>[0-9]+)[^0-9]+\[(?P<minvalue1>[0-9]+) - (?P<maxvalue1>[0-9]+)]|"
