@@ -2,7 +2,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from src.profiles import ProfileDocumentStore, ProfileModel, ProfileValidationError, TributeFilterModel
+from src.profiles import (
+    ProfileDocumentStore,
+    ProfileModel,
+    ProfileValidationError,
+    ProfileYamlError,
+    TributeFilterModel,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -107,3 +113,10 @@ def test_load_tribute_names_and_rarities(tmp_path: Path) -> None:
     assert isinstance(loaded.profile.tributes, TributeFilterModel)
     assert loaded.profile.tributes.name == ["tribute_of_harmony"]
     assert loaded.profile.tributes.rarities[0].value == "legendary"
+
+
+def test_load_rejects_nested_duplicate_keys(tmp_path: Path) -> None:
+    path = tmp_path / "repeated.yaml"
+    path.write_text("Affixes:\n- Ring:\n    minPower: 700\n    minPower: 800\n", encoding="utf-8")
+    with pytest.raises(ProfileYamlError, match="Duplicate 'minPower'"):
+        ProfileDocumentStore(tmp_path, full_dump=False).load(path)

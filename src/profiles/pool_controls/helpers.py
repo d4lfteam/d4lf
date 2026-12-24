@@ -8,17 +8,23 @@ if TYPE_CHECKING:
 
 
 def get_set_and_base_for_key(key: str, set_list: list[str]) -> tuple[str | None, str]:
-    for set_name in sorted(set_list, key=len, reverse=True):
-        prefix = set_name + "_"
-        if key.startswith(prefix):
-            return set_name, key[len(prefix) :]
+    return _split_set(key, set(set_list))
+
+
+def _split_set(key: str, sets: set[str]) -> tuple[str | None, str]:
+    prefix, separator, _ = key.rpartition("_")
+    while separator:
+        if prefix in sets:
+            return prefix, key[len(prefix) + 1 :]
+        prefix, separator, _ = prefix.rpartition("_")
     return None, key
 
 
 def get_affixes_for_set(affix_dict: dict[str, str], set_list: list[str], target_set: str | None) -> dict[str, str]:
     result = {}
+    sets = set(set_list)
     for key, value in affix_dict.items():
-        set_name, _ = get_set_and_base_for_key(key, set_list)
+        set_name, _ = _split_set(key, sets)
         if set_name == target_set:
             if set_name is not None:
                 prefix = set_name.replace("_", " ") + " "

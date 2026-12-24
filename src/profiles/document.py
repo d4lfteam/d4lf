@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, cast, override
 
 import yaml
 from pydantic import ValidationError
-from yaml import MappingNode, MarkedYAMLError, SafeDumper, ScalarNode, SequenceNode
+from yaml import MappingNode, MarkedYAMLError, ScalarNode, SequenceNode
 
 from src import __version__
 from src.profiles.profile import ProfileModel
@@ -22,6 +22,13 @@ if TYPE_CHECKING:
     from src.type_aliases import YamlScalar, YamlValue
 
 LOGGER = logging.getLogger(__name__)
+
+
+if TYPE_CHECKING or not yaml.__with_libyaml__:
+    from yaml import SafeDumper, SafeLoader
+else:
+    from yaml import CSafeDumper as SafeDumper
+    from yaml import CSafeLoader as SafeLoader
 
 
 class _ProfileDumper(SafeDumper):
@@ -39,7 +46,7 @@ class _ProfileDumper(SafeDumper):
         return node
 
 
-class UniqueKeyLoader(yaml.SafeLoader):
+class UniqueKeyLoader(SafeLoader):
     @override
     def construct_mapping(self, node: MappingNode, deep: bool = False) -> dict[YamlScalar, YamlValue]:
         mapping = set()
@@ -97,7 +104,11 @@ class ProfileDocumentStore:
         profile_name = profile_path.stem.replace("_", " ")
         try:
             with profile_path.open(encoding="utf-8") as f:
-                config = UniqueKeyLoader(f).get_single_data()
+                loader = UniqueKeyLoader(f)
+                try:
+                    config = loader.get_single_data()
+                finally:
+                    loader.dispose()
         except yaml.YAMLError as exc:
             msg = f"Error in the YAML file {profile_path}: {exc}"
             raise ProfileYamlError(msg) from exc

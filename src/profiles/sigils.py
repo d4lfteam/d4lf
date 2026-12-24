@@ -55,7 +55,8 @@ class SigilFilterModel(BaseModel):
 
     @model_validator(mode="after")
     def data_integrity(self) -> SigilFilterModel:
-        errors = [item for item in self.blacklist if item in self.whitelist]
+        allowed = {(rule.name, tuple(rule.condition)) for rule in self.whitelist}
+        errors = [item for item in self.blacklist if (item.name, tuple(item.condition)) in allowed]
         if errors:
             msg = f"blacklist and whitelist must not overlap: {errors}"
             raise ValueError(msg)
