@@ -13,6 +13,7 @@ from src.perception.geometry import (
     locate_affix_markers_with_diagnostics,
 )
 from src.perception.matching.models import SearchResult, TemplateMatch
+from src.perception.tooltip import texture
 from src.perception.tooltip.texture import (
     BulletSearchTrace,
     find_bullets_for_templates,
@@ -263,6 +264,22 @@ def test_trace_preserves_filter_stages_for_horadric_seal(mocker) -> None:
     assert result.diagnostics.affix_bullets is not None
     assert len(result.diagnostics.affix_bullets.rejected_outliers) == 1
     assert len(result.diagnostics.affix_bullets.rejected_duplicates) == 1
+
+
+def test_partial_bullet_search_retries_full_width_and_orders_rows(mocker) -> None:
+    image = np.zeros((200, 180, 3), dtype=np.uint8)
+    bullet = get_ui_coordinates().templates["affix_bullet_point_1"].img_bgr
+    assert bullet is not None
+    image[60:80, 62:82] = bullet
+    image[110:130, 44:64] = bullet
+    separator = _make_tm("item_seperator_short_rare", 50, 40)
+    search = mocker.spy(texture, "search")
+
+    rows = find_bullets_for_templates(image, separator, ["affix_bullet_point_1"], expected_count=2, max_y=160)
+
+    assert [call.args[2].roi for call in search.call_args_list] == [[0, 40, 66, 120], [0, 40, 150, 120]]
+    assert [match.center for match in search.spy_return_list[0].matches] == [(54, 120)]
+    assert [row.center for row in rows] == [(72, 70), (54, 120)]
 
 
 def test_plain_and_traced_bullet_searches_return_same_matches(mocker) -> None:
