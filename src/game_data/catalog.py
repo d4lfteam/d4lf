@@ -25,6 +25,14 @@ class AffixLookup:
     labels: frozenset[str]
 
 
+class AffixLabels(dict[str, str]):
+    def __init__(self, labels: dict[str, str]) -> None:
+        super().__init__(labels)
+        self.first_key: dict[str, str] = {}
+        for key, label in labels.items():
+            self.first_key.setdefault(label, key)
+
+
 class GameCatalog:
     affix_dict: dict[str, str]
     charm_affix_dict: dict[str, str]
@@ -55,9 +63,11 @@ class GameCatalog:
 
     def load_data(self) -> None:
         language_dir = pathlib.Path(BASE_DIR / f"assets/lang/{get_settings().general.language}")
-        self.affix_dict = cast("dict[str, str]", self._load_json(language_dir / "affixes.json"))
-        self.seal_affix_dict = cast("dict[str, str]", self._load_json(language_dir / "seals_affixes.json"))
-        self.charm_affix_dict = cast("dict[str, str]", self._load_json(language_dir / "charms_affixes.json"))
+        self.affix_dict = AffixLabels(cast("dict[str, str]", self._load_json(language_dir / "affixes.json")))
+        self.seal_affix_dict = AffixLabels(cast("dict[str, str]", self._load_json(language_dir / "seals_affixes.json")))
+        self.charm_affix_dict = AffixLabels(
+            cast("dict[str, str]", self._load_json(language_dir / "charms_affixes.json"))
+        )
 
         self._affix_lookups = self._build_affix_lookups()
 

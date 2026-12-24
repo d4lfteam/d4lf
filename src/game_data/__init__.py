@@ -1,4 +1,4 @@
-from src.game_data.catalog import GameCatalog, keep_letters_and_spaces
+from src.game_data.catalog import AffixLabels, GameCatalog, keep_letters_and_spaces
 from src.game_data.item_type import (
     WEAPON_TYPES,
     ItemType,
@@ -26,6 +26,7 @@ __all__ = [
     "MAX_POWER",
     "SIGIL_RULE_TARGET_TYPES",
     "WEAPON_TYPES",
+    "AffixLabels",
     "GameCatalog",
     "ItemRarity",
     "ItemType",
