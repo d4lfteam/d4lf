@@ -1,12 +1,15 @@
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
 
 import cv2
-import numpy as np
+
+if TYPE_CHECKING:
+    import numpy as np
 
 from src.automation.menu import Menu
 from src.automation.mouse import Mouse
-from src.perception import SearchConfig, capture, crop, get_center, search, to_grid, window_to_monitor
+from src.perception import capture, crop, get_center, match_grayscale_regions, to_grid, window_to_monitor
 from src.settings import get_ui_coordinates
 
 FAVORITE_FLAG_MIN_MEAN_VALUE = 212
@@ -45,30 +48,34 @@ class Inventory(Menu):
             img = capture()
         x, y, width, height = map(int, get_ui_coordinates().roi.rel_fav_flag)
         fav_roi = (x, y, width, height)
-        junk_config = SearchConfig(threshold=0.65, use_grayscale=True)
+        slots: list[tuple[ItemSlot, bool]] = []
+        candidates: list[ItemSlot] = []
+        regions: list[np.ndarray] = []
+        for slot_roi in self.grid.rectangles():
+            slot_img = crop(img, slot_roi)
+            hsv_img = cv2.cvtColor(slot_img, cv2.COLOR_BGR2HSV)
+            favorite = cv2.mean(crop(hsv_img, fav_roi))[2] > FAVORITE_FLAG_MIN_MEAN_VALUE
+            slot = ItemSlot(center=get_center(slot_roi), is_fav=favorite)
+            if favorite:
+                slots.append((slot, True))
+                continue
+            brightness = cv2.mean(hsv_img)[2]
+            slots.append((slot, brightness > OCCUPIED_MIN_MEAN_VALUE))
+            if brightness < JUNK_MAX_MEAN_VALUE:
+                candidates.append(slot)
+                regions.append(slot_img)
+
+        if candidates:
+            for slot, junk in zip(candidates, match_grayscale_regions(self.junk_template, regions, 0.65), strict=True):
+                slot.is_junk = junk
+
         occupied_slots = []
         empty_slots = []
-
-        for slot_roi in self.grid.rectangles():
-            item_slot = ItemSlot(center=get_center(slot_roi))
-            slot_img = crop(img, slot_roi)
-
-            hsv_img = cv2.cvtColor(slot_img, cv2.COLOR_BGR2HSV)
-            mean_value_overall = np.mean(hsv_img[:, :, 2])
-            fav_flag_crop = crop(hsv_img, fav_roi)
-            mean_value_fav = cv2.mean(fav_flag_crop)[2]
-
-            if mean_value_fav > FAVORITE_FLAG_MIN_MEAN_VALUE:
-                item_slot.is_fav = True
-                occupied_slots.append(item_slot)
-            elif mean_value_overall < JUNK_MAX_MEAN_VALUE and search(self.junk_template, slot_img, junk_config).success:
-                item_slot.is_junk = True
-                occupied_slots.append(item_slot)
-            elif mean_value_overall > OCCUPIED_MIN_MEAN_VALUE:
-                occupied_slots.append(item_slot)
+        for slot, occupied in slots:
+            if occupied or slot.is_junk:
+                occupied_slots.append(slot)
             else:
-                empty_slots.append(item_slot)
-
+                empty_slots.append(slot)
         return occupied_slots, empty_slots
 
     def hover_item(self, item: ItemSlot) -> None:
