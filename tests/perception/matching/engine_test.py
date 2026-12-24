@@ -8,6 +8,7 @@ import pytest
 
 import src.perception.matching.engine as matching
 from src.perception.matching import SearchConfig
+from src.perception.matching.models import ImageMatch
 from src.settings import Template
 
 if TYPE_CHECKING:
@@ -71,6 +72,19 @@ def test_search_all_stops_when_condition_is_met() -> None:
     result = matching.search(empty, image, config)
 
     assert len(result.matches) == 2
+
+
+def test_sequential_first_search_skips_templates_after_match(mocker) -> None:
+    templates = [Template(name=name) for name in ("absent", "matched", "unused")]
+    mocker.patch.object(matching, "process_template_refs", return_value=templates)
+    find_matches = mocker.patch(
+        "src.perception.matching.executor.find_image_matches", side_effect=[[], [ImageMatch((0, 0, 4, 4), 0.9)]]
+    )
+
+    result = matching.search(["absent", "matched", "unused"], np.zeros((10, 10, 3)), SearchConfig(use_parallel=False))
+
+    assert [match.name for match in result.matches] == ["matched"]
+    assert [call.args[0].name for call in find_matches.call_args_list] == ["absent", "matched"]
 
 
 @pytest.mark.parametrize("mode", ["all", "first"])
