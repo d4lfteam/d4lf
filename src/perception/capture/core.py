@@ -48,16 +48,16 @@ class Cam:
             roi = WindowROI(top=offset_y, left=offset_x, width=width, height=height)
             if self.window_offset_set and self.window_roi == roi:
                 return
+            self.window_offset_set = False
+            res_key = f"{width}x{height}"
+            LOGGER.debug(f"Found Window Res: {res_key}")
+            get_ui_coordinates().set_resolution(res_key)
             self.window_roi = roi
-            self.window_offset_set = True
             self._window_generation += 1
             self.last_grab = None
             self.cached_img = None
+            self.window_offset_set = True
 
-        res_key = f"{width}x{height}"
-        LOGGER.debug(f"Found Window Res: {res_key}")
-
-        get_ui_coordinates().set_resolution(res_key)
         if width / height < 16 / 10:
             LOGGER.warning("Aspect ratio is too narrow, please use a wider window. At least 16/10")
 
