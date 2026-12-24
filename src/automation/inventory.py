@@ -29,11 +29,14 @@ class SlotGrid(Enum):
     STASH = (5, 10)
     VENDOR = (8, 1)
 
-    def rectangles(self) -> list[tuple[int, int, int, int]]:
+    def bounds(self) -> tuple[int, int, int, int]:
         rows, columns = self.value
         roi = getattr(get_ui_coordinates().roi, f"slots_{rows}x{columns}")
         x, y, width, height = map(int, roi)
-        return to_grid((x, y, width, height), rows, columns)
+        return x, y, width, height
+
+    def rectangles(self) -> list[tuple[int, int, int, int]]:
+        return to_grid(self.bounds(), *self.value)
 
     def centers(self) -> list[tuple[int, int]]:
         return [get_center(rect) for rect in self.rectangles()]
@@ -44,26 +47,28 @@ class Inventory(Menu):
     junk_template: str
 
     def get_item_slots(self, img: np.ndarray | None = None) -> tuple[list[ItemSlot], list[ItemSlot]]:
-        if img is None:
-            img = capture()
+        bounds = self.grid.bounds()
+        grid = capture(region=bounds) if img is None else crop(img, bounds)
+        values = cv2.extractChannel(cv2.cvtColor(grid, cv2.COLOR_BGR2HSV), 2)
         x, y, width, height = map(int, get_ui_coordinates().roi.rel_fav_flag)
         fav_roi = (x, y, width, height)
         slots: list[tuple[ItemSlot, bool]] = []
         candidates: list[ItemSlot] = []
         regions: list[np.ndarray] = []
         for slot_roi in self.grid.rectangles():
-            slot_img = crop(img, slot_roi)
-            hsv_img = cv2.cvtColor(slot_img, cv2.COLOR_BGR2HSV)
-            favorite = cv2.mean(crop(hsv_img, fav_roi))[2] > FAVORITE_FLAG_MIN_MEAN_VALUE
+            sx, sy, sw, sh = slot_roi
+            local = (sx - bounds[0], sy - bounds[1], sw, sh)
+            value = crop(values, local)
+            favorite = cv2.mean(crop(value, fav_roi))[0] > FAVORITE_FLAG_MIN_MEAN_VALUE
             slot = ItemSlot(center=get_center(slot_roi), is_fav=favorite)
             if favorite:
                 slots.append((slot, True))
                 continue
-            brightness = cv2.mean(hsv_img)[2]
+            brightness = cv2.mean(value)[0]
             slots.append((slot, brightness > OCCUPIED_MIN_MEAN_VALUE))
             if brightness < JUNK_MAX_MEAN_VALUE:
                 candidates.append(slot)
-                regions.append(slot_img)
+                regions.append(crop(grid, local))
 
         if candidates:
             for slot, junk in zip(candidates, match_grayscale_regions(self.junk_template, regions, 0.65), strict=True):

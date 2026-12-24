@@ -2,8 +2,8 @@ import cv2
 import pytest
 
 from src.automation import CharInventory
-from src.perception import update_window_position
-from src.settings import BASE_DIR
+from src.perception import crop, update_window_position
+from src.settings import BASE_DIR, get_ui_coordinates
 
 BASE_PATH = BASE_DIR / "tests/assets/ui"
 
@@ -53,3 +53,25 @@ def test_character_inventory_classifies_item_slots(img_res, input_img, occupied,
     assert len(occupied_slots) == occupied
     assert sum(slot.is_junk for slot in occupied_slots) == junk
     assert sum(slot.is_fav for slot in occupied_slots) == fav
+
+
+def test_live_grid_and_icon_captures_keep_window_coordinates(mocker) -> None:
+    update_window_position(0, 0, 1920, 1080)
+    image = cv2.imread(f"{BASE_PATH}/char_inventory_fav_junk_1080p.png")
+    assert image is not None
+    frame = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)
+    inventory = CharInventory()
+    grab = mocker.patch(
+        "src.perception.capture.core.Cam.grab", side_effect=lambda *, region, **_kwargs: crop(frame, region)
+    )
+    assert inventory.get_item_slots() == inventory.get_item_slots(image)
+    assert grab.call_args.kwargs["region"] == inventory.grid.bounds()
+    image = cv2.imread(f"{BASE_PATH}/char_inv_open_1080p.png")
+    assert image is not None
+    frame = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)
+    query = inventory.is_open_search_args
+    actual = query.detect()
+    assert actual.success
+    query.ref = actual.matches[0].name
+    assert actual.matches[0].region == query.detect(image).matches[0].region
+    assert grab.call_args.kwargs["region"] == tuple(get_ui_coordinates().roi.sort_icon)
