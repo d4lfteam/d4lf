@@ -191,3 +191,17 @@ def test_find_item_affixes_single_resource_regen_ignores_class() -> None:
     )
 
     assert [affix.name for affix in affixes] == ["fury_regeneration"]
+
+
+def test_affix_lookup_preserves_reference_order_and_duplicate_candidates() -> None:
+    data: JsonObject = {
+        "affixes": {
+            "empty": {"id": 1},
+            "strength": {"id": 1, "attributes": [{"id": 10}]},
+            "dexterity": {"id": 2, "attributes": [{"id": 20}]},
+        },
+        "attributes": {"10": {"name": "Strength"}, "20": {"name": "Dexterity"}},
+        "attributeDescriptions": {"strength": "Strength", "dexterity": "Dexterity"},
+    }
+    affixes = _find_item_affixes(data, [{"nid": 2}, {"nid": 1}, {"nid": 2}], ItemType.Helm)
+    assert [affix.name for affix in affixes] == ["dexterity", "strength", "dexterity"]

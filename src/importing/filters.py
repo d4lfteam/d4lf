@@ -1,5 +1,6 @@
 import logging
 from enum import Enum
+from functools import cache
 from typing import TYPE_CHECKING
 
 import rapidfuzz
@@ -218,11 +219,20 @@ def sort_profile_filters[FilterModelT: ItemFilterModel | CharmFilterModel | Seal
     return [dict(entry) for entry in sorted(filters, key=lambda entry: next(iter(entry)).casefold())]
 
 
-def match_to_enum[E: Enum](enum_class: type[E], target_string: str, check_keys: bool = False) -> E | None:
-    target_string = target_string.casefold().replace(" ", "").replace("-", "")
+def _enum_key(value: str) -> str:
+    return value.casefold().replace(" ", "").replace("-", "")
+
+
+@cache
+def _enum_members[E: Enum](enum_class: type[E], check_keys: bool) -> dict[str, E]:
+    result = {}
     for member in enum_class:
-        if str(member.value).casefold().replace(" ", "").replace("-", "") == target_string or (
-            check_keys and member.name.casefold().replace(" ", "").replace("-", "") == target_string
-        ):
-            return member
-    return None
+        result.setdefault(_enum_key(str(member.value)), member)
+        if check_keys:
+            result.setdefault(_enum_key(member.name), member)
+    return result
+
+
+def match_to_enum[E: Enum](enum_class: type[E], target_string: str, check_keys: bool = False) -> E | None:
+    member = _enum_members(enum_class, check_keys).get(_enum_key(target_string))
+    return member if isinstance(member, enum_class) else None

@@ -1,5 +1,6 @@
 import logging
 import re
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, cast
 
 from src.game_data import ItemRarity, ItemType
@@ -17,7 +18,7 @@ from src.item import Affix, AffixType
 from src.perception import clean_str, closest_match
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Sequence
 
     from src.type_aliases import JsonValue
 
@@ -40,7 +41,9 @@ def _attribute_description_corrections(input_str: str) -> str:
 
 
 def _find_item_rarity(resolved_item_id: str, mapping_data: Mapping[str, JsonValue]) -> ItemRarity:
-    magic_type = _as_mapping(_as_mapping(mapping_data.get("items")).get(resolved_item_id)).get("magicType")
+    items = mapping_data.get("items")
+    item = items.get(resolved_item_id) if isinstance(items, Mapping) else None
+    magic_type = item.get("magicType") if isinstance(item, Mapping) else None
     return RARITY_BY_MAGIC_TYPE.get(cast("int", magic_type), ItemRarity.Common)
 
 
@@ -60,7 +63,14 @@ def _find_item_affixes(
     class_name: str = "",
 ) -> list[Affix]:
     res = []
-    affix_data = _as_mapping(mapping_data.get("affixes"))
+    affix_data = mapping_data.get("affixes")
+    if not isinstance(affix_data, Mapping) or not item_affixes:
+        return []
+    requested = {reference.get("nid") for reference in item_affixes}
+    candidates: dict[JsonValue, list[tuple[str, Mapping[str, JsonValue]]]] = {}
+    for key, entry in affix_data.items():
+        if isinstance(entry, Mapping) and (identifier := entry.get("id")) in requested:
+            candidates.setdefault(identifier, []).append((key, entry))
     ui_strings = _as_mapping(mapping_data.get("uiStrings"))
     damage_type_labels = _as_text_mapping(ui_strings.get("damageType"))
     resource_type_labels = _as_text_mapping(ui_strings.get("resourceType"))
@@ -69,12 +79,8 @@ def _find_item_affixes(
     attribute_descriptions = _as_text_mapping(mapping_data.get("attributeDescriptions"))
     skills = _as_mapping(mapping_data.get("skills"))
     for affix_id in item_affixes:
-        affix_reference = _as_mapping(affix_id)
-        reference_id = affix_reference.get("nid")
-        for affix_key, raw_affix in affix_data.items():
-            affix = _as_mapping(raw_affix)
-            if (affix_value := affix.get("id")) != reference_id:
-                continue
+        affix_value = affix_id.get("nid")
+        for affix_key, affix in candidates.get(affix_value, []):
             if affix.get("magicType") in [2, 4]:
                 break
             attributes_list = _as_mapping_list(affix.get("attributes"))

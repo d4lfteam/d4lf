@@ -34,3 +34,14 @@ def test_to_affix_skips_unknown_text(mock_ini_loader, caplog) -> None:
         assert to_affix("Unsupported Seasonal Power", GameCatalog().affix_dict) is None
 
     assert "Unsupported Seasonal Power" in caplog.text
+
+
+def test_normalized_duplicates_respect_current_catalog_order() -> None:
+    names = {"first": "Dexterity", "dexterity": "Dexterity"}
+    match = to_affix("Dexterity", names)
+    assert match is not None
+    assert match.name == "first"
+    del names["first"]
+    match = to_affix("Dexterity", names)
+    assert match is not None
+    assert match.name == "dexterity"
