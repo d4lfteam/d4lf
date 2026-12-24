@@ -1,11 +1,8 @@
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING
 
 import cv2
-
-if TYPE_CHECKING:
-    import numpy as np
+import numpy as np
 
 from src.automation.menu import Menu
 from src.automation.mouse import Mouse
@@ -15,6 +12,8 @@ from src.settings import get_ui_coordinates
 FAVORITE_FLAG_MIN_MEAN_VALUE = 212
 JUNK_MAX_MEAN_VALUE = 75
 OCCUPIED_MIN_MEAN_VALUE = 37
+EMPTY_INTERIOR_MAX = 28
+STRIP_HEIGHT = 96
 
 
 @dataclass
@@ -49,26 +48,43 @@ class Inventory(Menu):
     def get_item_slots(self, img: np.ndarray | None = None) -> tuple[list[ItemSlot], list[ItemSlot]]:
         bounds = self.grid.bounds()
         grid = capture(region=bounds) if img is None else crop(img, bounds)
-        values = cv2.extractChannel(cv2.cvtColor(grid, cv2.COLOR_BGR2HSV), 2)
-        x, y, width, height = map(int, get_ui_coordinates().roi.rel_fav_flag)
-        fav_roi = (x, y, width, height)
+        return self.classify(grid)
+
+    def classify(
+        self,
+        grid: np.ndarray,
+        *,
+        capacity_only: bool = False,
+        previous: np.ndarray | None = None,
+        empty_centers: set[tuple[int, int]] | None = None,
+    ) -> tuple[list[ItemSlot], list[ItemSlot]]:
+        x, y, _, _ = self.grid.bounds()
+        values = _brightness(grid)
+        fx, fy, fw, fh = map(int, get_ui_coordinates().roi.rel_fav_flag)
         slots: list[tuple[ItemSlot, bool]] = []
         candidates: list[ItemSlot] = []
         regions: list[np.ndarray] = []
-        for slot_roi in self.grid.rectangles():
-            sx, sy, sw, sh = slot_roi
-            local = (sx - bounds[0], sy - bounds[1], sw, sh)
-            value = crop(values, local)
-            favorite = cv2.mean(crop(value, fav_roi))[0] > FAVORITE_FLAG_MIN_MEAN_VALUE
-            slot = ItemSlot(center=get_center(slot_roi), is_fav=favorite)
-            if favorite:
-                slots.append((slot, True))
+        for rect in self.grid.rectangles():
+            sx, sy, sw, sh = rect
+            local = (sx - x, sy - y, sw, sh)
+            slot = ItemSlot(center=get_center(rect))
+            region = crop(grid, local)
+            if (
+                previous is not None
+                and empty_centers is not None
+                and slot.center in empty_centers
+                and _identical(region, crop(previous, local))
+            ):
+                slots.append((slot, False))
                 continue
+            value = crop(values, local)
+            slot.is_fav = cv2.mean(crop(value, (fx, fy, fw, fh)))[0] > FAVORITE_FLAG_MIN_MEAN_VALUE
             brightness = cv2.mean(value)[0]
-            slots.append((slot, brightness > OCCUPIED_MIN_MEAN_VALUE))
-            if brightness < JUNK_MAX_MEAN_VALUE:
+            occupied = slot.is_fav or (brightness > OCCUPIED_MIN_MEAN_VALUE and _has_content(value))
+            slots.append((slot, occupied))
+            if not slot.is_fav and brightness < JUNK_MAX_MEAN_VALUE and not (capacity_only and occupied):
                 candidates.append(slot)
-                regions.append(crop(grid, local))
+                regions.append(region)
 
         if candidates:
             for slot, junk in zip(candidates, match_grayscale_regions(self.junk_template, regions, 0.65), strict=True):
@@ -88,3 +104,41 @@ class Inventory(Menu):
 
     def hover_item_with_delay(self, item: ItemSlot, delay_factor: tuple[float, float] = (2, 3)) -> None:
         Mouse.move(*window_to_monitor(item.center), randomize=15, delay_factor=delay_factor)
+
+
+def _has_content(value: np.ndarray) -> bool:
+    # The hover outline can push an empty slot above the brightness threshold.
+    inset = max(1, value.shape[1] // 8)
+    return cv2.mean(value[inset:-inset, inset:-inset])[0] > EMPTY_INTERIOR_MAX
+
+
+def _brightness(grid: np.ndarray) -> np.ndarray:
+    values = np.empty(grid.shape[:2], np.uint8)
+    for y in range(0, len(grid), STRIP_HEIGHT):
+        strip = grid[y : y + STRIP_HEIGHT]
+        cv2.extractChannel(cv2.cvtColor(strip, cv2.COLOR_BGR2HSV), 2, values[y : y + STRIP_HEIGHT])
+    return values
+
+
+def _identical(a: np.ndarray, b: np.ndarray) -> bool:
+    return cv2.norm(a, b, cv2.NORM_INF) == 0
+
+
+class TransferGrid:
+    def __init__(self, inventory: Inventory, *, capacity_only: bool) -> None:
+        self.inventory = inventory
+        self.capacity_only = capacity_only
+        self.previous: np.ndarray | None = None
+        self.empty: set[tuple[int, int]] = set()
+        self.occupied: list[ItemSlot] = []
+
+    def scan(self, grid: np.ndarray | None = None) -> list[ItemSlot]:
+        if grid is None:
+            grid = capture(force_new=True, region=self.inventory.grid.bounds())
+        if self.previous is None or not _identical(grid, self.previous):
+            self.occupied, empty = self.inventory.classify(
+                grid, capacity_only=self.capacity_only, previous=self.previous, empty_centers=self.empty
+            )
+            self.empty = {item.center for item in empty}
+            self.previous = grid
+        return self.occupied

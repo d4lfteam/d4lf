@@ -17,7 +17,8 @@ def run_loot_filter(force_refresh: ItemRefreshType = ItemRefreshType.no_refresh,
 
     if stash.is_open():
         for tab in get_settings().general.check_chest_tabs:
-            stash.switch_to_tab(tab)
+            if not stash.switch_to_tab(tab):
+                return
             time.sleep(0.3)
             check_items(stash, force_refresh, stash_is_open=True, no_match_action="junk")
         move_pointer(*abs_window_to_monitor((0, 0)))

@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 from pydantic import BaseModel, TypeAdapter
 
-from src.automation import CharInventory, WindowSpec, is_window_foreground, start_detecting_window
+from src.automation import CharInventory, Stash, TransferGrid, WindowSpec, is_window_foreground, start_detecting_window
 from src.game_data import GameCatalog
 from src.item import Affix, Item
 from src.perception import (
@@ -29,6 +29,7 @@ from src.perception import (
     tooltip_region,
 )
 from src.settings import BASE_DIR, get_settings, get_ui_coordinates
+from src.tools.replay.common import game_resolution
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -115,6 +116,30 @@ def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
         raise ValueError(msg)
 
 
+def replay_stash(rounds: int, times: Timings) -> None:
+    with game_resolution("1920x1080"):
+        stash = Stash()
+        partial, full, empty = (
+            cv2.cvtColor(read(BASE_DIR / f"tests/assets/ui/stash_{name}_1080p.webp"), cv2.COLOR_BGR2BGRA)
+            for name in ("grid", "full", "empty")
+        )
+        centers = stash.grid.centers()
+        for iteration in range(rounds + 1):
+            sample = times if iteration else Timings()
+            source = TransferGrid(stash, capacity_only=False)
+            destination = TransferGrid(stash, capacity_only=True)
+            for label, scanner, frame, count in (
+                ("stash_partial", source, partial, 28),
+                ("stash_unchanged", source, partial, 28),
+                ("stash_emptied", source, empty, 0),
+                ("stash_capacity", destination, full, 50),
+            ):
+                items = sample.measure(label, lambda scanner=scanner, frame=frame: scanner.scan(frame))
+                if [item.center for item in items] != centers[:count]:
+                    msg = f"{label} changed occupied slots"
+                    raise ValueError(msg)
+
+
 def run(rounds: int) -> Timings:
     get_ui_coordinates().set_resolution("3840x2160")
     times = Timings()
@@ -132,6 +157,7 @@ def run(rounds: int) -> Timings:
         sample = times if iteration else Timings()
         sample.measure("inventory", lambda: inventory.get_item_slots(screen))
         sample.measure("import", lambda: [closest_match(label, catalog) for label in labels])
+    replay_stash(rounds, times)
     return times
 
 
