@@ -1,4 +1,4 @@
-from src.game_data.catalog import GameCatalog
+from src.game_data.catalog import GameCatalog, keep_letters_and_spaces
 from src.game_data.item_type import (
     WEAPON_TYPES,
     ItemType,
@@ -41,4 +41,5 @@ __all__ = [
     "is_sigil",
     "is_socketable",
     "is_weapon",
+    "keep_letters_and_spaces",
 ]

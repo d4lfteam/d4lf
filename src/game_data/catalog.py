@@ -2,6 +2,7 @@ import json
 import logging
 import pathlib
 import threading
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Self, cast
 
 from src.game_data.item_type import ItemType
@@ -14,10 +15,21 @@ LOGGER = logging.getLogger(__name__)
 GAME_CATALOG_LOCK = threading.RLock()
 
 
+def keep_letters_and_spaces(text: str) -> str:
+    return "".join(char for char in text if char.isalpha() or char.isspace()).strip().replace("  ", " ")
+
+
+@dataclass(frozen=True, slots=True)
+class AffixLookup:
+    names: tuple[str, ...]
+    labels: frozenset[str]
+
+
 class GameCatalog:
     affix_dict: dict[str, str]
     charm_affix_dict: dict[str, str]
     seal_affix_dict: dict[str, str]
+    _affix_lookups: dict[ItemType | None, AffixLookup]
     sigils: dict[str, dict[str, str]]
     aspect_list: list[str]
     aspect_unique_dict: JsonObject
@@ -45,6 +57,8 @@ class GameCatalog:
         self.seal_affix_dict = cast("dict[str, str]", self._load_json(language_dir / "seals_affixes.json"))
         self.charm_affix_dict = cast("dict[str, str]", self._load_json(language_dir / "charms_affixes.json"))
 
+        self._affix_lookups = self._build_affix_lookups()
+
         self.aspect_list = cast("list[str]", self._load_json(language_dir / "aspects.json"))
         corrections = cast("JsonObject", self._load_json(language_dir / "corrections.json"))
         self.filter_after_keyword = cast("list[str]", corrections["filter_after_keyword"])
@@ -63,6 +77,25 @@ class GameCatalog:
         self.tribute_dict = cast("dict[str, str]", self._load_json(language_dir / "tributes.json"))
         self.aspect_unique_dict = cast("JsonObject", self._load_json(language_dir / "uniques.json"))
         self.set_list = cast("list[str]", self._load_json(language_dir / "sets.json"))
+
+    def _build_affix_lookups(self) -> dict[ItemType | None, AffixLookup]:
+        labels = {
+            label: keep_letters_and_spaces(label).casefold()
+            for source in (self.affix_dict, self.seal_affix_dict, self.charm_affix_dict)
+            for label in source.values()
+        }
+
+        def lookup(affixes: dict[str, str]) -> AffixLookup:
+            return AffixLookup(tuple(affixes), frozenset(labels[label] for label in affixes.values()))
+
+        return {
+            None: lookup(self.affix_dict),
+            ItemType.HoradricSeal: lookup(self.affix_dict | self.seal_affix_dict),
+            ItemType.Charm: lookup(self.affix_dict | self.charm_affix_dict),
+        }
+
+    def affix_lookup(self, item_type: ItemType | None) -> AffixLookup:
+        return self._affix_lookups.get(item_type, self._affix_lookups[None])
 
     def item_type_label(self, item_type: ItemType) -> str:
         return self.item_types_dict.get(item_type.name, item_type.value)

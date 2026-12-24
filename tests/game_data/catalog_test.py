@@ -63,3 +63,31 @@ def test_catalog_initialization_is_serialized(monkeypatch) -> None:
     assert instances[0] is instances[1]
     assert instances[0].aspect_list == ["ready"]
     assert catalog_module.GAME_CATALOG_LOCK is not None
+
+
+def test_catalog_normalizes_affix_labels() -> None:
+    assert catalog_module.keep_letters_and_spaces("A1-B!") == "AB"
+
+
+def test_affix_lookup_reloads_labels_and_preserves_name_order(monkeypatch) -> None:
+    monkeypatch.setattr(GameCatalog, "_instance", None)
+    catalog = GameCatalog()
+    original_load = GameCatalog._load_json
+
+    def load(path):
+        if path.name == "affixes.json":
+            return {"first": "Shared", "second": "General"}
+        if path.name == "seals_affixes.json":
+            return {"first": "Seal +12%", "third": "Extra"}
+        if path.name == "charms_affixes.json":
+            return {"fourth": "Charm"}
+        return original_load(path)
+
+    monkeypatch.setattr(GameCatalog, "_load_json", staticmethod(load))
+    catalog.load_data()
+
+    assert catalog.affix_lookup(ItemType.Helm).labels == {"shared", "general"}
+    assert catalog.affix_lookup(ItemType.Charm).labels == {"shared", "general", "charm"}
+    seal = catalog.affix_lookup(ItemType.HoradricSeal)
+    assert seal.labels == {"seal", "general", "extra"}
+    assert seal.names == ("first", "second", "third")

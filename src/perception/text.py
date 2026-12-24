@@ -24,10 +24,6 @@ def correct_name(name: str) -> str:
     )
 
 
-def keep_letters_and_spaces(text: str) -> str:
-    return "".join(char for char in text if char.isalpha() or char.isspace()).strip().replace("  ", " ")
-
-
 def closest_match(target: str, candidates: Mapping[str, str]) -> str | None:
     result = rapidfuzz.process.extractOne(
         target, candidates, scorer=rapidfuzz.distance.Levenshtein.distance, score_cutoff=100

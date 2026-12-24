@@ -1,9 +1,10 @@
 import logging
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 import rapidfuzz
 
-from src.game_data import GameCatalog, ItemRarity, ItemType, is_armor, is_jewelry, is_weapon
+from src.game_data import GameCatalog, ItemRarity, ItemType, is_armor, is_jewelry, is_weapon, keep_letters_and_spaces
 from src.item import Affix, AffixType, Aspect
 from src.perception.text import correct_name
 
@@ -11,7 +12,6 @@ if TYPE_CHECKING:
     from src.item import Item
 
 from src.perception.parser.base import _AFFIX_RE, _AFFIX_REPLACEMENTS, _ASPECT_RE, _FOR_SECONDS_RE, _REPLACE_COMPARE_RE
-from src.perception.text import keep_letters_and_spaces
 
 LOGGER = logging.getLogger(__name__)
 
@@ -112,12 +112,14 @@ def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
     if "Charm Slot" in text:  # These are never greater even if they look like they are greater
         result.type = AffixType.normal
 
-    result.name = rapidfuzz.process.extractOne(
-        keep_letters_and_spaces(_REPLACE_COMPARE_RE.sub("", result.text).strip()),
-        list(_get_affix_dictionary(item_type)),
-        scorer=rapidfuzz.distance.Levenshtein.distance,
-    )[0]
+    label = keep_letters_and_spaces(_REPLACE_COMPARE_RE.sub("", result.text).strip())
+    result.name = _match_affix_name(label, GameCatalog().affix_lookup(item_type).names)
     return result
+
+
+@lru_cache(maxsize=2048)
+def _match_affix_name(label: str, names: tuple[str, ...]) -> str:
+    return rapidfuzz.process.extractOne(label, names, scorer=rapidfuzz.distance.Levenshtein.distance)[0]
 
 
 def _first_float(groups: dict[str, str], *names: str) -> float | None:
@@ -134,20 +136,9 @@ def _clean_value_text(text: str) -> str:
     return _REPLACE_COMPARE_RE.sub("", text).strip()
 
 
-def _get_affix_dictionary(item_type: ItemType | None) -> dict[str, str]:
-    if item_type == ItemType.HoradricSeal:
-        return GameCatalog().affix_dict | GameCatalog().seal_affix_dict
-    if item_type == ItemType.Charm:
-        return GameCatalog().affix_dict | GameCatalog().charm_affix_dict
-    return GameCatalog().affix_dict
-
-
 def _is_known_affix_text(text: str, item_type: ItemType | None) -> bool:
     normalized_text = keep_letters_and_spaces(_REPLACE_COMPARE_RE.sub("", text).strip()).casefold()
-    return any(
-        normalized_text == keep_letters_and_spaces(affix_text).casefold()
-        for affix_text in _get_affix_dictionary(item_type).values()
-    )
+    return normalized_text in GameCatalog().affix_lookup(item_type).labels
 
 
 def _get_aspect_from_text(text: str, name: str) -> Aspect:
