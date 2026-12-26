@@ -18,11 +18,11 @@ from src.importing.maxroll.paragon import extract_maxroll_paragon_steps
 from src.importing.mobalytics.paragon import extract_mobalytics_paragon_steps
 from src.item.filter.evaluator import FilterEvaluator
 from src.item.filter.rules import LoadedRules
-from src.loot.colors import get_filter_colors
-from src.loot.fast import fast_feedback
+from src.loot.colors import get_filter_colors, is_ignored_item
+from src.loot.fast import FastDecisions, FeedbackStyle, fast_feedback
 from src.overlay import statistics
 from src.overlay.settings import InfoSettings
-from src.paragon.transform import NODES_LEN, nodes_to_grid, transform_flat_index
+from src.paragon.transform import NODES_LEN, nodes_to_grid
 from src.perception import parse_item_text
 from src.perception.listener import find_item_start, fix_data
 from src.profiles import ProfileDocumentStore
@@ -30,6 +30,7 @@ from src.settings import BASE_DIR, MoveItemsType
 lazy from src.type_aliases import JsonValue
 
 if TYPE_CHECKING:
+    from src.item import FilterResult, Item
     from src.profiles import ProfileModel
     from src.tools.benchmark import Timings
 
@@ -106,6 +107,10 @@ def replay_features(rounds: int, times: Timings) -> None:
                 "profile_save", partial(store.save_existing, loaded=loaded, profile=loaded.profile, source="benchmark")
             )
             engine = evaluator(loaded.profile)
+            style = FeedbackStyle.current()
+            messages = []
+            decisions = []
+            outputs = []
             for category, index, lines, expected in inputs:
                 cleaned = sample.measure("tts_cleanup", partial(clean_item, lines))
                 item = sample.measure(f"parse_{category}", partial(parse_item_text, cleaned))
@@ -113,17 +118,40 @@ def replay_features(rounds: int, times: Timings) -> None:
                     msg = f"Unexpected parsed item for {category}[{index}]: {item}"
                     raise ValueError(msg)
                 result = sample.measure(f"filter_{category}", partial(engine.should_keep, item))
-                feedback = sample.measure("fast_feedback", partial(fast_feedback, item, result))
+                feedback = sample.measure("fast_feedback", partial(fast_feedback, item, result, style))
+                messages.append(cleaned)
+                decisions.append((item, result))
+                outputs.append(feedback)
                 expected_lines = expected_feedback(category, index)
                 if result.skipped or result.keep != (expected_lines is not None) or feedback != expected_lines:
                     msg = f"Unexpected filter result for {category}[{index}]: {result}, feedback={feedback}"
                     raise ValueError(msg)
-            grid = sample.measure(
-                "paragon", lambda: nodes_to_grid([nodes[transform_flat_index(i, 1)] for i in range(NODES_LEN)])
-            )
+            replay_decisions(engine, messages, decisions, outputs, sample)
+            grid = sample.measure("paragon", lambda: nodes_to_grid(nodes, 1))
             if grid != [list(row) for row in zip(*nodes_to_grid(nodes), strict=True)][::-1]:
                 msg = "Incorrect board rotation"
                 raise ValueError(msg)
+
+
+def replay_decisions(
+    engine: FilterEvaluator,
+    messages: list[list[str]],
+    decisions: list[tuple[Item, FilterResult]],
+    outputs: list[list[tuple[str, str]] | None],
+    sample: Timings,
+) -> None:
+    def batch() -> list[list[tuple[str, str]] | None]:
+        style = FeedbackStyle.current()
+        return [fast_feedback(item, result, style) for item, result in decisions]
+
+    lookup = FastDecisions(engine).lookup
+    cold = sample.measure("tts_paired_cold", lambda: [lookup(tuple(row)) for row in messages for _ in range(2)])
+    warm = sample.measure("tts_repeat", lambda: [lookup(tuple(row)) for row in messages])
+    expected = [(item, None if is_ignored_item(item) else result) for item, result in decisions]
+    feedback = sample.measure("fast_feedback_batch", batch)
+    if cold[::2] != expected or cold[1::2] != expected or warm != expected or feedback != outputs:
+        msg = "Repeated TTS decisions or batch feedback changed"
+        raise ValueError(msg)
 
 
 def replay_import(store: ProfileDocumentStore, sample: Timings) -> None:

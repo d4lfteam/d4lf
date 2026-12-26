@@ -32,7 +32,7 @@ def test_benchmark_replays_reference_geometry(case: Case) -> None:
     with game_resolution("3840x2160"):
         times = Timings()
         replay(case, case.frame(), times)
-        assert set(times.report()) == {"detect", "confirm", "histogram", "markers"}
+        assert set(times.report()) == {"detect", "confirm", "histogram", "markers", "tooltip_unchanged"}
 
 
 def test_live_benchmark_requests_fresh_frames_and_excludes_warmup(mocker) -> None:
