@@ -189,3 +189,16 @@ def test_draw_text_positions_background_and_next_label_from_rendered_bounds(monk
     canvas.create_rectangle.assert_called_once_with(10, 400, 420, 451, fill="#111111", outline="")
     canvas.tag_lower.assert_called_once_with("background", "text")
     assert next_text_y == 400
+
+
+def test_signal_bands_preserve_stipple_boundaries(mocker: MockerFixture) -> None:
+    canvas = mocker.Mock()
+    _overlay(mocker.Mock(), canvas)._draw_signal_rect(500, "green")
+    bars = canvas.create_rectangle.call_args_list[1:]
+    assert len(bars) == 8
+    assert [(call.args[1], call.args[3], call.kwargs["stipple"]) for call in bars[::2]] == [
+        (0, 152, ""),
+        (152, 162, "gray75"),
+        (162, 182, "gray50"),
+        (182, 200, "gray12"),
+    ]

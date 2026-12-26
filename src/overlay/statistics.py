@@ -4,7 +4,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from src.overlay.settings import InfoSettings, load_settings, save_settings
+from src.overlay.settings import InfoSettings, capture_revision, load_settings, save_settings
 from src.perception import Publisher
 from src.singleton import singleton
 
@@ -49,7 +49,8 @@ def _notify(snapshot: StatsSnapshot) -> None:
 class _SessionStats:
     def __init__(self) -> None:
         self.start_time: float | None = None
-        persisted = load_settings()
+        self._capture_revision = capture_revision()
+        persisted = self._capture_settings = load_settings()
         self.total_gold: int = persisted.session_total_gold
         self.total_exp: int = persisted.session_total_exp
         self.pending_gold: int | None = None
@@ -95,7 +96,11 @@ class _SessionStats:
         return int(total / elapsed) if elapsed > 1 / 60 else 0
 
     def on_info_stat(self, raw_line: str) -> None:
-        config = load_settings()
+        revision = capture_revision()
+        if revision != self._capture_revision:
+            self._capture_settings = load_settings()
+            self._capture_revision = revision
+        config = self._capture_settings
         text = raw_line.lower()
         capture_gold = config.capture_gold_stats
         capture_exp = config.capture_exp_stats

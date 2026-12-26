@@ -25,8 +25,7 @@ DARK_GRAY_BG = "#111111"
 FONT_NAME = "Courier New"
 TEXT_OFFSET = 5
 FONT_SIZE_BONUS = {1440: 1, 1600: 2, 2160: 3}
-# Stipple pattern applied to the signal bars after the given step, the last matching entry wins
-SIGNAL_STIPPLES = ((75, "gray75"), (80, "gray50"), (95, "gray25"), (90, "gray12"))
+SIGNAL_BANDS = ((0, 76, ""), (76, 81, "gray75"), (81, 91, "gray50"), (91, 100, "gray12"))
 
 
 @dataclass(frozen=True)
@@ -170,13 +169,9 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
     def _draw_signal_rect(self, w: int, color: str) -> None:
         thick = self.thick
         self.canvas.create_rectangle(0, 0, w, thick * 2, outline="", fill=color)
-        steps = int((thick * 20) / 40)
-        for i in range(100):
-            stipple = ""
-            for after, pattern in SIGNAL_STIPPLES:
-                if i > after:
-                    stipple = pattern
-            start_y = steps * i
-            end_y = steps * (i + 1)
-            self.canvas.create_rectangle(0, start_y, thick * 2, end_y, fill=color, outline="", stipple=stipple)
-            self.canvas.create_rectangle(w - thick * 2, start_y, w, end_y, fill=color, outline="", stipple=stipple)
+        step = thick // 2
+        for start, end, stipple in SIGNAL_BANDS:
+            for x in (0, w - thick * 2):
+                self.canvas.create_rectangle(
+                    x, start * step, x + thick * 2, end * step, fill=color, outline="", stipple=stipple
+                )

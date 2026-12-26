@@ -24,12 +24,23 @@ type FastVisionTask = tuple[Literal["clear"]] | tuple[Literal["text"], list[Colo
 class FastVisionMode(VisionMode[FastVisionTask]):
     def __init__(self, root: tk.Toplevel, canvas: tk.Canvas) -> None:
         super().__init__(root, canvas)
+        self._coordinates = get_ui_coordinates()
+        self._last_draw: tuple[list[ColoredLine], tuple[int, ...]] | None = None
         self.textbox: tk.Text | None = None
         self.text_font: Font | None = None
         self.clear_timer_id: str | None = None
         canvas.config(height=root.winfo_screenheight(), width=root.winfo_screenwidth())
 
+    @override
+    def start(self) -> None:
+        get_settings().register_change_listener(self._invalidate)
+        super().start()
+
+    def _invalidate(self, _keys: frozenset[str]) -> None:
+        self._last_draw = None
+
     def clear_textbox(self) -> None:
+        self._last_draw = None
         if self.textbox is not None:
             self.textbox.place_forget()
 
@@ -51,7 +62,12 @@ class FastVisionMode(VisionMode[FastVisionTask]):
     @override
     def draw(self, command: FastVisionTask) -> None:
         if command[0] == "text":
+            key = (command[1], self._coordinates.resolution)
+            if self._last_draw == key:
+                self.refresh_clear_timer()
+                return
             self.insert_colored_lines(command[1])
+            self._last_draw = key
         if command[0] == "clear":
             self.clear_textbox()
 
@@ -105,6 +121,7 @@ class FastVisionMode(VisionMode[FastVisionTask]):
 
     @override
     def on_stop(self) -> None:
+        get_settings().unregister_change_listener(self._invalidate)
         self.request_clear()
 
 
