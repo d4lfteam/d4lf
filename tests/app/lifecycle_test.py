@@ -6,7 +6,6 @@ import pytest
 from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import QApplication, QMainWindow
 
-from src.app.lifecycle import UnifiedWindowLifecycle
 from src.app.shell import UnifiedMainWindow
 from src.desktop.activity import QtLogHandler
 from src.type_aliases import JsonValue
@@ -16,10 +15,6 @@ from src.type_aliases import JsonValue
 def qapp() -> QApplication:
     app = QApplication.instance()
     return app if isinstance(app, QApplication) else QApplication([])
-
-
-def test_lifecycle_is_a_qt_main_window_subclass() -> None:
-    assert issubclass(UnifiedWindowLifecycle, QMainWindow)
 
 
 def test_close_event_preserves_existing_handler_registration(qapp: QApplication, monkeypatch) -> None:

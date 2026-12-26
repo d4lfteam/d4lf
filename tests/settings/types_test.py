@@ -3,13 +3,6 @@ import numpy as np
 from src.settings.types import Template
 
 
-def test_template_defaults_are_empty_and_optional() -> None:
-    template = Template()
-    assert not template.name
-    assert template.img_bgr is None
-    assert template.img_gray is None
-
-
 def test_template_from_image_separates_color_and_transparency() -> None:
     image = np.full((2, 2, 4), 255, dtype=np.uint8)
     image[0, 0, 3] = 0

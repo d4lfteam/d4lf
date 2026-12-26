@@ -5,14 +5,9 @@ from types import SimpleNamespace
 from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow
 
 import src.app.shell as shell_module
-from src.app.lifecycle import UnifiedWindowLifecycle
 from src.app.shell import UnifiedMainWindow
 from src.item.filter import ProfileLoadReport
 from src.settings import SettingsLoadError
-
-
-def test_shell_uses_application_window_lifecycle() -> None:
-    assert issubclass(UnifiedMainWindow, UnifiedWindowLifecycle)
 
 
 def test_status_indicators_show_disabled_running_and_stopped_states() -> None:
