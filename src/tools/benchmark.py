@@ -4,6 +4,7 @@ import json
 import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from statistics import median
 from time import perf_counter_ns
@@ -24,6 +25,7 @@ from src.automation import (
 )
 from src.game_data import GameCatalog
 from src.item import Affix, Item
+from src.loot.highlighting.worker import _LastTooltip
 from src.perception import (
     capture,
     closest_match,
@@ -95,7 +97,8 @@ class Timings:
 
 
 def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
-    left, _, width, _ = tooltip_region(case.anchor)
+    bounds = tooltip_region(case.anchor)
+    left, _, width, _ = bounds
     strip = frame[:, left : left + width]
     detection = times.measure("detect", lambda: find_descr_with_diagnostics(strip, case.anchor, left))
     tooltip = detection.cropped_descr
@@ -108,7 +111,11 @@ def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
     ):
         msg = f"{case.name} changed detection {detection.crop_roi}, separator {separator}"
         raise ValueError(msg)
-    second = times.measure("confirm", lambda: confirmation_crop(strip, strip, case.anchor, detection, left))
+    cached = _LastTooltip(strip, case.anchor, bounds, detection)
+    repeated = strip.copy()
+    if not times.measure("tooltip_unchanged", lambda: cached.matches(repeated, case.anchor, bounds)):
+        raise ValueError(case.name)
+    second = times.measure("confirm", lambda: confirmation_crop(strip, repeated, case.anchor, detection, left))
     if second is None or times.measure("histogram", lambda: compare_histograms(tooltip, second)) < MIN_CORRELATION:
         msg = f"{case.name} failed stable frame confirmation"
         raise ValueError(msg)
@@ -180,9 +187,7 @@ def replay_inventory(rounds: int, times: Timings) -> None:
             inventory = CharInventory()
             for iteration in range(rounds + 1):
                 sample = times if iteration else Timings()
-                if not sample.measure(
-                    f"inventory_open_{resolution}", lambda inventory=inventory, frame=frame: inventory.is_open(frame)
-                ):
+                if not sample.measure(f"inventory_open_{resolution}", partial(inventory.is_open, frame.copy())):
                     msg = f"Inventory not found at {resolution}"
                     raise ValueError(msg)
     with game_resolution("1920x1080"):
@@ -248,7 +253,7 @@ def main() -> None:
     parser.add_argument("--samples", type=Path, help="Write raw millisecond samples to JSON")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
-        "--ui", action="store_true", help="Benchmark offline Tk draws on a desktop without showing windows"
+        "--ui", action="store_true", help="Benchmark offline Tk overlays and the Qt editor without showing windows"
     )
     modes.add_argument(
         "--live",

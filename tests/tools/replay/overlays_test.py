@@ -14,5 +14,8 @@ def test_hidden_overlays_draw_each_round():
         "fast_draw": 2,
         "highlight_draw": 2,
         "paragon_draw": 2,
+        "paragon_nudge": 2,
+        "affixes_open": 2,
+        "affix_edit": 2,
         "event_timers": 2,
     }
