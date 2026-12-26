@@ -1,6 +1,5 @@
 import logging
 import tkinter as tk
-from tkinter import font
 from tkinter.font import Font
 from typing import TYPE_CHECKING, Literal, override
 
@@ -26,27 +25,28 @@ class FastVisionMode(VisionMode[FastVisionTask]):
     def __init__(self, root: tk.Toplevel, canvas: tk.Canvas) -> None:
         super().__init__(root, canvas)
         self.textbox: tk.Text | None = None
+        self.text_font: Font | None = None
         self.clear_timer_id: str | None = None
         canvas.config(height=root.winfo_screenheight(), width=root.winfo_screenwidth())
 
     def clear_textbox(self) -> None:
         if self.textbox is not None:
-            self.textbox.destroy()
-            self.textbox = None
+            self.textbox.place_forget()
 
-    def create_textbox(self) -> tk.Text:
-        self.clear_textbox()
-        minimum_font = Font(family="Courier New", size=get_settings().general.minimum_overlay_font_size)
-        textbox = tk.Text(self.root, bg="black", wrap=tk.WORD, borderwidth=0, highlightthickness=0, font=minimum_font)
-        coordinates = get_settings().advanced_options.fast_vision_mode_coordinates
-        if coordinates is None:
-            x = get_ui_coordinates().resolution[0] / 2
-            y = get_ui_coordinates().resolution[1] * 2 / 3
+    def _prepare_textbox(self) -> tuple[tk.Text, Font]:
+        size = get_settings().general.minimum_overlay_font_size
+        if self.text_font is None:
+            self.text_font = Font(root=self.root, family="Courier New", size=size)
+        elif self.text_font.cget("size") != size:
+            self.text_font.configure(size=size)
+        if self.textbox is None:
+            self.textbox = tk.Text(
+                self.root, bg="black", wrap=tk.WORD, borderwidth=0, highlightthickness=0, font=self.text_font
+            )
         else:
-            x, y = coordinates
-        textbox.place(x=x, y=y)
-        self.textbox = textbox
-        return textbox
+            self.textbox.config(state=tk.NORMAL)
+            self.textbox.delete("1.0", tk.END)
+        return self.textbox, self.text_font
 
     @override
     def draw(self, command: FastVisionTask) -> None:
@@ -56,12 +56,21 @@ class FastVisionMode(VisionMode[FastVisionTask]):
             self.clear_textbox()
 
     def insert_colored_lines(self, lines: list[ColoredLine]) -> None:
-        textbox = self.create_textbox()
+        textbox, font = self._prepare_textbox()
         for text, color in lines:
             textbox.tag_configure(color, foreground=color)
             textbox.insert(tk.END, text + "\n", color)
         textbox.config(state=tk.DISABLED)
-        adjust_textbox_size(textbox)
+        coordinates = get_settings().advanced_options.fast_vision_mode_coordinates
+        width, height = get_ui_coordinates().resolution
+        x, y = coordinates or (width / 2, height * 2 / 3)
+        rows = [row for text, _ in lines for row in text.split("\n")]
+        textbox.place(
+            x=x,
+            y=y,
+            width=max(map(font.measure, rows), default=0) + 4,
+            height=(len(rows) + 1) * font.metrics("linespace"),
+        )
         self.refresh_clear_timer()
 
     def refresh_clear_timer(self) -> None:
@@ -97,15 +106,6 @@ class FastVisionMode(VisionMode[FastVisionTask]):
     @override
     def on_stop(self) -> None:
         self.request_clear()
-
-
-def adjust_textbox_size(textbox: tk.Text) -> None:
-    textbox.update_idletasks()
-    text_content = textbox.get(1.0, tk.END)
-    text_font = font.Font(font=textbox.cget("font"))
-    width = max(text_font.measure(line) for line in text_content.splitlines()) + 4
-    height = max(1, text_content.count("\n")) * text_font.metrics("linespace")
-    textbox.place_configure(width=width, height=height)
 
 
 def create_fast_vision_mode() -> FastVisionMode:

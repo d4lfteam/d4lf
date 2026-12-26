@@ -5,8 +5,6 @@ from types import SimpleNamespace
 import pytest
 
 if typing.TYPE_CHECKING:
-    from tkinter.font import Font
-
     from pytest_mock import MockerFixture
 
 import src.loot.fast as fast_module
@@ -14,43 +12,6 @@ from src.game_data import ItemRarity
 from src.item import Affix, FilterResult, Item, MatchedFilter
 from src.loot.fast import FastVisionMode, create_match_text, fast_feedback
 from src.settings import get_settings
-
-
-class _DestroyableText:
-    def __init__(self) -> None:
-        self.destroyed = False
-
-    def destroy(self) -> None:
-        if self.destroyed:
-            message = "invalid command name .text"
-            raise tk.TclError(message)
-        self.destroyed = True
-
-
-class _MeasuredText:
-    def __init__(self) -> None:
-        self.placements: list[dict[str, int | float]] = []
-
-    def config(self, **_kwargs: str | float | bool | None) -> None:
-        pass
-
-    def update_idletasks(self) -> None:
-        pass
-
-    def get(self, _start: float, _end: str) -> str:
-        return "test.Affixes.Test\n  - maximum_life\n  - strength\n"
-
-    def tag_cget(self, _tag: str, _option: str) -> str:
-        return "Courier New 20"
-
-    def cget(self, _option: str) -> str:
-        return "Courier New 20"
-
-    def place_configure(self, **kwargs: float) -> None:
-        self.placements.append(kwargs)
-
-    def place(self, **kwargs: float) -> None:
-        self.placements.append(kwargs)
 
 
 def _new_fast_mode(mocker: MockerFixture) -> FastVisionMode:
@@ -108,33 +69,23 @@ def test_fast_mode_clears_unmatched_items_without_drawing(monkeypatch, mocker: M
     mode.request_draw.assert_not_called()
 
 
-def test_clearing_before_next_match_does_not_leave_a_dead_textbox(mocker: MockerFixture) -> None:
-    mode = _new_fast_mode(mocker)
-    mode.textbox = typing.cast("tk.Text", _DestroyableText())
-
+def test_fast_mode_reuses_widget_and_refreshes_text_and_timer(mocker: MockerFixture) -> None:
+    root = mocker.Mock()
+    mode = FastVisionMode(root, mocker.Mock())
+    create = mocker.patch.object(fast_module.tk, "Text")
+    font = mocker.patch.object(fast_module, "Font").return_value
+    font.measure.return_value = 100
+    font.metrics.return_value = 20
+    font.cget.return_value = 10
+    mode.insert_colored_lines([("old", "red")])
     mode.clear_textbox()
-
-    mode.clear_textbox()
-
-    assert mode.textbox is None
-
-
-def test_fast_match_textbox_gets_content_sized_geometry(monkeypatch) -> None:
-    textbox = _MeasuredText()
-
-    class _Font:
-        def metrics(self, _metric: str) -> int:
-            return 20
-
-        def measure(self, value: str) -> int:
-            return 170 if value == "  - maximum_life" else 10
-
-    monkeypatch.setattr(fast_module.font, "Font", lambda **_kwargs: _Font())
-    fast_module.adjust_textbox_size(typing.cast("tk.Text", textbox))
-
-    placement = textbox.placements[-1]
-    assert placement["width"] == 174
-    assert placement["height"] == 60
+    mode.insert_colored_lines([("new", "green")])
+    create.assert_called_once()
+    box = create.return_value
+    box.place_forget.assert_called_once()
+    box.delete.assert_called_once_with("1.0", tk.END)
+    box.insert.assert_called_with(tk.END, "new\n", "green")
+    root.after_cancel.assert_called_once_with(root.after.return_value)
 
 
 @pytest.mark.parametrize(("configured", "expected"), [(None, (1920.0, 1440.0)), ((300, 500), (300, 500))])
@@ -142,12 +93,10 @@ def test_fast_textbox_uses_configured_position_or_centered_default(
     monkeypatch, configured, expected, mocker: MockerFixture
 ) -> None:
     mode = _new_fast_mode(mocker)
-    textbox = _MeasuredText()
-    mode.root = typing.cast("tk.Toplevel", object())
-    mode.textbox = None
-
-    monkeypatch.setattr(fast_module, "Font", lambda **_kwargs: typing.cast("Font", object()))
-    monkeypatch.setattr(fast_module.tk, "Text", lambda *_args, **_kwargs: textbox)
+    textbox = mocker.patch.object(fast_module.tk, "Text").return_value
+    font = mocker.patch.object(fast_module, "Font").return_value
+    font.measure.side_effect = lambda value: 170 if value == "  - maximum_life" else 10
+    font.metrics.return_value = 20
     monkeypatch.setattr(fast_module, "get_ui_coordinates", lambda: SimpleNamespace(resolution=(3840, 2160)))
     monkeypatch.setattr(
         fast_module,
@@ -158,9 +107,9 @@ def test_fast_textbox_uses_configured_position_or_centered_default(
         ),
     )
 
-    mode.create_textbox()
+    mode.insert_colored_lines([("Build", "green"), ("  - maximum_life", "green")])
 
-    assert textbox.placements[-1] == {"x": expected[0], "y": expected[1]}
+    textbox.place.assert_called_once_with(x=expected[0], y=expected[1], width=174, height=60)
 
 
 def test_draw_dispatches_text_and_clear(mocker: MockerFixture) -> None:
