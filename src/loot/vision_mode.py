@@ -3,7 +3,7 @@ import queue
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
-from src.desktop import call_on_ui_thread, create_overlay_toplevel, get_root, post_to_ui_thread
+from src.desktop import call_on_ui_thread, create_overlay_toplevel, get_root
 from src.perception import Publisher
 
 if TYPE_CHECKING:
@@ -18,28 +18,36 @@ class VisionMode[C](ABC):
         self.root = root
         self.canvas = canvas
         self.is_running = False
+        self._draining = False
         self._queue: queue.Queue[C] = queue.Queue()
-        self._draw_pending = False
-
-    def _start_drawing(self) -> None:
-        if not self._draw_pending:
-            self.draw_from_queue()
+        # Tk drops virtual events until the canvas has a native window, even when withdrawn.
+        self.canvas.winfo_id()
+        self.canvas.bind("<<VisionCommand>>", lambda _event: self.draw_from_queue())
 
     def submit(self, command: C) -> None:
         self._queue.put(command)
+        self.canvas.event_generate("<<VisionCommand>>", when="tail")
 
     def draw_from_queue(self) -> None:
+        # Tk can dispatch another command during root.update() inside a draw.
+        if self._draining:
+            return
+        self._draining = True
         try:
-            self.draw(self._queue.get_nowait())
-        except queue.Empty:
-            pass
-        except Exception:
-            LOGGER.exception("Error while drawing vision mode overlay")
+            self._drain_queue()
         finally:
-            # Stop can leave a final clear command behind a pending render.
-            self._draw_pending = self.is_running or not self._queue.empty()
-            if self._draw_pending:
-                self.canvas.after(10, self.draw_from_queue)
+            self._draining = False
+
+    def _drain_queue(self) -> None:
+        while True:
+            try:
+                command = self._queue.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                self.draw(command)
+            except Exception:
+                LOGGER.exception("Error while drawing vision mode overlay")
 
     @abstractmethod
     def draw(self, command: C) -> None: ...
@@ -55,7 +63,6 @@ class VisionMode[C](ABC):
         LOGGER.info("Starting Vision Mode")
         Publisher().subscribe_item(self.on_tts)
         self.is_running = True
-        post_to_ui_thread(self._start_drawing)
 
     def stop(self) -> None:
         LOGGER.info("Stopping Vision Mode")
