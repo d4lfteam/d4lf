@@ -1,6 +1,6 @@
 # D4LF performance on Windows 11 | 2026-12-26
 
-Measured on origin/main `f899d0c` with Diablo IV running. AMD Ryzen 9 9950X3D (16 logical processors visible), NVIDIA GeForce RTX 5090, 63.6 GiB usable RAM, 3840 × 2160 desktop, Windows 11 Pro build 26300, CPython 3.15.2 via uv.
+Measured on `f81d8c4` with Diablo IV running. AMD Ryzen 9 9950X3D (16 logical processors visible), NVIDIA GeForce RTX 5090, 63.6 GiB usable RAM, 3840 × 2160 desktop, Windows 11 Pro build 26300, CPython 3.15.2 via uv.
 
 Times are wall-clock milliseconds. P95 uses the nearest rank. Built-in live and replay measurements discard one warm-up round per workload.
 
@@ -14,28 +14,36 @@ uv run --offline python -m src.tools.benchmark --ui --rounds 30 --samples ui.jso
 uv run python -m src.tools.benchmark --live --rounds 100 --samples live.json
 ```
 
-The offline run also blocked Python socket connects and DNS lookups. Each row measures one operation. Some operations overlap, so adding their medians would double count work. The live hover and item actions below were separate experiments. None of the commands above sends game input.
+Each row measures one operation. Some operations overlap, so adding their medians would double count work. The live hover and item actions below were separate experiments. None of the commands above sends game input.
 
 ## Live game
 
-The first stash tab was open. All 100 stash checks detected the chest, tab index 0 and 28 occupied slots. The stash grid measured 1224 × 972 pixels. This capture pass sent no input.
+The first stash tab was open. All 100 stash checks detected the chest, tab index 0 and 48 occupied slots. The stash grid measured 1224 × 972 pixels. This capture pass sent no input.
 
 Run `uv run python -m src.tools.benchmark --live --rounds 100` for the first five rows. A separate loop timed Stash.is_open, Stash.active_tab and Stash.classify on a fresh capture of the stash bounds, including capture time in the last row.
 
 | Operation                              | Samples | Median ms |  P95 ms |
 | -------------------------------------- | ------: | --------: | ------: |
-| foreground                             |     100 |    0.0701 |  0.0814 |
-| full                                   |     100 |   37.4462 | 40.2347 |
-| strip                                  |     100 |   13.4205 | 16.2620 |
-| grid                                   |     100 |    7.5674 | 10.8758 |
-| icon                                   |     100 |    4.4671 |  6.0849 |
-| Stash open                             |     100 |    4.4618 |  6.1202 |
-| Tab index                              |     100 |    7.5051 |  8.9086 |
-| Fresh stash capture and classification |     100 |   13.9601 | 15.9173 |
+| foreground                             |     100 |    0.0999 |  0.1214 |
+| full                                   |     100 |   35.8556 | 38.0370 |
+| strip                                  |     100 |   13.9366 | 16.1849 |
+| grid                                   |     100 |    7.1053 |  8.5348 |
+| icon                                   |     100 |    4.2311 |  5.6821 |
+| Stash open                             |     100 |    5.2548 |  6.8215 |
+| Tab index                              |     100 |    7.0526 |  8.4305 |
+| Fresh stash capture and classification |     100 |   12.5653 | 14.4011 |
 
 The grid row measures inventory capture alone. The strip covers a tooltip and the icon is the inventory sort control.
 
+## Stash scanning and diagnostics
+
+On an earlier 28-item layout, three full scans with marking and clicks intercepted took 1.292, 1.294 and 1.514 seconds. The median was 6.7× faster than the same read-only workload on `1ad4702`. Both versions requested eight junk and fifteen favorite actions per pass. The new scanner confirms a second hover before marking. Four slots did not parse. The live capture table above used a different layout.
+
+Returning from a diagnostic screenshot including fresh capture took 34.2 ms across ten paired trials (median). PNG encoding and file writing completed in the background.
+
 ## Live tooltip detection
+
+The tooltip, single-hover TTS and item action measurements below are retained from `f899d0c`. They measure separate operations from the confirmed stash scan.
 
 All 28 occupied slots produced a crop within the 800 ms polling budget. One pass without warm-up timed Stash.hover_item through the first nonempty detection on fresh tooltip strips. Between slots the pointer returned to its starting position for 220 ms outside the timer. This includes mouse travel and polling. Crop identity, stability and overlay paint were not verified.
 
@@ -74,24 +82,24 @@ The 71 tooltip fixtures each run 30 times. Confirmation reuses the same frame. I
 
 | Operation                | Samples | Median ms |  P95 ms |
 | ------------------------ | ------: | --------: | ------: |
-| detect                   |    2130 |    4.1402 | 21.4013 |
-| confirm                  |    2130 |    0.0373 |  0.0657 |
-| histogram                |    2130 |    0.3176 |  0.4843 |
-| markers                  |    2130 |    3.1492 | 15.5396 |
-| inventory                |      30 |    5.0867 |  5.5697 |
-| import                   |      30 |    0.0135 |  0.0176 |
-| stash_tab_2160p          |      30 |    0.1017 |  0.1502 |
-| stash_grid_2160p         |      30 |    5.2376 |  6.0847 |
-| stash_partial            |      30 |    2.4972 |  2.9191 |
-| stash_unchanged          |      30 |    0.0185 |  0.0224 |
-| stash_emptied            |      30 |    3.7498 |  4.1434 |
-| stash_capacity           |      30 |    0.9983 |  1.2579 |
-| inventory_open_1920x1080 |      30 |    0.2519 |  0.3238 |
-| inventory_open_2560x1440 |      30 |    0.4844 |  0.5700 |
-| inventory_open_5120x1440 |      30 |    0.4879 |  0.5462 |
-| inventory_open_3440x1440 |      30 |    0.4901 |  0.5688 |
-| inventory_open_3840x2160 |      30 |    0.9298 |  0.9840 |
-| inventory_markings       |      60 |    1.9456 |  2.3283 |
+| detect                   |    2130 |    4.1586 | 22.4359 |
+| confirm                  |    2130 |    0.0398 |  0.0744 |
+| histogram                |    2130 |    0.3195 |  0.4548 |
+| markers                  |    2130 |    3.2004 | 15.6807 |
+| inventory                |      30 |    5.0624 |  5.5755 |
+| import                   |      30 |    0.0119 |  0.0174 |
+| stash_tab_2160p          |      30 |    0.1061 |  0.1531 |
+| stash_grid_2160p         |      30 |    5.3868 |  6.0947 |
+| stash_partial            |      30 |    2.4289 |  2.8450 |
+| stash_unchanged          |      30 |    0.0174 |  0.0249 |
+| stash_emptied            |      30 |    3.6220 |  4.0239 |
+| stash_capacity           |      30 |    0.9811 |  1.1353 |
+| inventory_open_1920x1080 |      30 |    0.2338 |  0.2988 |
+| inventory_open_2560x1440 |      30 |    0.4889 |  0.5448 |
+| inventory_open_5120x1440 |      30 |    0.4976 |  0.5846 |
+| inventory_open_3440x1440 |      30 |    0.4914 |  0.5857 |
+| inventory_open_3840x2160 |      30 |    0.9296 |  1.0106 |
+| inventory_markings       |      60 |    1.9250 |  2.2328 |
 
 ## Offline planner, profile and item processing
 
@@ -103,51 +111,51 @@ Each round processes 58 captured TTS items. Cleanup normalizes lines and checks 
 
 | Operation            | Samples | Median ms | P95 ms |
 | -------------------- | ------: | --------: | -----: |
-| d2core_import        |      30 |    0.5624 | 0.6872 |
-| maxroll_board        |      30 |    0.0146 | 0.0182 |
-| d4guides_board       |      30 |    0.0072 | 0.0098 |
-| mobalytics_board     |      30 |    0.0085 | 0.0118 |
-| infinitybuilds_board |      30 |    0.0083 | 0.0105 |
-| d4builds_seal        |      30 |    0.1290 | 0.1758 |
-| gold                 |      90 |    0.0030 | 0.0068 |
-| experience           |      30 |    0.0044 | 0.0060 |
-| transfer_verify      |      30 |    0.0061 | 0.0081 |
-| profile_load         |      30 |    0.7700 | 3.2491 |
-| profile_save         |      30 |    0.5455 | 0.7121 |
-| tts_cleanup          |    1740 |    0.0071 | 0.0142 |
-| parse_charms         |     360 |    0.0423 | 0.0752 |
-| filter_charms        |     360 |    0.0023 | 0.0049 |
-| fast_feedback        |    1740 |    0.0371 | 0.0892 |
-| parse_equipment      |     840 |    0.0478 | 0.0810 |
-| filter_equipment     |     840 |    0.0056 | 0.0177 |
-| parse_seals          |     180 |    0.0455 | 0.0708 |
-| filter_seals         |     180 |    0.0085 | 0.0131 |
-| parse_sigils         |      90 |    0.0136 | 0.0246 |
-| filter_sigils        |      90 |    0.0034 | 0.0089 |
-| parse_special        |     150 |    0.0059 | 0.0107 |
-| filter_special       |     150 |    0.0007 | 0.0012 |
-| parse_tributes       |     120 |    0.0047 | 0.0090 |
-| filter_tributes      |     120 |    0.0027 | 0.0060 |
-| paragon              |      30 |    0.0285 | 0.0440 |
+| d2core_import        |      30 |    0.5553 | 0.6765 |
+| maxroll_board        |      30 |    0.0142 | 0.0187 |
+| d4guides_board       |      30 |    0.0072 | 0.0122 |
+| mobalytics_board     |      30 |    0.0091 | 0.0115 |
+| infinitybuilds_board |      30 |    0.0084 | 0.0120 |
+| d4builds_seal        |      30 |    0.1314 | 0.1679 |
+| gold                 |      90 |    0.0030 | 0.0070 |
+| experience           |      30 |    0.0043 | 0.0059 |
+| transfer_verify      |      30 |    0.0061 | 0.0083 |
+| profile_load         |      30 |    0.7740 | 1.0156 |
+| profile_save         |      30 |    0.5231 | 0.7381 |
+| tts_cleanup          |    1740 |    0.0073 | 0.0143 |
+| parse_charms         |     360 |    0.0442 | 0.0736 |
+| filter_charms        |     360 |    0.0024 | 0.0045 |
+| fast_feedback        |    1740 |    0.0361 | 0.0839 |
+| parse_equipment      |     840 |    0.0494 | 0.0781 |
+| filter_equipment     |     840 |    0.0055 | 0.0162 |
+| parse_seals          |     180 |    0.0470 | 0.0611 |
+| filter_seals         |     180 |    0.0083 | 0.0139 |
+| parse_sigils         |      90 |    0.0141 | 0.0241 |
+| filter_sigils        |      90 |    0.0035 | 0.0089 |
+| parse_special        |     150 |    0.0066 | 0.0130 |
+| filter_special       |     150 |    0.0008 | 0.0015 |
+| parse_tributes       |     120 |    0.0050 | 0.0096 |
+| filter_tributes      |     120 |    0.0029 | 0.0058 |
+| paragon              |      30 |    0.0292 | 0.0494 |
 
 ## Offline desktop overlays
 
-Withdrawn Tk windows exercise event countdown labels, a reusable two-line Fast Vision textbox, a Paragon grid with 63 allocated nodes and a highlighted match with one affix marker. Event timers use local fallback schedules with simulated focus. These measurements exclude physical display latency.
+Withdrawn Tk windows exercise event countdown labels, an identical two-line Fast Vision command that renews the existing textbox timer, a Paragon grid with 63 allocated nodes and a highlighted match with one affix marker. Event timers use local fallback schedules with simulated focus. These measurements exclude physical display latency.
 
 | Operation      | Samples | Median ms | P95 ms |
 | -------------- | ------: | --------: | -----: |
-| event_timers   |      30 |    0.1197 | 0.2075 |
-| fast_draw      |      30 |    0.2276 | 0.3528 |
-| paragon_draw   |      30 |    0.2575 | 0.3826 |
-| highlight_draw |      30 |    1.2910 | 1.7690 |
+| event_timers   |      30 |    0.0999 | 0.1669 |
+| fast_draw      |      30 |    0.0169 | 0.0255 |
+| paragon_draw   |      30 |    0.2626 | 0.4246 |
+| highlight_draw |      30 |    0.9289 | 1.3514 |
 
 ## Coverage limits
 
-The benchmarks cover selected operations. Live planner authentication, browser navigation, remote schedule downloads, full profile editor interactions, automatic filtering of an entire tab and time to visible pixels remain unmeasured. The local non-Selenium suite after the changes passed 1,358 tests with one skip.
+The benchmarks cover selected operations. Live planner authentication, browser navigation, remote schedule downloads, full profile editor interactions, a complete scan with real marking enabled and time to visible pixels remain unmeasured. The local non-Selenium suite after the changes passed 1,369 tests with one skip.
 
 ## Supporting measurements from the original revision
 
-The following test measurements predate the new benchmark cases.
+The guide and application call measurements below predate the new benchmark cases. They are historical and include the old eager Sigils tab load.
 
 ### Maxroll guide imports
 
@@ -179,46 +187,46 @@ A separate serial non-Selenium run used sys.setprofile and perf_counter_ns from 
 | profiles/sigil/tab.py load                |       7 |   14.7221 |      — |
 | settings/loader.py load                   |      14 |    0.9698 |      — |
 
-### Feature coverage and test workload
+## Feature coverage and test workload
 
-`uv run pytest -m "not selenium" -n logical --junitxml=result.xml -o junit_duration_report=call` ran with 16 workers in 13.23 seconds. 1,355 passed and one skipped. The table sums passed test body durations by directory from millisecond-resolution JUnit output. Concurrent tests overlap and short calls round to zero. Use these totals to compare suite costs only.
+`uv run pytest -m "not selenium" -n logical --junitxml=result.xml -o junit_duration_report=call` ran with 16 workers in 10.19 seconds. 1,369 passed and one skipped. The table sums passed test body durations by directory from millisecond-resolution JUnit output. Concurrent tests overlap and short calls round to zero. Use these totals to compare suite costs only.
 
 | Area                     | Passed | Sum of test times (ms) |
 | ------------------------ | -----: | ---------------------: |
-| app                      |     24 |                     21 |
-| automation               |     44 |                    478 |
-| automation/window        |     10 |                      3 |
-| desktop                  |     28 |                    246 |
-| game_data                |     18 |                     32 |
-| hooks                    |     22 |                     61 |
-| importing                |     72 |                     32 |
-| importing/d2core         |     89 |                     31 |
-| importing/d4builds       |     30 |                     10 |
-| importing/d4guides       |     24 |                     24 |
-| importing/gui            |     16 |                     70 |
-| importing/infinitybuilds |     32 |                     31 |
-| importing/maxroll        |     50 |                  12137 |
-| importing/mobalytics     |     32 |                     19 |
-| integration              |      5 |                     68 |
+| app                      |     24 |                     22 |
+| automation               |     46 |                    528 |
+| automation/window        |     10 |                      4 |
+| desktop                  |     29 |                    239 |
+| game_data                |     18 |                     27 |
+| hooks                    |     22 |                     63 |
+| importing                |     72 |                     37 |
+| importing/d2core         |     89 |                     29 |
+| importing/d4builds       |     30 |                     11 |
+| importing/d4guides       |     24 |                     16 |
+| importing/gui            |     16 |                     56 |
+| importing/infinitybuilds |     32 |                     40 |
+| importing/maxroll        |     50 |                   9774 |
+| importing/mobalytics     |     32 |                     17 |
+| integration              |      5 |                     75 |
 | item                     |      5 |                      0 |
 | item/data                |      4 |                      0 |
-| item/filter              |    120 |                     64 |
-| loot                     |     26 |                    951 |
-| loot/highlighting        |     28 |                    724 |
-| overlay                  |     14 |                    236 |
-| overlay/widget           |     15 |                      4 |
+| item/filter              |    121 |                     80 |
+| loot                     |     27 |                   1255 |
+| loot/highlighting        |     29 |                    593 |
+| overlay                  |     15 |                    157 |
+| overlay/widget           |     15 |                      6 |
 | paragon                  |     22 |                      0 |
-| paragon/overlay          |     13 |                      0 |
-| perception               |     26 |                     62 |
+| paragon/overlay          |     14 |                      0 |
+| perception               |     27 |                     76 |
 | perception/backend       |      4 |                      0 |
-| perception/capture       |      5 |                     22 |
-| perception/matching      |     24 |                    137 |
-| perception/parser        |     14 |                     12 |
-| perception/tooltip       |     28 |                    137 |
-| profiles                 |    247 |                   1923 |
-| root                     |     22 |                     21 |
-| settings                 |    116 |                   1675 |
-| tools                    |    126 |                   7528 |
+| perception/capture       |      5 |                     12 |
+| perception/matching      |     24 |                    146 |
+| perception/parser        |     14 |                     11 |
+| perception/tooltip       |     28 |                    162 |
+| profiles                 |    247 |                   1758 |
+| root                     |     22 |                     22 |
+| settings                 |    116 |                   2264 |
+| tools                    |    131 |                   7732 |
 
 ## Manual benchmark runbook
 
