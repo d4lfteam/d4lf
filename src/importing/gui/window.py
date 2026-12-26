@@ -22,7 +22,6 @@ from src.desktop.activity import QtLogHandler
 from src.desktop.widgets import CheckmarkCheckBox
 from src.importing.contracts import ImportOptions, ImportRequest, ImportSession, ImportSourceError, VariantMetadata
 from src.importing.gui.constants import (
-    _CHECKBOX_CONFIGS,
     GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP,
     IMPORTER_WINDOW_LOGGERS,
     INSTRUCTIONS_TEXT,
@@ -62,15 +61,6 @@ def select_variants_dialog(parent: QWidget, variants: list[VariantMetadata], sou
 
 class ImporterWindow(QMainWindow):
     import_completed = pyqtSignal()
-
-    import_aspect_upgrades_checkbox: CheckmarkCheckBox
-    import_charms_checkbox: CheckmarkCheckBox
-    import_seals_checkbox: CheckmarkCheckBox
-    add_to_profiles_checkbox: CheckmarkCheckBox
-    import_gas_checkbox: CheckmarkCheckBox
-    require_all_gas_checkbox: CheckmarkCheckBox
-    export_paragon_checkbox: CheckmarkCheckBox
-    multi_build_checkbox: CheckmarkCheckBox
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -127,10 +117,43 @@ class ImporterWindow(QMainWindow):
         layout.addLayout(row)
 
     def _build_options(self, layout: QVBoxLayout) -> None:
-        for config in _CHECKBOX_CONFIGS:
-            setattr(
-                self, config.name, self._generate_checkbox(config.label, config.setting, config.tooltip, config.default)
-            )
+        self.import_aspect_upgrades_checkbox = self._generate_checkbox(
+            "Import Aspect Upgrades",
+            "import_aspect_upgrades",
+            "If legendary aspects are in the build, do you want an aspect upgrades section generated for them?",
+            default=True,
+        )
+        self.import_charms_checkbox = self._generate_checkbox(
+            "Import Charms",
+            "import_charms",
+            "If a build has charms, should they be included in the imported profile? D4Guides requires Google Chrome for this option.",
+            default=True,
+        )
+        self.import_seals_checkbox = self._generate_checkbox(
+            "Import Seals",
+            "import_seals",
+            "If a build has seals, should they be included in the imported profile? D4Guides requires Google Chrome for this option.",
+            default=True,
+        )
+        self.add_to_profiles_checkbox = self._generate_checkbox(
+            "Add to profiles",
+            "add_to_profiles",
+            "Do you want to add this build to your active profiles upon generating?",
+        )
+        self.import_gas_checkbox = self._generate_checkbox(
+            "Include GAs",
+            "import_greater_affixes",
+            "Include the greater affix tags from the build, making it look for GAs?",
+        )
+        self.require_all_gas_checkbox = self._generate_checkbox(
+            "Require all GAs", "require_all_greater_affixes", "Are the GAs required to match the item?"
+        )
+        self.export_paragon_checkbox = self._generate_checkbox(
+            "Import Paragon", "export_paragon", "Import paragon boards for the paragon overlay?"
+        )
+        self.multi_build_checkbox = self._generate_checkbox(
+            "Multi Build Import", "multi_build_import", "Import multiple builds from the link?"
+        )
 
         self._update_greater_affix_dependency()
         self.import_gas_checkbox.stateChanged.connect(self._update_greater_affix_dependency)
@@ -147,10 +170,12 @@ class ImporterWindow(QMainWindow):
         grid.addWidget(self.multi_build_checkbox, 2, 1)
         layout.addLayout(grid)
 
-    def _generate_checkbox(self, name: str, setting: str, description: str, default: str) -> CheckmarkCheckBox:
+    def _generate_checkbox(
+        self, name: str, setting: str, description: str, *, default: bool = False
+    ) -> CheckmarkCheckBox:
         checkbox = CheckmarkCheckBox(name)
         val = self.settings.value(setting, default)
-        checkbox.setChecked(val is True or str(val).casefold() == "true")
+        checkbox.setChecked(str(val).casefold() == "true")
         checkbox.setToolTip(description)
         checkbox.stateChanged.connect(lambda: self.settings.setValue(setting, checkbox.isChecked()))
         return checkbox

@@ -1,14 +1,8 @@
-import pytest
-from PyQt6.QtWidgets import QApplication, QDialog
+from PyQt6.QtWidgets import QDialog
 
 from src.profiles import DynamicSealFilterModel, SealFilterModel
 from src.profiles.pool_controls.filter_tabs import FilterTabGroup
 from src.profiles.pool_controls.group_editor import GroupEditor
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _seal_editor(model: DynamicSealFilterModel) -> GroupEditor[SealFilterModel]:

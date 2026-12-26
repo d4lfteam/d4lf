@@ -1,8 +1,7 @@
-import importlib
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QMessageBox
 
 import src.profiles.editor.profile.tab as profile_tab_module
 from src.profiles import (
@@ -24,11 +23,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from tests.profiles.conftest import FakeEditor
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 pytestmark = pytest.mark.usefixtures("fake_tab_editor")
@@ -195,8 +189,3 @@ def test_check_close_save_uses_session_dirty(qapp, monkeypatch, tmp_path: Path) 
     monkeypatch.setattr(tab, "confirm_discard_changes", lambda: False)
 
     assert tab.check_close_save() is False
-
-
-def test_profile_tab_module_is_importable() -> None:
-    module = importlib.import_module("src.profiles.editor.profile.tab")
-    assert hasattr(module, "ProfileTab")

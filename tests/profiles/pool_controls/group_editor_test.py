@@ -1,13 +1,7 @@
-import pytest
-from PyQt6.QtWidgets import QApplication, QPushButton, QWidget
+from PyQt6.QtWidgets import QPushButton, QWidget
 
 from src.profiles import DynamicItemFilterModel, DynamicSealFilterModel, ItemFilterModel, SealFilterModel
 from src.profiles.pool_controls.group_editor import GroupEditor
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _pool_button_texts(editor: QWidget) -> list[str]:

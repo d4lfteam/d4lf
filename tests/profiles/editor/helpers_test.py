@@ -1,6 +1,10 @@
-import importlib
+from src.profiles.editor import searchable_combo
 
 
-def test_helpers_module_is_importable() -> None:
-    module = importlib.import_module("src.profiles.editor.helpers")
-    assert hasattr(module, "create_readonly_line_edit")
+def test_contains_search_matches_inside_names(qapp) -> None:
+    combo = searchable_combo(["Cold Damage", "Armor"], match_contains=True)
+    completer = combo.completer()
+    assert completer is not None
+    completer.setCompletionPrefix("Damage")
+    assert completer.completionCount() == 1
+    assert completer.currentCompletion() == "Cold Damage"

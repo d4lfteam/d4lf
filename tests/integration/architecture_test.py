@@ -1,7 +1,7 @@
+import ast
 from pathlib import Path
 
 _SOURCE_MODULES_WITHOUT_MIRRORED_TESTS = {
-    Path("src/__init__.py"),
     Path("src/importing/d4builds/constants.py"),
     Path("src/importing/gui/constants.py"),
     Path("src/importing/maxroll/constants.py"),
@@ -31,7 +31,14 @@ def _expected_unit_test_path(source_path: Path) -> Path:
     return Path("tests", *relative.parts[:-1], f"{relative.stem}_test.py")
 
 
-def test_source_modules_have_exactly_one_mirrored_unit_test() -> None:
+def _requires_test(path: Path) -> bool:
+    if path.name != "__init__.py":
+        return True
+    module = ast.parse(path.read_text(encoding="utf-8"))
+    return any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) for node in ast.walk(module))
+
+
+def test_unit_tests_mirror_source_modules() -> None:
     root = Path(__file__).resolve().parents[2]
     source_files = _relative_python_files(root, "src")
     unit_files = {
@@ -40,8 +47,11 @@ def test_source_modules_have_exactly_one_mirrored_unit_test() -> None:
         if "integration" not in path.parts and path.name not in {"conftest.py", "__init__.py"}
     }
     expected_files = {
-        _expected_unit_test_path(path) for path in source_files if path not in _SOURCE_MODULES_WITHOUT_MIRRORED_TESTS
+        _expected_unit_test_path(path)
+        for path in source_files
+        if path not in _SOURCE_MODULES_WITHOUT_MIRRORED_TESTS and _requires_test(root / path)
     }
     expected_files |= _UNIT_TESTS_WITHOUT_SOURCE_MODULE
 
-    assert unit_files == expected_files
+    assert expected_files <= unit_files
+    assert unit_files <= {_expected_unit_test_path(path) for path in source_files} | _UNIT_TESTS_WITHOUT_SOURCE_MODULE

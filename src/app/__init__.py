@@ -1,17 +1,4 @@
 from src.app.backend import run_backend
-from src.app.startup import (
-    SETUP_INSTRUCTIONS_URL,
-    check_for_proper_tts_configuration,
-    get_d4_local_prefs_file,
-    prepare_runtime_directories,
-    show_settings_load_error,
-)
+from src.app.startup import prepare_runtime_directories, show_settings_load_error
 
-__all__ = [
-    "SETUP_INSTRUCTIONS_URL",
-    "check_for_proper_tts_configuration",
-    "get_d4_local_prefs_file",
-    "prepare_runtime_directories",
-    "run_backend",
-    "show_settings_load_error",
-]
+__all__ = ["prepare_runtime_directories", "run_backend", "show_settings_load_error"]

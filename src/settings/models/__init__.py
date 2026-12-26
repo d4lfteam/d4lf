@@ -1,24 +1,5 @@
-from .core import (
-    CATEGORY_KEY,
-    CATEGORY_ORDER,
-    HIDE_FROM_GUI_KEY,
-    IS_HOTKEY_KEY,
-    LIVE_RELOAD_GROUP_KEY,
-    AdvancedOptionsModel,
-    AspectFilterType,
-    BrowserType,
-    CharModel,
-    CosmeticFilterType,
-    ItemRefreshType,
-    LogLevels,
-    MoveItemsType,
-    SettingsCategory,
-    ThemeType,
-    UnfilteredUniquesType,
-    VisionModeType,
-)
+from .core import IS_HOTKEY_KEY, LIVE_RELOAD_GROUP_KEY, AdvancedOptionsModel, CharModel
 from .general import GeneralModel
-from .ui import UiOffsetsModel, UiPosModel, UiRoiModel
 
 type SectionModel = AdvancedOptionsModel | CharModel | GeneralModel
 # INI section name -> settings model, in settings GUI order
@@ -29,27 +10,11 @@ SECTION_MODELS: dict[str, type[SectionModel]] = {
 }
 
 __all__ = [
-    "CATEGORY_KEY",
-    "CATEGORY_ORDER",
-    "HIDE_FROM_GUI_KEY",
     "IS_HOTKEY_KEY",
     "LIVE_RELOAD_GROUP_KEY",
     "SECTION_MODELS",
     "AdvancedOptionsModel",
-    "AspectFilterType",
-    "BrowserType",
     "CharModel",
-    "CosmeticFilterType",
     "GeneralModel",
-    "ItemRefreshType",
-    "LogLevels",
-    "MoveItemsType",
     "SectionModel",
-    "SettingsCategory",
-    "ThemeType",
-    "UiOffsetsModel",
-    "UiPosModel",
-    "UiRoiModel",
-    "UnfilteredUniquesType",
-    "VisionModeType",
 ]

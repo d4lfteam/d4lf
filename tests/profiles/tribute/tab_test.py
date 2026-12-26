@@ -1,7 +1,6 @@
 from typing import ClassVar, override
 
-import pytest
-from PyQt6.QtWidgets import QApplication, QDialog, QPushButton
+from PyQt6.QtWidgets import QDialog, QPushButton
 
 from src.game_data import ItemRarity
 from src.profiles import TributeFilterModel
@@ -36,11 +35,6 @@ class _AcceptedRarityPicker(QDialog):
 
 class _FakeLoader:
     tribute_dict: ClassVar[dict[str, str]] = {"tribute_of_test": "Tribute Of Test"}
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _button(tab: TributesTab, text: str) -> QPushButton:

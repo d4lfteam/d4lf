@@ -1,20 +1,8 @@
-import importlib
-
 import pytest
-from PyQt6.QtWidgets import QApplication, QDialog
+from PyQt6.QtWidgets import QDialog
 
 from src.game_data import SigilRules
 from src.profiles.sigil.dialogs import CreateSigil
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
-
-
-def test_dialogs_module_is_importable() -> None:
-    module = importlib.import_module("src.profiles.sigil.dialogs")
-    assert hasattr(module, "CreateSigil")
 
 
 @pytest.mark.parametrize("list_type", ["whitelist", "blacklist"])

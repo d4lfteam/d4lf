@@ -1,20 +1,5 @@
-import importlib
-
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.game_data import GameCatalog, ItemType
 from src.profiles.affix.picker import ItemTypePicker
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
-
-
-def test_picker_module_is_importable() -> None:
-    module = importlib.import_module("src.profiles.affix.picker")
-    assert hasattr(module, "ItemTypePicker")
 
 
 def test_picker_uses_catalog_labels(qapp, monkeypatch) -> None:

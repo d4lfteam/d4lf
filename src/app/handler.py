@@ -30,16 +30,7 @@ from src.loot import (
 )
 from src.overlay import InventoryExpTracker, is_open, open_overlay, request_close
 from src.overlay import set_busy_checker as set_info_busy_checker
-from src.settings import (
-    HOTKEY_SETTING_KEYS,
-    LANGUAGE_SETTING_KEYS,
-    MANUAL_RESTART_SETTING_KEYS,
-    VISION_MODE_TYPE_SETTING_KEY,
-    ItemRefreshType,
-    VisionModeType,
-    get_settings,
-    has_any_changed,
-)
+from src.settings import HOTKEY_SETTING_KEYS, LANGUAGE_SETTING_KEYS, ItemRefreshType, VisionModeType, get_settings
 from src.settings.hotkeys import add_hotkey, remove_hotkey
 lazy from src.paragon.overlay import request_close as request_close_paragon
 lazy from src.paragon.overlay import run_paragon_overlay
@@ -58,7 +49,6 @@ class ScriptHandler:
         self._vision_mode_was_running_before_overlay: bool = False
         self._hotkey_handles: list[int] = []
         self._runtime_config_lock = threading.RLock()
-        self._manual_restart_warning: bool = False
         self._config = get_settings()
         self._win_spec = WindowSpec(self._config.advanced_options.process_name)
         self._language = self._config.general.language
@@ -77,16 +67,12 @@ class ScriptHandler:
 
     def _on_config_changed(self, changed_keys: AbstractSet[str]) -> None:
         with self._runtime_config_lock:
-            if has_any_changed(changed_keys, HOTKEY_SETTING_KEYS):
+            if not HOTKEY_SETTING_KEYS.isdisjoint(changed_keys):
                 self._clear_key_binds()
                 self.setup_key_binds()
                 LOGGER.info("Reloaded hotkeys from updated settings")
-            if has_any_changed(changed_keys, LANGUAGE_SETTING_KEYS):
+            if not LANGUAGE_SETTING_KEYS.isdisjoint(changed_keys):
                 self._refresh_language_assets()
-            if VISION_MODE_TYPE_SETTING_KEY in changed_keys:
-                self._notify_manual_restart_required("vision mode changes")
-            elif has_any_changed(changed_keys, MANUAL_RESTART_SETTING_KEYS):
-                self._notify_manual_restart_required("settings changes")
 
     def _refresh_language_assets(self) -> None:
         if self._config.general.language == self._language:
@@ -95,13 +81,6 @@ class ScriptHandler:
         GameCatalog().load_data()
         self._language = self._config.general.language
         LOGGER.info("Reloaded language assets for %s", self._language)
-
-    def _notify_manual_restart_required(self, reason: str) -> None:
-        if self._manual_restart_warning:
-            return
-
-        self._manual_restart_warning = True
-        LOGGER.warning("Please restart d4lf manually to apply %s.", reason)
 
     def toggle_paragon_overlay(self) -> None:
         if self.paragon_overlay_thread is not None and self.paragon_overlay_thread.is_alive():

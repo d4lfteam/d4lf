@@ -1,13 +1,7 @@
-import pytest
-from PyQt6.QtWidgets import QApplication, QDialog
+from PyQt6.QtWidgets import QDialog
 
 from src.profiles import AffixFilterCountModel, AffixFilterModel
 from src.profiles.pool_controls import AffixPoolSection
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _pool() -> AffixFilterCountModel:

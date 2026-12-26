@@ -1,15 +1,7 @@
 from pathlib import Path
 
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.profiles import LoadedProfile, ProfileModel, TributeFilterModel
 from src.profiles.editor.profile.core import ProfileEditor
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _editor(profile: ProfileModel) -> ProfileEditor:

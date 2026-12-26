@@ -1,14 +1,9 @@
 import pytest
-from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtWidgets import QWidget
 
 from src.game_data import GameCatalog
 from src.profiles import CharmFilterModel, ItemFilterModel, SealFilterModel
 from src.profiles.pool_controls.helpers import affix_dict_for_widget, get_affixes_for_set, get_set_and_base_for_key
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 class ConfigParent(QWidget):

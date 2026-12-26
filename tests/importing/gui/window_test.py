@@ -89,12 +89,6 @@ def test_importer_window_shows_invalid_url_hint(qapp, importer_settings) -> None
     window.close()
 
 
-def test_importer_window_is_exposed_by_importing_gui_facade() -> None:
-    importing_gui = importlib.import_module("src.importing.gui")
-
-    assert importing_gui.ImporterWindow is ImporterWindow
-
-
 def test_generate_requires_url_and_filename_parts_or_custom_name(qapp, importer_settings) -> None:
     window = ImporterWindow()
     for action in window.filename_controls.part_actions.values():

@@ -1,7 +1,6 @@
 from typing import override
 
-import pytest
-from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox, QPushButton
+from PyQt6.QtWidgets import QDialog, QMessageBox, QPushButton
 
 from src.profiles.editor import RuleListTab
 
@@ -40,11 +39,6 @@ class _StubRuleListTab(RuleListTab[str]):
     @override
     def to_display_text(self, item: str) -> str:
         return f"Item: {item}"
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _button(tab: _StubRuleListTab, label: str) -> QPushButton:

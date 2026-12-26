@@ -1,14 +1,6 @@
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.game_data import ItemType
 from src.profiles import DynamicItemFilterModel, ItemFilterModel
 from src.profiles.affix import AffixesTab, AffixGroupEditor, ItemTypePicker
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_item_type_picker_selection_and_clear(qapp, mock_ini_loader) -> None:

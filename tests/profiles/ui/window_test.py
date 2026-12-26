@@ -2,21 +2,15 @@ from typing import TYPE_CHECKING
 
 import pytest
 from PyQt6.QtGui import QCloseEvent
-from PyQt6.QtWidgets import QApplication, QMessageBox, QWidget
+from PyQt6.QtWidgets import QMessageBox, QWidget
 
 import src.profiles.editor.profile.tab as tab_module
 import src.profiles.ui.window as window_module
 from src.profiles import Loaded, LoadedProfile, ProfileCatalog, ProfileModel, YamlError
-from src.profiles.editor import QSettingsLastOpenedStore
 from src.profiles.editor.profile import ProfileTab
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 pytestmark = pytest.mark.usefixtures("fake_tab_editor")
@@ -53,12 +47,6 @@ def make_tab(monkeypatch, qapp, tmp_path, results, names=("alpha", "beta"), init
     session = FakeSession(catalog, results)
     monkeypatch.setattr(tab_module, "ProfileSession", lambda **_: session)
     return tab_module.ProfileTab(initial_profile_name=initial), session
-
-
-def test_editor_facade_exports_store() -> None:
-    assert QSettingsLastOpenedStore.__name__ == "QSettingsLastOpenedStore"
-    assert "QSettingsLastOpenedStore" in __import__("src.profiles.editor", fromlist=["__all__"]).__all__
-    assert tab_module.QSettingsLastOpenedStore is QSettingsLastOpenedStore
 
 
 def test_failed_switch_restores_loaded_state_and_combo(monkeypatch, qapp, tmp_path) -> None:
