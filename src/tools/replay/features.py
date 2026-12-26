@@ -19,10 +19,10 @@ from src.importing.mobalytics.paragon import extract_mobalytics_paragon_steps
 from src.item.filter.evaluator import FilterEvaluator
 from src.item.filter.rules import LoadedRules
 from src.loot.colors import get_filter_colors
-from src.loot.fast import fast_feedback
+from src.loot.fast import FeedbackStyle, fast_feedback
 from src.overlay import statistics
 from src.overlay.settings import InfoSettings
-from src.paragon.transform import NODES_LEN, nodes_to_grid, transform_flat_index
+from src.paragon.transform import NODES_LEN, nodes_to_grid
 from src.perception import parse_item_text
 from src.perception.listener import find_item_start, fix_data
 from src.profiles import ProfileDocumentStore
@@ -106,6 +106,7 @@ def replay_features(rounds: int, times: Timings) -> None:
                 "profile_save", partial(store.save_existing, loaded=loaded, profile=loaded.profile, source="benchmark")
             )
             engine = evaluator(loaded.profile)
+            style = FeedbackStyle.current()
             for category, index, lines, expected in inputs:
                 cleaned = sample.measure("tts_cleanup", partial(clean_item, lines))
                 item = sample.measure(f"parse_{category}", partial(parse_item_text, cleaned))
@@ -113,14 +114,12 @@ def replay_features(rounds: int, times: Timings) -> None:
                     msg = f"Unexpected parsed item for {category}[{index}]: {item}"
                     raise ValueError(msg)
                 result = sample.measure(f"filter_{category}", partial(engine.should_keep, item))
-                feedback = sample.measure("fast_feedback", partial(fast_feedback, item, result))
+                feedback = sample.measure("fast_feedback", partial(fast_feedback, item, result, style))
                 expected_lines = expected_feedback(category, index)
                 if result.skipped or result.keep != (expected_lines is not None) or feedback != expected_lines:
                     msg = f"Unexpected filter result for {category}[{index}]: {result}, feedback={feedback}"
                     raise ValueError(msg)
-            grid = sample.measure(
-                "paragon", lambda: nodes_to_grid([nodes[transform_flat_index(i, 1)] for i in range(NODES_LEN)])
-            )
+            grid = sample.measure("paragon", lambda: nodes_to_grid(nodes, 1))
             if grid != [list(row) for row in zip(*nodes_to_grid(nodes), strict=True)][::-1]:
                 msg = "Incorrect board rotation"
                 raise ValueError(msg)
