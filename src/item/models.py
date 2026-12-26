@@ -37,6 +37,6 @@ class MatchedFilter:
 
 @dataclass
 class FilterResult:
-    keep: bool
-    matched: list[MatchedFilter]
+    keep: bool = False
+    matched: list[MatchedFilter] = field(default_factory=list)
     skipped: bool = False

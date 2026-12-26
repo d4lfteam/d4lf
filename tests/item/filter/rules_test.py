@@ -1,4 +1,3 @@
-from dataclasses import replace
 from types import SimpleNamespace
 from typing import cast
 
@@ -7,8 +6,8 @@ from src.settings import AspectFilterType, CosmeticFilterType, IniConfigLoaderTy
 
 
 def test_empty_rules_are_independent_snapshots() -> None:
-    first = LoadedRules.empty()
-    second = LoadedRules.empty()
+    first = LoadedRules()
+    second = LoadedRules()
 
     assert first == second
     assert first is not second
@@ -17,7 +16,7 @@ def test_empty_rules_are_independent_snapshots() -> None:
 
 
 def test_loaded_rules_report_any_nonempty_profile_section() -> None:
-    rules = replace(LoadedRules.empty(), affix_filters={"profile": []})
+    rules = LoadedRules(affix_filters={"profile": []})
 
     assert rules.has_profile_rules
 

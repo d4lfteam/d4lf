@@ -15,7 +15,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 def check_affixes(rules: LoadedRules, item: Item) -> FilterResult:
-    res = FilterResult(keep=False, matched=[])
+    res = FilterResult()
     non_tempered_affixes = [affix for affix in item.affixes if affix.type != AffixType.tempered]
     for profile_name, filter_name, filter_spec in rules.equipment_by_type[item.item_type]:
         if not item_power_ok(filter_spec.min_power, item.power):
@@ -40,7 +40,7 @@ def check_affixes(rules: LoadedRules, item: Item) -> FilterResult:
 
 
 def check_aspect_upgrades(rules: LoadedRules, settings: EvaluationSettings, item: Item) -> FilterResult:
-    res = FilterResult(keep=False, matched=[])
+    res = FilterResult()
     if item.codex_upgrade and item.aspect and rules.aspect_upgrade_filters:
         for profile_name in rules.aspect_profiles.get(item.aspect.name, []):
             LOGGER.info(f"{item.original_name} -- Matched build-specific aspects that updates codex")
@@ -59,10 +59,10 @@ def check_aspect_upgrades(rules: LoadedRules, settings: EvaluationSettings, item
 
 
 def check_global_unique_filter(rules: LoadedRules, settings: EvaluationSettings, item: Item) -> FilterResult:
-    res = FilterResult(keep=False, matched=[])
     if not rules.global_unique_filters:
         keep = settings.handle_uniques != UnfilteredUniquesType.junk
-        return FilterResult(keep, [])
+        return FilterResult(keep=keep)
+    res = FilterResult()
     if item.aspect is None:
         return res
     for profile_name, profile_filter in rules.global_unique_filters.items():
@@ -75,8 +75,6 @@ def check_global_unique_filter(rules: LoadedRules, settings: EvaluationSettings,
                 continue
             LOGGER.info(f"{item.original_name} -- Matched {profile_name}.GlobalUniques: {item.aspect.name}")
             res.keep = True
-            matched_full_name = f"{profile_name}.{item.aspect.name}"
-            if filter_item.profile_alias:
-                matched_full_name = f"{filter_item.profile_alias}.{item.aspect.name}"
+            matched_full_name = f"{filter_item.profile_alias or profile_name}.{item.aspect.name}"
             res.matched.append(MatchedFilter(matched_full_name, aspect_match=True))
     return res

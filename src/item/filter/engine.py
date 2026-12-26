@@ -1,12 +1,7 @@
 from typing import TYPE_CHECKING, ClassVar, Self, override
 
 from src.item.filter.evaluator import FilterEvaluator
-from src.item.filter.repository import (
-    ProfileLoadFailure,
-    ProfileLoadListener,
-    ProfileLoadReport,
-    ProfileRulesRepository,
-)
+from src.item.filter.repository import ProfileLoadListener, ProfileLoadReport, ProfileRulesRepository
 from src.item.filter.rules import EvaluationSettings
 from src.settings import IniConfigLoaderType, get_settings
 
@@ -46,25 +41,25 @@ class Filter(FilterEvaluator):
         self._repository.register_profile_failure_listener(listener)
 
     def load_files(self) -> None:
-        self._repository.load_files()
-        self._rules = self._repository.rules
+        self._rules = self._repository.load_files()
+
+    def _refresh_rules(self) -> None:
+        if self._repository.did_files_change():
+            self.load_files()
 
     def get_paragon_filters(self) -> Mapping[str, ParagonPayloadModel]:
-        if not self.files_loaded or self._repository.did_files_change():
-            self.load_files()
+        self._refresh_rules()
         return self.rules.paragon_filters
 
     def for_scan(self) -> FilterEvaluator:
-        if not self.files_loaded or self._repository.did_files_change():
-            self.load_files()
+        self._refresh_rules()
         return FilterEvaluator(self.rules, EvaluationSettings.from_settings(self._current_settings()))
 
     @override
     def should_keep(self, item: Item) -> FilterResult:
-        if not self.files_loaded or self._repository.did_files_change():
-            self.load_files()
+        self._refresh_rules()
         self.evaluation_settings = EvaluationSettings.from_settings(self._current_settings())
         return super().should_keep(item)
 
 
-__all__ = ["Filter", "ProfileLoadFailure", "ProfileLoadReport"]
+__all__ = ["Filter", "ProfileLoadReport"]

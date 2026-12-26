@@ -18,17 +18,14 @@ LOGGER = logging.getLogger(__name__)
 
 
 def check_cosmetic(settings: EvaluationSettings, item: Item) -> FilterResult:
-    res = FilterResult(keep=False, matched=[])
     if settings.handle_cosmetics == CosmeticFilterType.junk or not item.cosmetic_upgrade:
-        return res
+        return FilterResult()
     LOGGER.info(f"{item.original_name} -- Matched new cosmetic")
-    res.keep = True
-    res.matched.append(MatchedFilter("Cosmetics"))
-    return res
+    return FilterResult(keep=True, matched=[MatchedFilter("Cosmetics")])
 
 
 def check_sigil(rules: LoadedRules, item: Item) -> FilterResult:
-    res = FilterResult(keep=False, matched=[])
+    res = FilterResult()
     sigil_item = SigilRules.default().for_item(item)
     if not rules.sigil_filters:
         LOGGER.info(f"{item.original_name} -- Matched Sigils")
@@ -57,7 +54,7 @@ def check_seal_charm_filters(
     section_name: str,
     mythic_name: str,
 ) -> FilterResult:
-    res = FilterResult(keep=False, matched=[])
+    res = FilterResult()
     for profile_name, profile_filter in seal_or_charm_filters.items():
         for filter_item in profile_filter:
             filter_name, filter_spec = single_entry(filter_item.root)
@@ -86,7 +83,7 @@ def check_seal_charm_filters(
 
 
 def check_tribute(rules: LoadedRules, item: Item) -> FilterResult:
-    res = FilterResult(keep=False, matched=[])
+    res = FilterResult()
     if not rules.tribute_filters:
         LOGGER.info(f"{item.original_name} -- Matched Tributes")
         res.keep = True

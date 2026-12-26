@@ -6,11 +6,10 @@ import pytest
 from src.game_data import ItemRarity, ItemType
 from src.item import Affix, Item
 from src.item.filter.evaluator import FilterEvaluator
-from src.item.filter.rules import EvaluationSettings
+from src.item.filter.rules import EvaluationSettings, LoadedRules
 from src.profiles import DynamicCharmFilterModel, DynamicSealFilterModel, SigilPriority, TributeFilterModel
 
 from .conftest import (
-    _rules,
     charms,
     filters,
     seals,
@@ -30,31 +29,29 @@ if typing.TYPE_CHECKING:
 
     from pytest_mock import MockerFixture
 
-    from src.item.filter.rules import LoadedRules
-
 
 FILTERED_SPECIAL_CASES = (
     (
         EvaluationSettings(filter_sigils=False),
-        _rules(sigil_filters={"profile": filters.sigil.sigils}),
+        LoadedRules(sigil_filters={"profile": filters.sigil.sigils}),
         sigil_jalal,
         sigil_rare_blacklisted,
     ),
     (
         EvaluationSettings(filter_tributes=False),
-        _rules(tribute_filters={"profile": TributeFilterModel(name=["tribute_of_harmony"])}),
+        LoadedRules(tribute_filters={"profile": TributeFilterModel(name=["tribute_of_harmony"])}),
         Item(name="tribute_of_harmony", item_type=ItemType.Tribute, rarity=ItemRarity.Magic),
         Item(name="tribute_of_fake", item_type=ItemType.Tribute, rarity=ItemRarity.Magic),
     ),
     (
         EvaluationSettings(filter_seals=False),
-        _rules(seal_filters={"profile": filters.seal_charm.seals}),
+        LoadedRules(seal_filters={"profile": filters.seal_charm.seals}),
         seals[0][2],
         Item(item_type=ItemType.HoradricSeal, rarity=ItemRarity.Rare),
     ),
     (
         EvaluationSettings(filter_charms=False),
-        _rules(charm_filters={"profile": filters.seal_charm.charms}),
+        LoadedRules(charm_filters={"profile": filters.seal_charm.charms}),
         charms[0][2],
         Item(item_type=ItemType.Charm, rarity=ItemRarity.Rare),
     ),
@@ -82,25 +79,27 @@ def test_enabled_special_categories_keep_matches_and_reject_non_matches(
 
 @pytest.mark.parametrize(("_name", "result", "item"), sigils, ids=[name for name, _, _ in sigils])
 def test_sigils(_name: str, result: list[str], item: Item) -> None:
-    test_filter = FilterEvaluator(_rules(sigil_filters={filters.sigil.name: filters.sigil.sigils}))
+    test_filter = FilterEvaluator(LoadedRules(sigil_filters={filters.sigil.name: filters.sigil.sigils}))
     assert sorted(match.profile.split(".")[0] for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
 def test_sigil_empty_lists() -> None:
     test_filter = FilterEvaluator(
-        _rules(sigil_filters={filters.sigil_whitelist_only.name: filters.sigil_whitelist_only.sigils})
+        LoadedRules(sigil_filters={filters.sigil_whitelist_only.name: filters.sigil_whitelist_only.sigils})
     )
     assert test_filter.should_keep(sigil_jalal).matched == []
     assert test_filter.should_keep(sigil_priority).matched[0].profile == filters.sigil_whitelist_only.name
     test_filter = FilterEvaluator(
-        _rules(sigil_filters={filters.sigil_blacklist_only.name: filters.sigil_blacklist_only.sigils})
+        LoadedRules(sigil_filters={filters.sigil_blacklist_only.name: filters.sigil_blacklist_only.sigils})
     )
     assert test_filter.should_keep(sigil_jalal).matched[0].profile == filters.sigil_blacklist_only.name
     assert test_filter.should_keep(sigil_priority).matched == []
 
 
 def test_sigil_priority() -> None:
-    test_filter = FilterEvaluator(_rules(sigil_filters={filters.sigil_priority.name: filters.sigil_priority.sigils}))
+    test_filter = FilterEvaluator(
+        LoadedRules(sigil_filters={filters.sigil_priority.name: filters.sigil_priority.sigils})
+    )
     assert test_filter.should_keep(sigil_priority).matched == []
     test_filter.rules.sigil_filters[next(iter(test_filter.rules.sigil_filters))].priority = SigilPriority.whitelist
     assert test_filter.should_keep(sigil_priority).matched[0].profile == filters.sigil_priority.name
@@ -109,7 +108,9 @@ def test_sigil_priority() -> None:
 def test_sigil_rarity_whitelist_and_blacklist_respect_priority() -> None:
     profile_filter = filters.sigil_rarity_rare_with_whitelist.sigils.model_copy(deep=True)
     profile_filter.blacklist = [filters.sigil_rarity_rare_with_blacklist.sigils.blacklist[0]]
-    test_filter = FilterEvaluator(_rules(sigil_filters={filters.sigil_rarity_rare_with_whitelist.name: profile_filter}))
+    test_filter = FilterEvaluator(
+        LoadedRules(sigil_filters={filters.sigil_rarity_rare_with_whitelist.name: profile_filter})
+    )
 
     assert test_filter.should_keep(sigil_rare_blacklisted).matched == []
     profile_filter.priority = SigilPriority.whitelist
@@ -120,7 +121,7 @@ def test_sigil_rarity_whitelist_and_blacklist_respect_priority() -> None:
 
 
 def test_mythic_sigil_always_kept() -> None:
-    test_filter = FilterEvaluator(_rules(sigil_filters={filters.sigil.name: filters.sigil.sigils}))
+    test_filter = FilterEvaluator(LoadedRules(sigil_filters={filters.sigil.name: filters.sigil.sigils}))
     assert test_filter.should_keep(sigil_mythic_fallback).matched[0].profile == "Mythic Sigil"
 
 
@@ -129,12 +130,12 @@ def test_tributes(_name: str, result: list[str], item: Item) -> None:
     tribute_filter = filters.tributes.tributes
     if tribute_filter is None:
         pytest.fail("tribute fixture must define a filter")
-    test_filter = FilterEvaluator(_rules(tribute_filters={filters.tributes.name: tribute_filter}))
+    test_filter = FilterEvaluator(LoadedRules(tribute_filters={filters.tributes.name: tribute_filter}))
     assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
 def test_tribute_name_only_filter_ignores_rarity() -> None:
-    test_filter = FilterEvaluator(_rules(tribute_filters={"p": TributeFilterModel(name=["tribute_of_harmony"])}))
+    test_filter = FilterEvaluator(LoadedRules(tribute_filters={"p": TributeFilterModel(name=["tribute_of_harmony"])}))
 
     assert test_filter.should_keep(
         Item(name="tribute_of_harmony", rarity=ItemRarity.Magic, item_type=ItemType.Tribute)
@@ -148,7 +149,9 @@ def test_tribute_name_only_filter_ignores_rarity() -> None:
 
 
 def test_tribute_rarity_only_filter_ignores_name() -> None:
-    test_filter = FilterEvaluator(_rules(tribute_filters={"p": TributeFilterModel(rarities=[ItemRarity.Legendary])}))
+    test_filter = FilterEvaluator(
+        LoadedRules(tribute_filters={"p": TributeFilterModel(rarities=[ItemRarity.Legendary])})
+    )
 
     assert test_filter.should_keep(
         Item(name="tribute_of_harmony", rarity=ItemRarity.Legendary, item_type=ItemType.Tribute)
@@ -162,7 +165,7 @@ def test_tribute_rarity_only_filter_ignores_name() -> None:
 
 
 def test_tribute_empty_filter_keeps_nothing() -> None:
-    test_filter = FilterEvaluator(_rules(tribute_filters={"p": TributeFilterModel()}))
+    test_filter = FilterEvaluator(LoadedRules(tribute_filters={"p": TributeFilterModel()}))
 
     assert not test_filter.should_keep(
         Item(name="tribute_of_harmony", rarity=ItemRarity.Magic, item_type=ItemType.Tribute)
@@ -177,7 +180,7 @@ def test_tribute_empty_filter_keeps_nothing() -> None:
 
 def test_sigil_rarity_gate_keeps_matching_and_drops_non_matching_rarity() -> None:
     test_filter = FilterEvaluator(
-        _rules(sigil_filters={filters.sigil_rarity_rare_only.name: filters.sigil_rarity_rare_only.sigils})
+        LoadedRules(sigil_filters={filters.sigil_rarity_rare_only.name: filters.sigil_rarity_rare_only.sigils})
     )
     assert test_filter.should_keep(sigil_derived_rare).matched[0].profile == filters.sigil_rarity_rare_only.name
     assert test_filter.should_keep(sigil_derived_legendary).matched == []
@@ -186,7 +189,7 @@ def test_sigil_rarity_gate_keeps_matching_and_drops_non_matching_rarity() -> Non
 def test_sigil_rarity_gate_drops_unknown_rarity(mocker: MockerFixture, caplog) -> None:
     with caplog.at_level(logging.DEBUG, logger="src.game_data.sigil_rules"):
         test_filter = FilterEvaluator(
-            _rules(sigil_filters={filters.sigil_rarity_rare_only.name: filters.sigil_rarity_rare_only.sigils})
+            LoadedRules(sigil_filters={filters.sigil_rarity_rare_only.name: filters.sigil_rarity_rare_only.sigils})
         )
         result = test_filter.should_keep(sigil_unknown_rarity)
     assert result.matched == []
@@ -195,14 +198,14 @@ def test_sigil_rarity_gate_drops_unknown_rarity(mocker: MockerFixture, caplog) -
 
 def test_sigil_rarity_gate_empty_passes_all() -> None:
     test_filter = FilterEvaluator(
-        _rules(sigil_filters={filters.sigil_blacklist_only.name: filters.sigil_blacklist_only.sigils})
+        LoadedRules(sigil_filters={filters.sigil_blacklist_only.name: filters.sigil_blacklist_only.sigils})
     )
     assert test_filter.should_keep(sigil_derived_rare).matched[0].profile == filters.sigil_blacklist_only.name
 
 
 def test_sigil_rarity_and_blacklist_drops_blacklisted() -> None:
     test_filter = FilterEvaluator(
-        _rules(
+        LoadedRules(
             sigil_filters={
                 filters.sigil_rarity_rare_with_blacklist.name: filters.sigil_rarity_rare_with_blacklist.sigils
             }
@@ -213,7 +216,7 @@ def test_sigil_rarity_and_blacklist_drops_blacklisted() -> None:
 
 def test_sigil_rarity_or_whitelist_keeps_whitelisted_wrong_rarity() -> None:
     test_filter = FilterEvaluator(
-        _rules(
+        LoadedRules(
             sigil_filters={
                 filters.sigil_rarity_rare_with_whitelist.name: filters.sigil_rarity_rare_with_whitelist.sigils
             }
@@ -230,7 +233,7 @@ def test_sigil_rarity_or_whitelist_keeps_whitelisted_wrong_rarity() -> None:
 
 def test_sigil_rarity_or_whitelist_keeps_unknown_rarity() -> None:
     test_filter = FilterEvaluator(
-        _rules(
+        LoadedRules(
             sigil_filters={
                 filters.sigil_rarity_rare_with_whitelist.name: filters.sigil_rarity_rare_with_whitelist.sigils
             }
@@ -245,7 +248,7 @@ def test_sigil_rarity_or_whitelist_keeps_unknown_rarity() -> None:
 
 def test_sigil_rarity_and_blacklist_keeps_rare_not_blacklisted() -> None:
     test_filter = FilterEvaluator(
-        _rules(
+        LoadedRules(
             sigil_filters={
                 filters.sigil_rarity_rare_with_blacklist.name: filters.sigil_rarity_rare_with_blacklist.sigils
             }
@@ -258,7 +261,7 @@ def test_sigil_rarity_and_blacklist_keeps_rare_not_blacklisted() -> None:
 
 def test_sigil_rarity_gate_drops_legendary_regardless_of_blacklist_state() -> None:
     test_filter = FilterEvaluator(
-        _rules(
+        LoadedRules(
             sigil_filters={
                 filters.sigil_rarity_rare_with_blacklist.name: filters.sigil_rarity_rare_with_blacklist.sigils
             }
@@ -271,13 +274,13 @@ def test_sigil_rarity_gate_drops_legendary_regardless_of_blacklist_state() -> No
     ("rules_for", "item_type", "present", "absent"),
     [
         (
-            lambda wanted: _rules(seal_filters={"profile": [DynamicSealFilterModel.model_validate(wanted)]}),
+            lambda wanted: LoadedRules(seal_filters={"profile": [DynamicSealFilterModel.model_validate(wanted)]}),
             ItemType.HoradricSeal,
             "damage",
             "strength",
         ),
         (
-            lambda wanted: _rules(charm_filters={"profile": [DynamicCharmFilterModel.model_validate(wanted)]}),
+            lambda wanted: LoadedRules(charm_filters={"profile": [DynamicCharmFilterModel.model_validate(wanted)]}),
             ItemType.Charm,
             "movement_speed",
             "to_basic_skills",

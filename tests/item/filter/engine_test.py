@@ -5,6 +5,7 @@ import pytest
 from src.game_data import ItemRarity, ItemType
 from src.item import Affix, AffixType, Item
 from src.item.filter.evaluator import FilterEvaluator
+from src.item.filter.rules import LoadedRules
 from src.profiles import (
     AffixFilterCountModel,
     AffixFilterModel,
@@ -15,7 +16,7 @@ from src.profiles import (
 )
 from src.settings import IniConfigLoaderType
 
-from .conftest import _patch_override_settings, _rules, filters, sigil_jalal, sigil_mythic_fallback
+from .conftest import _patch_override_settings, filters, sigil_jalal, sigil_mythic_fallback
 
 if typing.TYPE_CHECKING:
     from pytest_mock import MockerFixture
@@ -38,7 +39,7 @@ def test_affix_rarity_gate(rarity: ItemRarity, expected: set[str]) -> None:
         affixes=[Affix(name="movement_speed", value=10)],
         inherent=[],
     )
-    test_filter = FilterEvaluator(_rules(affix_filters={filters.affix_rarity.name: filters.affix_rarity.affixes}))
+    test_filter = FilterEvaluator(LoadedRules(affix_filters={filters.affix_rarity.name: filters.affix_rarity.affixes}))
     assert {m.profile for m in test_filter.should_keep(boots).matched} == expected
 
 
@@ -56,7 +57,7 @@ def test_duplicate_affix_requirements_match_distinct_item_rows() -> None:
             }
         ],
     )
-    test_filter = FilterEvaluator(_rules(affix_filters={profile.name: profile.affixes}))
+    test_filter = FilterEvaluator(LoadedRules(affix_filters={profile.name: profile.affixes}))
 
     one_armor = Item(
         item_type=ItemType.Helm, power=900, rarity=ItemRarity.Rare, affixes=[Affix(name="armor", value=100)]
@@ -95,7 +96,7 @@ def test_duplicate_affix_requirements_assign_value_and_greater_constraints(great
             }
         ],
     )
-    test_filter = FilterEvaluator(_rules(affix_filters={profile.name: profile.affixes}))
+    test_filter = FilterEvaluator(LoadedRules(affix_filters={profile.name: profile.affixes}))
 
     normal_armor = Affix(name="armor", value=100)
     greater_armor = Affix(name="armor", value=200, type=AffixType.greater)
