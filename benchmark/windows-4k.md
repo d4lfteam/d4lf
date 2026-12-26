@@ -55,6 +55,14 @@ After each move, park the pointer in the middle of the client area and allow the
 
 Nine scripted moves and resizes measured from immediately before SetWindowPos until the camera reported the new Windows client bounds. Median time fell from 968.2 ms with one-second polling to 18.3 ms with window location notifications. The sequence often began just after a poll, so the baseline overstates typical random waits. This measures coordinate updates. Two consecutive successful stash checks sometimes took about 750 ms after resizing. A tooltip covering the stash header also prevented detection until the pointer moved away. The test restored the window and pointer without clicking or sending keys.
 
+### Favorite detection
+
+Bright animated item borders sometimes exceeded the old brightness threshold. At 1920 × 1200 the bookmark itself fell below that threshold. The updated classifier checks the pale center, blue right edge and blue tip. Hovering can hide the left edge.
+
+On the same 48-item stash, compare both rules on each fresh grid after the window settles. The six visible bookmarks were at slots 36, 37, 39, 40, 41 and 43 (one-based). The final run covered 48 frames at each of 14 client sizes from 1280 × 720 to 3816 × 2012. The old rule returned the wrong set on 151 of 672 frames. The updated rule returned the expected set on all 672. Separate hover checks on the six marked slots and seven bright unmarked slots were correct on all 78 reads. No items or markings changed. These checks require visible pixels. During resizing some frames were black, and at 1366 × 768 the separate stash header check failed even with a readable grid.
+
+In 100 paired replays of a captured 3816 × 2012 client's stash grid, alternating the order of the two classifiers after ten warm-ups, median classification time went from 3.12 to 3.31 ms. This excludes capture. The regression fixtures in `tests/assets/ui/stash_flags_*p.png` contain marked and unmarked corners side by side, with hovered examples below.
+
 ### Reproducing the comparison
 
 Use the updated `src/tools/benchmark.py` for both builds. Bring Diablo IV to the foreground within ten seconds and keep it there. The live command captures a frame, waits 350 ms, warms each region once and checks focus before each timed capture. Delays vary from 12 to 28 ms outside the timer to avoid repeatedly sampling one refresh phase. Fresh requests may see the same presentation. The first four capture rows end when the caller receives a BGRA array. The `*_cpu_mean` values use process CPU for the batch divided by the number of captures, including foreground checks and loop overhead.

@@ -71,3 +71,27 @@ def test_hover_outline_does_not_fill_an_empty_slot():
         assert grid is not None
         cv2.rectangle(grid, (1, 1), (60, 96), (215, 230, 255), 3)
         assert not stash.classify(grid)[0]
+
+
+@pytest.mark.parametrize("resolution", ["1280x720", "1920x1080", "1920x1200", "2560x1440"])
+def test_favorite_bookmark_and_bright_unmarked_corner(resolution):
+    with game_resolution(resolution):
+        stash = Stash()
+        x, y, width, height = stash.grid.bounds()
+        grid = np.full((height, width, 3), 90, np.uint8)
+        corners = cv2.imread(str(DATA / f"stash_flags_{resolution.split('x')[1]}p.png"))
+        assert corners is not None
+        normal, hovered = np.vsplit(corners, 2)
+        favorite, unmarked = np.hsplit(normal, 2)
+        hovered_favorite, hovered_unmarked = np.hsplit(hovered, 2)
+        rows, columns = favorite.shape[:2]
+        rectangles = stash.grid.rectangles()
+        for index, corner in ((0, favorite), (9, unmarked), (34, hovered_unmarked), (49, hovered_favorite)):
+            left, top, _, _ = rectangles[index]
+            grid[top - y : top - y + rows, left - x : left - x + columns] = corner
+
+        centers = stash.grid.centers()
+        for frame in (grid, cv2.cvtColor(grid, cv2.COLOR_BGR2BGRA)):
+            occupied, empty = stash.classify(frame)
+            assert not empty
+            assert [slot.center for slot in occupied if slot.is_fav] == [centers[0], centers[49]]

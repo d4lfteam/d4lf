@@ -10,7 +10,9 @@ from src.automation.mouse import Mouse
 from src.perception import capture, crop, get_center, match_grayscale_regions, to_grid, window_to_monitor
 from src.settings import get_ui_coordinates
 
-FAVORITE_FLAG_MIN_MEAN_VALUE = 212
+FAVORITE_MIN_CENTER = 145
+FAVORITE_MIN_BLUE_EXCESS = 50
+FAVORITE_MIN_EDGE_CONTRAST = 25
 JUNK_MAX_MEAN_VALUE = 75
 OCCUPIED_MIN_MEAN_VALUE = 37
 EMPTY_INTERIOR_MAX = 28
@@ -81,7 +83,7 @@ class Inventory(Menu):
                 slots.append((slot, False))
                 continue
             value = crop(values, local)
-            slot.is_fav = cv2.mean(crop(value, (fx, fy, fw, fh)))[0] > FAVORITE_FLAG_MIN_MEAN_VALUE
+            slot.is_fav = _has_favorite_flag(region, fx, fy, fw, fh)
             brightness = cv2.mean(value)[0]
             occupied = slot.is_fav or (brightness > OCCUPIED_MIN_MEAN_VALUE and _has_content(value))
             slots.append((slot, occupied))
@@ -107,6 +109,25 @@ class Inventory(Menu):
 
     def hover_item_with_delay(self, item: ItemSlot, delay_factor: tuple[float, float] = (2, 3)) -> None:
         Mouse.move(*window_to_monitor(item.center), randomize=15, delay_factor=delay_factor)
+
+
+def _has_favorite_flag(slot: np.ndarray, x: int, y: int, width: int, height: int) -> bool:
+    inset = width // 4
+    center = slot[y : y + height, x + inset : x + width - inset]
+    blue, green, red, _ = cv2.mean(center)
+    if min(blue, green, red) < FAVORITE_MIN_CENTER:
+        return False
+
+    # The hover outline covers the bookmark's top and left edges. Its right edge and blue tip stay visible.
+    right = slot[y + height // 3 : y + height, x + width - inset : 2 * x + width]
+    tip = slot[y + height : y + 2 * height, x : x + width]
+    threshold = max(FAVORITE_MIN_BLUE_EXCESS, blue - red + FAVORITE_MIN_EDGE_CONTRAST)
+    return _peak_blue_excess(right, axis=0) >= threshold and _peak_blue_excess(tip, axis=1) >= threshold
+
+
+def _peak_blue_excess(pixels: np.ndarray, *, axis: int) -> float:
+    excess = np.subtract(pixels[:, :, 0], pixels[:, :, 2], dtype=np.int16)
+    return float(excess.mean(axis=axis).max())
 
 
 def _has_content(value: np.ndarray) -> bool:
