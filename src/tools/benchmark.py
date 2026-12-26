@@ -13,7 +13,15 @@ import cv2
 import numpy as np
 from pydantic import BaseModel, TypeAdapter
 
-from src.automation import CharInventory, Stash, TransferGrid, WindowSpec, is_window_foreground, start_detecting_window
+from src.automation import (
+    CharInventory,
+    Stash,
+    TransferGrid,
+    WindowSpec,
+    is_window_foreground,
+    selected_tab,
+    start_detecting_window,
+)
 from src.game_data import GameCatalog
 from src.item import Affix, Item
 from src.perception import (
@@ -117,6 +125,26 @@ def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
 
 
 def replay_stash(rounds: int, times: Timings) -> None:
+    with game_resolution("3840x2160"):
+        stash = Stash()
+        # Exercise the parallel path at 4K without storing another copy of the same stash.
+        grid = read(BASE_DIR / "tests/assets/ui/stash_grid_1080p.webp")
+        tabs = read(BASE_DIR / "tests/assets/ui/stash_tabs_1080p.webp")
+        grid = cv2.cvtColor(cv2.resize(grid, None, fx=2, fy=2), cv2.COLOR_BGR2BGRA)
+        strips = np.split(cv2.cvtColor(cv2.resize(tabs, None, fx=2, fy=2), cv2.COLOR_BGR2BGRA), 7)
+        for iteration in range(rounds + 1):
+            sample = times if iteration else Timings()
+            index = iteration % len(strips)
+            tab = sample.measure("stash_tab_2160p", lambda strip=strips[index]: selected_tab(strip, len(strips)))
+            occupied, _ = sample.measure("stash_grid_2160p", lambda: stash.classify(grid))
+            if (
+                tab != index
+                or [slot.center for slot in occupied] != stash.grid.centers()[:28]
+                or any(slot.is_fav or slot.is_junk for slot in occupied)
+            ):
+                msg = "4K stash tab, slots or item markings changed"
+                raise ValueError(msg)
+
     with game_resolution("1920x1080"):
         stash = Stash()
         partial, full, empty = (

@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
 
@@ -13,7 +14,9 @@ FAVORITE_FLAG_MIN_MEAN_VALUE = 212
 JUNK_MAX_MEAN_VALUE = 75
 OCCUPIED_MIN_MEAN_VALUE = 37
 EMPTY_INTERIOR_MAX = 28
-STRIP_HEIGHT = 96
+STRIP_HEIGHT = 90
+PARALLEL_GRID_PIXELS = 1_000_000
+_BRIGHTNESS_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="Brightness")
 
 
 @dataclass
@@ -114,9 +117,18 @@ def _has_content(value: np.ndarray) -> bool:
 
 def _brightness(grid: np.ndarray) -> np.ndarray:
     values = np.empty(grid.shape[:2], np.uint8)
-    for y in range(0, len(grid), STRIP_HEIGHT):
-        strip = grid[y : y + STRIP_HEIGHT]
-        cv2.extractChannel(cv2.cvtColor(strip, cv2.COLOR_BGR2HSV), 2, values[y : y + STRIP_HEIGHT])
+
+    def convert(start: int) -> None:
+        for y in range(start, min(start + 2 * STRIP_HEIGHT, len(grid)), STRIP_HEIGHT):
+            strip = grid[y : y + STRIP_HEIGHT]
+            cv2.extractChannel(cv2.cvtColor(strip, cv2.COLOR_BGR2HSV), 2, values[y : y + STRIP_HEIGHT])
+
+    starts = range(0, len(grid), 2 * STRIP_HEIGHT)
+    if values.size >= PARALLEL_GRID_PIXELS:
+        list(_BRIGHTNESS_POOL.map(convert, starts))
+    else:
+        for start in starts:
+            convert(start)
     return values
 
 

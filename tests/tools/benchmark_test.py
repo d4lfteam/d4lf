@@ -10,7 +10,14 @@ from src.tools.replay.common import game_resolution
 def test_stash_replay_checks_occupied_slots_and_discards_warmup():
     times = Timings()
     benchmark.replay_stash(2, times)
-    assert set(times.samples) == {"stash_partial", "stash_unchanged", "stash_emptied", "stash_capacity"}
+    assert set(times.samples) == {
+        "stash_grid_2160p",
+        "stash_tab_2160p",
+        "stash_partial",
+        "stash_unchanged",
+        "stash_emptied",
+        "stash_capacity",
+    }
     assert all(len(values) == 2 for values in times.samples.values())
 
 
