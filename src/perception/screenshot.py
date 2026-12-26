@@ -1,6 +1,8 @@
 import logging
 import pathlib
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from threading import BoundedSemaphore
 from typing import TYPE_CHECKING
 
 import cv2
@@ -32,5 +34,30 @@ def screenshot(
         return
     if file_path.exists():
         LOGGER.warning(f"{name} already exists, overwriting.")
-    cv2.imwrite(str(file_path), img[..., :3] if img.ndim != GRAYSCALE_DIMENSIONS else img)
+    if not cv2.imwrite(str(file_path), img[..., :3] if img.ndim != GRAYSCALE_DIMENSIONS else img):
+        msg = f"Could not write {file_path}"
+        raise OSError(msg)
     LOGGER.debug(f"Saved screenshot: {file_path}")
+
+
+_WRITER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="Screenshot")
+_PENDING = BoundedSemaphore(2)
+
+
+def save_diagnostic(name: str, img: np.ndarray) -> None:
+    def write() -> None:
+        try:
+            screenshot(name, img=img)
+        except Exception:
+            LOGGER.exception("Failed to save diagnostic screenshot %s", name)
+        finally:
+            _PENDING.release()
+
+    if not _PENDING.acquire(blocking=False):
+        LOGGER.warning("Skipping %s screenshot while writer is busy", name)
+        return
+    try:
+        _WRITER.submit(write)
+    except RuntimeError:
+        _PENDING.release()
+        LOGGER.exception("Screenshot writer unavailable")

@@ -9,7 +9,7 @@ from src.item import ASPECT_UPGRADES_LABEL, MYTHICS_ALWAYS_KEPT_LABEL, FilterRes
 from src.item.filter import Filter
 from src.loot.colors import get_filter_colors, is_ignored_item, visible_missing_affixes
 from src.loot.vision_mode import VisionMode, create_on_ui_thread
-from src.perception import capture, screenshot
+from src.perception import capture, save_diagnostic
 from src.settings import get_settings, get_ui_coordinates
 
 if TYPE_CHECKING:
@@ -100,7 +100,7 @@ class FastVisionMode(VisionMode[FastVisionTask]):
             else:
                 self.request_draw(feedback)
         except Exception:
-            screenshot("tts_error", img=capture())
+            save_diagnostic("tts_error", img=capture())
             LOGGER.exception(f"Error in vision mode. {src.perception.latest_item_lines()=}")
 
     @override

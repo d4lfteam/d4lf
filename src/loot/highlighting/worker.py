@@ -26,7 +26,7 @@ from src.perception import (
     get_separator_match_in_crop,
     locate_affix_markers,
     monitor_to_window,
-    screenshot,
+    save_diagnostic,
     tooltip_region,
 )
 
@@ -117,7 +117,7 @@ class HighlightingWorker:
         try:
             item_descr = src.perception.read_latest_item()
         except Exception:
-            screenshot("tts_error", img=capture())
+            save_diagnostic("tts_error", img=capture())
             LOGGER.exception(f"Error in TTS read_descr. {src.perception.latest_item_lines()=}")
             return
         LOGGER.debug(f"Parsed item based on TTS: {item_descr}")
