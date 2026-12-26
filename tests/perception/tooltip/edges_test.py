@@ -22,3 +22,13 @@ def test_bottom_edge_returns_full_resolution_region(resolution, fallback, mocker
         assert match is not None
         assert match.region == [31, 27, width, height]
         assert edges.find_edge(np.zeros_like(frame), [ref], (0, 0, width + 30, height + 40), 0.9, candidates=1) is None
+
+
+def test_edge_can_span_entire_search_width():
+    pixels = get_ui_coordinates().templates["item_bottom_edge"].img_bgr
+    assert pixels is not None
+    height, width = pixels.shape[:2]
+    frame = np.pad(pixels, ((8, 8), (0, 0), (0, 0)))
+    match = edges.find_edge(frame, ["item_bottom_edge"], (0, 0, width, height + 16), 0.9, candidates=1)
+    assert match is not None
+    assert match.region == [0, 8, width, height]

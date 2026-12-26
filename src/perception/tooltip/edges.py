@@ -26,7 +26,7 @@ def find_edge(
     small = None
     for template in process_template_refs(refs):
         pixels = template.img_gray
-        if pixels is None or gray.shape[0] <= pixels.shape[0] or gray.shape[1] <= pixels.shape[1]:
+        if pixels is None or gray.shape[0] < pixels.shape[0] or gray.shape[1] < pixels.shape[1]:
             continue
         if small is None:
             small = cv2.resize(gray, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)

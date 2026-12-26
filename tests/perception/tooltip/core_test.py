@@ -1,15 +1,19 @@
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from src.perception.matching.models import SearchResult, TemplateMatch
 from src.perception.tooltip.core import (
     DescrDetection,
     _choose_best_match,
+    _template_search,
     confirmation_crop,
     find_descr_with_diagnostics,
     get_separator_match_in_crop,
 )
+from src.settings import get_ui_coordinates
+from src.tools.replay.common import game_resolution
 
 
 def _make_match(
@@ -155,3 +159,22 @@ def test_confirmation_reads_new_pixels_and_redetects_changed_border(mocker) -> N
     second[90, 90] = 255
     assert confirmation_crop(old, second, (300, 200), detection, 100) is None
     detect.assert_called_once_with(second, (300, 200), left=100)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+@pytest.mark.parametrize("resolution", ["1920x1080", "2560x1440", "3840x2160"])
+def test_corner_search_includes_last_origin_but_excludes_padding(side, resolution):
+    with game_resolution(resolution):
+        ui = get_ui_coordinates()
+        roi = getattr(ui.roi, f"rel_descr_search_{side}")
+        pixels = ui.templates["item_top_left_magic_1080p_special"].img_bgr
+        assert pixels is not None
+        height, width = pixels.shape[:2]
+        frame = np.zeros((roi[3] + height, roi[2] + width, 3), np.uint8)
+        x, y = roi[2] - 1, roi[3] - 1
+        frame[y : y + height, x : x + width] = pixels
+        matches = _template_search(frame, -int(roi[0]), roi).matches
+        assert any(match.region == [x, y, width, height] for match in matches)
+        frame.fill(0)
+        frame[y : y + height, x + 1 : x + 1 + width] = pixels
+        assert not _template_search(frame, -int(roi[0]), roi).success

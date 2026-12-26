@@ -40,3 +40,9 @@ def test_masked_search_clears_undefined_scores() -> None:
     result, _, _ = get_cv_result(template, np.zeros((6, 6, 3), dtype=np.uint8))
     assert result is not None
     assert not result.any()
+
+
+def test_exact_fit_has_one_valid_origin():
+    image = np.arange(60, dtype=np.uint8).reshape(4, 5, 3)
+    matches = find_image_matches(Template.from_image(image), image, None, False, 0.99)
+    assert [match.region for match in matches] == [(0, 0, 5, 4)]

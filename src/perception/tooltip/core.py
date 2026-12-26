@@ -6,7 +6,7 @@ from src.perception.image import crop
 from src.perception.matching.config import SearchConfig
 from src.perception.matching.engine import search
 from src.perception.matching.models import SearchResult, TemplateMatch
-from src.perception.roi import fit_roi_to_window_size, intersect
+from src.perception.roi import intersect
 from src.perception.tooltip.edges import find_edge
 from src.perception.tooltip.texture import find_seperator_short
 from src.settings import get_ui_coordinates
@@ -75,13 +75,12 @@ def confirmation_crop(
 
 
 def _template_search(img: np.ndarray, anchor: int, roi: np.ndarray) -> SearchResult:
-    search_roi = fit_roi_to_window_size(
-        (roi[0] + anchor, roi[1], roi[2], roi[3]), get_ui_coordinates().pos.window_dimensions
-    )
+    ui = get_ui_coordinates()
+    search_roi = intersect((anchor + int(roi[0]), *map(int, roi[1:])), (0, 0, img.shape[1], img.shape[0]))
     if search_roi is None:
         return SearchResult()
-    height = get_ui_coordinates().pos.window_dimensions[1]
-    scale = height / 2160
+
+    scale = ui.pos.window_dimensions[1] / 2160
     for box in (
         (search_roi[0] + int(30 * scale), int(140 * scale), int(90 * scale), int(90 * scale)),
         (search_roi[0], int(100 * scale), search_roi[2], int(400 * scale)),
@@ -93,11 +92,24 @@ def _template_search(img: np.ndarray, anchor: int, roi: np.ndarray) -> SearchRes
             )
             if result.success:
                 return result
-    return search(
-        ref=ITEM_TOP_LEFT_TEMPLATES,
-        inp_img=img,
-        config=SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=search_roi, mode="all"),
+
+    # The ROI bounds corner origins. Larger templates need pixels beyond the last valid origin.
+    shapes = [pixels.shape for name in ITEM_TOP_LEFT_TEMPLATES if (pixels := ui.templates[name].img_bgr) is not None]
+    x, y, width, height = search_roi
+    area = (x, y, width + max(shape[1] for shape in shapes) - 1, height + max(shape[0] for shape in shapes) - 1)
+    # Scan the larger fallback area in grayscale, then verify nearby pixels in color.
+    candidates = search(
+        ITEM_TOP_LEFT_TEMPLATES, img, SearchConfig(threshold=0.75, roi=area, mode="all", use_grayscale=True)
     )
+    matches = []
+    for candidate in candidates.matches:
+        left, top, w, h = candidate.region
+        region = intersect((left - 2, top - 2, w + 4, h + 4), (x, y, width + w - 1, height + h - 1))
+        if region is None:
+            continue
+        verified = search(candidate.name, img, SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=region))
+        matches.extend(verified.matches)
+    return SearchResult(matches=matches)
 
 
 def get_separator_match_in_crop(detection: DescrDetection) -> TemplateMatch | None:

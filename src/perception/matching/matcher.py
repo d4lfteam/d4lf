@@ -26,7 +26,7 @@ def get_cv_result(
     resolved_roi = [0, 0, inp_img.shape[1], inp_img.shape[0]] if roi is None else [max(0, int(value)) for value in roi]
     rx, ry, rw, rh = resolved_roi
     img = inp_img[ry : ry + rh, rx : rx + rw]
-    if img.shape[0] <= template_img.shape[0] or img.shape[1] <= template_img.shape[1]:
+    if img.shape[0] < template_img.shape[0] or img.shape[1] < template_img.shape[1]:
         return None, template_img, resolved_roi
     if use_grayscale and img.ndim != template_img.ndim:
         img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
