@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 import cv2
 
-from src.perception.matching.resources import process_template_refs, resolve_roi
+from src.perception.matching.resources import named_roi, process_template_refs
 from src.perception.roi import get_center
 
 from .executor import find_matches_for_templates
@@ -22,7 +22,7 @@ BGRA_CHANNELS = 4
 
 def _collect_matches(templates: list[Template], img: np.ndarray, config: SearchConfig) -> list[TemplateMatch]:
     matches: list[TemplateMatch] = []
-    roi = resolve_roi(config.roi)
+    roi = named_roi(config.roi) if isinstance(config.roi, str) else config.roi
     x = y = 0
     if len(templates) > 1:
         if roi is not None:
@@ -53,4 +53,5 @@ def _collect_matches(templates: list[Template], img: np.ndarray, config: SearchC
 
 def search(ref: TemplateReferences, inp_img: np.ndarray, config: SearchConfig) -> SearchResult:
     matches = _collect_matches(process_template_refs(ref), inp_img, config)
-    return SearchResult(matches=sorted(matches, key=lambda match: match.score, reverse=True), success=bool(matches))
+    matches.sort(key=lambda match: match.score, reverse=True)
+    return SearchResult(matches)

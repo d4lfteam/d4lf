@@ -48,7 +48,6 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
     used_file_names: set[str] = set()
     selected_profile = ProfileModel(name="imported profile")
     selected_variant = ""
-    selected_paragon = None
     overwrite = not any(variant.omitted_unknown_unique for variant in build.variants)
 
     for index, variant in enumerate(build.variants):
@@ -106,7 +105,6 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
         if index == 0:
             selected_profile = profile
             selected_variant = variant.name
-            selected_paragon = profile.paragon
 
     if options.add_to_profiles:
         for saved_file_name in saved_file_names:
@@ -117,7 +115,5 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
         source_name=build.source_name,
         selected_variant=selected_variant,
         profile=selected_profile,
-        paragon=selected_paragon,
-        saved_file_name=saved_file_names[0] if saved_file_names else None,
         saved_file_names=tuple(saved_file_names),
     )

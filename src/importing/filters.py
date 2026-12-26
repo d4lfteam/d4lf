@@ -1,7 +1,7 @@
 import logging
 from enum import Enum
 from functools import cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import rapidfuzz
 
@@ -18,7 +18,7 @@ from src.profiles import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Sequence
 
 
 LOGGER = logging.getLogger(__name__)
@@ -152,16 +152,7 @@ def create_seal_filter(affixes: list[Affix], require_gas: bool, unique_name: str
 def _fill_seal_charm_filter[FilterModelT: (CharmFilterModel, SealFilterModel)](
     result: FilterModelT, affixes: list[Affix], require_gas: bool, unique_name: str | None
 ) -> FilterModelT:
-    result.affix_pool = (
-        [
-            AffixFilterCountModel(
-                count=[AffixFilterModel(name=a.name, want_greater=a.type == AffixType.greater) for a in affixes],
-                minCount=1,
-            )
-        ]
-        if affixes
-        else []
-    )
+    result.affix_pool = create_item_affix_pool(affixes, unique_like=True)
     result.unique_aspect = (
         [AspectUniqueFilterModel(name=unique_name)] if unique_name is not None and unique_name != "" else []
     )
@@ -172,13 +163,6 @@ def _fill_seal_charm_filter[FilterModelT: (CharmFilterModel, SealFilterModel)](
 
 def weapon_slot_name_hint(item_filter: ItemFilterModel, slot: str) -> str | None:
     return slot if item_filter.item_type == WEAPON_TYPES else None
-
-
-def unique_filter_name[FilterT](filter_name_template: str, filters: Sequence[Mapping[str, FilterT]]) -> str:
-    filter_name, i = filter_name_template, 2
-    while any(filter_name == next(iter(existing_filter)) for existing_filter in filters):
-        filter_name, i = f"{filter_name_template}{i}", i + 1
-    return filter_name
 
 
 def deduplicate_filters[FilterModelT: ItemFilterModel | CharmFilterModel | SealFilterModel](
@@ -202,21 +186,23 @@ def deduplicate_filters[FilterModelT: ItemFilterModel | CharmFilterModel | SealF
                 base_name = "Charm" if isinstance(filter_spec, CharmFilterModel) else "HoradricSeal"
             groups.append((base_name, filter_spec, 1))
     result: list[dict[str, FilterModelT]] = []
-    used_names: list[dict[str, FilterModelT]] = []
+    used_names: set[str] = set()
     for base_name, model, count in groups:
-        key = f"{base_name}(x{count})" if count > 1 else unique_filter_name(base_name, used_names)
+        quantity = f"(x{count})" if count > 1 else ""
+        key = base_name + quantity
         suffix = 2
-        while count > 1 and any(key == next(iter(existing)) for existing in used_names):
-            key, suffix = f"{base_name}{suffix}(x{count})", suffix + 1
+        while key in used_names:
+            key = f"{base_name}{suffix}{quantity}"
+            suffix += 1
+        used_names.add(key)
         result.append({key: model})
-        used_names.append({key: model})
     return result
 
 
 def sort_profile_filters[FilterModelT: ItemFilterModel | CharmFilterModel | SealFilterModel](
-    filters: Sequence[Mapping[str, FilterModelT]],
+    filters: list[dict[str, FilterModelT]],
 ) -> list[dict[str, FilterModelT]]:
-    return [dict(entry) for entry in sorted(filters, key=lambda entry: next(iter(entry)).casefold())]
+    return sorted(filters, key=lambda entry: next(iter(entry)).casefold())
 
 
 def _enum_key(value: str) -> str:
@@ -234,5 +220,5 @@ def _enum_members[E: Enum](enum_class: type[E], check_keys: bool) -> dict[str, E
 
 
 def match_to_enum[E: Enum](enum_class: type[E], target_string: str, check_keys: bool = False) -> E | None:
-    member = _enum_members(enum_class, check_keys).get(_enum_key(target_string))
-    return member if isinstance(member, enum_class) else None
+    members = cast("dict[str, E]", _enum_members(enum_class, check_keys))
+    return members.get(_enum_key(target_string))

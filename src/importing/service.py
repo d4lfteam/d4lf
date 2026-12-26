@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from contextlib import closing
 from urllib.parse import urlparse
 
 from src.importing.contracts import ImportRequest, ImportResult, ImportSession, ImportSource, VariantMetadata
@@ -58,10 +59,7 @@ def select_source(url: str) -> ImportSource:
 
 
 def import_build(request: ImportRequest, *, session: ImportSession | None = None) -> ImportResult:
-    active_session = session or open_session(request.url)
-    owns_session = session is None
-    try:
+    if session is not None:
+        return session.import_build(request)
+    with closing(open_session(request.url)) as active_session:
         return active_session.import_build(request)
-    finally:
-        if owns_session:
-            active_session.close()

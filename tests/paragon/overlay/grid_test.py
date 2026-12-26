@@ -1,10 +1,5 @@
-from src.paragon.overlay.contracts import ParagonOverlayContract
 from src.paragon.overlay.controller import ParagonOverlay
 from src.paragon.overlay.grid import OverlayGridMixin
-
-
-def test_overlay_grid_uses_the_shared_overlay_contract() -> None:
-    assert issubclass(OverlayGridMixin, ParagonOverlayContract)
 
 
 def test_grid_drag_translates_canvas_and_hit_bounds(mocker) -> None:

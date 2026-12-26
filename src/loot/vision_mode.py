@@ -66,8 +66,9 @@ class VisionMode[C](ABC):
 
     def stop(self) -> None:
         LOGGER.info("Stopping Vision Mode")
-        self.on_stop()
+        # Unsubscribing waits for any in-flight TTS callback before we stop its workers.
         Publisher().unsubscribe_item(self.on_tts)
+        self.on_stop()
         self.is_running = False
 
     def running(self) -> bool:

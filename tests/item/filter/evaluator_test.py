@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 from src.game_data import ItemRarity, ItemType
 from src.item import Affix, Item
 from src.item.filter.evaluator import FilterEvaluator
@@ -9,7 +7,7 @@ from .conftest import filters
 
 
 def test_evaluator_uses_supplied_rules_without_application_settings() -> None:
-    rules = replace(LoadedRules.empty(), affix_filters={filters.affix.name: filters.affix.affixes})
+    rules = LoadedRules(affix_filters={filters.affix.name: filters.affix.affixes})
     evaluator = FilterEvaluator(rules, EvaluationSettings())
     item = Item(
         item_type=ItemType.Helm,
@@ -30,7 +28,7 @@ def test_evaluator_uses_supplied_rules_without_application_settings() -> None:
 
 
 def test_evaluator_applies_category_override_from_supplied_settings() -> None:
-    evaluator = FilterEvaluator(LoadedRules.empty(), EvaluationSettings(filter_equipment=False))
+    evaluator = FilterEvaluator(LoadedRules(), EvaluationSettings(filter_equipment=False))
 
     result = evaluator.should_keep(Item(item_type=ItemType.Helm, power=900, rarity=ItemRarity.Rare))
 

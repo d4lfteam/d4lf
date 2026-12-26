@@ -45,7 +45,7 @@ def test_start_subscribes_to_item_events(monkeypatch, mocker: MockerFixture) -> 
     publisher.subscribe_item.assert_called_once_with(mode.on_tts)
 
 
-def test_stop_cleans_up_before_unsubscribing(monkeypatch, mocker: MockerFixture) -> None:
+def test_stop_unsubscribes_before_cleanup(monkeypatch, mocker: MockerFixture) -> None:
     publisher = mocker.Mock()
     mode = _RecordingMode(mocker.Mock(), mocker.Mock())
     publisher.unsubscribe_item.side_effect = lambda _callback: mode.events.append("unsubscribe")
@@ -55,8 +55,12 @@ def test_stop_cleans_up_before_unsubscribing(monkeypatch, mocker: MockerFixture)
     mode.stop()
 
     assert not mode.running()
-    assert mode.events == ["stop", "unsubscribe"]
+    assert mode.events == ["unsubscribe", "stop"]
     publisher.unsubscribe_item.assert_called_once_with(mode.on_tts)
+
+    mode.start()
+    assert mode.running()
+    assert publisher.subscribe_item.call_count == 2
 
 
 def test_draw_from_queue_draws_submitted_commands_in_order(mocker: MockerFixture) -> None:

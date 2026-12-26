@@ -116,17 +116,6 @@ def test_parallel_stop_condition_preserves_template_order(mocker, mode: SearchMo
     assert [match.name for match in result.matches] == ["correct"]
 
 
-def test_process_template_refs_preserves_transparent_template_mask() -> None:
-    image = np.full((4, 4, 4), 255, dtype=np.uint8)
-    image[0, 0, 3] = 0
-
-    template = matching.process_template_refs(image)[0]
-
-    assert isinstance(template.alpha_mask, np.ndarray)
-    assert template.alpha_mask[0, 0] == 0
-    assert template.alpha_mask[1, 1] == 255
-
-
 def test_first_search_stops_after_one_peak(mocker) -> None:
     peaks = mocker.spy(cv2, "minMaxLoc")
     image = _read_test_image("stash_slots.png")

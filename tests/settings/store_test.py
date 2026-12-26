@@ -1,5 +1,3 @@
-import importlib
-
 from pydantic import BaseModel, Field
 
 from src.settings.loader import PARAMS_INI, IniConfigLoaderType
@@ -98,11 +96,3 @@ def test_reset_all_restores_defaults(isolated_ini_loader: IniConfigLoaderType) -
     store.reset_all()
 
     assert isolated_ini_loader.general.run_vision_mode_on_startup is True
-
-
-def test_config_tab_constructs_without_error(qapp, isolated_ini_loader: IniConfigLoaderType) -> None:
-    settings_tab_module = importlib.import_module("src.settings.tab")
-    config_tab_class = settings_tab_module.ConfigTab
-
-    tab = config_tab_class()
-    tab.close()

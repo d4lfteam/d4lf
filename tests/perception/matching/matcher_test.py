@@ -14,7 +14,7 @@ def test_find_image_matches_returns_image_coordinates_without_monitor_state() ->
 
     matches = find_image_matches(template, image, None, False, 0.99)
 
-    assert matches
+    assert all(match.score >= 0.99 for match in matches)
     assert matches[0].region == (5, 4, 2, 2)
     assert matches[0].score == pytest.approx(1.0)
 

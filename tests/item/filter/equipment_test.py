@@ -3,22 +3,22 @@ import pytest
 from src.game_data import ItemRarity, ItemType
 from src.item import Affix, Item
 from src.item.filter.evaluator import FilterEvaluator
-from src.item.filter.rules import EvaluationSettings
+from src.item.filter.rules import EvaluationSettings, LoadedRules
 from src.profiles import AffixFilterCountModel, AffixFilterModel, ItemFilterModel, ProfileModel
 
-from .conftest import _rules, affixes, filters, global_uniques, simple_mythics, uniques_with_affixes
+from .conftest import affixes, filters, global_uniques, simple_mythics, uniques_with_affixes
 
 
 @pytest.mark.parametrize(("_name", "result", "item"), affixes, ids=[name for name, _, _ in affixes])
 def test_affixes(_name: str, result: list[str], item: Item) -> None:
-    test_filter = FilterEvaluator(_rules(affix_filters={filters.affix.name: filters.affix.affixes}))
+    test_filter = FilterEvaluator(LoadedRules(affix_filters={filters.affix.name: filters.affix.affixes}))
     assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
 @pytest.mark.parametrize(("_name", "result", "item"), global_uniques, ids=[name for name, _, _ in global_uniques])
 def test_global_uniques(_name: str, result: list[str], item: Item) -> None:
     test_filter = FilterEvaluator(
-        _rules(global_unique_filters={filters.global_unique.name: filters.global_unique.global_uniques})
+        LoadedRules(global_unique_filters={filters.global_unique.name: filters.global_unique.global_uniques})
     )
     assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
 
@@ -27,20 +27,24 @@ def test_global_uniques(_name: str, result: list[str], item: Item) -> None:
     ("_name", "result", "item"), uniques_with_affixes, ids=[name for name, _, _ in uniques_with_affixes]
 )
 def test_uniques_with_affixes(_name: str, result: list[str], item: Item) -> None:
-    test_filter = FilterEvaluator(_rules(affix_filters={filters.unique_affixes.name: filters.unique_affixes.affixes}))
+    test_filter = FilterEvaluator(
+        LoadedRules(affix_filters={filters.unique_affixes.name: filters.unique_affixes.affixes})
+    )
     assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
 @pytest.mark.parametrize(("_name", "result", "item"), simple_mythics, ids=[name for name, _, _ in simple_mythics])
 def test_mythic_always_kept(_name: str, result: bool, item: Item) -> None:
     test_filter = FilterEvaluator(
-        _rules(global_unique_filters={filters.always_keep_mythics.name: filters.always_keep_mythics.global_uniques})
+        LoadedRules(
+            global_unique_filters={filters.always_keep_mythics.name: filters.always_keep_mythics.global_uniques}
+        )
     )
     assert test_filter.should_keep(item).keep == result
 
 
 def test_enabled_equipment_keeps_matches_and_rejects_non_matches() -> None:
-    rules = _rules(affix_filters={"profile": filters.affix.affixes})
+    rules = LoadedRules(affix_filters={"profile": filters.affix.affixes})
     test_filter = FilterEvaluator(rules)
     matching = Item(
         item_type=ItemType.Helm,
@@ -90,7 +94,7 @@ def test_affix_match_reports_filter_affixes_missing_from_item() -> None:
             }
         ],
     )
-    test_filter = FilterEvaluator(_rules(affix_filters={profile.name: profile.affixes}))
+    test_filter = FilterEvaluator(LoadedRules(affix_filters={profile.name: profile.affixes}))
     helm = Item(
         item_type=ItemType.Helm,
         power=900,
@@ -126,7 +130,7 @@ def test_affix_match_reports_filter_inherents_missing_from_item() -> None:
             }
         ],
     )
-    test_filter = FilterEvaluator(_rules(affix_filters={profile.name: profile.affixes}))
+    test_filter = FilterEvaluator(LoadedRules(affix_filters={profile.name: profile.affixes}))
     helm = Item(
         item_type=ItemType.Helm,
         power=900,
@@ -145,7 +149,7 @@ def test_equipment_index_preserves_wildcard_order_and_deduplicates_types() -> No
     profile = ProfileModel.model_validate(
         {"name": "mixed", "affixes": [{"first": {}}, {"ring": {"item_type": ["ring", "ring"]}}, {"last": {}}]}
     )
-    evaluator = FilterEvaluator(_rules(affix_filters={profile.name: profile.affixes}))
+    evaluator = FilterEvaluator(LoadedRules(affix_filters={profile.name: profile.affixes}))
     ring = evaluator.should_keep(Item(item_type=ItemType.Ring, power=800))
     helm = evaluator.should_keep(Item(item_type=ItemType.Helm, power=800))
     assert [match.profile for match in ring.matched] == ["mixed.first", "mixed.ring", "mixed.last"]

@@ -5,7 +5,6 @@ from src.settings.loader import IniConfigLoader, IniConfigLoaderType
 from src.settings.models import GeneralModel
 from src.settings.models.core import (
     CATEGORY_KEY,
-    CATEGORY_ORDER,
     HIDE_FROM_GUI_KEY,
     IS_HOTKEY_KEY,
     AdvancedOptionsModel,
@@ -36,7 +35,6 @@ def get_ui_coordinates() -> ResManagerType:
 __all__ = [
     "BASE_DIR",
     "CATEGORY_KEY",
-    "CATEGORY_ORDER",
     "HIDE_FROM_GUI_KEY",
     "HOTKEY_SETTING_KEYS",
     "IS_HOTKEY_KEY",

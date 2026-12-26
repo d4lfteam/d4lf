@@ -1,8 +1,7 @@
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from src import importing
-from src.importing import FilenamePart, ImportResult, assemble_profile_file_name
-from src.profiles import ProfileModel
+from src.importing import FilenamePart, assemble_profile_file_name
 
 
 def test_filename_assembly_preserves_selected_order_and_title_cleanup() -> None:
@@ -17,15 +16,6 @@ def test_filename_assembly_preserves_selected_order_and_title_cleanup() -> None:
         )
         == "maxroll_touch_of_death_pit_push"
     )
-
-
-def test_import_result_exposes_normalized_profile_and_optional_paragon() -> None:
-    result = ImportResult(
-        source_name="maxroll", selected_variant="Pit Push", profile=ProfileModel(name="imported profile")
-    )
-
-    assert result.profile.name == "imported profile"
-    assert result.paragon is None
 
 
 class ImporterWindowStub(QObject):

@@ -14,6 +14,7 @@ from src.settings.models.core import (
     UnfilteredUniquesType,
     VisionModeType,
     _IniBaseModel,
+    _setting,
 )
 from src.settings.types import SettingInput  # ruff:ignore[TC001]
 
@@ -27,92 +28,81 @@ OVERLAY_FONT_SIZE_MIN = 10
 OVERLAY_FONT_SIZE_MAX = 20
 
 
+def _filter_override(category: str) -> bool:
+    return _setting(
+        SettingsCategory.LOOT,
+        f"Filter {category.title()}",
+        FILTER_OVERRIDE_DESCRIPTION.format(category=category),
+        default=True,
+    )
+
+
+def _transfer_types(title: str) -> list[MoveItemsType]:
+    return _setting(
+        SettingsCategory.STASH,
+        title,
+        "When doing stash/inventory transfer, what types of items should be moved",
+        default=list(MoveItemsType),
+    )
+
+
 class GeneralModel(_IniBaseModel):
-    auto_use_temper_manuals: bool = Field(
+    auto_use_temper_manuals: bool = _setting(
+        SettingsCategory.AUTOMATION,
+        "Auto-use Temper Manuals",
+        "When using the loot filter, should found temper manuals be automatically used? Note: Will not work with stash open.",
         default=True,
-        description="When using the loot filter, should found temper manuals be automatically used? Note: Will not work with stash open.",
-        title="Auto-use Temper Manuals",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.AUTOMATION},
     )
-    browser: BrowserType = Field(
+    browser: BrowserType = _setting(
+        SettingsCategory.SYSTEM,
+        "Browser",
+        "Which browser to use to get builds. InfinityBuilds always requires Google Chrome. "
+        "D4Guides requires Google Chrome only when Import Seals or Import Charms is enabled.",
         default=BrowserType.chrome,
-        description=(
-            "Which browser to use to get builds. InfinityBuilds always requires Google Chrome. "
-            "D4Guides requires Google Chrome only when Import Seals or Import Charms is enabled."
-        ),
-        title="Browser",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.SYSTEM},
     )
-    check_chest_tabs: list[int] = Field(
+    check_chest_tabs: list[int] = _setting(
+        SettingsCategory.STASH,
+        "Stash Tabs to Filter",
+        "Which stash tabs to check. Note: All tabs available (6 or 7) must be unlocked!",
         default=[0, 1],
-        description="Which stash tabs to check. Note: All tabs available (6 or 7) must be unlocked!",
-        title="Stash Tabs to Filter",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.STASH},
     )
-    do_not_junk_ancestral_legendaries: bool = Field(
+    do_not_junk_ancestral_legendaries: bool = _setting(
+        SettingsCategory.LOOT, "Protective Ancestral Filter", "Do not mark ancestral legendaries as junk", default=False
+    )
+    filter_equipment: bool = _filter_override("equipment")
+    filter_sigils: bool = _filter_override("sigils")
+    filter_tributes: bool = _filter_override("tributes")
+    filter_seals: bool = _filter_override("seals")
+    filter_charms: bool = _filter_override("charms")
+    full_dump: bool = _setting(
+        SettingsCategory.ADVANCED,
+        None,
+        "When using the import build feature, whether to use the full dump (e.g. contains all filter items) or not",
         default=False,
-        description="Do not mark ancestral legendaries as junk",
-        title="Protective Ancestral Filter",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
     )
-    filter_equipment: bool = Field(
-        default=True,
-        description=FILTER_OVERRIDE_DESCRIPTION.format(category="equipment"),
-        title="Filter Equipment",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
-    )
-    filter_sigils: bool = Field(
-        default=True,
-        description=FILTER_OVERRIDE_DESCRIPTION.format(category="sigils"),
-        title="Filter Sigils",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
-    )
-    filter_tributes: bool = Field(
-        default=True,
-        description=FILTER_OVERRIDE_DESCRIPTION.format(category="tributes"),
-        title="Filter Tributes",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
-    )
-    filter_seals: bool = Field(
-        default=True,
-        description=FILTER_OVERRIDE_DESCRIPTION.format(category="seals"),
-        title="Filter Seals",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
-    )
-    filter_charms: bool = Field(
-        default=True,
-        description=FILTER_OVERRIDE_DESCRIPTION.format(category="charms"),
-        title="Filter Charms",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
-    )
-    full_dump: bool = Field(
-        default=False,
-        description="When using the import build feature, whether to use the full dump (e.g. contains all filter items) or not",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.ADVANCED},
-    )
-    handle_cosmetics: CosmeticFilterType = Field(
+    handle_cosmetics: CosmeticFilterType = _setting(
+        SettingsCategory.LOOT,
+        "Handle Cosmetics",
+        "What should be done with cosmetic upgrades that do not match any filter",
         default=CosmeticFilterType.ignore,
-        description="What should be done with cosmetic upgrades that do not match any filter",
-        title="Handle Cosmetics",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
     )
-    handle_uniques: UnfilteredUniquesType = Field(
+    handle_uniques: UnfilteredUniquesType = _setting(
+        SettingsCategory.LOOT,
+        "Unfiltered Unique Behavior",
+        "What should be done with uniques that do not match any profile. Mythics are always favorited. If mark_as_favorite is unchecked then uniques that match a profile will not be favorited.",
         default=UnfilteredUniquesType.favorite,
-        description="What should be done with uniques that do not match any profile. Mythics are always favorited. If mark_as_favorite is unchecked then uniques that match a profile will not be favorited.",
-        title="Unfiltered Unique Behavior",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
     )
-    ignore_escalation_sigils: bool = Field(
+    ignore_escalation_sigils: bool = _setting(
+        SettingsCategory.LOOT,
+        "Ignore Escalation Sigils",
+        "When filtering Sigils, should escalation sigils be ignored?",
         default=True,
-        description="When filtering Sigils, should escalation sigils be ignored?",
-        title="Ignore Escalation Sigils",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
     )
-    keep_aspects: AspectFilterType = Field(
+    keep_aspects: AspectFilterType = _setting(
+        SettingsCategory.LOOT,
+        "Aspect Upgrade Handling",
+        "Whether to keep aspects that didn't match a filter",
         default=AspectFilterType.upgrade,
-        description="Whether to keep aspects that didn't match a filter",
-        title="Aspect Upgrade Handling",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
     )
     language: str = Field(
         default="enUS",
@@ -124,65 +114,39 @@ class GeneralModel(_IniBaseModel):
             CATEGORY_KEY: SettingsCategory.SYSTEM,
         },
     )
-    mark_as_favorite: bool = Field(
+    mark_as_favorite: bool = _setting(
+        SettingsCategory.LOOT,
+        "Mark Matched Items as Favorite",
+        "Whether to favorite matched items or not",
         default=True,
-        description="Whether to favorite matched items or not",
-        title="Mark Matched Items as Favorite",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.LOOT},
     )
-    max_stash_tabs: int = Field(
-        default=7,
-        description="The maximum number of stash tabs available.",
-        title="Max Stash Tabs",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.STASH},
+    max_stash_tabs: int = _setting(
+        SettingsCategory.STASH, "Max Stash Tabs", "The maximum number of stash tabs available.", default=7
     )
-    minimum_overlay_font_size: int = Field(
-        default=12,
-        description="The minimum font size for the vision overlays.",
-        title="Overlay Text Size",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.UI},
+    minimum_overlay_font_size: int = _setting(
+        SettingsCategory.UI, "Overlay Text Size", "The minimum font size for the vision overlays.", default=12
     )
-    move_to_inv_item_type: list[MoveItemsType] = Field(
-        default=[MoveItemsType.favorites, MoveItemsType.junk, MoveItemsType.unmarked],
-        description="When doing stash/inventory transfer, what types of items should be moved",
-        title="Move to Inventory Types",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.STASH},
+    move_to_inv_item_type: list[MoveItemsType] = _transfer_types("Move to Inventory Types")
+    move_to_stash_item_type: list[MoveItemsType] = _transfer_types("Move to Stash Types")
+    profiles: list[str] = _setting(
+        SettingsCategory.PROFILES, "Active Filtering Profiles", "Which filter profiles should be run.", default=[]
     )
-    move_to_stash_item_type: list[MoveItemsType] = Field(
-        default=[MoveItemsType.favorites, MoveItemsType.junk, MoveItemsType.unmarked],
-        description="When doing stash/inventory transfer, what types of items should be moved",
-        title="Move to Stash Types",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.STASH},
-    )
-    profiles: list[str] = Field(
-        default=[],
-        description="Which filter profiles should be run.",
-        title="Active Filtering Profiles",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.PROFILES},
-    )
-    run_vision_mode_on_startup: bool = Field(
+    run_vision_mode_on_startup: bool = _setting(
+        SettingsCategory.AUTOMATION,
+        "Auto-Start Vision Mode",
+        "Whether to run vision mode on startup or not",
         default=True,
-        description="Whether to run vision mode on startup or not",
-        title="Auto-Start Vision Mode",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.AUTOMATION},
     )
-    theme: ThemeType = Field(
-        default=ThemeType.dark,
-        description="GUI Theme",
-        title="Theme",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.UI},
+    theme: ThemeType = _setting(SettingsCategory.UI, "Theme", "GUI Theme", default=ThemeType.dark)
+    colorblind_mode: bool = _setting(
+        SettingsCategory.UI, "Colorblind Accessible Palette", "Enable colorblind palette", default=False
     )
-    colorblind_mode: bool = Field(
-        default=False,
-        description="Enable colorblind palette",
-        title="Colorblind Accessible Palette",
-        json_schema_extra={CATEGORY_KEY: SettingsCategory.UI},
-    )
-    vision_mode_type: VisionModeType = Field(
+    vision_mode_type: VisionModeType = _setting(
+        SettingsCategory.UI,
+        "Vision Mode Type",
+        "Should the vision mode use the slightly slower version that highlights matching affixes, or the immediate version that just shows text of the matches? Note: highlight_matches does not work with controllers.",
         default=VisionModeType.highlight_matches,
-        description="Should the vision mode use the slightly slower version that highlights matching affixes, or the immediate version that just shows text of the matches? Note: highlight_matches does not work with controllers.",
-        title="Vision Mode Type",
-        json_schema_extra={LIVE_RELOAD_GROUP_KEY: "restart_app", CATEGORY_KEY: SettingsCategory.UI},
+        reload_group="restart_app",
     )
 
     @field_validator("check_chest_tabs", mode="before")

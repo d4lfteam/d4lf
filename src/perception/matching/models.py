@@ -1,6 +1,5 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import override
 
 import numpy as np
 
@@ -15,25 +14,18 @@ class ImageMatch:
     score: float
 
 
-@dataclass
+@dataclass(unsafe_hash=True)
 class TemplateMatch:
     center: tuple[int, int]
-    name: str
-    region: list[int]
+    name: str = field(compare=False)
+    region: list[int] = field(compare=False)
     score: float = -1.0
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, TemplateMatch):
-            return self.center == other.center and self.score == other.score
-        return False
-
-    @override
-    def __hash__(self) -> int:
-        return hash((self.center, self.score))
 
 
 @dataclass
 class SearchResult:
     matches: list[TemplateMatch] = field(default_factory=list)
-    success: bool = False
+
+    @property
+    def success(self) -> bool:
+        return bool(self.matches)

@@ -42,9 +42,9 @@ class DescrDetection:
 
 
 def _choose_best_match(result: SearchResult, anchor_x: int) -> TemplateMatch | None:
-    if not result.matches:
-        return None
-    return min(result.matches, key=lambda candidate: (abs(candidate.center[0] - anchor_x), -candidate.score))
+    return min(
+        result.matches, default=None, key=lambda candidate: (abs(candidate.center[0] - anchor_x), -candidate.score)
+    )
 
 
 def tooltip_region(anchor: tuple[int, int]) -> tuple[int, int, int, int]:
@@ -71,7 +71,7 @@ def confirmation_crop(
         )
     ):
         return crop(second, detection.crop_roi)
-    return _find_descr_core(second, anchor, collect_diagnostics=False, left=left).cropped_descr
+    return find_descr_with_diagnostics(second, anchor, left=left).cropped_descr
 
 
 def _template_search(img: np.ndarray, anchor: int, roi: np.ndarray) -> SearchResult:
@@ -89,26 +89,15 @@ def _template_search(img: np.ndarray, anchor: int, roi: np.ndarray) -> SearchRes
         band = intersect(search_roi, box)
         if band:
             result = search(
-                list(ITEM_TOP_LEFT_TEMPLATES),
-                img,
-                SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=band, mode="all"),
+                ITEM_TOP_LEFT_TEMPLATES, img, SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=band, mode="all")
             )
             if result.success:
                 return result
     return search(
-        ref=list(ITEM_TOP_LEFT_TEMPLATES),
+        ref=ITEM_TOP_LEFT_TEMPLATES,
         inp_img=img,
         config=SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=search_roi, mode="all"),
     )
-
-
-def find_descr(img: np.ndarray, anchor: tuple[int, int]) -> tuple[bool, np.ndarray | None, list[int] | None]:
-    detection = _find_descr_core(img, anchor, collect_diagnostics=False)
-    return detection.found, detection.cropped_descr, detection.crop_roi
-
-
-def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int], left: int = 0) -> DescrDetection:
-    return _find_descr_core(img, anchor, collect_diagnostics=True, left=left)
 
 
 def get_separator_match_in_crop(detection: DescrDetection) -> TemplateMatch | None:
@@ -125,80 +114,77 @@ def get_separator_match_in_crop(detection: DescrDetection) -> TemplateMatch | No
     )
 
 
-def _find_descr_core(
-    img: np.ndarray, anchor: tuple[int, int], *, collect_diagnostics: bool, left: int = 0
-) -> DescrDetection:
+def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int], left: int = 0) -> DescrDetection:
     ui_coordinates = get_ui_coordinates()
     item_descr_width = ui_coordinates.offsets.item_descr_width
     item_descr_pad = ui_coordinates.offsets.item_descr_pad
     window_width, window_height = ui_coordinates.pos.window_dimensions
 
-    if anchor[0] < window_width / 2:
-        search_roi = ui_coordinates.roi.rel_descr_search_right
-    else:
-        search_roi = ui_coordinates.roi.rel_descr_search_left
+    search_roi = (
+        ui_coordinates.roi.rel_descr_search_right
+        if anchor[0] < window_width / 2
+        else ui_coordinates.roi.rel_descr_search_left
+    )
     local_x = anchor[0] - left
     match = _choose_best_match(_template_search(img, local_x, search_roi), local_x)
-    if match is not None:
-        offset_top = int(window_height * 0.03)
-        roi_y = match.region[1] + offset_top
-        search_height = window_height - roi_y - offset_top
-        delta_x = int(item_descr_width * 0.03)
-        roi = [match.region[0] - delta_x, roi_y, item_descr_width + 2 * delta_x, search_height]
+    if match is None:
+        return DescrDetection(found=False, failure_reason="missing_top_left_border")
 
-        header = intersect(
-            roi,
-            (
-                roi[0],
-                match.region[1] + window_height * 100 // 2160,
-                window_height * 480 // 2160,
-                window_height * 550 // 2160,
-            ),
-        )
-        separator_match = find_seperator_short(img, roi=list(header), mode="first") if header else None
-        if separator_match is None:
-            separator_match = find_seperator_short(img, roi=roi, mode="first")
+    offset_top = int(window_height * 0.03)
+    roi_y = match.region[1] + offset_top
+    search_height = window_height - roi_y - offset_top
+    delta_x = int(item_descr_width * 0.03)
+    roi = [match.region[0] - delta_x, roi_y, item_descr_width + 2 * delta_x, search_height]
 
-        if separator_match is not None:
-            off_bottom_of_descr = ui_coordinates.offsets.item_descr_off_bottom_edge
-            roi_height = window_height - (2 * off_bottom_of_descr) - match.region[1]
-            bottom_match = None
-            lower = intersect(roi, (roi[0], window_height * 1100 // 2160, roi[2], window_height * 750 // 2160))
-            for area in (lower, roi):
-                if area is None:
-                    continue
-                bottom_match = find_edge(img, ["item_bottom_edge"], area, ITEM_BOTTOM_EDGE_THRESHOLD, candidates=1)
-                if bottom_match is not None:
-                    roi_height = bottom_match.center[1] - off_bottom_of_descr - match.region[1]
-                    break
-            crop_roi = intersect(
-                [
-                    match.region[0] + item_descr_pad,
-                    match.region[1] + item_descr_pad,
-                    item_descr_width - 2 * item_descr_pad,
-                    roi_height,
-                ],
-                (0, 0, img.shape[1], img.shape[0]),
-            )
-            if crop_roi is None:
-                return DescrDetection(
-                    found=False,
-                    top_left_match=match if collect_diagnostics else None,
-                    separator_match=separator_match if collect_diagnostics else None,
-                    bottom_match=bottom_match if collect_diagnostics else None,
-                    failure_reason="invalid_crop",
-                )
-            return DescrDetection(
-                found=True,
-                cropped_descr=crop(img, crop_roi),
-                crop_roi=list(crop_roi),
-                top_left_match=match if collect_diagnostics else None,
-                separator_match=separator_match if collect_diagnostics else None,
-                bottom_match=bottom_match if collect_diagnostics else None,
-            )
+    header = intersect(
+        roi,
+        (
+            roi[0],
+            match.region[1] + window_height * 100 // 2160,
+            window_height * 480 // 2160,
+            window_height * 550 // 2160,
+        ),
+    )
+    separator_match = find_seperator_short(img, roi=list(header), mode="first") if header else None
+    if separator_match is None:
+        separator_match = find_seperator_short(img, roi=roi, mode="first")
 
+    if separator_match is None:
+        return DescrDetection(found=False, top_left_match=match, failure_reason="missing_separator")
+
+    off_bottom_of_descr = ui_coordinates.offsets.item_descr_off_bottom_edge
+    roi_height = window_height - (2 * off_bottom_of_descr) - match.region[1]
+    bottom_match = None
+    lower = intersect(roi, (roi[0], window_height * 1100 // 2160, roi[2], window_height * 750 // 2160))
+    for area in (lower, roi):
+        if area is None:
+            continue
+        bottom_match = find_edge(img, ["item_bottom_edge"], area, ITEM_BOTTOM_EDGE_THRESHOLD, candidates=1)
+        if bottom_match is not None:
+            roi_height = bottom_match.center[1] - off_bottom_of_descr - match.region[1]
+            break
+    crop_roi = intersect(
+        [
+            match.region[0] + item_descr_pad,
+            match.region[1] + item_descr_pad,
+            item_descr_width - 2 * item_descr_pad,
+            roi_height,
+        ],
+        (0, 0, img.shape[1], img.shape[0]),
+    )
+    if crop_roi is None:
         return DescrDetection(
-            found=False, top_left_match=match if collect_diagnostics else None, failure_reason="missing_separator"
+            found=False,
+            top_left_match=match,
+            separator_match=separator_match,
+            bottom_match=bottom_match,
+            failure_reason="invalid_crop",
         )
-
-    return DescrDetection(found=False, failure_reason="missing_top_left_border")
+    return DescrDetection(
+        found=True,
+        cropped_descr=crop(img, crop_roi),
+        crop_roi=list(crop_roi),
+        top_left_match=match,
+        separator_match=separator_match,
+        bottom_match=bottom_match,
+    )

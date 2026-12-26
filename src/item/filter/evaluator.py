@@ -23,38 +23,31 @@ class FilterEvaluator:
     def rules(self) -> LoadedRules:
         return self._rules
 
-    def _skipped_by_filter_override(self, item: Item) -> bool:
+    def should_keep(self, item: Item) -> FilterResult:
         settings = self.evaluation_settings
         if is_sigil(item.item_type):
-            return not settings.filter_sigils
-        if item.item_type == ItemType.Tribute:
-            return not settings.filter_tributes
-        if item.item_type == ItemType.HoradricSeal:
-            return not settings.filter_seals
-        if item.item_type == ItemType.Charm:
-            return not settings.filter_charms
-        if item.item_type is None or item.power is None:
-            return False
-        return not settings.filter_equipment
+            if settings.filter_sigils:
+                return check_sigil(self.rules, item)
+        elif item.item_type == ItemType.Tribute:
+            if settings.filter_tributes:
+                return check_tribute(self.rules, item)
+        elif item.item_type == ItemType.HoradricSeal:
+            if settings.filter_seals:
+                return check_seal_charm_filters(item, self.rules.seal_filters, "Seals", "Mythic Seal")
+        elif item.item_type == ItemType.Charm:
+            if settings.filter_charms:
+                return check_seal_charm_filters(item, self.rules.charm_filters, "Charms", "Mythic Charm")
+        elif item.item_type is None or item.power is None:
+            return FilterResult()
+        elif settings.filter_equipment:
+            return self._check_equipment(item)
+        LOGGER.debug("%s -- Skipped by loot filter override", item.original_name)
+        return FilterResult(skipped=True)
 
-    def should_keep(self, item: Item) -> FilterResult:
-        if self._skipped_by_filter_override(item):
-            LOGGER.debug("%s -- Skipped by loot filter override", item.original_name)
-            return FilterResult(keep=False, matched=[], skipped=True)
-        result = FilterResult(keep=False, matched=[])
-        if is_sigil(item.item_type):
-            return check_sigil(self.rules, item)
-        if item.item_type == ItemType.Tribute:
-            return check_tribute(self.rules, item)
-        if item.item_type == ItemType.HoradricSeal:
-            return check_seal_charm_filters(item, self.rules.seal_filters, "Seals", "Mythic Seal")
-        if item.item_type == ItemType.Charm:
-            return check_seal_charm_filters(item, self.rules.charm_filters, "Charms", "Mythic Charm")
-        if item.item_type is None or item.power is None:
+    def _check_equipment(self, item: Item) -> FilterResult:
+        result = check_affixes(self.rules, item)
+        if result.keep:
             return result
-        keep_affixes = check_affixes(self.rules, item)
-        if keep_affixes.keep:
-            return keep_affixes
         if item.rarity == ItemRarity.Legendary:
             result = check_aspect_upgrades(self.rules, self.evaluation_settings, item)
         elif item.rarity == ItemRarity.Unique:

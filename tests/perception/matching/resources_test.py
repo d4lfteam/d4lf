@@ -2,17 +2,17 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from src.perception.matching.resources import process_template_refs, resolve_roi
+from src.perception.matching.resources import named_roi, process_template_refs
 from src.settings import Template
 
 
-def test_resolve_roi_resolves_named_values(monkeypatch) -> None:
+def test_named_roi_resolves_named_values(monkeypatch) -> None:
     monkeypatch.setattr(
         "src.perception.matching.resources.get_ui_coordinates",
         lambda: SimpleNamespace(roi=SimpleNamespace(search=np.array([1, 2, 30, 40]))),
     )
 
-    np.testing.assert_array_equal(resolve_roi("search"), [1, 2, 30, 40])
+    np.testing.assert_array_equal(named_roi("search"), [1, 2, 30, 40])
 
 
 def test_process_template_refs_builds_a_template_from_an_image() -> None:
@@ -25,3 +25,4 @@ def test_process_template_refs_builds_a_template_from_an_image() -> None:
     assert isinstance(templates[0], Template)
     assert templates[0].alpha_mask is not None
     assert templates[0].alpha_mask[0, 0] == 0
+    assert templates[0].alpha_mask[1, 1] == 255

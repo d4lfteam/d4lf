@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from typing import TYPE_CHECKING
 
@@ -6,8 +6,6 @@ from src.game_data import ItemType
 from src.settings import AspectFilterType, CosmeticFilterType, UnfilteredUniquesType
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from src.game_data import SigilItem
     from src.profiles import (
         DynamicCharmFilterModel,
@@ -38,18 +36,14 @@ class SigilConditions:
 class LoadedRules:
     # Swap the entire snapshot on reload so evaluations cannot see partially loaded rules.
 
-    affix_filters: Mapping[str, list[DynamicItemFilterModel]]
-    aspect_upgrade_filters: Mapping[str, list[str]]
-    paragon_filters: Mapping[str, ParagonPayloadModel]
-    global_unique_filters: Mapping[str, list[GlobalUniqueModel]]
-    seal_filters: Mapping[str, list[DynamicSealFilterModel]]
-    charm_filters: Mapping[str, list[DynamicCharmFilterModel]]
-    sigil_filters: Mapping[str, SigilFilterModel]
-    tribute_filters: Mapping[str, TributeFilterModel]
-
-    @classmethod
-    def empty(cls) -> LoadedRules:
-        return cls({}, {}, {}, {}, {}, {}, {}, {})
+    affix_filters: dict[str, list[DynamicItemFilterModel]] = field(default_factory=dict)
+    aspect_upgrade_filters: dict[str, list[str]] = field(default_factory=dict)
+    paragon_filters: dict[str, ParagonPayloadModel] = field(default_factory=dict)
+    global_unique_filters: dict[str, list[GlobalUniqueModel]] = field(default_factory=dict)
+    seal_filters: dict[str, list[DynamicSealFilterModel]] = field(default_factory=dict)
+    charm_filters: dict[str, list[DynamicCharmFilterModel]] = field(default_factory=dict)
+    sigil_filters: dict[str, SigilFilterModel] = field(default_factory=dict)
+    tribute_filters: dict[str, TributeFilterModel] = field(default_factory=dict)
 
     @cached_property
     def sigil_conditions(self) -> list[tuple[str, SigilFilterModel, SigilConditions, SigilConditions]]:

@@ -3,22 +3,23 @@ import pytest
 from src.item import Affix, AffixType, Item
 from src.item.filter.evaluator import FilterEvaluator
 from src.item.filter.matching import match_affixes_count, missing_affix_names
+from src.item.filter.rules import LoadedRules
 from src.profiles import AffixFilterCountModel, AffixFilterModel
 
-from .conftest import _rules, aspects, charms, filters, seals
+from .conftest import aspects, charms, filters, seals
 
 
 @pytest.mark.parametrize(("_name", "result", "item"), aspects, ids=[name for name, _, _ in aspects])
 def test_aspects(_name: str, result: list[str], item: Item) -> None:
     test_filter = FilterEvaluator(
-        _rules(aspect_upgrade_filters={filters.aspects_filters.name: filters.aspects_filters.aspect_upgrades})
+        LoadedRules(aspect_upgrade_filters={filters.aspects_filters.name: filters.aspects_filters.aspect_upgrades})
     )
     assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
 
 
 @pytest.mark.parametrize(("_name", "result", "item"), seals, ids=[name for name, _, _ in seals])
 def test_seals(_name: str, result: list[str], item: Item) -> None:
-    test_filter = FilterEvaluator(_rules(seal_filters={filters.seal_charm.name: filters.seal_charm.seals}))
+    test_filter = FilterEvaluator(LoadedRules(seal_filters={filters.seal_charm.name: filters.seal_charm.seals}))
     matches = test_filter.should_keep(item).matched
     assert sorted(match.profile for match in matches) == sorted(result)
     for match in matches:
@@ -28,7 +29,7 @@ def test_seals(_name: str, result: list[str], item: Item) -> None:
 
 @pytest.mark.parametrize(("_name", "result", "item"), charms, ids=[name for name, _, _ in charms])
 def test_charms(_name: str, result: list[str], item: Item) -> None:
-    test_filter = FilterEvaluator(_rules(charm_filters={filters.seal_charm.name: filters.seal_charm.charms}))
+    test_filter = FilterEvaluator(LoadedRules(charm_filters={filters.seal_charm.name: filters.seal_charm.charms}))
     matches = test_filter.should_keep(item).matched
     assert sorted(match.profile for match in matches) == sorted(result)
     for match in matches:
