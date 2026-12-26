@@ -1,7 +1,6 @@
 from typing import TYPE_CHECKING
 
 import cv2
-import numpy as np
 
 from src.perception.matching.resources import process_template_refs, resolve_roi
 from src.perception.roi import get_center
@@ -10,10 +9,15 @@ from .executor import find_matches_for_templates
 from .models import SearchResult, TemplateMatch
 
 if TYPE_CHECKING:
+    import numpy as np
+
     from src.settings import Template
 
     from .config import SearchConfig
     from .models import TemplateReferences
+
+
+BGRA_CHANNELS = 4
 
 
 def _collect_matches(templates: list[Template], img: np.ndarray, config: SearchConfig) -> list[TemplateMatch]:
@@ -28,7 +32,10 @@ def _collect_matches(templates: list[Template], img: np.ndarray, config: SearchC
         if not img.size:
             return matches
         # MSS frames have a fourth byte per pixel. Pack the search area once for all workers.
-        img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if config.use_grayscale else np.ascontiguousarray(img[:, :, :3])
+        if config.use_grayscale:
+            img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        elif img.shape[2] == BGRA_CHANNELS:
+            img = cv2.cvtColor(img, cv2.COLOR_BGRA2BGR)
     image_matches = find_matches_for_templates(templates, img, config, roi)
     for template, template_matches in zip(templates, image_matches, strict=True):
         for image_match in template_matches:

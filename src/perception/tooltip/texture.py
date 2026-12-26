@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from src.perception.matching.config import SearchConfig
 from src.perception.matching.engine import search
+from src.perception.tooltip.edges import find_edge
 from src.settings import get_ui_coordinates
 
 if TYPE_CHECKING:
@@ -50,6 +51,8 @@ def find_seperator_short(
             img_item_descr.shape[1],
             get_ui_coordinates().offsets.find_seperator_short_offset_top,
         ]
+    if mode == "first":
+        return find_edge(img_item_descr, _SHORT_SEPARATOR_TEMPLATE_REFS, roi, ITEM_SEP_SHORT_THRESHOLD, candidates=2)
     if not (
         sep_short := search(
             ref=_SHORT_SEPARATOR_TEMPLATE_REFS,
@@ -60,8 +63,6 @@ def find_seperator_short(
         )
     ).success:
         return None
-    if mode == "first":
-        return sep_short.matches[0]
     return min(sep_short.matches, key=lambda match: match.center[1])
 
 
@@ -80,9 +81,7 @@ def find_seperator_long(
         result = search(
             _LONG_SEPARATOR_TEMPLATE_REFS,
             img_item_descr,
-            SearchConfig(
-                threshold=ITEM_SEP_LONG_THRESHOLD, roi=area, use_grayscale=True, mode="all", use_parallel=False
-            ),
+            SearchConfig(threshold=ITEM_SEP_LONG_THRESHOLD, roi=area, use_grayscale=True, mode="all"),
         )
         matches = sorted(_dedupe_matches(result.matches), key=lambda match: match.region[1])
         if len(matches) > match_index:
