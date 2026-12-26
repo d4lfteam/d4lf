@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from statistics import median
-from time import perf_counter_ns
+from time import perf_counter_ns, process_time_ns, sleep
 from typing import TYPE_CHECKING
 
 import cv2
@@ -232,18 +232,31 @@ def live(rounds: int) -> Timings:
     if not ready:
         msg = "No Diablo IV window detected"
         raise RuntimeError(msg)
+    foreground = partial(is_window_foreground, spec)
+    _, focused = run_until_condition(foreground, bool, timeout=10)
+    if not focused:
+        msg = "Bring Diablo IV to the foreground before benchmarking"
+        raise RuntimeError(msg)
     times = Timings()
     grid = CharInventory().grid
     strip = tooltip_region(grid.centers()[0])
     x, y, w, h = map(int, get_ui_coordinates().roi.sort_icon)
     icon = (x, y, w, h)
-    for iteration in range(rounds + 1):
-        sample = times if iteration else Timings()
-        sample.measure("foreground", lambda: is_window_foreground(spec))
-        sample.measure("full", lambda: capture(force_new=True))
-        sample.measure("strip", lambda: capture(force_new=True, region=strip))
-        sample.measure("grid", lambda: capture(force_new=True, region=grid.bounds()))
-        sample.measure("icon", lambda: capture(force_new=True, region=icon))
+    capture(force_new=True)
+    sleep(0.35)
+    for name, region in (("full", None), ("strip", strip), ("grid", grid.bounds()), ("icon", icon)):
+        grab = partial(capture, force_new=True, region=region)
+        grab()
+        cpu = process_time_ns()
+        for i in range(rounds):
+            # Vary the interval to avoid sampling one phase of the refresh cycle.
+            sleep((12 + i * 7 % 17) / 1000)
+            if not times.measure("foreground", foreground):
+                msg = "Keep Diablo IV in the foreground throughout the live benchmark"
+                raise RuntimeError(msg)
+            times.measure(name, grab)
+        # Windows CPU accounting is too coarse for individual captures.
+        times.samples[f"{name}_cpu_mean"].append((process_time_ns() - cpu) / rounds / 1e6)
     return times
 
 
@@ -269,7 +282,7 @@ def main() -> None:
     elif args.live:
         if sys.platform != "win32":
             parser.error("Live capture requires Windows")
-        ctypes.windll.user32.SetProcessDPIAware()
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
         try:
             times = live(args.rounds)
         except RuntimeError as exc:

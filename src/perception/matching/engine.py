@@ -31,7 +31,7 @@ def _collect_matches(templates: list[Template], img: np.ndarray, config: SearchC
             roi = None
         if not img.size:
             return matches
-        # MSS frames have a fourth byte per pixel. Pack the search area once for all workers.
+        # Captured frames have a fourth byte per pixel. Pack the search area once for all workers.
         if config.use_grayscale:
             img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         elif img.shape[2] == BGRA_CHANNELS:

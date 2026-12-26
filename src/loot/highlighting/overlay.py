@@ -5,6 +5,7 @@ from threading import Event
 from tkinter.font import Font
 from typing import TYPE_CHECKING, override
 
+import src.perception
 from src.item import ASPECT_UPGRADES_LABEL, SeasonalAttribute
 from src.loot.colors import get_filter_colors, reset_canvas, visible_missing_affixes
 from src.loot.highlighting.pipeline import FilterOutcome, RenderCommand
@@ -96,6 +97,10 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
 
     @override
     def on_tts(self, lines: list[str]) -> None:
+        window = src.perception.game_window_roi()
+        if window["height"]:
+            self.screen_offset = window["left"], window["top"]
+            self.thick = int(window["height"] * 0.0047)
         self.worker.on_tts(lines)
 
     @override

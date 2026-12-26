@@ -13,7 +13,7 @@ if sys.platform == "win32":
     from src.automation import WindowSpec, start_detecting_window
     from src.item.filter import Filter
     from src.overlay import Overlay
-    from src.perception import game_window_ready, start_connection
+    from src.perception import game_window_ready, prepare_capture, start_connection
 
 LOGGER = logging.getLogger(__name__)
 
@@ -38,6 +38,7 @@ class BackendWorker(QObject):
         start_detecting_window(WindowSpec(get_settings().advanced_options.process_name))
         while not game_window_ready():
             time.sleep(0.2)
+        prepare_capture()
         time.sleep(0.5)
 
         self.script_handler = ScriptHandler()

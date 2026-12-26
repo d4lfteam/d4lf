@@ -164,3 +164,15 @@ def test_decision_cache_tracks_text_rules_and_preferences(mocker: MockerFixture)
     mode.on_tts(["a"])
     assert evaluator.should_keep.call_count == 4
     assert mode.request_clear.call_count == 5
+
+
+def test_same_fast_feedback_moves_with_the_game(mocker):
+    root = mocker.Mock()
+    mode = FastVisionMode(root, mocker.Mock())
+    mocker.patch.object(mode, "insert_colored_lines")
+    window = {"left": 0, "top": 0, "width": 1920, "height": 1080}
+    mocker.patch("src.perception.game_window_roi", return_value=window)
+    mode.draw(("text", [("item", "red")]))
+    window["left"] = 3840
+    mode.draw(("text", [("item", "red")]))
+    root.geometry.assert_called_with("1920x1080+3840+0")

@@ -202,3 +202,14 @@ def test_signal_bands_preserve_stipple_boundaries(mocker: MockerFixture) -> None
         (162, 182, "gray50"),
         (182, 200, "gray12"),
     ]
+
+
+def test_highlighting_tracks_window_movement_and_resize(mocker):
+    overlay = _overlay(mocker.Mock(), mocker.Mock())
+    mocker.patch.object(overlay.worker, "on_tts")
+    mocker.patch(
+        "src.perception.game_window_roi", return_value={"left": -2100, "top": 65, "width": 1920, "height": 1080}
+    )
+    overlay.on_tts(["line"])
+    assert overlay.screen_offset == (-2100, 65)
+    assert overlay.thick == 5

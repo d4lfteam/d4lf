@@ -19,6 +19,7 @@ def test_windows_backend_lists_windows() -> None:
 def backend(monkeypatch):
     win32gui = types.ModuleType("win32gui")
     win32gui.__dict__["ClientToScreen"] = lambda *_: (0, 0)
+    win32gui.__dict__["PumpWaitingMessages"] = lambda: None
     win32gui.__dict__["EnumWindows"] = lambda *_: None
     win32gui.__dict__["GetClientRect"] = lambda *_: (0, 0, 0, 0)
     win32gui.__dict__["GetForegroundWindow"] = lambda: 7
@@ -57,7 +58,6 @@ def test_skips_window_with_invalid_pid_when_finding_process(backend, mocker) -> 
 def test_resets_window_position_when_diablo_window_closes(backend, mocker) -> None:
     reset = mocker.patch.object(backend, "reset_window_position")
     mocker.patch.object(backend, "get_window_spec_id", return_value=None)
-    mocker.patch.object(backend.time, "sleep")
 
     backend.find_and_set_window_position(WindowSpec("Diablo IV.exe"))
 
@@ -68,7 +68,6 @@ def test_resets_window_position_when_diablo_window_closes_during_geometry_lookup
     reset = mocker.patch.object(backend, "reset_window_position")
     mocker.patch.object(backend, "get_window_spec_id", return_value=1)
     mocker.patch.object(backend, "GetClientRect", side_effect=OSError("invalid window handle"))
-    mocker.patch.object(backend.time, "sleep")
 
     backend.find_and_set_window_position(WindowSpec("Diablo IV.exe"))
 
@@ -100,3 +99,34 @@ def test_probe_rejects_reused_process_id_and_window(backend, mocker):
     wait.return_value = backend.WAIT_TIMEOUT
     backend.GetWindowThreadProcessId.return_value = (1, 21)
     assert check() is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows location notifications")
+def test_moves_refresh_client_bounds_and_release_hook_on_restart(backend, mocker):
+    spec = WindowSpec("Diablo IV.exe")
+    mocker.patch.object(backend, "GetWindowThreadProcessId", return_value=(1, 42))
+    hook = mocker.patch.object(backend, "SetWinEventHook", return_value=77)
+    release = mocker.patch.object(backend, "UnhookWinEvent")
+    mocker.patch.object(backend, "get_window_spec_id", side_effect=[7, 9])
+    mocker.patch.object(backend, "GetClientRect", return_value=(0, 0, 1920, 1080))
+    mocker.patch.object(backend, "ClientToScreen", return_value=(-1840, 50))
+    update = mocker.patch.object(backend, "update_window_position")
+    wait = mocker.patch.object(backend, "MsgWaitForMultipleObjectsEx", side_effect=[0, 0, backend.WAIT_TIMEOUT])
+
+    def pump():
+        moved = hook.call_args.args[3]
+        if wait.call_count == 1:
+            moved(77, 0, 8, 0, 0, 1, 0)
+            moved(77, 0, 7, 1, 0, 1, 0)
+        elif wait.call_count == 2:
+            update.assert_not_called()
+            for _ in range(3):
+                moved(77, 0, 7, 0, 0, 1, 0)
+        else:
+            update.assert_called_once_with(-1840, 50, 1920, 1080)
+
+    mocker.patch.object(backend, "PumpWaitingMessages", side_effect=pump)
+    backend._watch_window(spec, 7)
+    assert hook.call_args.args[4] == 42
+    assert wait.call_count == 3
+    release.assert_called_once_with(77)

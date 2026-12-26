@@ -1,8 +1,8 @@
 # D4LF performance on Windows 11 | 2026-12-26
 
-Measured on the performance changes through `080cf0d` based on `origin/main` at `93fa9c0`, with the updated replay harness and Diablo IV running. AMD Ryzen 9 9950X3D (16 logical processors visible), NVIDIA GeForce RTX 5090, 63.6 GiB usable RAM, 3840 × 2160 desktop, Windows 11 Pro build 26300, CPython 3.15.2 via uv.
+The original measurements below used the performance changes through `080cf0d` based on `origin/main` at `93fa9c0`, with the updated replay harness and Diablo IV running. AMD Ryzen 9 9950X3D (16 logical processors visible), NVIDIA GeForce RTX 5090, 63.6 GiB usable RAM, 3840 × 2160 desktop, Windows 11 Pro build 26300, CPython 3.15.2 via uv.
 
-Times are wall-clock milliseconds. P95 uses the nearest rank. Built-in live and replay measurements discard one warm-up round per workload.
+Times are wall-clock milliseconds unless labeled as CPU time. P95 uses the nearest rank. Built-in live and replay measurements discard one warm-up round per workload.
 
 ## Reproduce the benchmarks
 
@@ -16,11 +16,60 @@ uv run python -m src.tools.benchmark --live --rounds 100 --samples live.json
 
 Each row measures one operation. Some operations overlap, so adding their medians would double count work. The live hover and item actions below were separate experiments. None of the commands above sends game input.
 
-## Live game
+## Live capture and highlighting on the open stash
+
+Compared the MSS worker from `c8778f2` with DXGI Desktop Duplication on the same machine. Diablo IV was in the foreground in borderless fullscreen on the primary 4K display. Both workers detected tab 0 and 48 occupied slots on every timed check. The first seven rows use two 50-sample batches per worker, in MSS, DXGI, DXGI, MSS order. The last row comes from a separate experiment with the previous and updated highlighting code.
+
+| Operation                                      | Trials per build | Before median ms | After median ms | Speedup | Before P95 ms | After P95 ms |
+| ---------------------------------------------- | ---------------: | ---------------: | --------------: | ------: | ------------: | -----------: |
+| Full frame                                     |              100 |          34.5286 |          4.2467 |    8.1× |       37.5606 |       9.5109 |
+| Tooltip strip                                  |              100 |          12.0363 |          3.6834 |    3.3× |       15.2499 |       8.6145 |
+| Inventory grid                                 |              100 |           6.1530 |          3.6661 |    1.7× |        9.2766 |       9.1210 |
+| Sort icon                                      |              100 |           4.5505 |          3.1882 |    1.4× |        7.0669 |       8.3433 |
+| Stash open                                     |              100 |           5.2638 |          4.1277 |    1.3× |        7.9130 |       8.9662 |
+| Tab index                                      |              100 |           5.3800 |          4.8208 |    1.1× |        8.2003 |       9.2384 |
+| Fresh stash capture and classification         |              100 |          12.9170 |          9.1393 |    1.4× |       15.6589 |      12.9035 |
+| Pointer exit through Tk clearing the highlight |               20 |         175.3980 |          7.3554 |   23.8× |      275.8566 |       9.8994 |
+
+Full-frame process CPU time fell from 17.03 to 0.63 ms per request, about 27× less. Windows accounts for CPU in coarse increments, so the ratio is approximate. Full-frame median wall time improved 8.1× here and 12.4× in an earlier 100-sample run. The 23.8× improvement in clearing an existing highlight measures pointer movement through Tk processing the clear. These gains do not extend to the whole scan, initial tooltip appearance, marking or transfers.
+
+### Small-region tail latency
+
+Despite faster medians, P95 increased by 1.28 ms for the sort icon, 1.05 ms for the stash header and 1.04 ms for the tab check. In a separate 120-read icon probe, P95 was 8.32 ms, with a 7.94 ms P95 waiting for the GPU and 0.34 ms updating the desktop. These percentiles are measured independently. Direct readback without the GPU snapshot still had an 8.02 ms P95. Raising GPU priority to +7 gave 7.82 ms in one run. The application keeps normal priority. Blocking on Map directly increased full-frame CPU time from 1.22 to 5.21 ms compared with waiting on a completion event in a separate 90-read experiment.
+
+### Startup, memory and display coverage
+
+The backend prepares one Direct3D device per adapter during the existing startup delay. One unprepared first read took 143 ms. After preparation, the first icon took 10.6 ms and five reads after idle took 5.2–14.1 ms. These are individual observations. The worker releases duplication, cached pixels and unused textures after two seconds without requests. A process that captured an icon, checked the stash and requested a full frame in six cycles with 2.15 s pauses went from 120 MiB resident before device creation to 147 MiB prepared and 183 MiB after the first cycle. It stayed near 183 MiB. These measurements exclude GPU memory, utilization and energy.
+
+On each fresh request DXGI checks for a new presentation. The worker retains a GPU snapshot to serve different regions between presentations. Only the requested region is mapped for NumPy. Existing views keep their pixels until released. An unavailable or invalid session triggers one attempt to recreate it. Persistent failures reach the caller. There is no MSS fallback.
+
+Twelve full-client and cropped capture pairs matched known pixels in bordered and borderless test windows on both 4K displays and across their boundary. A packaged probe also captured both displays and a spanning region. Automated tests cover negative offsets, rotations, display changes and retained views. The fullscreen measurements used the primary display. Exclusive fullscreen and displays driven by different physical GPUs remain unverified. Capture uses visible desktop pixels, so covering the game can change results.
+
+For known grid slots, highlighting checks pointer position every 6 ms while a highlight is displayed. A 150 ms image check still handles changes under a stationary pointer and locations outside those grids. Leaving a slot clears the highlight without waiting for a screen read or searching for a missing tooltip.
+
+### Windowed Diablo IV across two 4K displays
+
+Windows reported 168 DPI on the primary display (175% scaling) and 144 DPI on the secondary (150%). The game started with a 3816 × 2012 client area at (12, 52). Ten placements included 1920 × 1080 and 2560 × 1440 on both displays, 3440 × 1440 on the primary, 2237 × 1231 on the secondary, and three 2560 × 1440 windows with the display boundary through the center, stash or inventory.
+
+After each move, park the pointer in the middle of the client area and allow the UI to settle. In 120 checks (12 per placement after warm-up), full and cropped reads agreed on the stash header, open inventory, 48 occupied slots and markings. The active tab was 0 throughout. With the original brightness check, six favorite slots were consistent, but 18 pairs also reported extra favorites on slots 8, 26 or 29. Agreement between capture paths does not verify the favorite detector. All ten moves to the first occupied slot landed on its center and produced a tooltip. In a separate pass, six Tk outlines matched the expected screen coordinates and dimensions, including one across the seam. That pass supplied an item to the TTS handler and used real tooltip pixels.
+
+Nine scripted moves and resizes measured from immediately before SetWindowPos until the camera reported the new Windows client bounds. Median time fell from 968.2 ms with one-second polling to 18.3 ms with window location notifications. The sequence often began just after a poll, so the baseline overstates typical random waits. This measures coordinate updates. Two consecutive successful stash checks sometimes took about 750 ms after resizing. A tooltip covering the stash header also prevented detection until the pointer moved away. The test restored the window and pointer without clicking or sending keys.
+
+### Reproducing the comparison
+
+Use the updated `src/tools/benchmark.py` for both builds. Bring Diablo IV to the foreground within ten seconds and keep it there. The live command captures a frame, waits 350 ms, warms each region once and checks focus before each timed capture. Delays vary from 12 to 28 ms outside the timer to avoid repeatedly sampling one refresh phase. Fresh requests may see the same presentation. The first four capture rows end when the caller receives a BGRA array. The `*_cpu_mean` values use process CPU for the batch divided by the number of captures, including foreground checks and loop overhead.
+
+For the table, run 50 rounds per batch, pool each worker's two batches before computing percentiles and apply the same pacing to three additional operations. Time `Stash.is_open()`, `Stash.active_tab()` and `stash.classify(capture(force_new=True, region=stash.grid.bounds()))` separately. Validate the returned state outside the timer. The comparison used the same camera code with each worker in turn and checked the foreground window and client bounds before each trial.
+
+For the separate clearing experiment, hover the first occupied stash slot for 275 ms. Detect the real tooltip on a fresh strip and construct `_TooltipPresence`. Draw an outline with `HighlightingVisionMode` and start `check_for_item_still_selected` after Tk completes the draw. For trial i from 0 through 20, wait `25 + (47 * i) % 140` ms and use `Mouse.move_direct` to move to the game window center. Time from just before the move until Tk finishes drawing `ClearCommand`. Verify that both tooltip markers have changed after leaving. Discard trial 0, restore the pointer and report only complete runs. Earlier attempts interrupted by cursor movement, lost focus or a timeout were excluded. The experiment sent no clicks or keys and did not measure physical display scanout.
+
+In a separate 100-pair check using the original brightness check, both backends agreed on occupancy and markings on every pair. Both sometimes reported extra favorites at slots 9–11 (one-based) with a stationary pointer. Six favorites were consistent. Agreement between backends does not establish that the classification was correct.
+
+## Historical live game measurements
 
 Diablo IV was in the foreground throughout the capture run. The first stash tab was open. All 100 stash checks detected the chest, tab index 0 and 48 occupied slots. The stash grid measured 1224 × 972 pixels. This capture pass sent no input.
 
-Run `uv run python -m src.tools.benchmark --live --rounds 100` for the first five rows. A separate loop timed Stash.is_open, Stash.active_tab and Stash.classify on a fresh capture of the stash bounds, including capture time in the last row.
+The previous unpaced live benchmark measured the first five rows. A separate loop timed Stash.is_open, Stash.active_tab and Stash.classify on a fresh capture of the stash bounds, including capture time in the last row.
 
 | Operation                              | Samples | Median ms |  P95 ms |
 | -------------------------------------- | ------: | --------: | ------: |
