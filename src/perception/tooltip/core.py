@@ -7,6 +7,7 @@ from src.perception.matching.config import SearchConfig
 from src.perception.matching.engine import search
 from src.perception.matching.models import SearchResult, TemplateMatch
 from src.perception.roi import fit_roi_to_window_size, intersect
+from src.perception.tooltip.edges import find_edge
 from src.perception.tooltip.texture import find_seperator_short
 from src.settings import get_ui_coordinates
 
@@ -80,13 +81,20 @@ def _template_search(img: np.ndarray, anchor: int, roi: np.ndarray) -> SearchRes
     if search_roi is None:
         return SearchResult()
     height = get_ui_coordinates().pos.window_dimensions[1]
-    band = intersect(search_roi, (search_roi[0], height * 100 // 2160, search_roi[2], height * 400 // 2160))
-    if band:
-        result = search(
-            list(ITEM_TOP_LEFT_TEMPLATES), img, SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=band, mode="all")
-        )
-        if result.success:
-            return result
+    scale = height / 2160
+    for box in (
+        (search_roi[0] + int(30 * scale), int(140 * scale), int(90 * scale), int(90 * scale)),
+        (search_roi[0], int(100 * scale), search_roi[2], int(400 * scale)),
+    ):
+        band = intersect(search_roi, box)
+        if band:
+            result = search(
+                list(ITEM_TOP_LEFT_TEMPLATES),
+                img,
+                SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=band, mode="all"),
+            )
+            if result.success:
+                return result
     return search(
         ref=list(ITEM_TOP_LEFT_TEMPLATES),
         inp_img=img,
@@ -159,13 +167,8 @@ def _find_descr_core(
             for area in (lower, roi):
                 if area is None:
                     continue
-                res_bottom = search(
-                    ["item_bottom_edge"],
-                    img,
-                    SearchConfig(threshold=ITEM_BOTTOM_EDGE_THRESHOLD, roi=area, use_grayscale=True),
-                )
-                if res_bottom.matches:
-                    bottom_match = res_bottom.matches[0]
+                bottom_match = find_edge(img, ["item_bottom_edge"], area, ITEM_BOTTOM_EDGE_THRESHOLD, candidates=1)
+                if bottom_match is not None:
                     roi_height = bottom_match.center[1] - off_bottom_of_descr - match.region[1]
                     break
             crop_roi = intersect(
