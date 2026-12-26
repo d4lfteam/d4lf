@@ -7,12 +7,12 @@ import pytest
 
 from src.item import Affix, Aspect, Item
 from src.perception import (
-    BulletMatchDiagnostics,
+    BulletSearchTrace,
     DiagnosticLocatorResult,
     LocatedMarker,
     LocatorDiagnostics,
     LocatorResult,
-    TemplateMatchTrace,
+    TemplateMatch,
 )
 from src.tools.replay.common import ReplayConfigurationError
 from src.tools.replay.cropped_tooltip import ReplayConfig, main, run_replay, validate_replay_config
@@ -72,16 +72,16 @@ def test_validate_replay_config_rejects_unreadable_image(tmp_path) -> None:
 
 
 def test_run_replay_saves_annotated_output_and_logs_all_stages(tmp_path, monkeypatch, caplog) -> None:
-    trace = TemplateMatchTrace(name="affix_bullet_point_1", center=(20, 100), region=[16, 96, 8, 8], confidence=0.91)
-    separator = TemplateMatchTrace("item_separator", (40, 60), [0, 50, 20, 10], 0.95)
-    long_separator = TemplateMatchTrace("item_long_separator", (50, 75), [40, 70, 20, 10], 0.95)
+    trace = TemplateMatch(name="affix_bullet_point_1", center=(20, 100), region=[16, 96, 8, 8], score=0.91)
+    separator = TemplateMatch((40, 60), "item_separator", [0, 50, 20, 10], 0.95)
+    long_separator = TemplateMatch((50, 75), "item_long_separator", [40, 70, 20, 10], 0.95)
     diagnostics = LocatorDiagnostics(
         separator=separator,
         long_separator=long_separator,
-        affix_bullets=BulletMatchDiagnostics(
+        affix_bullets=BulletSearchTrace(
             raw=[trace],
-            rejected_outliers=[TemplateMatchTrace("outlier", (80, 100), [76, 96, 8, 8], 0.82)],
-            rejected_duplicates=[TemplateMatchTrace("duplicate", (20, 101), [16, 97, 8, 8], 0.84)],
+            rejected_outliers=[TemplateMatch((80, 100), "outlier", [76, 96, 8, 8], 0.82)],
+            rejected_duplicates=[TemplateMatch((20, 101), "duplicate", [16, 97, 8, 8], 0.84)],
             accepted=[trace],
         ),
         selected_markers=[LocatedMarker("affix", 1, (20, 100), 0.91)],
@@ -139,10 +139,10 @@ def test_run_replay_annotates_all_match_stages_and_resolution_sized_marker(tmp_p
     diagnostic_result = DiagnosticLocatorResult(
         LocatorResult([LocatedMarker("affix", 0, (500, 500), 0.9)], reliable=True),
         LocatorDiagnostics(
-            affix_bullets=BulletMatchDiagnostics(
-                raw=[TemplateMatchTrace("raw", (100, 100), [96, 96, 8, 8], 0.81)],
-                rejected_outliers=[TemplateMatchTrace("outlier", (200, 100), [196, 96, 8, 8], 0.82)],
-                accepted=[TemplateMatchTrace("accepted", (300, 100), [296, 96, 8, 8], 0.91)],
+            affix_bullets=BulletSearchTrace(
+                raw=[TemplateMatch((100, 100), "raw", [96, 96, 8, 8], 0.81)],
+                rejected_outliers=[TemplateMatch((200, 100), "outlier", [196, 96, 8, 8], 0.82)],
+                accepted=[TemplateMatch((300, 100), "accepted", [296, 96, 8, 8], 0.91)],
             )
         ),
     )

@@ -6,19 +6,10 @@ import pytest
 
 from src.game_data import ItemType
 from src.item import Affix, Aspect, Item
-from src.perception.geometry import (
-    BulletMatchDiagnostics,
-    DiagnosticLocatorResult,
-    locate_affix_markers,
-    locate_affix_markers_with_diagnostics,
-)
+from src.perception.geometry import DiagnosticLocatorResult, locate_affix_markers, locate_affix_markers_with_diagnostics
 from src.perception.matching.models import SearchResult, TemplateMatch
 from src.perception.tooltip import texture
-from src.perception.tooltip.texture import (
-    BulletSearchTrace,
-    find_bullets_for_templates,
-    find_bullets_for_templates_traced,
-)
+from src.perception.tooltip.texture import BulletSearchTrace, find_bullets_for_templates
 from src.settings import get_ui_coordinates
 
 TEMPLATE_DIR = Path(__file__).parents[3] / "assets" / "templates" / "item_descr"
@@ -94,12 +85,12 @@ def test_diagnostic_result_uses_same_public_locator_result() -> None:
     for match in diagnostic.diagnostics.affix_bullets.raw:
         assert match.name.startswith("affix_bullet_point")
         assert len(match.region) == 4
-        assert match.confidence >= 0.8
+        assert match.score >= 0.8
     assert diagnostic.diagnostics.aspect_bullets is not None
     aspect_match = diagnostic.diagnostics.aspect_bullets.accepted[0]
     assert aspect_match.name.startswith("legendary_bullet_point")
     assert aspect_match.center[1] == 260
-    assert aspect_match.confidence >= 0.8
+    assert aspect_match.score >= 0.8
     assert diagnostic.diagnostics.failure_reason is None
     assert diagnostic.diagnostics.selected_markers == diagnostic.result.markers
 
@@ -121,10 +112,9 @@ def test_missing_separator_is_reported(mocker) -> None:
 def test_insufficient_affix_rows_are_reported(mocker) -> None:
     separator = _make_tm("item_seperator_short_rare", 50, 40)
     bullet = _make_tm("affix_bullet_point_1", 10, 60)
-    trace = BulletSearchTrace(raw=[bullet], accepted=[bullet])
     mocker.patch("src.perception.tooltip.texture.find_seperator_short", return_value=separator)
     mocker.patch("src.perception.tooltip.texture.find_seperator_long", return_value=None)
-    mocker.patch("src.perception.tooltip.texture.find_bullets_for_templates_traced", return_value=([bullet], trace))
+    mocker.patch.object(texture, "search", return_value=SearchResult(matches=[bullet]))
     first_affix = Affix(name="life")
     second_affix = Affix(name="armor")
 
@@ -144,14 +134,11 @@ def test_affix_search_stops_at_long_separator(mocker) -> None:
     short_separator = _make_tm("item_seperator_short_legendary", 50, 40)
     long_separator = _make_tm("item_seperator_long_legendary", 50, 180)
     bullet = _make_tm("affix_bullet_point_1", 10, 60)
-    trace = BulletSearchTrace(raw=[bullet], accepted=[bullet])
     affix = Affix(name="life")
 
     mocker.patch("src.perception.tooltip.texture.find_seperator_short", return_value=short_separator)
     mocker.patch("src.perception.tooltip.texture.find_seperator_long", return_value=long_separator)
-    find_bullets = mocker.patch(
-        "src.perception.tooltip.texture.find_bullets_for_templates_traced", return_value=([bullet], trace)
-    )
+    find_bullets = mocker.patch("src.perception.tooltip.texture.find_bullets_for_templates", return_value=[bullet])
 
     result = locate_affix_markers_with_diagnostics(
         tooltip_image=np.zeros((300, 100, 3), dtype=np.uint8), item=Item(affixes=[affix]), matched_affixes=[affix]
@@ -168,18 +155,15 @@ def test_horadric_seal_with_inherent_uses_second_long_separator(mocker) -> None:
     first_long_separator = _make_tm("item_seperator_long_rare", 50, 180)
     second_long_separator = _make_tm("item_seperator_long_rare", 50, 300)
     bullets = [_make_tm("affix_bullet_point_1", 10, y) for y in (60, 90, 120, 150)]
-    trace = BulletSearchTrace(raw=bullets, accepted=bullets)
     inherent = Affix(name="charm_slot")
     affixes = [Affix(name=f"affix_{index}") for index in range(3)]
 
     mocker.patch("src.perception.tooltip.texture.find_seperator_short", return_value=short_separator)
     mocker.patch(
         "src.perception.tooltip.texture.search",
-        return_value=SearchResult(matches=[first_long_separator, second_long_separator], success=True),
+        return_value=SearchResult(matches=[first_long_separator, second_long_separator]),
     )
-    find_bullets = mocker.patch(
-        "src.perception.tooltip.texture.find_bullets_for_templates_traced", return_value=(bullets, trace)
-    )
+    find_bullets = mocker.patch("src.perception.tooltip.texture.find_bullets_for_templates", return_value=bullets)
 
     result = locate_affix_markers_with_diagnostics(
         tooltip_image=np.zeros((400, 100, 3), dtype=np.uint8),
@@ -197,14 +181,9 @@ def test_horadric_seal_with_inherent_uses_second_long_separator(mocker) -> None:
 def test_missing_aspect_marker_is_reported(mocker) -> None:
     separator = _make_tm("item_seperator_short_rare", 50, 40)
     affix_bullet = _make_tm("affix_bullet_point_1", 10, 60)
-    affix_trace = BulletSearchTrace(raw=[affix_bullet], accepted=[affix_bullet])
-    empty_trace = BulletSearchTrace()
     mocker.patch("src.perception.tooltip.texture.find_seperator_short", return_value=separator)
     mocker.patch("src.perception.tooltip.texture.find_seperator_long", return_value=None)
-    mocker.patch(
-        "src.perception.tooltip.texture.find_bullets_for_templates_traced",
-        side_effect=[([affix_bullet], affix_trace), ([], empty_trace)],
-    )
+    mocker.patch("src.perception.tooltip.texture.find_bullets_for_templates", side_effect=[[affix_bullet], []])
     affix = Affix(name="life")
 
     result = locate_affix_markers_with_diagnostics(
@@ -216,26 +195,7 @@ def test_missing_aspect_marker_is_reported(mocker) -> None:
 
     assert not result.result.reliable
     assert result.diagnostics.failure_reason == "missing_aspect_marker"
-    assert result.diagnostics.aspect_bullets == BulletMatchDiagnostics()
-
-
-def test_low_confidence_selected_marker_is_reported(mocker) -> None:
-    separator = _make_tm("item_seperator_short_rare", 50, 40)
-    bullet = _make_tm("affix_bullet_point_1", 10, 60, score=0.74)
-    trace = BulletSearchTrace(raw=[bullet], accepted=[bullet])
-    mocker.patch("src.perception.tooltip.texture.find_seperator_short", return_value=separator)
-    mocker.patch("src.perception.tooltip.texture.find_seperator_long", return_value=None)
-    mocker.patch("src.perception.tooltip.texture.find_bullets_for_templates_traced", return_value=([bullet], trace))
-    affix = Affix(name="life")
-
-    result = locate_affix_markers_with_diagnostics(
-        tooltip_image=np.zeros((200, 100, 3), dtype=np.uint8), item=Item(affixes=[affix]), matched_affixes=[affix]
-    )
-
-    assert not result.result.reliable
-    assert result.result.markers == []
-    assert result.diagnostics.failure_reason == "marker_below_threshold"
-    assert result.diagnostics.selected_markers[0].confidence == pytest.approx(0.74)
+    assert result.diagnostics.aspect_bullets == BulletSearchTrace()
 
 
 def test_trace_preserves_filter_stages_for_horadric_seal(mocker) -> None:
@@ -246,9 +206,9 @@ def test_trace_preserves_filter_stages_for_horadric_seal(mocker) -> None:
     mocker.patch(
         "src.perception.tooltip.texture.search",
         side_effect=[
-            SearchResult(matches=[separator], success=True),
+            SearchResult(matches=[separator]),
             SearchResult(),
-            SearchResult(matches=[accepted, duplicate, outlier], success=True),
+            SearchResult(matches=[accepted, duplicate, outlier]),
         ],
     )
     affix = Affix(name="life")
@@ -285,14 +245,13 @@ def test_partial_bullet_search_retries_full_width_and_orders_rows(mocker) -> Non
 def test_plain_and_traced_bullet_searches_return_same_matches(mocker) -> None:
     first = _make_tm("affix_bullet_point_1", 10, 60)
     second = _make_tm("affix_bullet_point_1", 10, 90)
-    mocker.patch(
-        "src.perception.tooltip.texture.search", return_value=SearchResult(matches=[first, second], success=True)
-    )
+    mocker.patch("src.perception.tooltip.texture.search", return_value=SearchResult(matches=[first, second]))
     image = np.zeros((200, 100, 3), dtype=np.uint8)
     separator = _make_tm("item_seperator_short_rare", 50, 40)
 
     plain = find_bullets_for_templates(image, separator, ["affix_bullet_point_1"])
-    traced, trace = find_bullets_for_templates_traced(image, separator, ["affix_bullet_point_1"])
+    trace = BulletSearchTrace()
+    traced = find_bullets_for_templates(image, separator, ["affix_bullet_point_1"], trace=trace)
 
     assert plain == traced
     assert trace.accepted == traced

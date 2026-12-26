@@ -17,12 +17,7 @@ from src.game_data import ItemRarity, ItemType
 from src.item import FilterResult, Item, MatchedFilter
 from src.loot.highlighting.overlay import ClearCommand, HighlightingVisionMode, OverlayCommand
 from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
-from src.loot.highlighting.worker import (
-    CancellationRequestedError,
-    HighlightingWorker,
-    check_for_thread_cancellation,
-    stop_thread_and_wait,
-)
+from src.loot.highlighting.worker import CancellationRequestedError, HighlightingWorker, check_for_thread_cancellation
 from src.perception import DescrDetection, LocatorResult, TemplateMatch
 
 CENTERS = np.array([[0, 0]])
@@ -97,19 +92,7 @@ def test_filter_result_submits_only_normal_highlighting_results(
     monkeypatch.setattr(worker_module, "compare_histograms", lambda *_args: 1.0)
     monkeypatch.setattr(worker_module, "is_ignored_item", lambda _item: False)
     monkeypatch.setattr(worker_module, "Filter", lambda: SimpleNamespace(should_keep=lambda _item: filter_result))
-    monkeypatch.setattr(
-        worker_module.threading, "Thread", lambda *_args, **_kwargs: SimpleNamespace(start=lambda: None)
-    )
-
-    checks = 0
-
-    def stop_after_first_evaluation(_event: Event) -> None:
-        nonlocal checks
-        checks += 1
-        if checks > 5:
-            raise CancellationRequestedError
-
-    monkeypatch.setattr(worker_module, "check_for_thread_cancellation", stop_after_first_evaluation)
+    monkeypatch.setattr(worker_module, "Thread", lambda *_args, **_kwargs: SimpleNamespace(start=lambda: None))
 
     HighlightingWorker(overlay, CENTERS, CENTERS).evaluate_item_and_queue_draw(item, Event())
     overlay.drain()
@@ -152,14 +135,14 @@ def test_cancellation_ends_thread_waiting_for_clear(monkeypatch, mocker: MockerF
     overlay = _RecordingOverlay(item, mocker)
     drawn_at_detection = _stop_at_detection(monkeypatch, overlay)
     worker = HighlightingWorker(overlay, CENTERS, CENTERS)
-    cancel_event = Event()
-
-    thread = Thread(target=worker.evaluate_item_and_queue_draw, args=(item, cancel_event), daemon=True)
-    thread.start()
+    monkeypatch.setattr(src.perception, "read_latest_item", lambda: item)
+    worker.on_tts([])
+    thread = worker._evaluation.thread
+    assert thread is not None
     thread.join(timeout=0.3)
     assert thread.is_alive()
 
-    stopper = Thread(target=stop_thread_and_wait, args=(thread, cancel_event), daemon=True)
+    stopper = Thread(target=worker.stop, daemon=True)
     stopper.start()
     stopper.join(timeout=1)
 
@@ -237,7 +220,7 @@ def test_repeat_tooltip_verifies_fresh_frame_and_rechecks_changed_matches(mocker
     mocker.patch.object(overlay, "clear", return_value=cleared)
     mocker.patch.object(worker_module, "pointer_position", return_value=(0, 0))
     mocker.patch.object(worker_module, "monitor_to_window", return_value=(0, 0))
-    mocker.patch.object(worker_module.threading, "Thread")
+    mocker.patch.object(worker_module, "Thread")
     frame = np.zeros((10, 10, 4), np.uint8)
     capture = mocker.patch.object(worker_module, "capture", side_effect=lambda **_: frame.copy())
     detect = mocker.patch.object(

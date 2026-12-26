@@ -2,16 +2,16 @@ import logging
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from src.perception import BulletMatchDiagnostics, DiagnosticLocatorResult, TemplateMatchTrace
+    from src.perception import BulletSearchTrace, DiagnosticLocatorResult, TemplateMatch
 
 LOGGER = logging.getLogger("d4lf")
 
 
-def _trace_label(trace: TemplateMatchTrace) -> str:
-    return f"{trace.name} ({trace.confidence:.2f})"
+def _trace_label(trace: TemplateMatch) -> str:
+    return f"{trace.name} ({trace.score:.2f})"
 
 
-def _log_trace_group(stage: str, traces: list[TemplateMatchTrace]) -> None:
+def _log_trace_group(stage: str, traces: list[TemplateMatch]) -> None:
     LOGGER.info("%s: count=%d", stage, len(traces))
     for trace in traces:
         LOGGER.info(
@@ -20,11 +20,11 @@ def _log_trace_group(stage: str, traces: list[TemplateMatchTrace]) -> None:
             trace.name,
             trace.center,
             trace.region,
-            trace.confidence,
+            trace.score,
         )
 
 
-def _log_bullet_diagnostics(stage: str, diagnostics: BulletMatchDiagnostics | None) -> None:
+def _log_bullet_diagnostics(stage: str, diagnostics: BulletSearchTrace | None) -> None:
     if diagnostics is None:
         LOGGER.info("%s: unavailable", stage)
         return

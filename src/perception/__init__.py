@@ -10,12 +10,10 @@ if TYPE_CHECKING:
 from . import listener as _listener
 from .capture.core import Cam
 from .geometry import (
-    BulletMatchDiagnostics,
     DiagnosticLocatorResult,
     LocatedMarker,
     LocatorDiagnostics,
     LocatorResult,
-    TemplateMatchTrace,
     locate_affix_markers,
     locate_affix_markers_with_diagnostics,
 )
@@ -29,11 +27,11 @@ from .text import clean_str, closest_match, correct_name
 from .tooltip import (
     DescrDetection,
     confirmation_crop,
-    find_descr,
     find_descr_with_diagnostics,
     get_separator_match_in_crop,
     tooltip_region,
 )
+from .tooltip.texture import BulletSearchTrace
 
 Publisher = _listener.Publisher
 
@@ -92,7 +90,7 @@ def reset_window_position() -> None:
 
 
 __all__ = [
-    "BulletMatchDiagnostics",
+    "BulletSearchTrace",
     "DescrDetection",
     "DiagnosticLocatorResult",
     "LocatedMarker",
@@ -103,7 +101,6 @@ __all__ = [
     "SearchConfig",
     "SearchResult",
     "TemplateMatch",
-    "TemplateMatchTrace",
     "abs_window_to_monitor",
     "capture",
     "clean_str",
@@ -112,7 +109,6 @@ __all__ = [
     "confirmation_crop",
     "correct_name",
     "crop",
-    "find_descr",
     "find_descr_with_diagnostics",
     "game_window_ready",
     "game_window_roi",

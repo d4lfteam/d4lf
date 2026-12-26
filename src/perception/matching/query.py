@@ -5,7 +5,7 @@ from src.perception.capture.core import Cam
 
 from .config import SearchConfig
 from .engine import search
-from .resources import resolve_roi
+from .resources import named_roi
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -24,10 +24,7 @@ class SearchArgs:
 
     def detect(self, img: np.ndarray | None = None) -> SearchResult:
         if img is None and isinstance(self.roi, str):
-            region = resolve_roi(self.roi)
-            if region is None:
-                raise ValueError(self.roi)
-            x, y, w, h = map(int, region)
+            x, y, w, h = map(int, named_roi(self.roi))
             result = search(
                 self.ref,
                 Cam().grab(region=(x, y, w, h)),

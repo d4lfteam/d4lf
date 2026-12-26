@@ -46,10 +46,6 @@ def test_production_locator_uses_untraced_bullet_search(mocker) -> None:
     long_separator = _make_tm("item_seperator_long_rare", (50, 180))
     bullet = _make_tm("affix_bullet_point_1", (10, 60))
     plain_search = mocker.patch("src.perception.tooltip.texture.find_bullets_for_templates", return_value=[bullet])
-    traced_search = mocker.patch(
-        "src.perception.tooltip.texture.find_bullets_for_templates_traced",
-        side_effect=AssertionError("production must not collect diagnostics"),
-    )
     mocker.patch("src.perception.tooltip.texture.find_seperator_short", return_value=separator)
     mocker.patch("src.perception.tooltip.texture.find_seperator_long", return_value=long_separator)
     affix = Affix(name="life")
@@ -60,7 +56,7 @@ def test_production_locator_uses_untraced_bullet_search(mocker) -> None:
 
     assert result.reliable
     assert plain_search.call_args.kwargs["max_y"] == long_separator.region[1]
-    traced_search.assert_not_called()
+    assert plain_search.call_args.kwargs["trace"] is None
 
 
 def test_production_locator_reuses_supplied_short_separator(mocker) -> None:

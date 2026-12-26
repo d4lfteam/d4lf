@@ -5,7 +5,7 @@ import cv2
 if TYPE_CHECKING:
     import numpy as np
 
-    from src.perception import BulletMatchDiagnostics, DiagnosticLocatorResult, TemplateMatchTrace
+    from src.perception import BulletSearchTrace, DiagnosticLocatorResult, TemplateMatch
 
 from src.tools.replay.common import draw_legend
 from src.tools.replay.common import font_scale as _font_scale
@@ -20,7 +20,7 @@ TEXT_COLOR = (255, 255, 255)
 
 
 def _draw_trace(
-    image: np.ndarray, trace: TemplateMatchTrace, color: tuple[int, int, int], stage: str, font_scale: float
+    image: np.ndarray, trace: TemplateMatch, color: tuple[int, int, int], stage: str, font_scale: float
 ) -> None:
     x, y, width, height = trace.region
     cv2.rectangle(image, (x, y), (x + width, y + height), color, 2)
@@ -36,7 +36,7 @@ def _draw_trace(
     )
 
 
-def _draw_bullet_diagnostics(image: np.ndarray, stage: str, diagnostics: BulletMatchDiagnostics | None) -> None:
+def _draw_bullet_diagnostics(image: np.ndarray, stage: str, diagnostics: BulletSearchTrace | None) -> None:
     if diagnostics is None:
         return
     font_scale = _font_scale(image)

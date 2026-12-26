@@ -1,5 +1,4 @@
 import logging
-import threading
 from threading import Event, Thread
 from time import monotonic, sleep
 from typing import TYPE_CHECKING
@@ -35,6 +34,8 @@ from src.perception import (
 from src.settings import get_ui_coordinates
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from src.item import Item
     from src.loot.highlighting.overlay import HighlightingVisionMode
     from src.loot.highlighting.pipeline import FilterEvaluation, ItemRoi, Point
@@ -55,11 +56,21 @@ def check_for_thread_cancellation(cancel_event: Event) -> None:
         raise CancellationRequestedError
 
 
-def stop_thread_and_wait(thread: Thread | None, cancel_event: Event | None) -> None:
-    if thread is None or cancel_event is None:
-        return
-    cancel_event.set()
-    thread.join()
+class _Task:
+    def __init__(self) -> None:
+        self.thread: Thread | None = None
+
+    def start(self, target: Callable[[Event], None]) -> None:
+        self.stop()
+        self.cancel = Event()
+        self.thread = Thread(target=target, args=(self.cancel,), daemon=True)
+        self.thread.start()
+
+    def stop(self) -> None:
+        if self.thread is not None:
+            self.cancel.set()
+            self.thread.join()
+            self.thread = None
 
 
 class _TooltipPresence:
@@ -129,18 +140,12 @@ class HighlightingWorker:
         self._overlay = overlay
         self._resolution = get_ui_coordinates().resolution
         self._possible_centers, self._possible_vendor_centers = possible_centers, possible_vendor_centers
-        self.evaluate_item_thread: Thread | None = None
-        self.evaluate_item_thread_cancel_event: Event | None = None
-        self.clear_when_item_not_selected_thread: Thread | None = None
-        self.clear_when_item_not_selected_thread_cancel_event: Event | None = None
+        self._evaluation = _Task()
+        self._watcher = _Task()
 
     def stop(self) -> None:
-        stop_thread_and_wait(self.evaluate_item_thread, self.evaluate_item_thread_cancel_event)
-        self.evaluate_item_thread = None
-        stop_thread_and_wait(
-            self.clear_when_item_not_selected_thread, self.clear_when_item_not_selected_thread_cancel_event
-        )
-        self.clear_when_item_not_selected_thread = None
+        self._evaluation.stop()
+        self._watcher.stop()
         self._last = None
 
     def on_tts(self, _: list[str]) -> None:
@@ -158,22 +163,12 @@ class HighlightingWorker:
 
         self._overlay.current_item = item_descr
 
-        stop_thread_and_wait(self.evaluate_item_thread, self.evaluate_item_thread_cancel_event)
-
-        cancel_event = threading.Event()
-        self.evaluate_item_thread_cancel_event = cancel_event
-        self.evaluate_item_thread = threading.Thread(
-            target=self.evaluate_item_and_queue_draw, args=(item_descr, cancel_event), daemon=True
-        )
-        self.evaluate_item_thread.start()
+        self._evaluation.start(lambda cancel: self.evaluate_item_and_queue_draw(item_descr, cancel))
 
     def evaluate_item_and_queue_draw(self, item_descr: Item, cancel_event: Event) -> None:
         # The FIFO queue may contain draws from the previous worker, so clear after those draws run.
         clear_done = self._overlay.clear()
-        stop_thread_and_wait(
-            self.clear_when_item_not_selected_thread, self.clear_when_item_not_selected_thread_cancel_event
-        )
-        self.clear_when_item_not_selected_thread = None
+        self._watcher.stop()
 
         # Wait for two matching captures to avoid reading the tooltip during its fade-in.
         try:
@@ -236,8 +231,6 @@ class HighlightingWorker:
             LOGGER.exception(
                 "Error in vision mode. If an item was mid-transition this is harmless; if it repeats, please create a bug report."
             )
-        finally:
-            self.evaluate_item_thread = None
 
     def _render_confirmed_item(
         self,
@@ -297,12 +290,7 @@ class HighlightingWorker:
 
     def _watch_tooltip(self, item_center: Point, presence: _TooltipPresence) -> None:
         # Queue the draw first so an immediate pointer exit cannot leave a stale highlight.
-        cancel = Event()
-        self.clear_when_item_not_selected_thread_cancel_event = cancel
-        self.clear_when_item_not_selected_thread = threading.Thread(
-            target=self.check_for_item_still_selected, args=(item_center, presence, cancel), daemon=True
-        )
-        self.clear_when_item_not_selected_thread.start()
+        self._watcher.start(lambda cancel: self.check_for_item_still_selected(item_center, presence, cancel))
 
     def check_for_item_still_selected(
         self, item_center: Point, presence: _TooltipPresence, cancel_event: Event
@@ -318,7 +306,6 @@ class HighlightingWorker:
             if not cancel_event.is_set() and not presence.is_visible(item_center):
                 self._overlay.clear()
                 break
-        self.clear_when_item_not_selected_thread = None
 
 
 def _left_slot(slot: ItemRoi, cancel: Event) -> bool:

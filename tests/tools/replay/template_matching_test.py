@@ -53,7 +53,7 @@ def test_run_replay_matches_all_templates_logs_confidence_and_saves_annotation(t
 
     def fake_search(*args, **kwargs):
         search_calls.append((args, kwargs))
-        return SearchResult(matches=matches, success=True)
+        return SearchResult(matches=matches)
 
     monkeypatch.setattr("src.tools.replay.template_matching.search", fake_search)
     with caplog.at_level(logging.INFO, logger="d4lf"):

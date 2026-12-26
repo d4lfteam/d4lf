@@ -6,8 +6,6 @@ import numpy as np
 from src.settings import Template, get_ui_coordinates
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from .models import TemplateReferences
 
 LOGGER = logging.getLogger(__name__)
@@ -15,18 +13,20 @@ LOGGER = logging.getLogger(__name__)
 
 def process_template_refs(ref: TemplateReferences) -> list[Template]:
     templates: list[Template] = []
+    catalog = None
     for template_ref in [ref] if isinstance(ref, (str, np.ndarray)) else ref:
         if isinstance(template_ref, np.ndarray):
             templates.append(Template.from_image(template_ref))
-        elif (template := get_ui_coordinates().templates.get(template_ref.lower())) is not None:
+            continue
+        if catalog is None:
+            catalog = get_ui_coordinates().templates
+        if (template := catalog.get(template_ref.lower())) is not None:
             templates.append(template)
         else:
             LOGGER.warning(f"Template not defined: {template_ref}")
     return templates
 
 
-def resolve_roi(roi: Sequence[int | float] | str | None) -> Sequence[int | float] | np.ndarray | None:
-    if isinstance(roi, str):
-        named_roi: np.ndarray = getattr(get_ui_coordinates().roi, roi)
-        return named_roi
-    return roi
+def named_roi(name: str) -> np.ndarray:
+    region: np.ndarray = getattr(get_ui_coordinates().roi, name)
+    return region

@@ -89,16 +89,6 @@ def find_seperator_long(
     return None
 
 
-def find_bullets_for_templates(
-    img_item_descr: np.ndarray,
-    sep_short_match: TemplateMatch,
-    template_list: list[str],
-    expected_count: int | None = None,
-    max_y: int | None = None,
-) -> list[TemplateMatch]:
-    return find_bullets_for_templates_traced(img_item_descr, sep_short_match, template_list, expected_count, max_y)[0]
-
-
 def _filter_outliers(template_matches: list[TemplateMatch]) -> list[TemplateMatch]:
     target_center_x = min(tm.center[0] for tm in template_matches)
     return [tm for tm in template_matches if abs(tm.center[0] - target_center_x) < 1.2 * tm.region[2]]
@@ -107,46 +97,33 @@ def _filter_outliers(template_matches: list[TemplateMatch]) -> list[TemplateMatc
 def _dedupe_matches(template_matches: list[TemplateMatch]) -> list[TemplateMatch]:
     matches_dict = {}
     for match in template_matches:
-        match_exists = False
         for center, existing_match in matches_dict.items():
-            if (
-                math.sqrt((center[0] - match.center[0]) ** 2 + (center[1] - match.center[1]) ** 2)
-                <= DUPLICATE_MATCH_MAX_DISTANCE_PX
-            ):
+            if math.dist(center, match.center) <= DUPLICATE_MATCH_MAX_DISTANCE_PX:
                 if match.score > existing_match.score:
                     matches_dict[center] = match
-                match_exists = True
                 break
-        if not match_exists:
+        else:
             matches_dict[match.center] = match
     return list(matches_dict.values())
 
 
-def _filter_and_dedupe_matches(
-    template_matches: list[TemplateMatch],
-) -> tuple[list[TemplateMatch], list[TemplateMatch]]:
-    filtered_matches = _filter_outliers(template_matches)
-    return filtered_matches, _dedupe_matches(filtered_matches)
-
-
-def find_bullets_for_templates_traced(
+def find_bullets_for_templates(
     img_item_descr: np.ndarray,
     sep_short_match: TemplateMatch,
     template_list: list[str],
     expected_count: int | None = None,
     max_y: int | None = None,
-) -> tuple[list[TemplateMatch], BulletSearchTrace]:
-    img_height = img_item_descr.shape[0]
-    bottom_y = min(max_y, img_height) if max_y is not None else img_height
-    roi_bullets = [
-        0,
-        sep_short_match.center[1],
-        get_ui_coordinates().offsets.find_bullet_points_width,
-        bottom_y - sep_short_match.center[1],
-    ]
+    *,
+    trace: BulletSearchTrace | None = None,
+) -> list[TemplateMatch]:
+    top = sep_short_match.center[1]
+    bottom = img_item_descr.shape[0]
+    if max_y is not None:
+        bottom = min(max_y, bottom)
+    full_width = get_ui_coordinates().offsets.find_bullet_points_width
 
     def has_expected_bullet_rows(matches: list[TemplateMatch]) -> bool:
-        return expected_count is not None and len(_filter_and_dedupe_matches(matches)[1]) >= expected_count
+        return expected_count is not None and len(_dedupe_matches(_filter_outliers(matches))) >= expected_count
 
     def scan(width: int) -> list[TemplateMatch]:
         return search(
@@ -154,28 +131,26 @@ def find_bullets_for_templates_traced(
             img_item_descr,
             SearchConfig(
                 threshold=BULLET_THRESHOLD,
-                roi=[*roi_bullets[:2], width, roi_bullets[3]],
+                roi=[0, top, width, bottom - top],
                 use_grayscale=True,
                 mode="all",
                 stop_condition=has_expected_bullet_rows if expected_count is not None else None,
             ),
         ).matches
 
-    full_width = roi_bullets[2]
     raw = scan(full_width * 66 // 150) if expected_count is not None else []
     if not raw or not has_expected_bullet_rows(raw):
         raw = scan(full_width)
     if not raw:
-        return [], BulletSearchTrace()
+        return []
 
-    after_outlier_filter, after_dedupe = _filter_and_dedupe_matches(raw)
-    accepted = sorted(after_dedupe, key=lambda m: m.center[1])
-    accepted_ids = {id(match) for match in after_outlier_filter}
-    deduped_ids = {id(match) for match in after_dedupe}
-    trace = BulletSearchTrace(
-        raw=raw,
-        rejected_outliers=[match for match in raw if id(match) not in accepted_ids],
-        rejected_duplicates=[match for match in after_outlier_filter if id(match) not in deduped_ids],
-        accepted=accepted,
-    )
-    return accepted, trace
+    filtered = _filter_outliers(raw)
+    accepted = sorted(_dedupe_matches(filtered), key=lambda match: match.center[1])
+    if trace is not None:
+        filtered_ids = {id(match) for match in filtered}
+        accepted_ids = {id(match) for match in accepted}
+        trace.raw = raw
+        trace.rejected_outliers = [match for match in raw if id(match) not in filtered_ids]
+        trace.rejected_duplicates = [match for match in filtered if id(match) not in accepted_ids]
+        trace.accepted = accepted
+    return accepted
