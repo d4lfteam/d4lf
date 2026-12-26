@@ -295,7 +295,9 @@ class HighlightingWorker:
     def check_for_item_still_selected(
         self, item_center: Point, presence: _TooltipPresence, cancel_event: Event
     ) -> None:
-        slot = next((rect for grid in SlotGrid for rect in grid.rectangles() if get_center(rect) == item_center), None)
+        # Vendor rows can be hovered outside the icon, so rely on tooltip visibility there.
+        grids = (SlotGrid.CHARACTER, SlotGrid.STASH)
+        slot = next((rect for grid in grids for rect in grid.rectangles() if get_center(rect) == item_center), None)
         while not cancel_event.is_set():
             if slot is None:
                 if cancel_event.wait(0.15):

@@ -283,3 +283,17 @@ def test_stationary_pointer_still_checks_for_a_closed_menu_unless_cancelled(mock
     else:
         presence.is_visible.assert_called_once_with(center)
         clear.assert_called_once()
+
+
+def test_vendor_row_outside_icon_keeps_highlight_while_tooltip_is_visible(mocker):
+    center = SlotGrid.VENDOR.centers()[0]
+    mocker.patch.object(worker_module, "monitor_to_window", side_effect=lambda p: p)
+    mocker.patch.object(worker_module, "pointer_position", return_value=(center[0] - 100, center[1]))
+    cancel = Event()
+    presence = mocker.Mock()
+    presence.is_visible.side_effect = lambda _: cancel.set() or True
+    overlay = _RecordingOverlay(None, mocker)
+    clear = mocker.spy(overlay, "clear")
+    HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(center, presence, cancel)
+    clear.assert_not_called()
+    presence.is_visible.assert_called_once_with(center)
