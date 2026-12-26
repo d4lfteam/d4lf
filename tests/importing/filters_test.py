@@ -6,7 +6,6 @@ from src.importing.filters import (
     deduplicate_filters,
     is_unique_like_rarity,
     match_affix_name,
-    unique_filter_name,
 )
 from src.item import Affix, AffixType
 from src.profiles import CharmFilterModel, ItemFilterModel, ProfileModel, to_yaml_str
@@ -97,10 +96,11 @@ def test_import_config_defaults_to_all_filename_parts() -> None:
     assert request.options.filename_parts == DEFAULT_FILENAME_PARTS
 
 
-def test_unique_filter_name_adds_suffix_for_existing_filter_names() -> None:
-    filter_name = unique_filter_name("Charm", [{"Charm": object()}, {"Charm2": object()}])
-
-    assert filter_name == "Charm3"
+def test_duplicate_filter_names_keep_quantities_after_suffixes() -> None:
+    first = CharmFilterModel(set=["tal_rashas_threefold_way"])
+    second = CharmFilterModel(set=["applied_alchemy"])
+    assert deduplicate_filters([first, second]) == [{"Charm": first}, {"Charm2": second}]
+    assert deduplicate_filters([first, first, second, second]) == [{"Charm(x2)": first}, {"Charm2(x2)": second}]
 
 
 def test_affix_dict_for_item_type_uses_context_specific_dict() -> None:
@@ -153,7 +153,7 @@ def test_deduplicate_filters() -> None:
     assert len(deduped) == 2
     assert "Charm(x2)" in deduped[0]
     assert deduped[0]["Charm(x2)"] == f1
-    assert "Charm" in deduped[1] or "Charm2" in deduped[1]
+    assert deduped[1] == {"Charm": f3}
 
 
 def test_deduplicate_filters_supports_item_filters() -> None:

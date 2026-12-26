@@ -18,13 +18,7 @@ class FilenamePart(StrEnum):
     VARIANT = "variant"
 
 
-DEFAULT_FILENAME_PARTS = (
-    FilenamePart.SOURCE,
-    FilenamePart.SEASON,
-    FilenamePart.CLASS,
-    FilenamePart.BUILD_TITLE,
-    FilenamePart.VARIANT,
-)
+DEFAULT_FILENAME_PARTS = tuple(FilenamePart)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,9 +68,15 @@ class ImportResult:
     source_name: str
     selected_variant: str
     profile: ProfileModel
-    paragon: ParagonPayloadModel | None = None
-    saved_file_name: str | None = None
     saved_file_names: tuple[str, ...] = ()
+
+    @property
+    def saved_file_name(self) -> str | None:
+        return self.saved_file_names[0] if self.saved_file_names else None
+
+    @property
+    def paragon(self) -> ParagonPayloadModel | None:
+        return self.profile.paragon
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,25 +135,17 @@ def assemble_profile_file_name(
     variant_name: str = "",
     filename_parts: tuple[FilenamePart, ...] = DEFAULT_FILENAME_PARTS,
 ) -> str:
-    selected = set(filename_parts)
     source = _normalize_name_part(source_name) or "imported"
-    title = _clean_build_header(source, build_header, season_number)
-    class_name = _normalize_name_part(class_name) or "unknown"
-    variant = _normalize_name_part(variant_name)
-    season_match = re.search(r"\d+", season_number)
-    season = f"s{season_match.group(0)}" if season_match else ""
-    parts: list[str] = []
-    if FilenamePart.SOURCE in selected:
-        parts.append(source)
-    if FilenamePart.SEASON in selected and season:
-        parts.append(season)
-    if FilenamePart.CLASS in selected:
-        parts.append(class_name)
-    if FilenamePart.BUILD_TITLE in selected and title:
-        parts.append(title)
-    if FilenamePart.VARIANT in selected and variant:
-        parts.append(variant)
-    return normalize_profile_file_name("_".join(parts)) or "imported"
+    season = re.search(r"\d+", season_number)
+    parts = {
+        FilenamePart.SOURCE: source,
+        FilenamePart.SEASON: f"s{season[0]}" if season else "",
+        FilenamePart.CLASS: _normalize_name_part(class_name) or "unknown",
+        FilenamePart.BUILD_TITLE: _clean_build_header(source, build_header, season_number),
+        FilenamePart.VARIANT: _normalize_name_part(variant_name),
+    }
+    name = "_".join(value for part, value in parts.items() if value and part in filename_parts)
+    return normalize_profile_file_name(name) or "imported"
 
 
 _SOURCE_TITLE_SUFFIXES = {
