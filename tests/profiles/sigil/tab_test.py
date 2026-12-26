@@ -76,6 +76,30 @@ def test_sigil_lists_keep_canonical_targets_for_mixed_rule_kinds(qapp, mock_ini_
     assert [widget.sigil.name for widget in _layout_widgets(tab.whitelist_layout)] == [affix_name]
 
 
+@pytest.mark.parametrize("expanded", [False, True], ids=["before_expansion", "after_expansion"])
+def test_create_sigil_adds_one_widget_for_the_saved_rule(qapp, mocker, expanded: bool) -> None:
+    target = SigilRules.default().targets("dungeon")[0]
+    model = SigilFilterModel()
+    tab = SigilsTab(model)
+    tab.load()
+    if expanded:
+        tab.blacklist_container.expand()
+
+    dialog = mocker.patch("src.profiles.sigil.tab.CreateSigil").return_value
+    dialog.exec.return_value = QDialog.DialogCode.Accepted
+    dialog.get_value.return_value = (target.display, "blacklist", target.target_type)
+
+    tab.create_sigil()
+
+    assert [rule.name for rule in model.blacklist] == [target.name]
+    assert len(_layout_widgets(tab.blacklist_layout)) == int(expanded)
+
+    tab.blacklist_container.expand()
+
+    (widget,) = _layout_widgets(tab.blacklist_layout)
+    assert widget.sigil is model.blacklist[0]
+
+
 def test_remove_sigil_removes_the_selected_canonical_rule(qapp, monkeypatch) -> None:
     name = _first_dungeon_key()
     model = SigilFilterModel(blacklist=[SigilConditionModel(name=name)])
