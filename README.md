@@ -1,102 +1,145 @@
-# ![logo](assets/logo.png)
+# ![D4LF](assets/logo.png)
 
-D4LF is a Windows loot filter for Diablo 4. Preview matches as you hover over items, or run the filter on your
-inventory and stash to mark items automatically.
-For questions, feature requests, or bug reports, join the [discord](https://discord.gg/YyzaPhAN6T) or open a GitHub issue.
-To support the project, see [Ko-fi](https://ko-fi.com/d4lfteam).
+D4LF is a Windows loot filter for Diablo IV. Hover over an item to see how it matches your build, or let D4LF
+mark favorites and junk in your inventory and stash. Import a build from a planner or make your own filters
+in the profile editor.
 
-![sample](assets/thumbnail.jpg)
+[Download](https://github.com/d4lfteam/d4lf/releases/latest) · [Setup](#setup) · [Hotkeys](#hotkeys) ·
+[Profiles](#profiles) · [Troubleshooting](#troubleshooting) · [Discord](https://discord.gg/YyzaPhAN6T) ·
+[Report a bug](https://github.com/d4lfteam/d4lf/issues) · [Ko-fi](https://ko-fi.com/d4lfteam)
 
-## Features
+![D4LF in Diablo IV](assets/thumbnail.jpg)
 
-- Filter equipment by item type, rarity, item power, affixes, roll values, and greater affixes
-- Filter uniques by aspect value, seals and charms by affixes, rarity, set, or unique aspect
-- Filter sigils by location, affix, and rarity; tributes by name or rarity
-- Move items between stash and inventory
-- Import profiles and Paragon boards from Maxroll, Mobalytics, D4Builds, D4Guides, InfinityBuilds, and d2core
-- Info panel overlay for world events and session gold/experience statistics
-- Supports all aspect ratios between 16:10 and 21:9
+## What you can filter
 
-## How to Setup
+- [Equipment](#affixes) by type, rarity, item power, affix rolls and [greater affixes](#greater-affixes)
+- [Uniques](#globaluniques) by aspect roll and [legendary aspects](#aspectupgrades) by Codex upgrade
+- [Seals and charms](#seals-and-charms) by affixes, rarity or unique aspect, plus charm sets
+- [Sigils](#sigils) by location, affix or rarity and [tributes](#tributes) by name or rarity
 
-### Installation
+<a name="how-to-setup"></a>
 
-1. Download and extract the latest `.zip` from the [releases](https://github.com/d4lfteam/d4lf/releases).
-1. Find your Diablo IV directory (Battle.net: gear icon next to Play > "Show in Explorer"; Steam: right-click the game >
-   Manage > Browse local files).
-1. Run `install_dll.cmd` from the d4lf directory. Grant administrator permissions, enter your Diablo IV path, and allow
-   the certificate installation. See [TTS](#tts).
-1. Run `d4lf.exe` and import a profile from a build planner, or create one with the profile editor (see
-   [Profiles](#profiles)).
-1. In Settings > Profiles, check the profiles you want to use.
-1. Configure the [game settings](#game-settings) and start Diablo 4.
-1. Vision mode starts automatically by default; **F9** toggles it on or off. Hover over a few items to check your profile.
-1. Press **F11** to run the automatic filter. It skips items already marked as junk or favorites and marks
-   unmatched items as junk according to your loot settings. With the stash open, it checks the configured tabs
-   before your inventory.
+## Setup
 
-See Settings > Hotkeys for the full list. Settings > Automation > Vision Mode Only disables automatic filtering
-and item transfers.
+D4LF reads English item text through Diablo IV's screen reader and uses screenshots to locate items.
+Supported aspect ratios range from 16:10 to 21:9.
 
-### Game Settings
+### Install D4LF
 
-- Game language: English
-- Options > Gameplay > Gameplay > Advanced Tooltip Information: enabled. Without it, item parsing is unreliable and
-  there is no warning.
-- Graphics > Font scale: small or medium
-- HDR: disabled
-- Options > Accessibility > Use Screen Reader and 3rd Party Screen Reader: enabled. The voice stops once the DLL is
-  installed.
+1. Download the D4LF ZIP from the [latest release](https://github.com/d4lfteam/d4lf/releases/latest) and extract it.
+1. Find the folder containing `Diablo IV.exe`. In Battle.net, click the gear next to **Play** and select
+   **Show in Explorer**. In Steam, right-click Diablo IV and select **Manage > Browse local files**.
+1. Run `install_dll.cmd` from the extracted folder. Approve the administrator prompt, enter the game folder path
+   and follow the certificate prompts.
+1. Launch `d4lf.exe`. Once configured, you can also run without the GUI using `d4lf-consoleonly.bat`.
 
-### Common problems
+The installer copies `saapi64.dll` into the game folder and signs it with a local certificate. It adds the
+certificate to your Windows user's Trusted Root store and downloads SignTool if needed. The DLL sends screen
+reader text to D4LF, so you won't hear the screen reader voice.
 
-- **"TTS connection has not been made yet."** The DLL is installed but Diablo 4 cannot connect to it. Set
-  `Diablo IV.exe` to run as administrator (Properties > Compatibility). If that does not help, also run Steam or
-  Battle.net as administrator and launch the game through it.
-- **Settings fail to load or the GUI crashes on start.** Delete `params.ini` in `C:/Users/<WINDOWS_USER>/.d4lf/` and
-  reconfigure through the Settings window.
-- **Mouse control does not work.** Run D4LF as administrator, or enable Settings > Automation > Vision Mode Only.
+### Game settings
 
-### TTS
+In Diablo IV, set the language to **English** and check these options.
 
-Diablo 4 uses the Tolk TTS library, which loads third-party screen reader DLLs. D4LF's DLL (`saapi64.dll`) forwards
-item text to D4LF instead of reading it aloud. The DLL must be signed for Diablo 4 to load it; `install_dll.cmd`
-copies it to the game directory, downloads `signtool`, and signs it.
+- **Gameplay > Gameplay** — enable **Advanced Tooltip Information**. Without it, D4LF can misread items
+  without warning.
+- **Accessibility** — enable both **Use Screen Reader** and **3rd Party Screen Reader**.
+- **Graphics** — set **Font Scale** to **Small** or **Medium** and turn off **HDR**.
 
-## GUI
+### Try your first profile
 
-`d4lf.exe` runs the filter and hosts all configuration. `d4lf-consoleonly.bat` runs without the GUI.
+1. In **Profile Importer**, paste a build URL from Maxroll, Mobalytics, D4Builds, D4Guides, InfinityBuilds or
+   d2core and import it. You can also create a profile in **Profile Editor**.
+1. In **Settings > Profiles**, check the profiles you want to use. A match in **any** active profile keeps
+   the item. The tooltip highlights show matches for the top profile.
+1. Open your inventory and hover over a few items. Vision mode starts automatically. Press **F9** to toggle it.
+   For a controller, select `fast` under **Settings > UI & Theme > Vision Mode Type** and restart D4LF.
+1. Review **Settings > Loot Behavior** before pressing **F11**. By default, D4LF favorites matches and marks
+   unwanted items as junk. It skips existing favorites and junk. **Press F11 again to stop.**
 
-- **Profile Importer:** paste a build URL from Maxroll, Mobalytics, D4Builds, D4Guides, InfinityBuilds, or d2core. Hover an option
-  for details. InfinityBuilds imports always use Google Chrome, which must be installed, because only Chrome gets past
-  the site's Cloudflare protection.
-  D4Guides requires Google Chrome to be installed when **Import Seals** or **Import Charms** is enabled, regardless of
-  the **Browser** setting. With both options disabled, D4Guides imports do not require Chrome.
-- **Settings:** every setting is described in the window. Notable ones:
-  - *Profiles:* activate and reorder profiles. Vision mode with highlighting shows markers for the top profile.
-  - *Loot Behavior:* handling for unmatched uniques, aspects, and cosmetics, plus Filter Equipment / Sigils / Tributes /
-    Seals / Charms. A disabled category leaves non-Mythic items untouched.
-  - *Stash & Transfer:* set Max Stash Tabs to 6 if you own no expansion. All stash tabs must be unlocked.
-  - *UI & Theme:* theme and vision mode type. `highlight_matches` marks matched affixes on the tooltip by reading the
-    screen. `fast` shows the result immediately, also works with controllers, and can be repositioned with
-    Advanced > Fast Vision Mode Coordinates.
-- **Profile Editor (beta):** edit all profile sections described below.
+For hover previews only, enable **Settings > Automation > Vision Mode Only**. This disables automatic
+filtering and transfers.
 
-![Settings Window](assets/readme/settings.png)
+**Browser requirements** — InfinityBuilds always needs Google Chrome. D4Guides needs Chrome when **Import Seals**
+or **Import Charms** is enabled. These requirements apply regardless of the **Browser** setting.
 
-| `highlight_matches`                                                           | `fast`                                              |
-| ----------------------------------------------------------------------------- | --------------------------------------------------- |
-| ![Settings - Highlight Matches](assets/readme/settings-highlight_matches.jpg) | ![Settings - Fast](assets/readme/settings-fast.jpg) |
+## Hotkeys
+
+Change these defaults in **Settings > Hotkeys**. Press the same filter or transfer key again to stop a run.
+
+| Key                | Action                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| **F6**             | Toggle the [info panel](#info-panel)                                                                    |
+| **F7**             | Move selected item types from stash to inventory                                                        |
+| **F8**             | Move selected item types from inventory to stash                                                        |
+| **F9**             | Toggle hover previews                                                                                   |
+| **F10**            | Toggle the [Paragon overlay](#paragon-overlay)                                                          |
+| **F11**            | Filter items, preserving existing junk and favorite marks                                               |
+| **Shift+F11**      | Clear junk and favorite marks, then filter again                                                        |
+| **Ctrl+Shift+F11** | Clear junk and favorite marks without filtering                                                         |
+| **Ctrl+F11**       | **Drop** unwanted items from inventory when the stash is closed. With the stash open, mark junk instead |
+| **F12**            | Exit D4LF                                                                                               |
+
+With the stash open, D4LF filters the selected tabs before your inventory. In **Settings > Stash & Transfer**,
+set **Max Stash Tabs** to 6 or 7 to match your game, unlock all available tabs and choose **Stash Tabs to Filter**
+(the first two by default). Check **Move to Inventory Types** and **Move to Stash Types** before using F7 or F8.
+Both default to all item types.
+
+## Vision mode
+
+Choose a mode in **Settings > UI & Theme > Vision Mode Type** and restart D4LF. To move the `fast` overlay,
+set **Advanced > Fast Vision Mode Coordinates**.
+
+| `highlight_matches` highlights matching affixes on the tooltip       | `fast` shows the result immediately and supports controllers |
+| -------------------------------------------------------------------- | ------------------------------------------------------------ |
+| ![Highlighted affixes](assets/readme/settings-highlight_matches.jpg) | ![Fast preview](assets/readme/settings-fast.jpg)             |
+
+## Troubleshooting
+
+- **“TTS connection has not been made yet.”** Check both [screen reader settings](#game-settings) and confirm
+  that `saapi64.dll` is next to `Diablo IV.exe`. If the DLL is missing, rerun `install_dll.cmd` with that folder.
+- **Settings fail to load or D4LF crashes on startup.** Close D4LF, open `%USERPROFILE%\.d4lf` in File Explorer
+  and rename `params.ini` to `params.ini.bak`. Restart D4LF and reselect your profiles. This resets settings
+  while preserving your profile files.
+- **Filtering or transfers don't start.** Check that **Settings > Automation > Vision Mode Only** is off.
+  If Diablo IV runs as administrator, run D4LF with the same permissions.
+
+## Paragon overlay
+
+![Paragon board alignment](assets/paragon_overlay.jpg)
+
+Enable **Import Paragon** in the importer to store the build's Paragon boards in the profile. Toggle the overlay with
+F10 (Settings > Hotkeys) and follow the on-screen instructions to scale it until the golden outline matches the red
+board lines; the position is saved. Use borderless windowed mode if the overlay does not appear.
+
+## Info panel
+
+![Vertical info panel](assets/readme/infopanel_vert.png)
+![Horizontal info panel](assets/readme/infopanel_hort.png)
+
+Toggle with F6 (Settings > Hotkeys). It shows World Boss, Legion, and Helltide timers synced from
+[helltides.com](https://helltides.com) and session gold and experience rates. Drag to move it; right-click for
+options such as locking, layout, size, font, and which stats to track.
+
+Gold and experience are read through TTS. Gold tracking starts when you open the inventory. Experience tracking starts
+when you hover the experience bar, or automatically on inventory open if enabled, using the bar position set under
+Exp Config > Configure EXP Bar Position:
+
+![Experience bar configuration](assets/readme/infopanel_expbar.png)
 
 ## Profiles
 
-Profiles are YAML files in `C:/Users/<WINDOWS_USER>/.d4lf/profiles`, where imported profiles are saved automatically. Profiles are validated on startup and errors explain what is wrong.
+Imported profiles are saved as YAML files in `%USERPROFILE%\.d4lf\profiles`. Paste that path into File Explorer
+to back up or share a profile. Use **Profile Editor** to edit it visually or use the YAML examples below.
+D4LF validates profiles on startup.
 
-A match in any active profile keeps the item. Loot Behavior controls how D4LF handles unmatched uniques, aspect
-upgrades, and cosmetics. Mythics are always kept. If no active profile filters sigils or tributes, D4LF keeps all
-items in that category.
+Under **Settings > Loot Behavior**, you can disable filtering for equipment, sigils, tributes, seals or charms.
+D4LF skips every item in a disabled category, including Mythics. In enabled categories, D4LF always keeps Mythics.
+It also keeps all sigils or tributes if no active profile filters that category. Review **Unfiltered Unique Behavior**
+and **Aspect Upgrade Handling** if D4LF keeps items that don't match your filters.
 
-Names in profiles are lowercase with spaces replaced by underscores. Valid names are in
+Use the exact names from the catalog. For example, use `chest armor` for the item type and
+`maximum_life` for the affix. Valid names are in
 [assets/lang/enUS](assets/lang/enUS): `affixes.json`, `aspects.json`, `uniques.json`, `item_types.json`,
 `sigils.json`, `tributes.json`, `seals_affixes.json`, `charms_affixes.json`, and `sets.json`. Valid rarities are
 `common`, `magic`, `rare`, `legendary`, `unique`, `mythic`, and `set`.
@@ -285,37 +328,14 @@ GlobalUniques:
     profileAlias: cool_stuff
 ```
 
-## Paragon overlay
-
-![sample](assets/paragon_overlay.jpg)
-
-Enable **Import Paragon** in the importer to store the build's Paragon boards in the profile. Toggle the overlay with
-F10 (Settings > Hotkeys) and follow the on-screen instructions to scale it until the golden outline matches the red
-board lines; the position is saved. Use borderless windowed mode if the overlay does not appear.
-
-## Info Panel Overlay
-
-![sample](assets/readme/infopanel_vert.png)
-![sample](assets/readme/infopanel_hort.png)
-
-Toggle with F6 (Settings > Hotkeys). It shows World Boss, Legion, and Helltide timers synced from
-[helltides.com](https://helltides.com) and session gold and experience rates. Drag to move it; right-click for
-options such as locking, layout, size, font, and which stats to track.
-
-Gold and experience are read through TTS. Gold tracking starts when you open the inventory. Experience tracking starts
-when you hover the experience bar, or automatically on inventory open if enabled, using the bar position set under
-Exp Config > Configure EXP Bar Position:
-
-![sample](assets/readme/infopanel_expbar.png)
-
-## Develop
+## Development
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [prek](https://prek.j178.dev/), then:
 
 ```bash
 git clone https://github.com/d4lfteam/d4lf
 cd d4lf
-uv sync
+uv sync --locked
 uv run python -m src.main
 ```
 
