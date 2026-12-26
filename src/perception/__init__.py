@@ -58,6 +58,10 @@ def capture(force_new: bool = False, *, region: tuple[int, int, int, int] | None
     return Cam().grab(force_new=force_new, region=region)
 
 
+def prepare_capture() -> None:
+    Cam().prepare()
+
+
 def game_window_ready() -> bool:
     return Cam().is_offset_set()
 
@@ -121,6 +125,7 @@ __all__ = [
     "match_grayscale_regions",
     "monitor_to_window",
     "parse_item_text",
+    "prepare_capture",
     "read_latest_item",
     "reset_window_position",
     "run_until_condition",

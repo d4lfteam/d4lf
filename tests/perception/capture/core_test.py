@@ -1,19 +1,16 @@
 import numpy as np
 import pytest
 
+from src.perception import run_until_condition
 from src.perception.capture.core import Cam
-from src.perception.capture.worker import CaptureWorker
 
 
 @pytest.fixture
 def camera(monkeypatch):
+    monkeypatch.setattr(Cam, "_instance", None)
     cam = Cam()
-    worker = CaptureWorker()
-    monkeypatch.setattr(Cam, "_capture_worker", worker)
-    cam.reset_window_position()
     yield cam
-    worker.close()
-    cam.reset_window_position()
+    cam._capture_worker.close()
 
 
 def test_grab_discards_frame_captured_before_window_restart(camera, mocker) -> None:
@@ -28,10 +25,7 @@ def test_grab_discards_frame_captured_before_window_restart(camera, mocker) -> N
             return old_frame
         return new_frame
 
-    screen_capture = mocker.Mock()
-    screen_capture.grab.side_effect = grab
-    mss_factory = mocker.patch("src.perception.capture.worker.MSS")
-    mss_factory.return_value.__enter__.return_value = screen_capture
+    mocker.patch("src.perception.capture.worker._open_desktop").return_value.grab.side_effect = grab
 
     image = camera.grab()
 
@@ -50,3 +44,15 @@ def test_partial_capture_uses_screen_offset_and_keeps_full_frame_cache(camera, m
     assert np.shares_memory(camera.grab(region=region), full)
     assert camera.grab(force_new=True, region=region) is partial
     assert camera.cached_img is full
+
+
+def test_idle_worker_drops_cached_full_frame_without_invalidating_views(camera, mocker):
+    mocker.patch("src.perception.capture.worker.IDLE_SECONDS", 0.02)
+    desktop = mocker.patch("src.perception.capture.worker._open_desktop").return_value
+    desktop.grab.return_value = np.full((4, 4, 4), 39, np.uint8)
+    camera.update_window_pos(-1920, 0, 1920, 1080)
+    view = camera.grab()[:2]
+    _, idle = run_until_condition(lambda: desktop.suspend.called, bool, timeout=1)
+    assert idle
+    assert camera.cached_img is None
+    assert np.all(view == 39)

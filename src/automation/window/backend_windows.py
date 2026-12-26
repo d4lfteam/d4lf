@@ -15,8 +15,10 @@ from src.perception import reset_window_position, update_window_position
 
 if sys.platform == "win32":
     from win32api import OpenProcess
-    from win32con import SYNCHRONIZE
-    from win32event import WAIT_TIMEOUT, WaitForSingleObject
+    from win32con import EVENT_OBJECT_LOCATIONCHANGE, SYNCHRONIZE, WINEVENT_OUTOFCONTEXT
+    from win32event import QS_ALLINPUT, WAIT_TIMEOUT, MsgWaitForMultipleObjectsEx, WaitForSingleObject
+    from win32gui import PumpWaitingMessages
+    from win32more.Windows.Win32.UI.Accessibility import WINEVENTPROC, SetWinEventHook, UnhookWinEvent
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -70,22 +72,57 @@ def start_detecting_window(window_spec: WindowSpec) -> None:
 
 def detect_window(window_spec: WindowSpec) -> None:
     while True:
-        find_and_set_window_position(window_spec)
+        hwnd = find_and_set_window_position(window_spec)
+        if hwnd is None:
+            time.sleep(1)
+        else:
+            _watch_window(window_spec, hwnd)
 
 
-def find_and_set_window_position(window_spec: WindowSpec) -> None:
+def find_and_set_window_position(window_spec: WindowSpec) -> int | None:
     hwnd = get_window_spec_id(window_spec)
     if hwnd is not None:
         try:
-            pos = GetClientRect(hwnd)
-            top_left = ClientToScreen(hwnd, (pos[0], pos[1]))
-            if pos[2] > 0 and pos[3] > 0:
-                update_window_position(top_left[0], top_left[1], pos[2], pos[3])
+            _, _, width, height = GetClientRect(hwnd)
+            if width > 0 and height > 0:
+                update_window_position(*ClientToScreen(hwnd, (0, 0)), width, height)
         except win32_error, OSError:
-            reset_window_position()
-    else:
-        reset_window_position()
-    time.sleep(1)
+            pass
+        else:
+            return hwnd
+    reset_window_position()
+    return None
+
+
+def _watch_window(window_spec: WindowSpec, hwnd: int) -> None:
+    changed = False
+
+    def moved(hook: int, event: int, window: int, obj: int, child: int, thread: int, timestamp: int) -> None:
+        nonlocal changed
+        if window == hwnd and obj == 0:
+            changed = True
+
+    try:
+        _, pid = GetWindowThreadProcessId(hwnd)
+    except win32_error, OSError:
+        return
+    event = EVENT_OBJECT_LOCATIONCHANGE
+    callback = WINEVENTPROC(moved)
+    hook = SetWinEventHook(event, event, None, callback, pid, 0, WINEVENT_OUTOFCONTEXT)
+    if not hook:
+        time.sleep(1)
+        return
+    try:
+        while True:
+            # Drain a burst of move and DPI notifications before scaling templates.
+            timeout = MsgWaitForMultipleObjectsEx([], 1000, QS_ALLINPUT, 0) == WAIT_TIMEOUT
+            PumpWaitingMessages()
+            if changed or timeout:
+                changed = False
+                if find_and_set_window_position(window_spec) != hwnd:
+                    return
+    finally:
+        UnhookWinEvent(hook)
 
 
 def _foreground_probe(hwnd: int, name: str) -> Callable[[], bool | None] | None:

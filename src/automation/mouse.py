@@ -26,8 +26,11 @@ _MAX_CURSOR_ERROR = 5
 if sys.platform == "win32":
     from ctypes import wintypes
 
+    from win32con import SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN
+
     _MOUSEEVENTF_MOVE = 0x0001
     _MOUSEEVENTF_ABSOLUTE = 0x8000
+    _MOUSEEVENTF_VIRTUALDESK = 0x4000
 
     class _MOUSEINPUT(ctypes.Structure):
         _fields_ = [
@@ -43,14 +46,15 @@ if sys.platform == "win32":
         _fields_ = [("type", wintypes.DWORD), ("mi", _MOUSEINPUT)]
 
     def _move_mouse_abs(x: int, y: int) -> None:
-        screen_w = ctypes.windll.user32.GetSystemMetrics(0)
-        screen_h = ctypes.windll.user32.GetSystemMetrics(1)
+        metric = ctypes.windll.user32.GetSystemMetrics
+        x -= int(metric(SM_XVIRTUALSCREEN))
+        y -= int(metric(SM_YVIRTUALSCREEN))
         inp = _INPUT()
         inp.type = 0  # INPUT_MOUSE
-        inp.mi.dx = int(x * 65535 / screen_w)
-        inp.mi.dy = int(y * 65535 / screen_h)
+        inp.mi.dx = int((x + 0.5) * 65536 / metric(SM_CXVIRTUALSCREEN))
+        inp.mi.dy = int((y + 0.5) * 65536 / metric(SM_CYVIRTUALSCREEN))
         inp.mi.mouseData = 0
-        inp.mi.dwFlags = _MOUSEEVENTF_MOVE | _MOUSEEVENTF_ABSOLUTE
+        inp.mi.dwFlags = _MOUSEEVENTF_MOVE | _MOUSEEVENTF_ABSOLUTE | _MOUSEEVENTF_VIRTUALDESK
         inp.mi.time = 0
         ctypes.windll.user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(_INPUT))
 

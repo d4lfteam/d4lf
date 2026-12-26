@@ -1,8 +1,10 @@
+import ctypes
+import sys
 from typing import TYPE_CHECKING
 
 import pytest
 
-from src.automation.mouse import bezier_points, ease_out_quad, human_curve
+from src.automation.mouse import Mouse, bezier_points, ease_out_quad, human_curve
 
 if TYPE_CHECKING:
     from pytest_mock import MockerFixture
@@ -29,3 +31,15 @@ def test_human_curve_samples_distorted_points_with_ease_out(mocker: MockerFixtur
     expected = [(0.0, 0.0), (3.375, 5.375), (6.75, 6.75), (7.875, 9.875), (9.0, 9.0)]
     for point, expected_point in zip(points, expected, strict=True):
         assert point == pytest.approx(expected_point)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows virtual desktop")
+def test_absolute_mouse_uses_the_virtual_desktop(mocker):
+    metrics = {76: -1920, 77: -200, 78: 5760, 79: 2360}
+    mocker.patch.object(ctypes.windll.user32, "GetSystemMetrics", side_effect=metrics.__getitem__)
+    send = mocker.patch.object(ctypes.windll.user32, "SendInput")
+    Mouse.move_direct(-1200, 0)
+    event = send.call_args.args[1]._obj.mi
+    assert event.dwFlags & 0x4000
+    assert event.dx * 5760 // 65536 - 1920 == -1200
+    assert event.dy * 2360 // 65536 - 200 == 0

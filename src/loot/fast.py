@@ -68,7 +68,7 @@ class FastVisionMode(VisionMode[FastVisionTask]):
         self.textbox: tk.Text | None = None
         self.text_font: Font | None = None
         self.clear_timer_id: str | None = None
-        canvas.config(height=root.winfo_screenheight(), width=root.winfo_screenwidth())
+        self._geometry: str | None = None
 
     @override
     def start(self) -> None:
@@ -102,6 +102,11 @@ class FastVisionMode(VisionMode[FastVisionTask]):
     @override
     def draw(self, command: FastVisionTask) -> None:
         if command[0] == "text":
+            window = src.perception.game_window_roi()
+            geometry = f"{window['width']}x{window['height']}+{window['left']}+{window['top']}"
+            if window["width"] and geometry != self._geometry:
+                self.root.geometry(geometry)
+                self._geometry = geometry
             key = (command[1], self._coordinates.resolution)
             if self._last_draw == key:
                 self.refresh_clear_timer()

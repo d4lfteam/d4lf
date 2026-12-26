@@ -12,6 +12,7 @@ if typing.TYPE_CHECKING:
 
 import src.loot.highlighting.worker as worker_module
 import src.perception
+from src.automation import SlotGrid
 from src.game_data import ItemRarity, ItemType
 from src.item import FilterResult, Item, MatchedFilter
 from src.loot.highlighting.overlay import ClearCommand, HighlightingVisionMode, OverlayCommand
@@ -120,7 +121,7 @@ def _stop_at_detection(monkeypatch, overlay: _RecordingOverlay) -> list[list[str
     drawn_at_detection: list[list[str]] = []
     monkeypatch.setattr(worker_module, "pointer_position", lambda: (0, 0))
     monkeypatch.setattr(worker_module, "monitor_to_window", lambda position: position)
-    monkeypatch.setattr(worker_module, "capture", lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(worker_module, "capture", lambda *_args, **_kwargs: np.zeros((10, 10, 4), np.uint8))
 
     def find_descr_stub(*_args):
         drawn_at_detection.append([type(command).__name__ for command in overlay.drawn])
@@ -262,3 +263,40 @@ def test_repeat_tooltip_verifies_fresh_frame_and_rechecks_changed_matches(mocker
     assert locate.call_count == 3
     worker.stop()
     assert worker._last is None
+
+
+def test_pointer_departure_clears_without_another_screen_read(mocker):
+    center, adjacent, *_ = SlotGrid.STASH.centers()
+    mocker.patch.object(worker_module, "monitor_to_window", side_effect=lambda p: p)
+    position = mocker.patch.object(
+        worker_module, "pointer_position", side_effect=[center, (center[0] + 3, center[1]), adjacent]
+    )
+    presence = mocker.Mock()
+    presence.is_visible.return_value = False
+    overlay = _RecordingOverlay(None, mocker)
+    clear = mocker.spy(overlay, "clear")
+    HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(center, presence, Event())
+    clear.assert_called_once()
+    assert position.call_count == 3
+    presence.is_visible.assert_not_called()
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_stationary_pointer_still_checks_for_a_closed_menu_unless_cancelled(mocker, cancelled):
+    center = SlotGrid.CHARACTER.centers()[0]
+    mocker.patch.object(worker_module, "monitor_to_window", side_effect=lambda p: p)
+    mocker.patch.object(worker_module, "pointer_position", return_value=center)
+    mocker.patch.object(worker_module, "monotonic", side_effect=[0, 0, 0.16])
+    cancel = Event()
+    mocker.patch.object(worker_module, "sleep", side_effect=lambda _: cancel.set() if cancelled else None)
+    presence = mocker.Mock()
+    presence.is_visible.return_value = False
+    overlay = _RecordingOverlay(None, mocker)
+    clear = mocker.spy(overlay, "clear")
+    HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(center, presence, cancel)
+    if cancelled:
+        presence.is_visible.assert_not_called()
+        clear.assert_not_called()
+    else:
+        presence.is_visible.assert_called_once_with(center)
+        clear.assert_called_once()

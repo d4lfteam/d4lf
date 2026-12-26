@@ -7,6 +7,7 @@ if typing.TYPE_CHECKING:
     from pytest_mock import MockerFixture
 
 import src.loot.highlighting.factory as factory_module
+import src.loot.highlighting.worker as worker_module
 from src.loot.highlighting.factory import create_highlighting_vision_mode
 
 
@@ -15,11 +16,13 @@ def _patch_environment(monkeypatch, mocker: MockerFixture):
     create_on_ui_thread = mocker.Mock(side_effect=lambda create: create(root, canvas))
     monkeypatch.setattr(factory_module, "create_on_ui_thread", create_on_ui_thread)
     monkeypatch.setattr(factory_module, "game_window_roi", lambda: {"left": 5, "top": 6, "height": 1000})
-    monkeypatch.setattr(factory_module.SlotGrid.CHARACTER, "centers", lambda: [(1, 1), (2, 2)])
-    monkeypatch.setattr(factory_module.SlotGrid.STASH, "centers", lambda: [(3, 3), (4, 4)])
-    monkeypatch.setattr(factory_module.SlotGrid.VENDOR, "centers", lambda: [(5, 5), (6, 6)])
+    monkeypatch.setattr(worker_module.SlotGrid.CHARACTER, "centers", lambda: [(1, 1), (2, 2)])
+    monkeypatch.setattr(worker_module.SlotGrid.STASH, "centers", lambda: [(3, 3), (4, 4)])
+    monkeypatch.setattr(worker_module.SlotGrid.VENDOR, "centers", lambda: [(5, 5), (6, 6)])
     monkeypatch.setattr(
-        factory_module, "get_ui_coordinates", lambda: SimpleNamespace(pos=SimpleNamespace(possible_centers=[(9, 9)]))
+        worker_module,
+        "get_ui_coordinates",
+        lambda: SimpleNamespace(resolution=(1920, 1000), pos=SimpleNamespace(possible_centers=[(9, 9)])),
     )
     return root, canvas, create_on_ui_thread
 

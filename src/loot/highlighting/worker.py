@@ -1,13 +1,14 @@
 import logging
 import threading
 from threading import Event, Thread
+from time import monotonic, sleep
 from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
 
 import src.perception
-from src.automation import pointer_position
+from src.automation import SlotGrid, pointer_position
 from src.game_data import is_sigil
 from src.item.filter import Filter
 from src.loot.colors import is_ignored_item
@@ -24,6 +25,7 @@ from src.perception import (
     confirmation_crop,
     crop,
     find_descr_with_diagnostics,
+    get_center,
     get_separator_match_in_crop,
     locate_affix_markers,
     monitor_to_window,
@@ -114,12 +116,18 @@ class _LastTooltip:
         )
 
 
+def slot_centers() -> tuple[np.ndarray, np.ndarray]:
+    common = SlotGrid.CHARACTER.centers() + get_ui_coordinates().pos.possible_centers
+    return np.array(common + SlotGrid.STASH.centers()), np.array(common + SlotGrid.VENDOR.centers())
+
+
 class HighlightingWorker:
     def __init__(
         self, overlay: HighlightingVisionMode, possible_centers: np.ndarray, possible_vendor_centers: np.ndarray
     ) -> None:
         self._last: _LastTooltip | None = None
         self._overlay = overlay
+        self._resolution = get_ui_coordinates().resolution
         self._possible_centers, self._possible_vendor_centers = possible_centers, possible_vendor_centers
         self.evaluate_item_thread: Thread | None = None
         self.evaluate_item_thread_cancel_event: Event | None = None
@@ -171,6 +179,9 @@ class HighlightingWorker:
         try:
             for _ in range(_MAX_CONFIRMATION_ATTEMPTS):
                 check_for_thread_cancellation(cancel_event)
+                if self._resolution != get_ui_coordinates().resolution:
+                    self._possible_centers, self._possible_vendor_centers = slot_centers()
+                    self._resolution = get_ui_coordinates().resolution
                 item_center = select_target_center(
                     monitor_to_window(pointer_position()),
                     self._possible_centers,
@@ -188,7 +199,8 @@ class HighlightingWorker:
                     detection = previous.detection
                 else:
                     # A view into a cached full-screen capture would keep the entire frame alive.
-                    frame = np.ascontiguousarray(frame)
+                    if isinstance(frame.base, np.ndarray):
+                        frame = np.ascontiguousarray(frame)
                     detection = find_descr_with_diagnostics(frame, item_center, strip[0])
                     previous = None
                 if detection.cropped_descr is None or detection.crop_roi is None:
@@ -238,20 +250,13 @@ class HighlightingWorker:
         cancel_event: Event,
     ) -> None:
         check_for_thread_cancellation(cancel_event)
-        ignored_item = is_ignored_item(item_descr)
-        if ignored_item:
+        if is_ignored_item(item_descr):
             self._overlay.submit(RenderCommand(item_descr, item_roi))
+            self._watch_tooltip(item_center, presence)
+            return
 
         check_for_thread_cancellation(cancel_event)
-        if not self.clear_when_item_not_selected_thread:
-            clear_cancel_event = threading.Event()
-            self.clear_when_item_not_selected_thread_cancel_event = clear_cancel_event
-            self.clear_when_item_not_selected_thread = threading.Thread(
-                target=self.check_for_item_still_selected, args=(item_center, presence, clear_cancel_event), daemon=True
-            )
-            self.clear_when_item_not_selected_thread.start()
-
-        if ignored_item or item_descr != self._overlay.current_item:
+        if item_descr != self._overlay.current_item:
             return
         evaluation = classify_filter_outcome(Filter().should_keep(item_descr))
         if evaluation.outcome is FilterOutcome.SKIPPED:
@@ -288,12 +293,40 @@ class HighlightingWorker:
                     item_roi = as_item_roi(retry_detection.crop_roi, presence.strip[0])
 
         self._overlay.submit(RenderCommand(item_descr, item_roi, evaluation, locator_result))
+        self._watch_tooltip(item_center, presence)
+
+    def _watch_tooltip(self, item_center: Point, presence: _TooltipPresence) -> None:
+        # Queue the draw first so an immediate pointer exit cannot leave a stale highlight.
+        cancel = Event()
+        self.clear_when_item_not_selected_thread_cancel_event = cancel
+        self.clear_when_item_not_selected_thread = threading.Thread(
+            target=self.check_for_item_still_selected, args=(item_center, presence, cancel), daemon=True
+        )
+        self.clear_when_item_not_selected_thread.start()
 
     def check_for_item_still_selected(
         self, item_center: Point, presence: _TooltipPresence, cancel_event: Event
     ) -> None:
-        while not cancel_event.wait(0.15):
-            if not presence.is_visible(item_center):
+        slot = next((rect for grid in SlotGrid for rect in grid.rectangles() if get_center(rect) == item_center), None)
+        while not cancel_event.is_set():
+            if slot is None:
+                if cancel_event.wait(0.15):
+                    break
+            elif _left_slot(slot, cancel_event):
+                self._overlay.clear()
+                break
+            if not cancel_event.is_set() and not presence.is_visible(item_center):
                 self._overlay.clear()
                 break
         self.clear_when_item_not_selected_thread = None
+
+
+def _left_slot(slot: ItemRoi, cancel: Event) -> bool:
+    x, y, width, height = slot
+    deadline = monotonic() + 0.15
+    while not cancel.is_set() and monotonic() < deadline:
+        px, py = monitor_to_window(pointer_position())
+        if not (x <= px < x + width and y <= py < y + height):
+            return True
+        sleep(0.006)
+    return False

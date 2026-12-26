@@ -35,12 +35,14 @@ class Cam:
     _window_generation: int = 0
 
     _instance: ClassVar[Self | None] = None
-    _capture_worker: ClassVar[CaptureWorker] = CaptureWorker()
+    _capture_worker: CaptureWorker
 
     def __new__(cls) -> Self:
         if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance.window_roi = {"top": 0, "left": 0, "width": 0, "height": 0}
+            cam = super().__new__(cls)
+            cam.window_roi = {"top": 0, "left": 0, "width": 0, "height": 0}
+            cam._capture_worker = CaptureWorker(cam._clear_cache)
+            cls._instance = cam
         return cls._instance
 
     def update_window_pos(self, offset_x: int, offset_y: int, width: int, height: int) -> None:
@@ -71,6 +73,16 @@ class Cam:
             self.last_grab = None
             self.cached_img = None
         LOGGER.info("Diablo IV window was closed; waiting for a new window.")
+
+    def _clear_cache(self) -> None:
+        with cached_img_lock:
+            self.last_grab = None
+            self.cached_img = None
+
+    def prepare(self) -> None:
+        with cached_img_lock:
+            if self.window_offset_set:
+                self._capture_worker.prepare(self.window_roi.copy())
 
     def is_offset_set(self) -> bool:
         return self.window_offset_set
