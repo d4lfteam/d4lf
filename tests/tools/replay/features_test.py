@@ -1,6 +1,9 @@
 import socket
 
+import pytest
+
 from src.tools.benchmark import Timings
+from src.tools.replay import features
 from src.tools.replay.features import replay_features
 
 
@@ -34,3 +37,23 @@ def test_offline_features_discard_warmup_and_never_connect(monkeypatch):
         assert count == len(samples[f"filter_{category}"]) > 0
         total += count
     assert len(samples["fast_feedback"]) == len(samples["tts_cleanup"]) == total
+
+
+def test_replay_rejects_missing_affixes(monkeypatch):
+    parse = features.parse_item_text
+
+    def drop_affixes(lines):
+        item = parse(lines)
+        assert item is not None
+        item.affixes.clear()
+        return item
+
+    monkeypatch.setattr(features, "parse_item_text", drop_affixes)
+    with pytest.raises(ValueError, match="Unexpected parsed item"):
+        replay_features(1, Timings())
+
+
+def test_replay_rejects_missing_feedback(monkeypatch):
+    monkeypatch.setattr(features, "fast_feedback", lambda *_: None)
+    with pytest.raises(ValueError, match="Unexpected filter result"):
+        replay_features(1, Timings())

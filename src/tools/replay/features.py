@@ -5,8 +5,9 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
+from pydantic_core import to_jsonable_python
+
 from src.automation.loot_mover import State
-from src.game_data import ItemType
 from src.importing import ImportOptions, ImportRequest
 from src.importing.d2core import D2CoreImportSource
 from src.importing.d2core.browser import BrowserSnapshot
@@ -17,6 +18,7 @@ from src.importing.maxroll.paragon import extract_maxroll_paragon_steps
 from src.importing.mobalytics.paragon import extract_mobalytics_paragon_steps
 from src.item.filter.evaluator import FilterEvaluator
 from src.item.filter.rules import LoadedRules
+from src.loot.colors import get_filter_colors
 from src.loot.fast import fast_feedback
 from src.overlay import statistics
 from src.overlay.settings import InfoSettings
@@ -56,11 +58,33 @@ def clean_item(lines: list[str]) -> list[str]:
     return cleaned
 
 
+def expected_feedback(category: str, index: int) -> list[tuple[str, str]] | None:
+    colors = get_filter_colors()
+    matched = colors.matched
+    match category, index:
+        case "equipment", 1 | 2 | 18:
+            return [("Mythics always kept", matched)]
+        case "equipment", 3 | 9 | 10 | 12 | 16 | 19 | 24:
+            return [("profile.Armor", matched), ("  - maximum_life", matched)]
+        case "equipment", 15:
+            return [("profile.Armor", matched), ("  - movement_speed", matched)]
+        case "equipment", 13 | 22:
+            return [("AspectUpgrades", colors.codex_upgrade), ("  - Aspect", colors.codex_upgrade)]
+        case "seals", 0 | 1 | 3:
+            return [("profile.Seals.Utility", matched), ("  - charm_slot", matched)]
+        case "tributes", 0 | 1 | 2:
+            return [("profile", matched)]
+        case "tributes", 3:
+            return [("Mythic Tribute", matched)]
+        case _:
+            return None
+
+
 def replay_features(rounds: int, times: Timings) -> None:
     inputs = [
-        (path.stem.removeprefix("parser_"), case["input"], case["expected"]["item_type"])
+        (path.stem.removeprefix("parser_"), index, case["input"], case["expected"])
         for path in sorted((BASE_DIR / "tests/perception/data").glob("parser_*.json"))
-        for case in json.loads(path.read_bytes())
+        for index, case in enumerate(json.loads(path.read_bytes()))
     ]
     nodes = [i % 11 == 0 for i in range(NODES_LEN)]
     with TemporaryDirectory() as directory:
@@ -82,14 +106,18 @@ def replay_features(rounds: int, times: Timings) -> None:
                 "profile_save", partial(store.save_existing, loaded=loaded, profile=loaded.profile, source="benchmark")
             )
             engine = evaluator(loaded.profile)
-            for category, lines, expected in inputs:
+            for category, index, lines, expected in inputs:
                 cleaned = sample.measure("tts_cleanup", partial(clean_item, lines))
                 item = sample.measure(f"parse_{category}", partial(parse_item_text, cleaned))
-                if item is None or item.item_type != (ItemType(expected) if expected else None):
-                    msg = f"Unexpected parsed item for {category}: {item}"
+                if item is None or to_jsonable_python(item) != expected:
+                    msg = f"Unexpected parsed item for {category}[{index}]: {item}"
                     raise ValueError(msg)
                 result = sample.measure(f"filter_{category}", partial(engine.should_keep, item))
-                sample.measure("fast_feedback", partial(fast_feedback, item, result))
+                feedback = sample.measure("fast_feedback", partial(fast_feedback, item, result))
+                expected_lines = expected_feedback(category, index)
+                if result.skipped or result.keep != (expected_lines is not None) or feedback != expected_lines:
+                    msg = f"Unexpected filter result for {category}[{index}]: {result}, feedback={feedback}"
+                    raise ValueError(msg)
             grid = sample.measure(
                 "paragon", lambda: nodes_to_grid([nodes[transform_flat_index(i, 1)] for i in range(NODES_LEN)])
             )
