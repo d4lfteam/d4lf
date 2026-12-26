@@ -3,7 +3,7 @@ import time
 from typing import TYPE_CHECKING
 
 import src.perception
-from src import automation
+from src.automation import Stash, click_pointer
 from src.game_data import ItemRarity, ItemType, is_sigil
 from src.item import ASPECT_UPGRADES_LABEL, AffixType
 from src.item.filter import Filter
@@ -48,7 +48,7 @@ def check_items(
         if item.is_junk or item.is_fav:
             continue
         try:
-            if isinstance(inv, automation.Stash):
+            if isinstance(inv, Stash):
                 item_descr = inv.read_slot(item)
             else:
                 inv.hover_item_with_delay(item)
@@ -71,7 +71,7 @@ def check_items(
                 and item_descr.item_type == ItemType.TemperManual
                 and get_settings().general.auto_use_temper_manuals
             ):
-                automation.click_pointer("right")
+                click_pointer("right")
             continue
 
         num_of_affixed_items_checked += 1
@@ -79,7 +79,7 @@ def check_items(
             num_of_items_with_all_ga += 1
 
         res = evaluator.should_keep(item_descr)
-        if isinstance(inv, automation.Stash) and not inv.at_slot(item):
+        if isinstance(inv, Stash) and not inv.at_slot(item):
             return False
         if res.skipped:
             continue
