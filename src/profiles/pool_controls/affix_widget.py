@@ -1,7 +1,8 @@
-from typing import Protocol, runtime_checkable
+from typing import ClassVar, Protocol, runtime_checkable
 
-from PyQt6.QtCore import QSignalBlocker, Qt
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QWidget
+from PyQt6 import sip
+from PyQt6.QtCore import QSignalBlocker, QStringListModel, Qt
+from PyQt6.QtWidgets import QApplication, QCheckBox, QHBoxLayout, QWidget
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import GameCatalog
@@ -21,7 +22,16 @@ class GreaterCountParent(Protocol):
     def refresh_greater_count(self) -> None: ...
 
 
+class _Choices:
+    def __init__(self, names: dict[str, str]) -> None:
+        self.names = names
+        self.model = QStringListModel(sorted(names.values()), QApplication.instance())
+        self.keys = {label: key for key, label in names.items()}
+
+
 class AffixWidget(ThresholdWidget):
+    _choices: ClassVar[dict[bool, _Choices]] = {}
+
     def __init__(self, affix: AffixFilterModel, parent: QWidget | None = None) -> None:
         super().__init__(affix, parent)
         self.affix = affix
@@ -62,20 +72,26 @@ class AffixWidget(ThresholdWidget):
 
     def populate_affix_combo(self) -> None:
         _blocker = QSignalBlocker(self.name_combo)
-        self.name_combo.clear()
         affix_dict = self.get_affix_dict()
 
         if self.is_seal:
+            self.name_combo.clear()
             selected_set = self.set_combo.currentText()
             target_set = None if selected_set == "(No Set Selected)" else selected_set
             self.filtered_affixes = get_affixes_for_set(affix_dict, GameCatalog().set_list, target_set)
+            self._keys = {label: key for key, label in self.filtered_affixes.items()}
             self.name_combo.addItems(sorted(self.filtered_affixes.values()))
             if self.affix.name in self.filtered_affixes:
                 self.name_combo.setCurrentText(self.filtered_affixes[self.affix.name])
             else:
                 self.update_name()
         else:
-            self.name_combo.addItems(sorted(affix_dict.values()))
+            charm = affix_dict is GameCatalog().charm_affix_dict
+            choices = self._choices.get(charm)
+            if choices is None or choices.names is not affix_dict or sip.isdeleted(choices.model):
+                choices = self._choices[charm] = _Choices(affix_dict)
+            self._keys = choices.keys
+            self.name_combo.setModel(choices.model)
             if self.affix.name in affix_dict:
                 self.name_combo.setCurrentText(affix_dict[self.affix.name])
 
@@ -104,9 +120,7 @@ class AffixWidget(ThresholdWidget):
             parent = parent.parent()
 
     def update_name(self, current_text: str | None = None) -> None:
-        affixes = self.filtered_affixes if self.is_seal else self.get_affix_dict()
-        reverse_dict = {v: k for k, v in affixes.items()}
-        self.affix.name = reverse_dict.get(current_text or self.name_combo.currentText(), "")
+        self.affix.name = self._keys.get(current_text or self.name_combo.currentText(), "")
 
     def update_greater(self) -> None:
         self.affix.want_greater = self.greater_checkbox.isChecked()
