@@ -17,6 +17,8 @@ in the profile editor.
 - [Seals and charms](#seals-and-charms) by affixes, rarity or unique aspect, plus charm sets
 - [Sigils](#sigils) by location, affix or rarity and [tributes](#tributes) by name or rarity
 
+<a name="how-to-setup"></a>
+
 ## Setup
 
 D4LF reads English item text through Diablo IV's screen reader and uses screenshots to locate items.
