@@ -24,7 +24,7 @@ from .matching import SearchArgs, SearchConfig, SearchResult, TemplateMatch, mat
 from .parser.item import parse_item_text
 from .polling import run_until_condition
 from .roi import get_center, to_grid
-from .screenshot import screenshot
+from .screenshot import save_diagnostic, screenshot
 from .text import clean_str, closest_match, correct_name
 from .tooltip import (
     DescrDetection,
@@ -124,6 +124,7 @@ __all__ = [
     "read_latest_item",
     "reset_window_position",
     "run_until_condition",
+    "save_diagnostic",
     "screenshot",
     "search",
     "start_connection",
