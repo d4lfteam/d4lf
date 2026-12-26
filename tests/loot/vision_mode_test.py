@@ -73,6 +73,24 @@ def test_draw_from_queue_draws_submitted_commands_in_order(mocker: MockerFixture
     canvas.after.assert_not_called()
 
 
+def test_clear_waits_for_in_progress_draw(mocker: MockerFixture) -> None:
+    canvas = mocker.Mock()
+    mode = _RecordingMode(mocker.Mock(), canvas)
+    callback = canvas.bind.call_args.args[1]
+
+    def draw(command: str) -> None:
+        if command == "highlight":
+            mode.submit("clear")
+            callback(None)
+        mode.events.append(command)
+
+    mocker.patch.object(mode, "draw", side_effect=draw)
+    mode.submit("highlight")
+    callback(None)
+
+    assert mode.events == ["highlight", "clear"]
+
+
 def test_draw_from_queue_logs_when_drawing_fails(caplog: pytest.LogCaptureFixture, mocker: MockerFixture) -> None:
     canvas = mocker.Mock()
     mode = _RecordingMode(mocker.Mock(), canvas)

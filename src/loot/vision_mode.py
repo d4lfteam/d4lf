@@ -18,6 +18,7 @@ class VisionMode[C](ABC):
         self.root = root
         self.canvas = canvas
         self.is_running = False
+        self._draining = False
         self._queue: queue.Queue[C] = queue.Queue()
         # Tk drops virtual events until the canvas has a native window, even when withdrawn.
         self.canvas.winfo_id()
@@ -28,6 +29,16 @@ class VisionMode[C](ABC):
         self.canvas.event_generate("<<VisionCommand>>", when="tail")
 
     def draw_from_queue(self) -> None:
+        # Tk can dispatch another command during root.update() inside a draw.
+        if self._draining:
+            return
+        self._draining = True
+        try:
+            self._drain_queue()
+        finally:
+            self._draining = False
+
+    def _drain_queue(self) -> None:
         while True:
             try:
                 command = self._queue.get_nowait()
