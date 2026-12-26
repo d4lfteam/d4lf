@@ -161,9 +161,8 @@ def _get_aspect_from_text(text: str, name: str) -> Aspect:
 
 
 def _get_aspect_from_name(text: str, name: str) -> Aspect | None:
-    for aspect_name in GameCatalog().aspect_list:
-        if aspect_name in name:
-            return Aspect(text=text, name=aspect_name)
+    if (aspect_name := GameCatalog().find_aspect(name)) is not None:
+        return Aspect(text=text, name=aspect_name)
 
     LOGGER.warning(f"Could not find an aspect representing {name} in our data.")
     return None

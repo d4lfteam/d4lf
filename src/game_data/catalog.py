@@ -3,6 +3,7 @@ import logging
 import pathlib
 import threading
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import TYPE_CHECKING, ClassVar, Self, cast
 
 from src.game_data.item_type import ItemType
@@ -31,6 +32,7 @@ class AffixLabels(dict[str, str]):
         self.first_key: dict[str, str] = {}
         for key, label in labels.items():
             self.first_key.setdefault(label, key)
+        self.choices = tuple(self.first_key)
 
 
 class GameCatalog:
@@ -72,6 +74,7 @@ class GameCatalog:
         self._affix_lookups = self._build_affix_lookups()
 
         self.aspect_list = cast("list[str]", self._load_json(language_dir / "aspects.json"))
+        self.find_aspect = lru_cache(maxsize=512)(self._find_aspect)
         corrections = cast("JsonObject", self._load_json(language_dir / "corrections.json"))
         self.filter_after_keyword = cast("list[str]", corrections["filter_after_keyword"])
         self.filter_words = cast("list[str]", corrections["filter_words"])
@@ -89,6 +92,9 @@ class GameCatalog:
         self.tribute_dict = cast("dict[str, str]", self._load_json(language_dir / "tributes.json"))
         self.aspect_unique_dict = cast("JsonObject", self._load_json(language_dir / "uniques.json"))
         self.set_list = cast("list[str]", self._load_json(language_dir / "sets.json"))
+
+    def _find_aspect(self, name: str) -> str | None:
+        return next((aspect for aspect in self.aspect_list if aspect in name), None)
 
     def _build_affix_lookups(self) -> dict[ItemType | None, AffixLookup]:
         labels = {
