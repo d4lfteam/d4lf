@@ -1006,11 +1006,11 @@ wheels = [
 
 [[package]]
 name = "pyreadline3"
-version = "3.6.1"
+version = "5.0.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ef/85/9de23417155b0eaa918da10351f232fd5c58f1a70d9e4a99fc23ad4417ac/pyreadline3-3.6.1.tar.gz", hash = "sha256:b5a04666810e0c7727e6d701394e21684a7a2bae83545a87516f6fd4a1331a94", size = 117333, upload-time = "2026-12-18T23:49:59.751Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b4/92/511b7c0b26af80b73da1c665729e90dd4057b929406ca2c4e475e069dcd1/pyreadline3-5.0.5.tar.gz", hash = "sha256:8a0d1727938d1a4f37d1de02289457986b655666e9f844afe19b34b1786cbfe2", size = 134187, upload-time = "2026-12-26T02:36:45.525Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1f/98/73155707ee73a550a234698b22c785fae13a13eb36208bd3a9adbd4d0ac5/pyreadline3-3.6.1-py3-none-any.whl", hash = "sha256:8645c2a14ea57a933c741fd26f0d8cc08bb5dc69b48c08b07b0d62fd66757375", size = 89638, upload-time = "2026-12-18T23:49:58.69Z" },
+    { url = "https://files.pythonhosted.org/packages/48/83/a5ab852412416a7fe846ef0e14aff67a0a6904aecfd4c7933260bb96952e/pyreadline3-5.0.5-py3-none-any.whl", hash = "sha256:b22425ab6c426eec6e039be4090202ab57f22ba5bc07bf446396a5d9f5a990d3", size = 112019, upload-time = "2026-12-26T02:36:44.625Z" },
 ]
 
 [[package]]
@@ -1329,7 +1329,7 @@ wheels = [
 
 [[package]]
 name = "seleniumbase"
-version = "4.60.4"
+version = "4.60.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
@@ -1391,9 +1391,9 @@ dependencies = [
     { name = "wheel" },
     { name = "wsproto" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/db/e5/ab58377b1f62da9c2f44d45c17f1cedda3eb0d061b4c8d9a64e175e30d32/seleniumbase-4.60.4.tar.gz", hash = "sha256:d3a1dadfdc7d4c73f7a0c0bf5b3758f8d492be73e7bb0ea04e87b75b4466f004", size = 703953, upload-time = "2026-12-19T07:24:18.803Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c1/32/d17b91a23b8e66df49019fd7d1ced1f135997bf2ccebad77e4f93da8f67b/seleniumbase-4.60.5.tar.gz", hash = "sha256:dda42834a14788532a5b2850653f9c7fa6138d8c9cedd1f851c72a4a5efd800f", size = 705281, upload-time = "2026-12-24T06:07:52.287Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8d/fe/001610e8dadaca1738e80e61b219c09d8ca0dfb72022cfb9f81870793ff7/seleniumbase-4.60.4-py3-none-any.whl", hash = "sha256:2ae84995513dc29f871c63559e75b1eaaaed81f7e0636799ecb5a94273798f0f", size = 694430, upload-time = "2026-12-19T07:24:15.844Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/8f/d8a0c13620cbfd2d963cafb5c222aacbb6827c9955b00db16a53cf84647c/seleniumbase-4.60.5-py3-none-any.whl", hash = "sha256:b832e3d293d0d948aa7178a947e00b88d7372504c1a9cd04a951b9723a704dcb", size = 695663, upload-time = "2026-12-24T06:07:49.088Z" },
 ]
 
 [[package]]
@@ -1529,11 +1529,11 @@ wheels = [
 
 [[package]]
 name = "types-pywin32"
-version = "312.0.0.20261223"
+version = "312.0.0.20261224"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/4d/a8/e4296f874d60522096af3a6cc778b1d7e499106e7b4d9c3472c45df2e07d/types_pywin32-312.0.0.20261223.tar.gz", hash = "sha256:7d0ce6008914aea4c60373d5da12721e8124f30cb1b3c6d9147b96bf3cfa824b", size = 362083, upload-time = "2026-12-23T07:58:36.31Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/65/bec1b4276d85ba7258ac995940d2d44e0c5e09c8075977380fc47b0fafd0/types_pywin32-312.0.0.20261224.tar.gz", hash = "sha256:620f8ab7bf687d85a08b6d369248bbc1f724c889b8639b92f1e2e47dd269a223", size = 362978, upload-time = "2026-12-24T07:59:05.348Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ca/33/0e5634504c823752df20a71d531837e448826201e30916f393114bb17421/types_pywin32-312.0.0.20261223-py3-none-any.whl", hash = "sha256:f494127837b893f44ed3e2491597d2c59c1e1f2e43fbd299da17838c8413be81", size = 423844, upload-time = "2026-12-23T07:58:35.316Z" },
+    { url = "https://files.pythonhosted.org/packages/20/11/750924cb2437221cbfbba0f2ccccc7b06401e1ca975b8959064354216b1b/types_pywin32-312.0.0.20261224-py3-none-any.whl", hash = "sha256:af45a995933ff06886914175d8d4a05e2c038f1c3bc836755c1c750196650ae0", size = 424491, upload-time = "2026-12-24T07:59:03.999Z" },
 ]
 
 [[package]]
