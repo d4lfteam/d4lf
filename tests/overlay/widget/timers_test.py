@@ -38,3 +38,18 @@ def test_fetch_schedule_selects_next_world_boss(monkeypatch) -> None:
     assert overlay.synced_wb is not None
     assert overlay.synced_wb[1] == "Ashava"
     assert saved == [("wb_reference", "next_boss_name")]
+
+
+def test_scan_preferences_refresh_only_when_changed(mocker) -> None:
+    panel = object.__new__(BossTimerOverlay)
+    panel.settings = InfoSettings(check_exp_on_inventory_open=False, font_size=21)
+    panel._scan_revision = 0
+    revision = mocker.patch.object(_timers, "scan_revision", return_value=0)
+    load = mocker.patch.object(_timers, "load_info_settings", return_value=InfoSettings(exp_age_before_refresh=-1))
+    assert panel._next_scan_text() == "Off"
+    load.assert_not_called()
+    revision.return_value = 1
+    assert panel._next_scan_text() == "Never"
+    assert panel._next_scan_text() == "Never"
+    assert panel.settings.font_size == 21
+    load.assert_called_once_with()

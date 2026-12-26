@@ -35,20 +35,6 @@ def parse_rotation(rot_str: str) -> int:
     return deg if deg in (0, 90, 180, 270) else 0
 
 
-def transform_flat_index(loc: int, rotation: int) -> int:
-    # Maxroll and InfinityBuilds use the same zero-based 21x21 grid and quarter-turn rotation as Diablo4Companion.
-    x, y = loc % GRID, loc // GRID
-    match rotation:
-        case 1:
-            return x * GRID + GRID - 1 - y
-        case 2:
-            return (GRID - 1 - y) * GRID + GRID - 1 - x
-        case 3:
-            return (GRID - 1 - x) * GRID + y
-        case _:
-            return loc
-
-
 def transform_xy(x: int, y: int, rotation_deg: int) -> int:
     # D4Builds uses 1-based r/c coordinates and Mobalytics uses 1-based x/y coordinates.
     match rotation_deg % 360:
@@ -64,5 +50,24 @@ def transform_xy(x: int, y: int, rotation_deg: int) -> int:
             return y * GRID + x
 
 
-def nodes_to_grid(nodes: list[bool]) -> list[list[bool]]:
-    return [nodes[y * GRID : (y + 1) * GRID] for y in range(GRID)]
+def nodes_to_grid[T](nodes: list[T], rotation: int = 0) -> list[list[T]]:
+    match rotation:
+        case 1:
+            return [nodes[x::GRID] for x in range(GRID - 1, -1, -1)]
+        case 2:
+            return [nodes[y * GRID : (y + 1) * GRID][::-1] for y in range(GRID - 1, -1, -1)]
+        case 3:
+            return [nodes[x::-GRID] for x in range(NODES_LEN - GRID, NODES_LEN)]
+        case _:
+            return [nodes[y * GRID : (y + 1) * GRID] for y in range(GRID)]
+
+
+# Sparse planner imports map source indices to destinations without rotating each whole board.
+_ROTATIONS = {
+    turn: tuple(index for row in nodes_to_grid(list(range(NODES_LEN)), turn) for index in row) for turn in (1, 2, 3)
+}
+
+
+def transform_flat_index(loc: int, rotation: int) -> int:
+    indices = _ROTATIONS.get(rotation)
+    return indices[loc] if indices is not None else loc

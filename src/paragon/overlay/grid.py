@@ -81,7 +81,7 @@ class OverlayGridMixin(ParagonOverlayContract):
         else:
             self.grid_x += dx
             self.grid_y += dy
-        self.redraw()
+        self._translate(dx, dy)
         self._persist_state()
 
     def _zoom_grid(self, delta: int) -> None:
@@ -123,6 +123,9 @@ class OverlayGridMixin(ParagonOverlayContract):
         else:
             dx, dy = x - self.grid_x, y - self.grid_y
             self.grid_x, self.grid_y = x, y
+        self._translate(dx, dy)
+
+    def _translate(self, dx: int, dy: int) -> None:
         self.canvas.move("all", dx, dy)
         if self._border_rect is not None:
             left, top, right, bottom = self._border_rect
