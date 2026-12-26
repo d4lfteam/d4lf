@@ -69,6 +69,20 @@ def test_catalog_normalizes_affix_labels() -> None:
     assert catalog_module.keep_letters_and_spaces("A1-B!") == "AB"
 
 
+def test_reloading_catalog_replaces_cached_aspect_names(monkeypatch) -> None:
+    monkeypatch.setattr(GameCatalog, "_instance", None)
+    catalog = GameCatalog()
+    assert catalog.find_aspect("accelerating_ring") == "accelerating"
+    original_load = GameCatalog._load_json
+
+    def load(path):
+        return ["ring"] if path.name == "aspects.json" else original_load(path)
+
+    monkeypatch.setattr(GameCatalog, "_load_json", staticmethod(load))
+    catalog.load_data()
+    assert catalog.find_aspect("accelerating_ring") == "ring"
+
+
 def test_affix_lookup_reloads_labels_and_preserves_name_order(monkeypatch) -> None:
     monkeypatch.setattr(GameCatalog, "_instance", None)
     catalog = GameCatalog()

@@ -1,4 +1,5 @@
 import re
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 import rapidfuzz
@@ -24,9 +25,20 @@ def correct_name(name: str) -> str:
     )
 
 
+@lru_cache(maxsize=512)
+def _closest_label(target: str, choices: tuple[str, ...]) -> str | None:
+    result = rapidfuzz.process.extractOne(
+        target, choices, scorer=rapidfuzz.distance.Levenshtein.distance, score_cutoff=100
+    )
+    return result[0] if result else None
+
+
 def closest_match(target: str, candidates: Mapping[str, str]) -> str | None:
-    if isinstance(candidates, AffixLabels) and target in candidates.first_key:
-        return candidates.first_key[target]
+    if isinstance(candidates, AffixLabels):
+        if target in candidates.first_key:
+            return candidates.first_key[target]
+        label = _closest_label(target, candidates.choices)
+        return candidates.first_key[label] if label is not None else None
     result = rapidfuzz.process.extractOne(
         target, candidates, scorer=rapidfuzz.distance.Levenshtein.distance, score_cutoff=100
     )
