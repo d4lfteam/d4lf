@@ -56,12 +56,9 @@ def test_fast_mode_clears_unmatched_items_without_drawing(monkeypatch, mocker: M
     mode.request_draw = mocker.Mock()
 
     monkeypatch.setattr(fast_module, "is_ignored_item", lambda _item: False)
-    monkeypatch.setattr(fast_module.src.perception, "read_latest_item", Item)
-    monkeypatch.setattr(
-        fast_module,
-        "Filter",
-        type("_Filter", (), {"should_keep": lambda _self, _item: FilterResult(keep=False, matched=[])}),
-    )
+    monkeypatch.setattr(fast_module.src.perception, "parse_item_text", lambda _lines: Item())
+    evaluator = mocker.patch.object(fast_module, "Filter").return_value.for_scan.return_value
+    evaluator.should_keep.return_value = FilterResult(keep=False, matched=[])
 
     mode.on_tts([])
 
@@ -149,3 +146,21 @@ def test_identical_draw_renews_timer_until_clear_or_settings_change(mocker: Mock
     mode._invalidate(frozenset({"minimum_overlay_font_size"}))
     mode.draw(("text", lines))
     assert insert.call_count == 3
+
+
+def test_decision_cache_tracks_text_rules_and_preferences(mocker: MockerFixture) -> None:
+    mode = _new_fast_mode(mocker)
+    mode.request_clear = mocker.Mock()
+    parse = mocker.patch.object(fast_module.src.perception, "parse_item_text", return_value=Item())
+    evaluator = mocker.patch.object(fast_module, "Filter").return_value.for_scan.return_value
+    evaluator.should_keep.return_value = FilterResult(False, [])
+    mode.on_tts(["a"])
+    mode.on_tts(["a"])
+    assert parse.call_count == 1
+    mode.on_tts(["b"])
+    evaluator.rules = mocker.Mock()
+    mode.on_tts(["a"])
+    mode._invalidate(frozenset({"general.language"}))
+    mode.on_tts(["a"])
+    assert evaluator.should_keep.call_count == 4
+    assert mode.request_clear.call_count == 5
