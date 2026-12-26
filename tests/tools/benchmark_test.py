@@ -74,3 +74,11 @@ def test_live_startup_waits_for_1080p_coordinates(mocker, monkeypatch) -> None:
         (1268, 722, 607, 243),
         (1220, 666, 63, 62),
     ] * 2
+
+
+def test_inventory_replay_checks_all_resolutions_and_markings():
+    times = Timings()
+    benchmark.replay_inventory(1, times)
+    assert len(times.samples["inventory_markings"]) == 2
+    for resolution in ("1920x1080", "2560x1440", "3440x1440", "5120x1440", "3840x2160"):
+        assert len(times.samples[f"inventory_open_{resolution}"]) == 1

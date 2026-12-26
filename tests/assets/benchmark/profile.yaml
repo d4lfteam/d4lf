@@ -1,0 +1,27 @@
+Affixes:
+  - Armor:
+      minPower: 700
+      affixPool:
+        - count:
+            - {name: maximum_life}
+            - {name: movement_speed}
+            - {name: cooldown_reduction}
+          minCount: 1
+GlobalUniques:
+  - minPower: 800
+Seals:
+  - Utility:
+      affixPool:
+        - count:
+            - {name: cooldown_reduction}
+            - {name: charm_slot}
+          minCount: 1
+Charms:
+  - DenMother:
+      set: [might_of_the_den_mother]
+Sigils:
+  blacklist: [armor_breakers, resistance_breakers]
+  whitelist: [vault_of_the_forsaken, iron_hold]
+Tributes:
+  name: [harmony, ascendance_resolute]
+  rarity: [legendary, unique]
