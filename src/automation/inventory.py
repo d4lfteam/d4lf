@@ -104,9 +104,6 @@ class Inventory(Menu):
                 empty_slots.append(slot)
         return occupied_slots, empty_slots
 
-    def hover_item(self, item: ItemSlot) -> None:
-        Mouse.move(*window_to_monitor(item.center), randomize=15)
-
     def hover_item_with_delay(self, item: ItemSlot, delay_factor: tuple[float, float] = (2, 3)) -> None:
         Mouse.move(*window_to_monitor(item.center), randomize=15, delay_factor=delay_factor)
 

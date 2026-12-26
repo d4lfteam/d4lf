@@ -1,13 +1,5 @@
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.profiles import GlobalUniqueModel
 from src.profiles.unique import UniquesTab, UniqueWidget
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_unique_widget_updates_all_thresholds(qapp) -> None:

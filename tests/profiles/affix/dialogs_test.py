@@ -1,13 +1,8 @@
 import pytest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QMessageBox
 
 from src.game_data import ItemType
 from src.profiles.affix.dialogs import CreateItem
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.mark.parametrize("name", ["", "sword"])

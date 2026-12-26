@@ -1,16 +1,10 @@
 import operator
 
-import pytest
 from PyQt6 import sip
-from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtWidgets import QWidget
 
 from src.profiles import AffixFilterModel, CharmFilterModel, SealFilterModel
 from src.profiles.pool_controls import AffixWidget
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 class MockGroupEditor(QWidget):

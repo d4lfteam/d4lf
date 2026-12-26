@@ -1,13 +1,5 @@
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.profiles import CharmFilterModel, DynamicCharmFilterModel, DynamicSealFilterModel, SealFilterModel
 from src.profiles.charm_seal import CharmGroupEditor, SealGroupEditor
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_charm_and_seal_editors_namespace_auto_sync_and_aspects(qapp, mock_ini_loader, fake_settings) -> None:

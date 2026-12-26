@@ -132,5 +132,4 @@ class SigilWidget(Container):
         old_target = sigil_rules.target(old_condition, target_type="affix", display=True)
         new_target = sigil_rules.target(condition, target_type="affix", display=True)
         index = self.sigil.condition.index(old_target.name)
-        self.sigil.condition.pop(index)
-        self.sigil.condition.insert(index, new_target.name)
+        self.sigil.condition[index] = new_target.name

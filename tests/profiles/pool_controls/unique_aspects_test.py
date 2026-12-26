@@ -1,14 +1,6 @@
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.game_data import GameCatalog
 from src.profiles import AspectUniqueFilterModel, CharmFilterModel, ItemFilterModel, SealFilterModel
 from src.profiles.pool_controls import UniqueAspectSection
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_loads_existing_aspects_on_first_expansion(qapp, mock_ini_loader) -> None:

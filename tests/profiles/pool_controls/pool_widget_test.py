@@ -1,13 +1,5 @@
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.profiles import AffixFilterCountModel, AffixFilterModel
 from src.profiles.pool_controls import AffixPoolWidget
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_affix_pool_add_and_remove_lifecycle(qapp, mock_ini_loader) -> None:

@@ -26,7 +26,7 @@ from src.desktop.widgets import set_accent_color
 from src.logger import apply_settings as apply_logging_settings
 from src.logger import consume_startup_log_records, remove_transient_gui_handlers
 from src.loot import get_filter_colors
-from src.settings import LOG_LEVEL_SETTING_KEYS, SettingsLoadError, get_settings, has_any_changed
+from src.settings import LOG_LEVEL_SETTING_KEYS, SettingsLoadError, get_settings
 lazy from src.importing import create_importer_window
 lazy from src.profiles.ui import ProfileEditorWindow
 lazy from src.settings.ui import ConfigWindow
@@ -92,7 +92,7 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         )
 
     def _on_config_changed_log_level(self, changed_keys: frozenset[str]) -> None:
-        if not has_any_changed(changed_keys, LOG_LEVEL_SETTING_KEYS):
+        if LOG_LEVEL_SETTING_KEYS.isdisjoint(changed_keys):
             return
         adv = self._config.advanced_options
         apply_logging_settings(adv)

@@ -1,7 +1,6 @@
 from typing import TYPE_CHECKING
 
-import pytest
-from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox, QPushButton
+from PyQt6.QtWidgets import QDialog, QMessageBox, QPushButton
 
 from src.profiles.aspect import AspectUpgradesTab
 from src.profiles.aspect.dialogs import AddAspectUpgrade
@@ -16,11 +15,6 @@ def _accept_with(value: str) -> Callable[[AddAspectUpgrade], int]:
         return QDialog.DialogCode.Accepted
 
     return exec_dialog
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _button(tab: AspectUpgradesTab, text: str) -> QPushButton:

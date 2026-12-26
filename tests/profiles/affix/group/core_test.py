@@ -1,13 +1,5 @@
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.profiles import AffixFilterCountModel, AffixFilterModel, DynamicItemFilterModel, ItemFilterModel
 from src.profiles.affix.group import AffixGroupEditor
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_affix_group_editor_wires_shared_pool_controls(qapp, mock_ini_loader, fake_settings) -> None:

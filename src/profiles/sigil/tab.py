@@ -5,6 +5,7 @@ from src.game_data import SigilRules
 from src.profiles import SigilConditionModel, SigilFilterModel, SigilPriority
 from src.profiles.editor import SelectToDeleteDialog, searchable_combo
 from src.profiles.editor.container import Container
+from src.profiles.editor.helpers import create_picker_row
 from src.profiles.editor.pickers import RarityPicker, rarity_summary
 from src.profiles.sigil.dialogs import CreateSigil
 from src.profiles.sigil.widgets import SigilWidget
@@ -59,14 +60,7 @@ class SigilsTab(QWidget):
         self.rarity_line_edit = QLineEdit()
         self.rarity_line_edit.setReadOnly(True)
         self.refresh_rarity_summary()
-        rarity_layout = QHBoxLayout()
-        rarity_layout.addWidget(self.rarity_line_edit)
-        edit_rarities_btn = QPushButton("...")
-        edit_rarities_btn.setMaximumWidth(40)
-        edit_rarities_btn.clicked.connect(self.edit_rarities)
-        rarity_layout.addWidget(edit_rarities_btn)
-        rarity_layout.addStretch()
-        self.general_form.addRow("Rarities:", rarity_layout)
+        self.general_form.addRow("Rarities:", create_picker_row(self.rarity_line_edit, self.edit_rarities))
 
         self.main_layout.addLayout(self.general_form)
 

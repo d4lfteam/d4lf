@@ -14,14 +14,13 @@ from src.importing.contracts import (
     ImportRequest,
     ImportResult,
     ImportSession,
-    ImportSource,
     ImportSourceError,
     VariantMetadata,
     VariantSelection,
     assemble_profile_file_name,
 )
 from src.importing.gui import ImporterWindow
-from src.importing.service import UnsupportedImportSourceError, import_build, open_session, select_source
+from src.importing.service import UnsupportedImportSourceError, import_build, select_source
 
 
 def create_importer_window(
@@ -40,7 +39,6 @@ __all__ = [
     "ImportRequest",
     "ImportResult",
     "ImportSession",
-    "ImportSource",
     "ImportSourceError",
     "UnsupportedImportSourceError",
     "VariantMetadata",
@@ -48,6 +46,5 @@ __all__ = [
     "assemble_profile_file_name",
     "create_importer_window",
     "import_build",
-    "open_session",
     "select_source",
 ]

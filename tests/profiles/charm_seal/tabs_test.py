@@ -1,5 +1,4 @@
-import pytest
-from PyQt6.QtWidgets import QApplication, QDialog
+from PyQt6.QtWidgets import QDialog
 
 from src.game_data import ItemRarity
 from src.profiles import (
@@ -12,11 +11,6 @@ from src.profiles import (
     SealFilterModel,
 )
 from src.profiles.charm_seal import CharmGroupEditor, CharmsTab, SealsTab
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _create_mock_charm_model(name: str) -> DynamicCharmFilterModel:

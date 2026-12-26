@@ -1,17 +1,10 @@
-import importlib
 from typing import override
 
-import pytest
-from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QWidget
+from PyQt6.QtWidgets import QDialog, QLabel, QWidget
+lazy import pytest
 
 from src.profiles.editor import SelectToDeleteDialog, tabs
 from src.profiles.editor.tabs import TabGroupWidget
-
-
-@pytest.fixture(scope="module")
-def qapp() -> QApplication:
-    app = QApplication.instance()
-    return app if isinstance(app, QApplication) else QApplication([])
 
 
 class NamedTabs(TabGroupWidget[str]):
@@ -45,11 +38,6 @@ def build(models: list[str]) -> NamedTabs:
 
 def tab_texts(widget: NamedTabs) -> list[str]:
     return [widget.tab_widget.tabText(i) for i in range(widget.tab_widget.count())]
-
-
-def test_tabs_module_is_importable() -> None:
-    module = importlib.import_module("src.profiles.editor.tabs")
-    assert hasattr(module, "TabGroupWidget")
 
 
 def test_remove_item_with_duplicate_names_removes_only_selected(qapp, monkeypatch: pytest.MonkeyPatch) -> None:

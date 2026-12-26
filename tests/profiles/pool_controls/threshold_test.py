@@ -1,14 +1,6 @@
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.game_data import GameCatalog
 from src.profiles import AffixFilterModel
 from src.profiles.pool_controls.threshold import ThresholdWidget
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_threshold_widget_starts_in_percent_mode_for_percent_filters(qapp, mock_ini_loader) -> None:

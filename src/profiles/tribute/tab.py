@@ -1,8 +1,9 @@
 from typing import TYPE_CHECKING, cast, override
 
-from PyQt6.QtWidgets import QDialog, QFormLayout, QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QDialog, QFormLayout, QLineEdit, QVBoxLayout, QWidget
 
 from src.game_data import GameCatalog
+from src.profiles.editor.helpers import create_picker_row
 from src.profiles.editor.pickers import RarityPicker, rarity_summary
 from src.profiles.editor.rule_list import DialogFactory, RuleListTab
 from src.profiles.tribute.dialogs import CreateTribute
@@ -32,15 +33,8 @@ class TributesTab(RuleListTab[str]):
     def add_extra_controls(self, layout: QVBoxLayout) -> None:
         self.rarity_line_edit.setReadOnly(True)
         self.refresh_rarity_summary()
-        rarity_layout = QHBoxLayout()
-        rarity_layout.addWidget(self.rarity_line_edit)
-        edit_rarities_button = QPushButton("...")
-        edit_rarities_button.setMaximumWidth(40)
-        edit_rarities_button.clicked.connect(self.edit_rarities)
-        rarity_layout.addWidget(edit_rarities_button)
-        rarity_layout.addStretch()
         rarity_form = QFormLayout()
-        rarity_form.addRow("Rarities:", rarity_layout)
+        rarity_form.addRow("Rarities:", create_picker_row(self.rarity_line_edit, self.edit_rarities))
         layout.addLayout(rarity_form)
 
     @override

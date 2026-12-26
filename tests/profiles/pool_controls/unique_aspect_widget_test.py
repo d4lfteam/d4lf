@@ -1,14 +1,8 @@
 import pytest
-from PyQt6.QtWidgets import QApplication
 
 from src.game_data import GameCatalog
 from src.profiles import AspectUniqueFilterModel
 from src.profiles.pool_controls import UniqueAspectWidget
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_unique_aspect_widget_value_and_percent_are_mutually_exclusive(qapp, mock_ini_loader) -> None:

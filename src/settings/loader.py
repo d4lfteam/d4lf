@@ -1,6 +1,5 @@
 import configparser
 import logging
-import pathlib
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -9,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 from src.settings.constants import PARAMS_INI
 from src.settings.errors import ConfigLoadErrorListener, SettingsLoadError, log_load_error, make_cleanup_record
 from src.settings.models import SECTION_MODELS, AdvancedOptionsModel, CharModel, GeneralModel, SectionModel
+from src.settings.reload_groups import MANUAL_RESTART_SETTING_KEYS
 from src.singleton import singleton
 
 if TYPE_CHECKING:
@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 
 type StateSnapshot = dict[str, SettingValue]
 LOGGER = logging.getLogger(__name__)
-MANUAL_RESTART_SETTING_KEYS = {"general.vision_mode_type"}
 ConfigChangeListener = Callable[[frozenset[str]], None]
 
 
@@ -46,7 +45,7 @@ class _IniConfigLoader:
     def __init__(self) -> None:
         self._models: dict[str, SectionModel] = {}
         self._parser = configparser.ConfigParser()
-        self._user_dir = pathlib.Path.home() / ".d4lf"
+        self._user_dir = Path.home() / ".d4lf"
         self._user_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._change_listeners: list[ConfigChangeListener] = []
@@ -61,18 +60,21 @@ class _IniConfigLoader:
         return self.user_dir / PARAMS_INI
 
     def _get_config_signature(self) -> tuple[int, int] | None:
-        path = self._config_path()
-        if not path.exists():
+        try:
+            stat_result = self._config_path().stat()
+        except OSError:
             return None
-        stat_result = path.stat()
         return stat_result.st_mtime_ns, stat_result.st_size
 
-    def _capture_state_snapshot(self) -> StateSnapshot:
-        return {
+    def _update_snapshot(self) -> set[str]:
+        self._last_config_signature = self._get_config_signature()
+        previous = self._state_snapshot
+        self._state_snapshot = {
             f"{section_name}.{key}": value
             for section_name, model in self._models.items()
             for key, value in model.model_dump(mode="python").items()
         }
+        return _changed_keys(previous, self._state_snapshot)
 
     def _write_parser(self) -> None:
         with self._config_path().open("w", encoding="utf-8") as config_file:
@@ -129,7 +131,6 @@ class _IniConfigLoader:
 
     def load(self, clear: bool = False, notify: bool = True) -> None:
         with self._lock:
-            previous_snapshot = self._state_snapshot.copy()
             config_path = self._config_path()
             if not config_path.exists() or clear:
                 config_path.write_text("", encoding="utf-8")
@@ -151,9 +152,7 @@ class _IniConfigLoader:
             self._models = models
             if cleanup_needed:
                 self._write_parser()
-            self._last_config_signature = self._get_config_signature()
-            self._state_snapshot = self._capture_state_snapshot()
-            changed_keys = _changed_keys(previous_snapshot, self._state_snapshot)
+            changed_keys = self._update_snapshot()
         if notify:
             self._publish_changes(changed_keys)
 
@@ -172,18 +171,15 @@ class _IniConfigLoader:
 
     @property
     def advanced_options(self) -> AdvancedOptionsModel:
-        self.reload_if_changed()
-        return cast("AdvancedOptionsModel", self._models["advanced_options"])
+        return cast("AdvancedOptionsModel", self.section_models["advanced_options"])
 
     @property
     def char(self) -> CharModel:
-        self.reload_if_changed()
-        return cast("CharModel", self._models["char"])
+        return cast("CharModel", self.section_models["char"])
 
     @property
     def general(self) -> GeneralModel:
-        self.reload_if_changed()
-        return cast("GeneralModel", self._models["general"])
+        return cast("GeneralModel", self.section_models["general"])
 
     @property
     def section_models(self) -> dict[str, SectionModel]:
@@ -197,7 +193,6 @@ class _IniConfigLoader:
     def save_value(self, section: str, key: str, value: SettingValue) -> None:
         with self._lock:
             parser = self._parser
-            previous_snapshot = self._state_snapshot.copy()
             model = self._models[section]
             setattr(model, key, value)
             if not parser.has_section(section):
@@ -207,9 +202,7 @@ class _IniConfigLoader:
                 return
             parser.set(section, key, new_serialized_value)
             self._write_parser()
-            self._last_config_signature = self._get_config_signature()
-            self._state_snapshot = self._capture_state_snapshot()
-            changed_keys = _changed_keys(previous_snapshot, self._state_snapshot)
+            changed_keys = self._update_snapshot()
         self._publish_changes(changed_keys)
 
 

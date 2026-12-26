@@ -1,48 +1,16 @@
-from typing import TYPE_CHECKING, cast
-
-from src.settings.models import IS_HOTKEY_KEY, LIVE_RELOAD_GROUP_KEY, SECTION_MODELS, AdvancedOptionsModel, GeneralModel
-
-if TYPE_CHECKING:
-    from collections.abc import Set as AbstractSet
-
-    from pydantic import BaseModel
-
-    from src.type_aliases import JsonObject
+from src.settings.models import IS_HOTKEY_KEY, LIVE_RELOAD_GROUP_KEY, SECTION_MODELS
 
 
-def _setting_key(section: str, field_name: str) -> str:
-    return f"{section}.{field_name}"
-
-
-def _field_metadata(model_class: type[BaseModel], field_name: str) -> JsonObject:
-    return cast("JsonObject", model_class.model_fields[field_name].json_schema_extra or {})
-
-
-def _collect_reload_group_keys(section: str, model_class: type[BaseModel], group_name: str) -> set[str]:
+def _setting_keys(metadata_key: str, value: str) -> set[str]:
     return {
-        _setting_key(section, field_name)
-        for field_name in model_class.model_fields
-        if _field_metadata(model_class, field_name).get(LIVE_RELOAD_GROUP_KEY) == group_name
+        f"{section}.{name}"
+        for section, model in SECTION_MODELS.items()
+        for name, field in model.model_fields.items()
+        if isinstance(field.json_schema_extra, dict) and field.json_schema_extra.get(metadata_key) == value
     }
 
 
-def _collect_hotkey_setting_keys() -> set[str]:
-    hotkey_keys = {
-        _setting_key(section, field_name)
-        for section, model_class in SECTION_MODELS.items()
-        for field_name in model_class.model_fields
-        if _field_metadata(model_class, field_name).get(IS_HOTKEY_KEY) == "True"
-    }
-    hotkey_keys.update(_collect_reload_group_keys("advanced_options", AdvancedOptionsModel, "hotkeys"))
-    return hotkey_keys
-
-
-def has_any_changed(changed_keys: AbstractSet[str], relevant_keys: set[str]) -> bool:
-    return not relevant_keys.isdisjoint(changed_keys)
-
-
-HOTKEY_SETTING_KEYS = _collect_hotkey_setting_keys()
-LANGUAGE_SETTING_KEYS = _collect_reload_group_keys("general", GeneralModel, "language")
-LOG_LEVEL_SETTING_KEYS = _collect_reload_group_keys("advanced_options", AdvancedOptionsModel, "log_level")
-MANUAL_RESTART_SETTING_KEYS = _collect_reload_group_keys("general", GeneralModel, "restart_app")
-VISION_MODE_TYPE_SETTING_KEY = _setting_key("general", "vision_mode_type")
+HOTKEY_SETTING_KEYS = _setting_keys(IS_HOTKEY_KEY, "True") | _setting_keys(LIVE_RELOAD_GROUP_KEY, "hotkeys")
+LANGUAGE_SETTING_KEYS = _setting_keys(LIVE_RELOAD_GROUP_KEY, "language")
+LOG_LEVEL_SETTING_KEYS = _setting_keys(LIVE_RELOAD_GROUP_KEY, "log_level")
+MANUAL_RESTART_SETTING_KEYS = _setting_keys(LIVE_RELOAD_GROUP_KEY, "restart_app")

@@ -1,13 +1,5 @@
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from src.profiles import AffixFilterCountModel, AffixFilterModel, CharmFilterModel
 from src.profiles.pool_controls import GreaterAffixControls
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def _config(*want_greater: bool) -> CharmFilterModel:
