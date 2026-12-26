@@ -18,6 +18,7 @@ UiCallback = Callable[[], JsonValue | tk.Misc | None]
 class _UiThreadState:
     thread: threading.Thread | None = None
     root: tk.Tk | None = None
+    wake: threading.Event | None = None
 
 
 @dataclass
@@ -38,7 +39,8 @@ def _tk_thread_main() -> None:
     root = tk.Tk()
     root.withdraw()
     _UI_STATE.root = root
-    _UI_READY.set()
+    wake = threading.Event()
+    _UI_STATE.wake = wake
 
     def _pump_queue() -> None:
         while True:
@@ -56,9 +58,14 @@ def _tk_thread_main() -> None:
                 if call.done is not None:
                     call.done.set()
 
-        root.after(25, _pump_queue)
+    # A publisher may hold a lock needed by Tk. Only this notifier waits on Tcl.
+    def notify() -> None:
+        while wake.wait():
+            wake.clear()
+            root.after(0, _pump_queue)
 
-    root.after(0, _pump_queue)
+    threading.Thread(target=notify, name="d4lf-ui-notifier", daemon=True).start()
+    root.after(0, _UI_READY.set)
     root.mainloop()
 
 
@@ -89,11 +96,22 @@ def join_ui_thread() -> None:
     _UI_STATE.thread.join()
 
 
-def call_on_ui_thread(fn: UiCallback) -> JsonValue | tk.Misc | None:
+def _submit(call: _UiCall) -> None:
     ensure_ui_thread()
+    wake = _UI_STATE.wake
+    if wake is None:
+        msg = "Shared Tk notifier unavailable"
+        raise RuntimeError(msg)
+    _UI_QUEUE.put(call)
+    wake.set()
+
+
+def call_on_ui_thread(fn: UiCallback) -> JsonValue | tk.Misc | None:
+    if threading.current_thread() is _UI_STATE.thread:
+        return fn()
     done = threading.Event()
     call = _UiCall(fn, done)
-    _UI_QUEUE.put(call)
+    _submit(call)
     done.wait()
     if call.error is not None:
         raise call.error
@@ -101,8 +119,7 @@ def call_on_ui_thread(fn: UiCallback) -> JsonValue | tk.Misc | None:
 
 
 def post_to_ui_thread(fn: UiCallback) -> None:
-    ensure_ui_thread()
-    _UI_QUEUE.put(_UiCall(fn))
+    _submit(_UiCall(fn))
 
 
 def is_alive(w: tk.Misc | None, mapped: bool = False) -> bool:

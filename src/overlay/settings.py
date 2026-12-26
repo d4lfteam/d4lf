@@ -60,6 +60,18 @@ def load_settings() -> InfoSettings:
     return settings
 
 
+@dataclass
+class _CapturePreferences:
+    revision: int = 0
+
+
+_capture = _CapturePreferences()
+
+
+def capture_revision() -> int:
+    return _capture.revision
+
+
 def save_settings(settings: InfoSettings, *keys: str) -> None:
     # Persist only ``keys`` so writers never clobber values owned by another writer.
     store = QSettings("d4lf", "InfoOverlay")
@@ -70,3 +82,5 @@ def save_settings(settings: InfoSettings, *keys: str) -> None:
         elif key == "exp_bar_pos":
             value = str(value)
         store.setValue(key, value)
+    if "capture_gold_stats" in keys or "capture_exp_stats" in keys:
+        _capture.revision += 1

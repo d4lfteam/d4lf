@@ -1,7 +1,6 @@
 import time
 from dataclasses import replace
 
-from src.overlay import SessionStats
 from src.overlay import statistics as _statistics
 from src.overlay.settings import InfoSettings
 from src.overlay.statistics import StatsSnapshot, subscribe_stats, unsubscribe_stats
@@ -9,7 +8,7 @@ from src.overlay.statistics import StatsSnapshot, subscribe_stats, unsubscribe_s
 
 def test_statistics_publishes_a_snapshot_without_lifecycle(monkeypatch) -> None:
     monkeypatch.setattr(_statistics, "load_settings", lambda: InfoSettings(capture_exp_stats=True))
-    stats = SessionStats()
+    stats = _statistics._SessionStats()
     received: list[StatsSnapshot] = []
     subscribe_stats(received.append)
 
@@ -22,9 +21,9 @@ def test_statistics_publishes_a_snapshot_without_lifecycle(monkeypatch) -> None:
 
 
 def test_experience_increments_and_reset_clears_session(monkeypatch) -> None:
-    stats = SessionStats()
-    stats.reset_exp()
     monkeypatch.setattr(_statistics, "load_settings", lambda: InfoSettings(capture_exp_stats=True))
+    monkeypatch.setattr(_statistics, "save_settings", lambda *_args: None)
+    stats = _statistics._SessionStats()
     monkeypatch.setattr(_statistics, "_notify", lambda _: None)
     stats.on_info_stat("Level 10 Experience: 100 / 500")
     stats.start_time = time.time() - 3600
@@ -36,9 +35,9 @@ def test_experience_increments_and_reset_clears_session(monkeypatch) -> None:
 
 
 def test_gold_updates_only_after_three_monotonic_observations(monkeypatch) -> None:
-    stats = SessionStats()
-    stats.reset_gold()
     monkeypatch.setattr(_statistics, "load_settings", lambda: InfoSettings(capture_gold_stats=True))
+    monkeypatch.setattr(_statistics, "save_settings", lambda *_args: None)
+    stats = _statistics._SessionStats()
     monkeypatch.setattr(_statistics, "_notify", lambda _: None)
 
     stats.on_info_stat("1,000 Gold")

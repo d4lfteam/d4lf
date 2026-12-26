@@ -133,3 +133,19 @@ def test_on_stop_queues_a_clear(mocker: MockerFixture) -> None:
     mode.draw_from_queue()
 
     clear.assert_called_once_with()
+
+
+def test_identical_draw_renews_timer_until_clear_or_settings_change(mocker: MockerFixture) -> None:
+    mode = _new_fast_mode(mocker)
+    insert = mocker.patch.object(mode, "insert_colored_lines")
+    renew = mocker.patch.object(mode, "refresh_clear_timer")
+    lines = [("Build", "green")]
+    mode.draw(("text", lines))
+    mode.draw(("text", lines.copy()))
+    insert.assert_called_once_with(lines)
+    renew.assert_called_once()
+    mode.clear_textbox()
+    mode.draw(("text", lines))
+    mode._invalidate(frozenset({"minimum_overlay_font_size"}))
+    mode.draw(("text", lines))
+    assert insert.call_count == 3

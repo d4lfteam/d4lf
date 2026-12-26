@@ -118,10 +118,15 @@ class OverlayGridMixin(ParagonOverlayContract):
         x = self._drag_start_grid[0] + e.x_root - self._drag_start_xy[0]
         y = self._drag_start_grid[1] + e.y_root - self._drag_start_xy[1]
         if self._cfg.is_collapsed:
+            dx, dy = x - self.grid_x_collapsed, y - self.grid_y_collapsed
             self.grid_x_collapsed, self.grid_y_collapsed = x, y
         else:
+            dx, dy = x - self.grid_x, y - self.grid_y
             self.grid_x, self.grid_y = x, y
-        self.redraw()
+        self.canvas.move("all", dx, dy)
+        if self._border_rect is not None:
+            left, top, right, bottom = self._border_rect
+            self._border_rect = left + dx, top + dy, right + dx, bottom + dy
 
     def _on_grid_drag_end(self, _: tk.Event) -> None:
         if self._dragging_grid:

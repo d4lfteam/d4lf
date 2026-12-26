@@ -46,3 +46,11 @@ def test_call_on_ui_thread_propagates_exceptions() -> None:
 
 def test_get_root_returns_the_same_shared_root() -> None:
     assert ui_thread.get_root() is ui_thread.get_root()
+
+
+def test_burst_preserves_order_and_allows_nested_call() -> None:
+    received: list[int] = []
+    for index in range(50):
+        ui_thread.post_to_ui_thread(lambda index=index: received.append(index))
+    assert ui_thread.call_on_ui_thread(lambda: ui_thread.call_on_ui_thread(lambda: len(received))) == 50
+    assert received == list(range(50))
