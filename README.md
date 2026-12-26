@@ -333,7 +333,7 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [prek]
 ```bash
 git clone https://github.com/d4lfteam/d4lf
 cd d4lf
-uv sync
+uv sync --locked
 uv run python -m src.main
 ```
 
