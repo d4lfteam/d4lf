@@ -21,6 +21,7 @@ def backend(monkeypatch):
     win32gui.__dict__["ClientToScreen"] = lambda *_: (0, 0)
     win32gui.__dict__["EnumWindows"] = lambda *_: None
     win32gui.__dict__["GetClientRect"] = lambda *_: (0, 0, 0, 0)
+    win32gui.__dict__["GetForegroundWindow"] = lambda: 7
     win32gui.__dict__["GetWindowText"] = lambda *_: "Diablo IV"
 
     win32process = types.ModuleType("win32process")
@@ -84,3 +85,18 @@ def test_revalidates_handle_and_rediscovers_restarted_game(backend, mocker) -> N
     process.side_effect = ["other.exe", "diablo iv.exe"]
     assert backend.get_window_spec_id(spec) == 9
     assert handles.call_count == 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows process handles")
+def test_probe_rejects_reused_process_id_and_window(backend, mocker):
+    mocker.patch.object(backend, "GetWindowThreadProcessId", return_value=(1, 20))
+    mocker.patch.object(backend, "OpenProcess")
+    mocker.patch.object(backend.psutil, "Process").return_value.name.return_value = "Diablo IV.exe"
+    wait = mocker.patch.object(backend, "WaitForSingleObject", return_value=backend.WAIT_TIMEOUT)
+    check = backend._foreground_probe(7, "diablo iv.exe")
+    assert check() is True
+    wait.return_value = 0
+    assert check() is None
+    wait.return_value = backend.WAIT_TIMEOUT
+    backend.GetWindowThreadProcessId.return_value = (1, 21)
+    assert check() is None
