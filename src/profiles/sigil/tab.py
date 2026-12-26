@@ -75,12 +75,17 @@ class SigilsTab(QWidget):
         self.blacklist_layout = QVBoxLayout(self.blacklist_container.content_widget)
         self.whitelist_container = Container("Whitelist")
         self.whitelist_layout = QVBoxLayout(self.whitelist_container.content_widget)
-        for whitelist in (False, True):
-            for sigil_condition in self._rules(whitelist):
-                target = SigilRules.default().target(sigil_condition.name)
-                self._add_widget(SigilWidget(target.display, sigil_condition, whitelist, kind=target.target_type))
+        self._populated: set[bool] = set()
+        self.blacklist_container.first_expansion.connect(lambda: self._populate(whitelist=False))
+        self.whitelist_container.first_expansion.connect(lambda: self._populate(whitelist=True))
         self.main_layout.addWidget(self.whitelist_container)
         self.main_layout.addWidget(self.blacklist_container)
+
+    def _populate(self, whitelist: bool) -> None:
+        self._populated.add(whitelist)
+        for rule in self._rules(whitelist):
+            target = SigilRules.default().target(rule.name)
+            self._add_widget(SigilWidget(target.display, rule, whitelist, kind=target.target_type))
 
     def _rules(self, whitelist: bool) -> list[SigilConditionModel]:
         return self.sigil_model.whitelist if whitelist else self.sigil_model.blacklist
@@ -102,7 +107,8 @@ class SigilsTab(QWidget):
         whitelist = type_name == "whitelist"
         target = SigilRules.default().target(sigil_name, target_type=kind, display=True)
         sigil_condition = SigilConditionModel(name=target.name, condition=[])
-        self._add_widget(SigilWidget(sigil_name, sigil_condition, whitelist, kind=kind))
+        if whitelist in self._populated:
+            self._add_widget(SigilWidget(sigil_name, sigil_condition, whitelist, kind=kind))
         self._rules(whitelist).append(sigil_condition)
 
     def remove_sigil(self, blacklist: bool = False) -> None:
@@ -118,6 +124,7 @@ class SigilsTab(QWidget):
         )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             to_delete = set(dialog.get_value())
+            rules[:] = [rule for rule in rules if rule.name not in to_delete]
             for index in reversed(range(layout.count())):
                 item = layout.itemAt(index)
                 widget = item.widget() if item is not None else None
@@ -125,7 +132,6 @@ class SigilsTab(QWidget):
                     continue
                 layout.takeAt(index)
                 widget.setParent(None)
-                rules.remove(widget.sigil)
 
     def update_priority(self) -> None:
         self.sigil_model.priority = SigilPriority(self.priority_combobox.currentText())
