@@ -33,6 +33,15 @@ def test_detect_each_selected_tab_and_reject_ambiguous_selection():
     assert selected_tab(mixed, 7) is None
 
 
+def test_six_tabs_use_strict_red_thresholds_and_unequal_widths():
+    strip = np.zeros((10, 62, 4), np.uint8)
+    strip[:, :, 2] = 60
+    strip[:3, 52:, 2] = 61
+    assert selected_tab(strip, 6) is None
+    strip[3, 52, 2] = 61
+    assert selected_tab(strip, 6) == 5
+
+
 def test_switch_skips_selected_tab_and_waits_for_slow_render(mocker):
     stash = Stash()
     mocker.patch.object(stash_module, "is_window_foreground", return_value=True)

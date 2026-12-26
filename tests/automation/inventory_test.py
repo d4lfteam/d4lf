@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import pytest
 
 from src.automation import CharInventory, Stash
 from src.automation.inventory import ItemSlot, SlotGrid, TransferGrid, _brightness
@@ -22,10 +23,11 @@ def test_slot_centers_cover_each_grid() -> None:
     assert len(SlotGrid.VENDOR.centers()) == 8
 
 
-def test_strip_brightness_matches_full_conversion_including_last_strip():
+@pytest.mark.parametrize("scale", [1, 2])
+def test_strip_brightness_matches_full_conversion_including_last_strip(scale):
     grid = cv2.imread(str(DATA / "stash_grid_1080p.webp"))
     assert grid is not None
-    bgra = cv2.cvtColor(grid, cv2.COLOR_BGR2BGRA)
+    bgra = cv2.cvtColor(cv2.resize(grid, None, fx=scale, fy=scale), cv2.COLOR_BGR2BGRA)
     assert np.array_equal(_brightness(bgra), cv2.cvtColor(bgra, cv2.COLOR_BGR2HSV)[:, :, 2])
 
 

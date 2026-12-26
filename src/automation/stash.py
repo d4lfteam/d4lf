@@ -1,15 +1,17 @@
 import logging
 import time
-from typing import override
+from typing import TYPE_CHECKING, override
 
 import cv2
-import numpy as np
 
 from src.automation.inventory import Inventory, SlotGrid
 from src.automation.mouse import Mouse
 from src.automation.window import WindowSpec, is_window_foreground
 from src.perception import SearchArgs, SearchConfig, capture, crop, get_center, search, to_grid, window_to_monitor
 from src.settings import get_settings, get_ui_coordinates
+
+if TYPE_CHECKING:
+    import numpy as np
 
 LOGGER = logging.getLogger(__name__)
 MIN_RED_SHARE = 0.30
@@ -19,8 +21,16 @@ TAB_TIMEOUT = 1.5
 
 def selected_tab(strip: np.ndarray, count: int) -> int | None:
     red = cv2.subtract(cv2.extractChannel(strip, 2), cv2.extractChannel(strip, 0))
-    sections = np.array_split(red, count, axis=1)
-    active = [i for i, section in enumerate(sections) if np.mean(section > MIN_RED_DIFFERENCE) > MIN_RED_SHARE]
+    _, mask = cv2.threshold(red, MIN_RED_DIFFERENCE, 255, cv2.THRESH_BINARY)
+    width, extra = divmod(mask.shape[1], count)
+    active = []
+    left = 0
+    for i in range(count):
+        right = left + width + (i < extra)
+        section = mask[:, left:right]
+        if cv2.countNonZero(section) > MIN_RED_SHARE * section.size:
+            active.append(i)
+        left = right
     return active[0] if len(active) == 1 else None
 
 
