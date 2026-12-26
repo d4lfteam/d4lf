@@ -1,5 +1,6 @@
 import logging
 import time
+from queue import Empty, Queue
 from typing import TYPE_CHECKING, override
 
 import cv2
@@ -7,11 +8,26 @@ import cv2
 from src.automation.inventory import Inventory, SlotGrid
 from src.automation.mouse import Mouse
 from src.automation.window import WindowSpec, is_window_foreground
-from src.perception import SearchArgs, SearchConfig, capture, crop, get_center, search, to_grid, window_to_monitor
+from src.perception import (
+    Publisher,
+    SearchArgs,
+    SearchConfig,
+    abs_window_to_monitor,
+    capture,
+    crop,
+    get_center,
+    parse_item_text,
+    search,
+    to_grid,
+    window_to_monitor,
+)
 from src.settings import get_settings, get_ui_coordinates
 
 if TYPE_CHECKING:
     import numpy as np
+
+    from src.automation.inventory import ItemSlot
+    from src.item import Item
 
 LOGGER = logging.getLogger(__name__)
 MIN_RED_SHARE = 0.30
@@ -76,6 +92,51 @@ class Stash(Inventory):
             return None
         strip = panel[-h:]
         return selected_tab(strip, get_settings().general.max_stash_tabs)
+
+    def read_slot(self, slot: ItemSlot) -> Item | None:
+        target = window_to_monitor(slot.center)
+        first = self._hover_text(target)
+        if first is None:
+            return None
+        # TTS carries no slot id. Require a second matching hover after leaving the grid.
+        Mouse.move_direct(*abs_window_to_monitor((0, 0)))
+        time.sleep(0.02)
+        second = self._hover_text(target)
+        if second != first or not self.at_slot(slot):
+            raise InterruptedError
+        return second
+
+    def at_slot(self, slot: ItemSlot) -> bool:
+        return is_window_foreground(self.window) and Mouse.at(*window_to_monitor(slot.center))
+
+    def _hover_text(self, target: np.ndarray) -> Item | None:
+        try:
+            return self._wait_for_item(target, 0.12)
+        except Empty:
+            # The game can miss a short excursion outside the grid at low frame rates.
+            if not is_window_foreground(self.window) or not Mouse.at(*target):
+                raise InterruptedError from None
+            Mouse.move_direct(*abs_window_to_monitor((0, 0)))
+            time.sleep(0.08)
+            try:
+                return self._wait_for_item(target, 0.8)
+            except Empty as exc:
+                raise InterruptedError from exc
+
+    def _wait_for_item(self, target: np.ndarray, timeout: float) -> Item | None:
+        messages: Queue[list[str]] = Queue()
+        publisher = Publisher()
+        if not is_window_foreground(self.window):
+            raise InterruptedError
+        publisher.subscribe_item(messages.put)
+        try:
+            Mouse.move_direct(*target)
+            lines = messages.get(timeout=timeout)
+        finally:
+            publisher.unsubscribe_item(messages.put)
+        if not messages.empty() or not is_window_foreground(self.window) or not Mouse.at(*target):
+            raise InterruptedError
+        return parse_item_text(lines)
 
     def switch_to_tab(self, tab_idx: int) -> bool:
         if not is_window_foreground(self.window):

@@ -43,3 +43,19 @@ def test_repository_detects_profile_file_changes(tmp_path) -> None:
     profile_path.write_text("AspectUpgrades:\n- accelerating\n", encoding="utf-8")
 
     assert repository.did_files_change()
+
+
+def test_reload_revalidates_only_changed_profiles(tmp_path, mocker) -> None:
+    folder = tmp_path / "profiles"
+    folder.mkdir()
+    names = ["first", "second"]
+    for name in names:
+        (folder / f"{name}.yaml").write_text("AspectUpgrades: []", encoding="utf-8")
+    settings = SimpleNamespace(user_dir=tmp_path, general=SimpleNamespace(profiles=names))
+    repository = ProfileRulesRepository(lambda: cast("IniConfigLoaderType", settings))
+    load = mocker.spy(ProfileDocumentStore, "load")
+    repository.load_files()
+    (folder / "first.yaml").write_text("AspectUpgrades: [accelerating]", encoding="utf-8")
+    rules = repository.load_files()
+    assert load.call_count == 3
+    assert rules.aspect_upgrade_filters == {"first": ["accelerating"]}

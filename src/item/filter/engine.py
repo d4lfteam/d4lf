@@ -54,6 +54,11 @@ class Filter(FilterEvaluator):
             self.load_files()
         return self.rules.paragon_filters
 
+    def for_scan(self) -> FilterEvaluator:
+        if not self.files_loaded or self._repository.did_files_change():
+            self.load_files()
+        return FilterEvaluator(self.rules, EvaluationSettings.from_settings(self._current_settings()))
+
     @override
     def should_keep(self, item: Item) -> FilterResult:
         if not self.files_loaded or self._repository.did_files_change():

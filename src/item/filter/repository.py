@@ -17,6 +17,7 @@ if TYPE_CHECKING:
         DynamicSealFilterModel,
         GlobalUniqueModel,
         ParagonPayloadModel,
+        ProfileModel,
         SigilFilterModel,
         TributeFilterModel,
     )
@@ -47,6 +48,7 @@ class ProfileRulesRepository:
         self._settings_provider = settings_provider
         self._rules = LoadedRules.empty()
         self._files_loaded = False
+        self._profiles: dict[Path, ProfileModel] = {}
         self._last_loaded: float | None = None
         self._last_profile_list: list[str] | None = None
         self._profile_signatures: dict[Path, tuple[int, int]] = {}
@@ -114,9 +116,10 @@ class ProfileRulesRepository:
         settings = self._settings_provider()
         profiles = [p.strip() for p in settings.general.profiles if p.strip()]
         self._files_loaded = True
-        self._profile_signatures = {}
+        previous_signatures, self._profile_signatures = self._profile_signatures, {}
         failures: list[ProfileLoadFailure] = []
         missing_names: list[str] = []
+        previous, self._profiles = self._profiles, {}
         if not profiles:
             LOGGER.warning(
                 "No profiles are currently loaded. Please load a profile via the Importer, Settings, or Edit Profile sections to begin using the tool."
@@ -140,19 +143,23 @@ class ProfileRulesRepository:
         tribute_filters: dict[str, TributeFilterModel] = {}
         for profile_str in profiles:
             custom_file_path = custom_profile_path / f"{profile_str}.yaml"
-            if not custom_file_path.is_file():
+            signature = self.profile_signature(custom_file_path)
+            if signature is None:
                 LOGGER.error("Could not load profile %s. Checked: %s", profile_str, custom_file_path)
                 failures.append(ProfileLoadFailure(profile_str, "missing", None))
                 missing_names.append(profile_str)
                 self._missing_profile_checks[profile_str] = self._missing_profile_checks.get(profile_str, 0) + 1
                 self._missing_recheck_pending = self._missing_profile_checks[profile_str] < MISSING_PROFILE_CHECK_LIMIT
                 continue
-            signature = self.profile_signature(custom_file_path)
-            if signature is not None:
-                self._profile_signatures[custom_file_path] = signature
+            self._profile_signatures[custom_file_path] = signature
             self._missing_profile_checks.pop(profile_str, None)
             try:
-                data = profile_store.load(custom_file_path).profile
+                cached = previous.get(custom_file_path)
+                if cached is not None and previous_signatures.get(custom_file_path) == signature:
+                    data = cached
+                else:
+                    data = profile_store.load(custom_file_path).profile
+                self._profiles[custom_file_path] = data
             except ProfileDocumentError, OSError:
                 LOGGER.exception("Failed to load enabled profile %s", profile_str)
                 failures.append(ProfileLoadFailure(profile_str, "invalid", signature))

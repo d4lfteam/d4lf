@@ -3,7 +3,7 @@ import time
 from typing import TYPE_CHECKING
 
 import src.perception
-from src import automation
+from src.automation import Stash, click_pointer
 from src.game_data import ItemRarity, ItemType, is_sigil
 from src.item import ASPECT_UPGRADES_LABEL, AffixType
 from src.item.filter import Filter
@@ -21,7 +21,7 @@ ALL_GREATER_AFFIX_SUSPICIOUS_RATIO = 0.8
 
 def check_items(
     inv: Inventory, force_refresh: ItemRefreshType, stash_is_open: bool = False, no_match_action: str = "junk"
-) -> None:
+) -> bool:
     occupied, _ = inv.get_item_slots()
 
     def _handle_no_match() -> None:
@@ -35,7 +35,7 @@ def check_items(
         occupied, _ = inv.get_item_slots()
 
     if force_refresh == ItemRefreshType.force_without_filter:
-        return
+        return True
 
     num_fav = sum(1 for slot in occupied if slot.is_fav)
     num_junk = sum(1 for slot in occupied if slot.is_junk)
@@ -43,13 +43,20 @@ def check_items(
     num_of_items_with_all_ga = 0
     num_of_affixed_items_checked = 0
     start_checking_items = time.time()
+    evaluator = Filter().for_scan()
     for item in occupied:
         if item.is_junk or item.is_fav:
             continue
-        inv.hover_item_with_delay(item)
-        time.sleep(0.1)
         try:
-            item_descr = src.perception.read_latest_item()
+            if isinstance(inv, Stash):
+                item_descr = inv.read_slot(item)
+            else:
+                inv.hover_item_with_delay(item)
+                time.sleep(0.1)
+                item_descr = src.perception.read_latest_item()
+        except InterruptedError:
+            LOGGER.warning("Stopping stash scan because hover could not be confirmed")
+            return False
         except Exception:
             save_diagnostic("tts_error", img=capture())
             LOGGER.exception(f"Error in TTS read_descr. {src.perception.latest_item_lines()=}")
@@ -64,14 +71,16 @@ def check_items(
                 and item_descr.item_type == ItemType.TemperManual
                 and get_settings().general.auto_use_temper_manuals
             ):
-                automation.click_pointer("right")
+                click_pointer("right")
             continue
 
         num_of_affixed_items_checked += 1
         if item_descr.affixes and all(affix.type == AffixType.greater for affix in item_descr.affixes):
             num_of_items_with_all_ga += 1
 
-        res = Filter().should_keep(item_descr)
+        res = evaluator.should_keep(item_descr)
+        if isinstance(inv, Stash) and not inv.at_slot(item):
+            return False
         if res.skipped:
             continue
 
@@ -112,3 +121,4 @@ def check_items(
         LOGGER.warning(
             f"{num_of_items_with_all_ga} out of {num_of_affixed_items_checked} non-junk rarity items checked had all greater affixes. You are either exceptionally lucky or have not enabled Advanced Tooltip Information in Options > Gameplay"
         )
+    return True

@@ -37,7 +37,11 @@ def test_skipped_items_trigger_no_actions_but_still_check_advanced_tooltips(
     monkeypatch.setattr(_filter.time, "sleep", lambda _seconds: None)
     monkeypatch.setattr(_filter, "is_ignored_item", lambda _item: False)
     monkeypatch.setattr(
-        _filter, "Filter", lambda: SimpleNamespace(should_keep=lambda _item: FilterResult(False, [], True))
+        _filter,
+        "Filter",
+        lambda: SimpleNamespace(
+            for_scan=lambda: SimpleNamespace(should_keep=lambda _item: FilterResult(False, [], True))
+        ),
     )
     actions = [
         mocker.patch.object(_filter, name) for name in ("mark_as_favorite", "mark_as_junk", "drop_item_from_inventory")
@@ -70,7 +74,11 @@ def test_mythic_items_are_skipped_when_filter_category_is_disabled(monkeypatch, 
     monkeypatch.setattr(_filter.time, "sleep", lambda _seconds: None)
     monkeypatch.setattr(_filter, "is_ignored_item", lambda _item: False)
     monkeypatch.setattr(
-        _filter, "Filter", lambda: SimpleNamespace(should_keep=lambda _item: FilterResult(False, [], skipped=True))
+        _filter,
+        "Filter",
+        lambda: SimpleNamespace(
+            for_scan=lambda: SimpleNamespace(should_keep=lambda _item: FilterResult(False, [], skipped=True))
+        ),
     )
     favorite = mocker.patch.object(_filter, "mark_as_favorite")
 

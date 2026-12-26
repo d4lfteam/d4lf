@@ -1,9 +1,13 @@
+from queue import Empty
+
 import cv2
 import numpy as np
+import pytest
 
-from src.automation import Stash
+from src.automation import ItemSlot, Stash
 from src.automation import stash as stash_module
 from src.automation.stash import selected_tab
+from src.item import Item
 from src.perception import update_window_position
 from src.settings import BASE_DIR
 
@@ -63,3 +67,51 @@ def test_tab_timeout_prevents_work_on_previous_tab(mocker):
     clock = mocker.patch.object(stash_module, "time")
     clock.monotonic.side_effect = [0, 0.5, 2]
     assert not stash.switch_to_tab(1)
+
+
+def test_read_slot_requires_matching_fresh_messages(mocker):
+    stash = Stash()
+    mocker.patch.object(stash_module, "is_window_foreground", return_value=True)
+    mocker.patch.object(stash_module.time, "sleep")
+    mouse = mocker.patch.object(stash_module, "Mouse")
+    mouse.at.return_value = True
+    publisher = stash_module.Publisher()
+    slot = ItemSlot(center=(100, 200))
+
+    def move(x, y):
+        if (x, y) == slot.center:
+            publisher.publish_item(["HELM"])
+
+    mocker.patch.object(stash_module, "window_to_monitor", side_effect=lambda p: p)
+    mocker.patch.object(stash_module, "abs_window_to_monitor", side_effect=lambda p: p)
+    mouse.move_direct.side_effect = move
+    helm = Item(name="helm")
+    parse = mocker.patch.object(stash_module, "parse_item_text", return_value=helm)
+    assert stash.read_slot(slot) == helm
+    assert parse.call_count == 2
+    parse.side_effect = [helm, Item(name="boots")]
+    with pytest.raises(InterruptedError):
+        stash.read_slot(slot)
+    mouse.at.return_value = False
+    with pytest.raises(InterruptedError):
+        stash.read_slot(slot)
+    mouse.click.assert_not_called()
+
+
+def test_missed_hover_retries_once_without_using_previous_item(mocker):
+    stash = Stash()
+    mocker.patch.object(stash_module, "is_window_foreground", return_value=True)
+    mocker.patch.object(stash_module.time, "sleep")
+    mocker.patch.object(stash_module, "abs_window_to_monitor", side_effect=lambda p: p)
+    mocker.patch.object(stash_module, "window_to_monitor", side_effect=lambda p: p)
+    mouse = mocker.patch.object(stash_module, "Mouse")
+    mouse.at.return_value = True
+    helm = Item(name="helm")
+    wait = mocker.patch.object(stash, "_wait_for_item", side_effect=[helm, Empty, helm])
+    slot = ItemSlot(center=(100, 200))
+    assert stash.read_slot(slot) == helm
+    assert wait.call_count == 3
+    wait.side_effect = [Empty, Empty]
+    with pytest.raises(InterruptedError):
+        stash.read_slot(slot)
+    assert wait.call_count == 5
