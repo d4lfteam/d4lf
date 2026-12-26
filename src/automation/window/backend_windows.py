@@ -1,18 +1,26 @@
 import ctypes
 import logging
 import os
+import sys
 import threading
 import time
 from typing import TYPE_CHECKING
 
 import psutil
 from pywintypes import error as win32_error
-from win32gui import ClientToScreen, EnumWindows, GetClientRect, GetWindowText
+from win32gui import ClientToScreen, EnumWindows, GetClientRect, GetForegroundWindow, GetWindowText
 from win32process import GetWindowThreadProcessId
 
 from src.perception import reset_window_position, update_window_position
 
+if sys.platform == "win32":
+    from win32api import OpenProcess
+    from win32con import SYNCHRONIZE
+    from win32event import WAIT_TIMEOUT, WaitForSingleObject
+
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from src.automation.window.core import WindowSpec
 
 LOGGER = logging.getLogger(__name__)
@@ -80,9 +88,42 @@ def find_and_set_window_position(window_spec: WindowSpec) -> None:
     time.sleep(1)
 
 
+def _foreground_probe(hwnd: int, name: str) -> Callable[[], bool | None] | None:
+    try:
+        pid = GetWindowThreadProcessId(hwnd)[1]
+        process = OpenProcess(SYNCHRONIZE, 0, pid)
+        if psutil.Process(pid).name().casefold() != name.casefold():
+            return None
+    except psutil.Error, win32_error, OSError, ValueError:
+        return None
+
+    def check() -> bool | None:
+        try:
+            # The process handle stays signalled after exit, even if Windows recycles the PID.
+            if (
+                GetWindowThreadProcessId(hwnd)[1] != pid
+                or "diablo" not in GetWindowText(hwnd).lower()
+                or WaitForSingleObject(process, 0) != WAIT_TIMEOUT
+            ):
+                return None
+            return GetForegroundWindow() == hwnd
+        except win32_error, OSError:
+            return None
+
+    return check
+
+
 def is_window_foreground(window_spec: WindowSpec) -> bool:
+    probe = window_spec.foreground_probe
+    if probe is not None and (active := probe()) is not None:
+        return active
+    window_spec.foreground_probe = None
     hwnd = get_window_spec_id(window_spec)
-    return hwnd is not None and bool(ctypes.windll.user32.GetForegroundWindow() == hwnd)
+    if hwnd is None:
+        return False
+    if hwnd == window_spec.cached_handle:
+        window_spec.foreground_probe = _foreground_probe(hwnd, window_spec.process_name)
+    return GetForegroundWindow() == hwnd
 
 
 def is_self_foreground() -> bool:

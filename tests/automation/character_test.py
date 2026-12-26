@@ -1,7 +1,7 @@
 import cv2
 import pytest
 
-from src.automation import CharInventory
+from src.automation import CharInventory, character
 from src.perception import crop, update_window_position
 from src.settings import BASE_DIR, get_ui_coordinates
 
@@ -75,3 +75,17 @@ def test_live_grid_and_icon_captures_keep_window_coordinates(mocker) -> None:
     query.ref = actual.matches[0].name
     assert actual.matches[0].region == query.detect(image).matches[0].region
     assert grab.call_args.kwargs["region"] == tuple(get_ui_coordinates().roi.sort_icon)
+
+
+def test_open_icon_revalidates_changed_pixels(mocker) -> None:
+    update_window_position(0, 0, 1920, 1080)
+    image = cv2.imread(f"{BASE_PATH}/char_inv_open_1080p.png")
+    assert image is not None
+    inventory = CharInventory()
+    with_search = mocker.spy(character, "search")
+    assert inventory.is_open(image)
+    assert inventory.is_open(image.copy())
+    assert with_search.call_count == 1
+    image.fill(0)
+    assert not inventory.is_open(image)
+    assert with_search.call_count == 2
