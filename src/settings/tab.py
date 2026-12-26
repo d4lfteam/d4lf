@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from src.settings import CATEGORY_KEY, CATEGORY_ORDER, HIDE_FROM_GUI_KEY, IS_HOTKEY_KEY, GeneralModel, SettingsCategory
+from src.settings import CATEGORY_KEY, HIDE_FROM_GUI_KEY, IS_HOTKEY_KEY, GeneralModel, SettingsCategory
 from src.settings.controls import create_control, prompt_restart, reset_control
 from src.settings.store import SettingsStore
 
@@ -113,16 +113,9 @@ class ConfigTab(QWidget):
                 meta = meta_all[key]
                 if meta.get(HIDE_FROM_GUI_KEY):
                     continue
-                cat = meta.get(CATEGORY_KEY)
-                if not cat:
-                    if meta.get(IS_HOTKEY_KEY) == "True":
-                        cat = SettingsCategory.HOTKEYS
-                    elif section == "advanced_options":
-                        cat = SettingsCategory.ADVANCED
-                    else:
-                        continue
+                cat = meta[CATEGORY_KEY]
                 categories_map.setdefault(cat, []).append((model, section, key, val, meta))
-        for cat_name in CATEGORY_ORDER:
+        for cat_name in SettingsCategory:
             settings_list = categories_map.get(cat_name)
             if not settings_list:
                 continue
