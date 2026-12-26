@@ -37,6 +37,7 @@ def _layout_widgets(layout) -> list[SigilWidget]:
 
 
 def _layout_widget(tab: SigilsTab):
+    tab.blacklist_container.expand()
     layout_item = tab.blacklist_layout.itemAt(0)
     assert layout_item is not None
     widget = layout_item.widget()
@@ -68,6 +69,9 @@ def test_sigil_lists_keep_canonical_targets_for_mixed_rule_kinds(qapp, mock_ini_
     tab = SigilsTab(model)
     tab.load()
 
+    assert tab.blacklist_layout.count() == tab.whitelist_layout.count() == 0
+    tab.blacklist_container.expand()
+    tab.whitelist_container.expand()
     assert [widget.sigil.name for widget in _layout_widgets(tab.blacklist_layout)] == [dungeon_name]
     assert [widget.sigil.name for widget in _layout_widgets(tab.whitelist_layout)] == [affix_name]
 
