@@ -8,6 +8,7 @@ from src.automation import is_self_foreground, is_window_foreground
 from src.loot import get_filter_colors
 from src.overlay.settings import load_settings as load_info_settings
 from src.overlay.settings import save_settings as save_info_settings
+from src.overlay.settings import scan_revision
 from src.overlay.statistics import SessionStats, StatsSnapshot
 from src.overlay.tracking import InventoryExpTracker
 from src.overlay.widget.shared import LOGGER, PROGRESS_YELLOW, TEXT, WARNING_ORANGE, BossTimerContract
@@ -28,6 +29,8 @@ def _next_occurrence(reference: datetime, interval: timedelta, now: datetime) ->
 
 
 class _OverlayTimers(BossTimerContract):
+    _scan_revision = 0
+
     def _auto_sync(self) -> None:
         threading.Thread(target=self._fetch_schedule, daemon=True).start()
 
@@ -114,7 +117,13 @@ class _OverlayTimers(BossTimerContract):
         self._timer_id = self.after(250, self._update_timers)
 
     def _next_scan_text(self) -> str:
-        info_conf = load_info_settings()
+        revision = scan_revision()
+        if self._scan_revision != revision:
+            updated = load_info_settings()
+            self.settings.check_exp_on_inventory_open = updated.check_exp_on_inventory_open
+            self.settings.exp_age_before_refresh = updated.exp_age_before_refresh
+            self._scan_revision = revision
+        info_conf = self.settings
         if not info_conf.check_exp_on_inventory_open:
             return "Off"
         if info_conf.exp_age_before_refresh == -1:

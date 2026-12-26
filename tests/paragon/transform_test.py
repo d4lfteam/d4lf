@@ -66,3 +66,13 @@ def test_slug_helpers_cover_generic_class_prefix_behavior() -> None:
     assert class_slug_from_name(" Spirit Born ") == "spirit-born"
     assert prefix_with_class_slug("force-of-nature", "barbarian") == "barbarian-force-of-nature"
     assert prefix_with_class_slug("barbarian-force-of-nature", "barbarian") == "barbarian-force-of-nature"
+
+
+@pytest.mark.parametrize("turn", range(4))
+def test_dense_rotation_maps_every_index(turn: int) -> None:
+    indices = list(range(NODES_LEN))
+    rotated = nodes_to_grid(indices, turn)
+    for _ in range(turn):
+        indices = [i for row in reversed(list(zip(*nodes_to_grid(indices), strict=True))) for i in row]
+    assert [i for row in rotated for i in row] == indices
+    assert [transform_flat_index(i, turn) for i in range(NODES_LEN)] == indices

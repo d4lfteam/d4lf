@@ -63,9 +63,14 @@ def load_settings() -> InfoSettings:
 @dataclass
 class _CapturePreferences:
     revision: int = 0
+    scan_revision: int = 0
 
 
 _capture = _CapturePreferences()
+
+
+def scan_revision() -> int:
+    return _capture.scan_revision
 
 
 def capture_revision() -> int:
@@ -82,5 +87,7 @@ def save_settings(settings: InfoSettings, *keys: str) -> None:
         elif key == "exp_bar_pos":
             value = str(value)
         store.setValue(key, value)
+    if "check_exp_on_inventory_open" in keys or "exp_age_before_refresh" in keys:
+        _capture.scan_revision += 1
     if "capture_gold_stats" in keys or "capture_exp_stats" in keys:
         _capture.revision += 1

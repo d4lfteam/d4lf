@@ -3,7 +3,7 @@ from dataclasses import fields
 from typing import TYPE_CHECKING, cast, override
 
 from src.automation import WindowSpec
-from src.overlay.settings import InfoSettings
+from src.overlay.settings import InfoSettings, scan_revision
 from src.overlay.settings import load_settings as load_info_settings
 from src.overlay.settings import save_settings as save_info_settings
 from src.overlay.statistics import SessionStats
@@ -60,6 +60,7 @@ class _OverlayCore(BossTimerContract):
 
         self._win_spec = WindowSpec(get_settings().advanced_options.process_name)
 
+        self._scan_revision = scan_revision()
         self.settings = load_info_settings()
         self._apply_loaded_settings()
 
