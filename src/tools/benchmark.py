@@ -38,6 +38,8 @@ from src.perception import (
 )
 from src.settings import BASE_DIR, get_settings, get_ui_coordinates
 from src.tools.replay.common import game_resolution
+from src.tools.replay.features import replay_features
+from src.tools.replay.overlays import replay_overlays
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -168,6 +170,33 @@ def replay_stash(rounds: int, times: Timings) -> None:
                     raise ValueError(msg)
 
 
+def replay_inventory(rounds: int, times: Timings) -> None:
+    ui = BASE_DIR / "tests/assets/ui"
+    for path in sorted(ui.glob("char_inv_open_*.png")):
+        frame = read(path)
+        height, width = frame.shape[:2]
+        resolution = f"{width}x{height}"
+        with game_resolution(resolution):
+            inventory = CharInventory()
+            for iteration in range(rounds + 1):
+                sample = times if iteration else Timings()
+                if not sample.measure(
+                    f"inventory_open_{resolution}", lambda inventory=inventory, frame=frame: inventory.is_open(frame)
+                ):
+                    msg = f"Inventory not found at {resolution}"
+                    raise ValueError(msg)
+    with game_resolution("1920x1080"):
+        inventory = CharInventory()
+        for suffix, expected in (("", (13, 2, 7)), ("_2", (31, 18, 3))):
+            frame = read(ui / f"char_inventory_fav_junk_1080p{suffix}.png")
+            for iteration in range(rounds + 1):
+                sample = times if iteration else Timings()
+                slots, _ = sample.measure("inventory_markings", lambda frame=frame: inventory.get_item_slots(frame))
+                if (len(slots), sum(s.is_junk for s in slots), sum(s.is_fav for s in slots)) != expected:
+                    msg = f"Incorrect inventory markings for {expected}"
+                    raise ValueError(msg)
+
+
 def run(rounds: int) -> Timings:
     get_ui_coordinates().set_resolution("3840x2160")
     times = Timings()
@@ -186,6 +215,8 @@ def run(rounds: int) -> Timings:
         sample.measure("inventory", lambda: inventory.get_item_slots(screen))
         sample.measure("import", lambda: [closest_match(label, catalog) for label in labels])
     replay_stash(rounds, times)
+    replay_inventory(rounds, times)
+    replay_features(rounds, times)
     return times
 
 
@@ -215,7 +246,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Replay D4LF fixtures and print median milliseconds.")
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--samples", type=Path, help="Write raw millisecond samples to JSON")
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--ui", action="store_true", help="Benchmark offline Tk draws on a desktop without showing windows"
+    )
+    modes.add_argument(
         "--live",
         action="store_true",
         help="Measure fresh captures and foreground checks on Windows instead of replaying fixtures",
@@ -223,7 +258,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.rounds < 1:
         parser.error("Use at least one round")
-    if args.live:
+    if args.ui:
+        times = Timings()
+        replay_overlays(args.rounds, times)
+    elif args.live:
         if sys.platform != "win32":
             parser.error("Live capture requires Windows")
         ctypes.windll.user32.SetProcessDPIAware()
