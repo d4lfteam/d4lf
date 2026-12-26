@@ -1,13 +1,15 @@
 import logging
 import tkinter as tk
+from dataclasses import dataclass
+from functools import lru_cache
 from tkinter.font import Font
 from typing import TYPE_CHECKING, Literal, override
 
 import src.perception
-from src.game_data import ItemRarity
+from src.game_data import GameCatalog, ItemRarity
 from src.item import ASPECT_UPGRADES_LABEL, MYTHICS_ALWAYS_KEPT_LABEL, FilterResult, Item, MatchedFilter
 from src.item.filter import Filter
-from src.loot.colors import get_filter_colors, is_ignored_item, visible_missing_affixes
+from src.loot.colors import FilterColors, get_filter_colors, is_ignored_item
 from src.loot.vision_mode import VisionMode, create_on_ui_thread
 from src.perception import capture, save_diagnostic
 from src.settings import get_settings, get_ui_coordinates
@@ -15,15 +17,52 @@ from src.settings import get_settings, get_ui_coordinates
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+    from src.item.filter import FilterEvaluator
+
 LOGGER = logging.getLogger(__name__)
 
 type ColoredLine = tuple[str, str]
 type FastVisionTask = tuple[Literal["clear"]] | tuple[Literal["text"], list[ColoredLine]]
 
 
+@dataclass(frozen=True)
+class FeedbackStyle:
+    colors: FilterColors
+    missing_limit: int
+
+    @classmethod
+    def current(cls) -> FeedbackStyle:
+        return cls(get_filter_colors(), get_settings().advanced_options.max_missing_affixes_shown)
+
+
+class FastDecisions:
+    def __init__(self, evaluator: FilterEvaluator) -> None:
+        self._rules = evaluator.rules
+        self._settings = evaluator.evaluation_settings
+        self._catalog = GameCatalog().affix_dict
+        self.style = FeedbackStyle.current()
+
+        @lru_cache(maxsize=64)
+        def lookup(lines: tuple[str, ...]) -> tuple[Item | None, FilterResult | None]:
+            item = src.perception.parse_item_text(list(lines))
+            if item is None or is_ignored_item(item):
+                return item, None
+            return item, evaluator.should_keep(item)
+
+        self.lookup = lookup
+
+    def matches(self, evaluator: FilterEvaluator) -> bool:
+        return (
+            self._rules is evaluator.rules
+            and self._settings == evaluator.evaluation_settings
+            and self._catalog is GameCatalog().affix_dict
+        )
+
+
 class FastVisionMode(VisionMode[FastVisionTask]):
     def __init__(self, root: tk.Toplevel, canvas: tk.Canvas) -> None:
         super().__init__(root, canvas)
+        self._decisions: FastDecisions | None = None
         self._coordinates = get_ui_coordinates()
         self._last_draw: tuple[list[ColoredLine], tuple[int, ...]] | None = None
         self.textbox: tk.Text | None = None
@@ -37,6 +76,7 @@ class FastVisionMode(VisionMode[FastVisionTask]):
         super().start()
 
     def _invalidate(self, _keys: frozenset[str]) -> None:
+        self._decisions = None
         self._last_draw = None
 
     def clear_textbox(self) -> None:
@@ -102,15 +142,17 @@ class FastVisionMode(VisionMode[FastVisionTask]):
         self.submit(("text", lines))
 
     @override
-    def on_tts(self, _: list[str]) -> None:
+    def on_tts(self, lines: list[str]) -> None:
         try:
-            item_descr = src.perception.read_latest_item()
-            LOGGER.debug(f"Parsed item based on TTS: {item_descr}")
+            evaluator = Filter().for_scan()
+            decisions = self._decisions
+            if decisions is None or not decisions.matches(evaluator):
+                decisions = self._decisions = FastDecisions(evaluator)
+            item_descr, result = decisions.lookup(tuple(lines))
+            LOGGER.debug("Parsed item based on TTS: %s", item_descr)
             if item_descr is None:
                 return
-            feedback = (
-                None if is_ignored_item(item_descr) else fast_feedback(item_descr, Filter().should_keep(item_descr))
-            )
+            feedback = None if result is None else fast_feedback(item_descr, result, decisions.style)
             if feedback is None:
                 self.request_clear()
             else:
@@ -122,6 +164,7 @@ class FastVisionMode(VisionMode[FastVisionTask]):
     @override
     def on_stop(self) -> None:
         get_settings().unregister_change_listener(self._invalidate)
+        self._decisions = None
         self.request_clear()
 
 
@@ -129,7 +172,11 @@ def create_fast_vision_mode() -> FastVisionMode:
     return create_on_ui_thread(FastVisionMode)
 
 
-def create_match_text(matches: Iterable[MatchedFilter], color: str, missing_color: str) -> list[ColoredLine]:
+def create_match_text(
+    matches: Iterable[MatchedFilter], color: str, missing_color: str, missing_limit: int | None = None
+) -> list[ColoredLine]:
+    if missing_limit is None:
+        missing_limit = get_settings().advanced_options.max_missing_affixes_shown
     result: list[ColoredLine] = []
     for match in matches:
         result.append((match.profile, color))
@@ -138,15 +185,18 @@ def create_match_text(matches: Iterable[MatchedFilter], color: str, missing_colo
             result.append(("  - Aspect", color))
         if match.set_match:
             result.append(("  - Set", color))
-        result.extend((f"  - {name}", missing_color) for name in visible_missing_affixes(match.missing_affixes))
+        result.extend((f"  - {name}", missing_color) for name in match.missing_affixes[:missing_limit])
     return result
 
 
-def fast_feedback(item_descr: Item, filter_result: FilterResult) -> list[ColoredLine] | None:
-    colors = get_filter_colors()
+def fast_feedback(
+    item_descr: Item, filter_result: FilterResult, style: FeedbackStyle | None = None
+) -> list[ColoredLine] | None:
     if filter_result.skipped or not filter_result.keep:
         return None
 
+    style = style or FeedbackStyle.current()
+    colors = style.colors
     if not filter_result.matched:
         if item_descr.rarity == ItemRarity.Unique:
             return [("Unique", colors.matched)]
@@ -159,4 +209,4 @@ def fast_feedback(item_descr: Item, filter_result: FilterResult) -> list[Colored
         if any(match.profile.endswith(ASPECT_UPGRADES_LABEL) for match in filter_result.matched)
         else colors.matched
     )
-    return create_match_text(reversed(filter_result.matched), color, colors.missing)
+    return create_match_text(reversed(filter_result.matched), color, colors.missing, style.missing_limit)

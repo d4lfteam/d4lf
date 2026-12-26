@@ -22,7 +22,7 @@ from src.loot.highlighting.worker import (
     check_for_thread_cancellation,
     stop_thread_and_wait,
 )
-from src.perception import DescrDetection, TemplateMatch
+from src.perception import DescrDetection, LocatorResult, TemplateMatch
 
 CENTERS = np.array([[0, 0]])
 
@@ -226,3 +226,39 @@ def test_missing_tooltip_retry_waits_on_cancellation(mocker: MockerFixture) -> N
 
     wait.assert_called_once()
     detect.assert_called_once()
+
+
+def test_repeat_tooltip_verifies_fresh_frame_and_rechecks_changed_matches(mocker: MockerFixture) -> None:
+    item = Item(name="helm", item_type=ItemType.Helm)
+    overlay = _RecordingOverlay(item, mocker)
+    cleared = Event()
+    cleared.set()
+    mocker.patch.object(overlay, "clear", return_value=cleared)
+    mocker.patch.object(worker_module, "pointer_position", return_value=(0, 0))
+    mocker.patch.object(worker_module, "monitor_to_window", return_value=(0, 0))
+    mocker.patch.object(worker_module.threading, "Thread")
+    frame = np.zeros((10, 10, 4), np.uint8)
+    capture = mocker.patch.object(worker_module, "capture", side_effect=lambda **_: frame.copy())
+    detect = mocker.patch.object(
+        worker_module, "find_descr_with_diagnostics", return_value=DescrDetection(True, frame, [0, 0, 10, 10])
+    )
+    confirm = mocker.patch.object(worker_module, "confirmation_crop", return_value=frame)
+    locate = mocker.patch.object(worker_module, "locate_affix_markers", return_value=LocatorResult([], True))
+    result = mocker.patch.object(worker_module, "Filter").return_value.should_keep
+    result.return_value = FilterResult(True, [MatchedFilter("A")])
+    worker = HighlightingWorker(overlay, CENTERS, CENTERS)
+    for _ in range(2):
+        worker.evaluate_item_and_queue_draw(item, Event())
+    assert capture.call_count == 4
+    assert confirm.call_count == 2
+    assert result.call_count == 2
+    assert detect.call_count == locate.call_count == 1
+    result.return_value = FilterResult(True, [MatchedFilter("B")])
+    worker.evaluate_item_and_queue_draw(item, Event())
+    assert locate.call_count == 2
+    frame[0, 0, 0] = 255
+    worker.evaluate_item_and_queue_draw(item, Event())
+    assert detect.call_count == 2
+    assert locate.call_count == 3
+    worker.stop()
+    assert worker._last is None

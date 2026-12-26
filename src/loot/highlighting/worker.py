@@ -3,6 +3,7 @@ import threading
 from threading import Event, Thread
 from typing import TYPE_CHECKING
 
+import cv2
 import numpy as np
 
 import src.perception
@@ -29,11 +30,12 @@ from src.perception import (
     save_diagnostic,
     tooltip_region,
 )
+from src.settings import get_ui_coordinates
 
 if TYPE_CHECKING:
     from src.item import Item
     from src.loot.highlighting.overlay import HighlightingVisionMode
-    from src.loot.highlighting.pipeline import ItemRoi, Point
+    from src.loot.highlighting.pipeline import FilterEvaluation, ItemRoi, Point
     from src.perception import DescrDetection, LocatorResult
 
 LOGGER = logging.getLogger(__name__)
@@ -93,13 +95,32 @@ class _TooltipPresence:
         return detection.found
 
 
+class _LastTooltip:
+    def __init__(self, frame: np.ndarray, center: Point, strip: ItemRoi, detection: DescrDetection) -> None:
+        self.frame = frame
+        self.center = center
+        self.strip = strip
+        self.templates = get_ui_coordinates().templates
+        self.detection = detection
+        self.markers: tuple[Item, FilterEvaluation, LocatorResult] | None = None
+
+    def matches(self, frame: np.ndarray, center: Point, strip: ItemRoi) -> bool:
+        return (
+            self.center == center
+            and self.strip == strip
+            and self.templates is get_ui_coordinates().templates
+            and frame.shape == self.frame.shape
+            and cv2.norm(frame, self.frame, cv2.NORM_INF) == 0
+        )
+
+
 class HighlightingWorker:
     def __init__(
         self, overlay: HighlightingVisionMode, possible_centers: np.ndarray, possible_vendor_centers: np.ndarray
     ) -> None:
+        self._last: _LastTooltip | None = None
         self._overlay = overlay
-        self._possible_centers = possible_centers
-        self._possible_vendor_centers = possible_vendor_centers
+        self._possible_centers, self._possible_vendor_centers = possible_centers, possible_vendor_centers
         self.evaluate_item_thread: Thread | None = None
         self.evaluate_item_thread_cancel_event: Event | None = None
         self.clear_when_item_not_selected_thread: Thread | None = None
@@ -112,6 +133,7 @@ class HighlightingWorker:
             self.clear_when_item_not_selected_thread, self.clear_when_item_not_selected_thread_cancel_event
         )
         self.clear_when_item_not_selected_thread = None
+        self._last = None
 
     def on_tts(self, _: list[str]) -> None:
         try:
@@ -161,7 +183,14 @@ class HighlightingWorker:
                     check_for_thread_cancellation(cancel_event)
                 strip = tooltip_region(item_center)
                 frame = capture(region=strip)
-                detection = find_descr_with_diagnostics(frame, item_center, strip[0])
+                previous = self._last
+                if previous is not None and previous.matches(frame, item_center, strip):
+                    detection = previous.detection
+                else:
+                    # A view into a cached full-screen capture would keep the entire frame alive.
+                    frame = np.ascontiguousarray(frame)
+                    detection = find_descr_with_diagnostics(frame, item_center, strip[0])
+                    previous = None
                 if detection.cropped_descr is None or detection.crop_roi is None:
                     clear_done = self._overlay.clear()
                     check_for_thread_cancellation(cancel_event)
@@ -178,6 +207,7 @@ class HighlightingWorker:
                     cropped_descr_check is not None
                     and compare_histograms(detection.cropped_descr, cropped_descr_check) >= _MIN_STABLE_HISTOGRAM_SCORE
                 ):
+                    self._last = previous or _LastTooltip(frame, item_center, strip, detection)
                     self._render_confirmed_item(
                         item_descr,
                         item_center,
@@ -239,7 +269,13 @@ class HighlightingWorker:
                     short_separator_match=get_separator_match_in_crop(detection),
                 )
 
-            locator_result = locate(detection, tooltip_image)
+            last = self._last
+            if last is not None and last.markers is not None and last.markers[:2] == (item_descr, evaluation):
+                locator_result = last.markers[2]
+            else:
+                locator_result = locate(detection, tooltip_image)
+                if last is not None and locator_result.reliable:
+                    last.markers = (item_descr, evaluation, locator_result)
             if not locator_result.reliable:
                 # Bullet templates may still be fading after the tooltip is confirmed.
                 cancel_event.wait(_FRAME_RETRY_DELAY_SECONDS)
