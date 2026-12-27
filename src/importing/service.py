@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from contextlib import closing
+from dataclasses import dataclass
 from urllib.parse import urlparse
 
 from src.importing.contracts import ImportRequest, ImportResult, ImportSession, ImportSource, VariantMetadata
@@ -18,14 +19,11 @@ class UnsupportedImportSourceError(ValueError):
     pass
 
 
+@dataclass(slots=True)
 class _SelectedSource:
-    def __init__(self, name: str, importer: ImportCallable, fetcher: VariantFetcher) -> None:
-        self.name = name
-        self.importer = importer
-        self.fetcher = fetcher
-
-    def fetch_variants(self, request: ImportRequest) -> list[VariantMetadata]:
-        return self.fetcher(request)
+    name: str
+    importer: ImportCallable
+    fetch_variants: VariantFetcher
 
     def import_build(self, request: ImportRequest) -> ImportResult:
         result = self.importer(request)

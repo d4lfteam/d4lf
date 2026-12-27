@@ -7,7 +7,7 @@ from typing import cast
 import pytest
 
 from src.game_data import GameCatalog, ItemType
-from src.importing import ImportOptions, ImportRequest, VariantSelection
+from src.importing import ImportOptions, ImportRequest
 from src.importing.maxroll import extract_maxroll_paragon_steps
 from src.importing.maxroll.adapter import _extract_profile_variant, _find_item_affixes, import_maxroll
 from src.profiles import ProfileDocumentStore
@@ -180,7 +180,7 @@ def test_import_maxroll_extracts_the_selected_profile(mock_ini_loader, mocker: M
         ImportRequest(
             url="https://maxroll.gg/d4/planner/test-profile#1",
             options=ImportOptions(multi_build=True, custom_file_name="test"),
-            variant_selection=VariantSelection(("1",)),
+            variant_selection=("1",),
         )
     )
 

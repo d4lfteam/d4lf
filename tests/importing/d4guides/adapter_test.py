@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
-from src.importing import ImportOptions, ImportRequest, VariantSelection
+from src.importing import ImportOptions, ImportRequest
 from src.importing.d4guides import D4GuidesError, D4GuidesImportSource
 from src.profiles import ItemFilterModel, ProfileDocumentStore, ProfileModel
 from tests.conftest import D4GUIDES_IMPORT_URLS
@@ -50,7 +50,7 @@ def _request(
             require_greater_affixes=True,
             custom_file_name="d4guides-test",
         ),
-        variant_selection=VariantSelection(selection) if selection is not None else None,
+        variant_selection=selection,
     )
 
 

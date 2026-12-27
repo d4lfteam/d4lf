@@ -22,9 +22,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class D2CoreImportSource:
-    # One lock guards the session state because the importer window may close the session while a worker
-    # thread still runs; every stage re-checks that the session is open before continuing.
-
+    # Closing the importer window can interrupt a worker between stages.
     name = "d2core"
 
     def __init__(
@@ -33,7 +31,6 @@ class D2CoreImportSource:
         self._fetch_catalog = catalog_fetcher
         self._snapshot = snapshot
         self._build: JsonObject | None = None
-        self._catalogs: CatalogStore | None = None
         self._planner: D2CoreUrl | None = None
         self._closed = False
         self._lock = Lock()
@@ -63,7 +60,7 @@ class D2CoreImportSource:
                 build,
                 selected,
                 canonical_request,
-                self._catalog_store(version),
+                CatalogStore(version=version, fetch=self._fetch_catalog),
                 source_name=self.name,
                 ensure_open=self._ensure_open,
                 warn=self._warn,
@@ -92,7 +89,6 @@ class D2CoreImportSource:
             if self._closed:
                 return
             self._closed = True
-            self._catalogs = None
             self._snapshot = None
             self._build = None
             self._planner = None
@@ -129,13 +125,6 @@ class D2CoreImportSource:
             self._raise_if_closed()
             self._build = build
         return planner, build, version
-
-    def _catalog_store(self, version: str) -> CatalogStore:
-        with self._lock:
-            self._raise_if_closed()
-            if self._catalogs is None:
-                self._catalogs = CatalogStore(version=version, fetch=self._fetch_catalog)
-            return self._catalogs
 
     def _set_warning_variant(self, variant: str) -> None:
         self._warning_variant = variant
