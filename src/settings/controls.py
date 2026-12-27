@@ -21,25 +21,24 @@ MAX_SEGMENTED_CONTROL_OPTIONS = 3
 def create_control(
     model: BaseModel, section: str, key: str, value: SettingValue, is_hotkey: bool, save: SaveSetting
 ) -> QWidget:
-    def save_value(new_value: SettingValue) -> None:
-        save(model, section, key, new_value)
+    def save_value(new_value: SettingValue) -> bool:
+        return save(model, section, key, new_value)
 
     if key == "check_chest_tabs" and isinstance(model, GeneralModel):
-        return QChestTabWidget(model, section, key, model.check_chest_tabs, save)
+        return QChestTabWidget(model, save_value)
     if key == "max_stash_tabs":
         return SegmentedControl({"6": "6", "7": "7"}, value, save_value)
     if key in {"move_to_inv_item_type", "move_to_stash_item_type"}:
         return SegmentedControl({item.title(): item for item in MoveItemsType}, value, save_value, multi=True)
     if is_hotkey:
-        return QHotkeyWidget(model, section, key, str(value), save)
+        return QHotkeyWidget(str(value), save_value)
     if isinstance(value, enum.StrEnum):
         options = [str(option) for option in type(value)]
         if len(options) <= MAX_SEGMENTED_CONTROL_OPTIONS:
             return SegmentedControl({option: option for option in options}, value, save_value)
         combo = IgnoreScrollWheelComboBox()
-        with QSignalBlocker(combo):
-            combo.addItems(options)
-            combo.setCurrentText(value)
+        combo.addItems(options)
+        combo.setCurrentText(value)
         combo.currentTextChanged.connect(save_value)
         return combo
     if isinstance(value, bool):
@@ -62,7 +61,7 @@ def create_control(
 def reset_control(control: QWidget, value: SettingValue) -> None:
     if isinstance(control, QChestTabWidget):
         control.reset_values(cast("list[int]", value))
-    elif isinstance(control, QHotkeyWidget | SegmentedControl):
+    elif isinstance(control, SegmentedControl):
         control.reset_values(value)
     elif isinstance(control, IgnoreScrollWheelComboBox):
         with QSignalBlocker(control):
@@ -71,7 +70,7 @@ def reset_control(control: QWidget, value: SettingValue) -> None:
         control.setChecked(cast("bool", value))
     elif isinstance(control, QSpinBox):
         control.setValue(cast("int", value))
-    elif isinstance(control, QLineEdit):
+    elif isinstance(control, QLineEdit | QHotkeyWidget):
         control.setText(str(value))
 
 

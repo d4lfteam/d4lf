@@ -190,6 +190,10 @@ class _IniConfigLoader:
     def user_dir(self) -> Path:
         return self._user_dir
 
+    def reset_field(self, section: str, key: str) -> None:
+        field = SECTION_MODELS[section].model_fields[key]
+        self.save_value(section, key, cast("SettingValue", field.get_default(call_default_factory=True)))
+
     def save_value(self, section: str, key: str, value: SettingValue) -> None:
         with self._lock:
             parser = self._parser
