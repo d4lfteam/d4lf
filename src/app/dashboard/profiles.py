@@ -54,9 +54,7 @@ class ActivityProfileRowsMixin:
             drag_handle.setCursor(Qt.CursorShape.SizeAllCursor)
 
             cb = CheckmarkCheckBox(name.replace("_", " "))
-            cb.blockSignals(True)  # ruff:ignore[FBT003]
             cb.setChecked(name in active_list)
-            cb.blockSignals(False)  # ruff:ignore[FBT003]
             cb.stateChanged.connect(self._on_toggle)
 
             header_hbox.addWidget(toggle_btn)

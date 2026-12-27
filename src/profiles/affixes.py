@@ -9,8 +9,9 @@ from src.profiles.validation import GreaterAffixCount, NonNegativeInt, Percent  
 AFFIX_LIST_MAX_LENGTH = 2
 
 
-class AffixAspectFilterModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class _ThresholdFilterModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
+    percent_field: ClassVar[str]
     name: str
     value: float | None = None
 
@@ -30,11 +31,6 @@ class AffixAspectFilterModel(BaseModel):
             return {"name": data[0], "value": data[1]}
         msg = "must be str or list"
         raise ValueError(msg)
-
-
-class _ThresholdFilterModel(AffixAspectFilterModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
-    percent_field: ClassVar[str]
 
     @property
     def min_percent(self) -> int:
@@ -60,10 +56,11 @@ class AffixFilterModel(_ThresholdFilterModel):
     @field_validator("name")
     @classmethod
     def name_must_exist(cls, name: str) -> str:
+        catalog = GameCatalog()
         if (
-            name not in GameCatalog().affix_dict
-            and name not in GameCatalog().charm_affix_dict
-            and name not in GameCatalog().seal_affix_dict
+            name not in catalog.affix_dict
+            and name not in catalog.charm_affix_dict
+            and name not in catalog.seal_affix_dict
         ):
             msg = f"affix {name} does not exist"
             raise ValueError(msg)
@@ -78,12 +75,10 @@ class AffixFilterCountModel(BaseModel):
 
     @model_validator(mode="after")
     def model_validator(self) -> AffixFilterCountModel:
-        # To not show up in the model.dict() we need to remove them from the model_fields_set property
+        # Inferred bounds must stay out of YAML saved with exclude_unset.
         if "min_count" not in self.model_fields_set and "max_count" not in self.model_fields_set:
-            self.min_count = len(self.count)
-            self.max_count = len(self.count)
-            self.model_fields_set.remove("min_count")
-            self.model_fields_set.remove("max_count")
+            self.min_count = self.max_count = len(self.count)
+            self.model_fields_set.difference_update(("min_count", "max_count"))
         if self.min_count > self.max_count:
             msg = "minCount must be smaller than maxCount"
             raise ValueError(msg)

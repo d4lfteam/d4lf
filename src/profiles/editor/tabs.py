@@ -4,6 +4,10 @@ from src.profiles.editor.pickers import SelectToDeleteDialog
 
 
 class TabGroupWidget[ModelT](QWidget):
+    toolbar_name = "TabGroupToolbar"
+    add_button_text = "Add"
+    remove_button_text = "Remove"
+
     def __init__(self, models: list[ModelT], parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.models = models
@@ -37,7 +41,7 @@ class TabGroupWidget[ModelT](QWidget):
         if corner is not None:
             self.tab_widget.setCornerWidget(corner)
 
-        self.toolbar = QToolBar(self.toolbar_name(), self)
+        self.toolbar = QToolBar(self.toolbar_name, self)
         self.toolbar.setMinimumHeight(50)
         self.toolbar.setContentsMargins(10, 10, 10, 10)
         self.toolbar.setMovable(False)
@@ -51,12 +55,7 @@ class TabGroupWidget[ModelT](QWidget):
         self.main_layout.addWidget(self.tab_widget)
 
     def prepare_models(self) -> str | None:
-        # Called once, before tabs are built, to normalize/validate self.models in place.
-        # Returning a message skips tab creation and disables the editor controls.
         return None
-
-    def toolbar_name(self) -> str:
-        return "TabGroupToolbar"
 
     def corner_widget(self) -> QWidget | None:
         return None
@@ -76,16 +75,10 @@ class TabGroupWidget[ModelT](QWidget):
     def tab_names(self) -> list[str]:
         return [self.tab_widget.tabText(i) for i in range(self.tab_widget.count())]
 
-    def add_button_text(self) -> str:
-        return "Add"
-
-    def remove_button_text(self) -> str:
-        return "Remove"
-
     def toolbar_buttons(self) -> list[QPushButton]:
-        add_button = QPushButton(self.add_button_text())
+        add_button = QPushButton(self.add_button_text)
         add_button.clicked.connect(self.add_item)
-        remove_button = QPushButton(self.remove_button_text())
+        remove_button = QPushButton(self.remove_button_text)
         remove_button.clicked.connect(self.remove_item)
         return [add_button, remove_button]
 

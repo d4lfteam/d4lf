@@ -1,5 +1,7 @@
 from typing import TYPE_CHECKING
 
+from PyQt6.QtCore import QSignalBlocker
+
 if TYPE_CHECKING:
     from collections.abc import Collection
 
@@ -7,21 +9,11 @@ if TYPE_CHECKING:
 
 
 class ActivityLogControlsMixin:
-    def _select_all(self: ActivityLogWidget) -> None:
-        active = []
-        for name, cb in self._checkboxes.items():
-            cb.blockSignals(True)  # ruff:ignore[FBT003]
-            cb.setChecked(True)
-            cb.blockSignals(False)  # ruff:ignore[FBT003]
-            active.append(name)
-        self._save_active_list(active)
-
-    def _deselect_all(self: ActivityLogWidget) -> None:
+    def _set_all(self: ActivityLogWidget, *, checked: bool) -> None:
         for cb in self._checkboxes.values():
-            cb.blockSignals(True)  # ruff:ignore[FBT003]
-            cb.setChecked(False)
-            cb.blockSignals(False)  # ruff:ignore[FBT003]
-        self._save_active_list([])
+            with QSignalBlocker(cb):
+                cb.setChecked(checked)
+        self._save_active_list(list(self._checkboxes) if checked else [])
 
     def _on_toggle(self: ActivityLogWidget) -> None:
         active: list[str] = []

@@ -1,29 +1,32 @@
 import typing
 from typing import cast
 
+from PyQt6.QtWidgets import QApplication
+
 if typing.TYPE_CHECKING:
-    from pytest_mock import MockerFixture, MockType
+    from pytest_mock import MockerFixture
 
     from src.app.dashboard.core import ActivityLogWidget
-    from src.desktop.widgets import CheckmarkCheckBox
-
 from src.app.dashboard.controls import ActivityLogControlsMixin
+from src.desktop.widgets import CheckmarkCheckBox
 
 
-def test_select_all_checks_every_profile_and_saves_names(mocker: MockerFixture) -> None:
-    first_mock = cast("MockType", mocker.Mock())
-    second_mock = cast("MockType", mocker.Mock())
-    first, second = cast("CheckmarkCheckBox", first_mock), cast("CheckmarkCheckBox", second_mock)
+def test_bulk_selection_saves_once_without_individual_toggles(mocker: MockerFixture) -> None:
+    _app = QApplication.instance() or QApplication([])
     controls = cast("ActivityLogWidget", ActivityLogControlsMixin())
-    controls._checkboxes = {"alpha": first, "beta": second}
-    save_active_list = cast("MockType", mocker.Mock())
-    controls._save_active_list = save_active_list
+    controls._checkboxes = {name: CheckmarkCheckBox(name) for name in ("alpha", "beta")}
+    toggled = mocker.Mock()
+    for box in controls._checkboxes.values():
+        box.toggled.connect(toggled)
+    save = mocker.Mock()
+    controls._save_active_list = save
 
-    controls._select_all()
-
-    first_mock.setChecked.assert_called_once_with(True)
-    second_mock.setChecked.assert_called_once_with(True)
-    save_active_list.assert_called_once_with(["alpha", "beta"])
+    controls._set_all(checked=True)
+    assert all(box.isChecked() for box in controls._checkboxes.values())
+    controls._set_all(checked=False)
+    assert not any(box.isChecked() for box in controls._checkboxes.values())
+    assert save.call_args_list == [mocker.call(["alpha", "beta"]), mocker.call([])]
+    toggled.assert_not_called()
 
 
 def test_config_changes_refresh_hotkey_grid_only_for_advanced_settings(mocker: MockerFixture) -> None:
