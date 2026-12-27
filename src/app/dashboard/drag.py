@@ -51,9 +51,11 @@ class ActivityProfileDragMixin:
             a0.acceptProposedAction()
 
     def dragMoveEvent(self: ActivityLogWidget, a0: QDragMoveEvent | None) -> None:  # ruff:ignore[N802]
-        if a0 is None or (mime_data := a0.mimeData()) is None:
+        if a0 is None or not isinstance(dragged_row := a0.source(), QWidget):
             return
-        source_id = mime_data.text()
+        current_idx = self.profile_layout.indexOf(dragged_row)
+        if current_idx < 0:
+            return
 
         viewport = self.profile_scroll.viewport()
         scroll_bar = self.profile_scroll.verticalScrollBar()
@@ -67,19 +69,6 @@ class ActivityProfileDragMixin:
             scroll_bar.setValue(scroll_bar.value() + 10)
 
         pos = self.profile_container.mapFrom(self, a0.position().toPoint())
-        dragged_row = None
-        current_idx = -1
-        for i in range(self.profile_layout.count()):
-            item = self.profile_layout.itemAt(i)
-            if item is None:
-                continue
-            widget = item.widget()
-            if widget and str(id(widget)) == source_id:
-                dragged_row = widget
-                current_idx = i
-                break
-        if not dragged_row:
-            return
         for i in range(self.profile_layout.count()):
             item = self.profile_layout.itemAt(i)
             if item is None:

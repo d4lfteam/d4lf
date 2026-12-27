@@ -1,3 +1,4 @@
+from collections import Counter
 from typing import override
 
 from PyQt6.QtCore import QSignalBlocker
@@ -52,8 +53,8 @@ class AffixesTab(FilterTabGroup[ItemFilterModel]):
 
     @override
     def prepare_models(self) -> str | None:
-        names = [item_name for group in self.models for item_name in group.root]
-        duplicate_names = sorted({name for name in names if names.count(name) > 1})
+        counts = Counter(name for group in self.models for name in group.root)
+        duplicate_names = sorted(name for name, count in counts.items() if count > 1)
         if not duplicate_names:
             return super().prepare_models()
         message = (

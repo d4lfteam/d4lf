@@ -17,6 +17,8 @@ from PyQt6.QtWidgets import (
 from src.game_data import MAX_POWER
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from PyQt6.QtGui import QWheelEvent
 
 
@@ -31,6 +33,15 @@ class IgnoreScrollWheelSpinBox(QSpinBox):
             super().wheelEvent(e)
         elif e is not None:
             e.ignore()
+
+
+def threshold_input(maximum: int, value: int, on_change: Callable[[int], None]) -> IgnoreScrollWheelSpinBox:
+    spin = IgnoreScrollWheelSpinBox()
+    spin.setMaximum(maximum)
+    spin.setValue(value)
+    spin.setMaximumWidth(150)
+    spin.valueChanged.connect(on_change)
+    return spin
 
 
 def ok_cancel_buttons(dialog: QDialog) -> QDialogButtonBox:

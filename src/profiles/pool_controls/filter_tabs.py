@@ -23,6 +23,9 @@ class FilterTabGroup[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterMod
         parent: QWidget | None = None,
     ) -> None:
         self.label = label
+        self.toolbar_name = f"{label}sToolBar"
+        self.add_button_text = f"Create {label}"
+        self.remove_button_text = f"Remove {label}"
         self._editor_type = editor_type
         super().__init__(models, parent)
 
@@ -51,18 +54,6 @@ class FilterTabGroup[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterMod
     @override
     def tab_label(self, model: RootModel[dict[str, ConfigT]], index: int) -> str:
         return next(iter(model.root))
-
-    @override
-    def toolbar_name(self) -> str:
-        return f"{self.label}sToolBar"
-
-    @override
-    def add_button_text(self) -> str:
-        return f"Create {self.label}"
-
-    @override
-    def remove_button_text(self) -> str:
-        return f"Remove {self.label}"
 
     @override
     def toolbar_buttons(self) -> list[QPushButton]:

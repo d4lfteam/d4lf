@@ -6,6 +6,7 @@ from .basic import (
     NameDialog,
     NewNameDialog,
     ok_cancel_buttons,
+    threshold_input,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "NameDialog",
     "NewNameDialog",
     "ok_cancel_buttons",
+    "threshold_input",
 ]

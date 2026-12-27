@@ -6,7 +6,7 @@ from src.game_data import MAX_POWER, GameCatalog, ItemType, is_armor, is_jewelry
 from src.profiles import ItemFilterModel
 from src.profiles.affix.helpers import _item_type_summary
 from src.profiles.affix.picker import ItemTypePicker
-from src.profiles.editor.dialogs import IgnoreScrollWheelSpinBox
+from src.profiles.editor.dialogs import threshold_input
 from src.profiles.editor.helpers import create_picker_row, create_readonly_line_edit
 from src.profiles.pool_controls import GroupEditor
 
@@ -25,11 +25,7 @@ class AffixGroupEditor(GroupEditor[ItemFilterModel]):
     def general_rows(self) -> list[GeneralRow]:
         self.item_type_line_edit = create_readonly_line_edit()
         self.refresh_item_type_summary()
-        self.min_power = IgnoreScrollWheelSpinBox()
-        self.min_power.setMaximum(MAX_POWER)
-        self.min_power.setValue(self.config.min_power)
-        self.min_power.setMaximumWidth(150)
-        self.min_power.valueChanged.connect(self.update_min_power)
+        self.min_power = threshold_input(MAX_POWER, self.config.min_power, self.update_min_power)
         rarities, greater = super().general_rows()
         return [
             ("Item Types:", create_picker_row(self.item_type_line_edit, self.edit_item_types)),
@@ -47,5 +43,5 @@ class AffixGroupEditor(GroupEditor[ItemFilterModel]):
             self.config.item_type = item_type_picker.get_selected()
             self.refresh_item_type_summary()
 
-    def update_min_power(self) -> None:
-        self.config.min_power = self.min_power.value()
+    def update_min_power(self, value: int) -> None:
+        self.config.min_power = value

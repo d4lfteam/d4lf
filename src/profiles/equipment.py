@@ -64,22 +64,20 @@ class _BaseSealOrCharmFilterModel(BaseModel):
 
 
 class CharmFilterModel(_BaseSealOrCharmFilterModel):
-    set: list[str] = Field(default=[], alias="set")
+    set: list[str] = []
 
     @field_validator("set")
     @classmethod
     def set_must_exist(cls, sets: list[str]) -> list[str]:
-        normalized_sets: list[str] = []
-        for name in sets:
-            normalized_name = correct_name(name)
-            if normalized_name not in GameCatalog().set_list:
-                msg = f"set {normalized_name} does not exist"
+        normalized_sets = [correct_name(name) for name in sets]
+        for name in normalized_sets:
+            if name not in GameCatalog().set_list:
+                msg = f"set {name} does not exist"
                 raise ValueError(msg)
-            normalized_sets.append(normalized_name)
         return normalized_sets
 
     @model_validator(mode="after")
-    def set_and_unique_aspects_must_be_unique(self) -> CharmFilterModel:
+    def validate_charm(self) -> CharmFilterModel:
         if len(set(self.set)) != len(self.set):
             msg = "set names must be unique"
             raise ValueError(msg)
@@ -88,10 +86,6 @@ class CharmFilterModel(_BaseSealOrCharmFilterModel):
             msg = "can't define both set and unique aspect"
             raise ValueError(msg)
 
-        return self
-
-    @model_validator(mode="after")
-    def affix_names_must_match_charm_pool(self) -> CharmFilterModel:
         _validate_affix_pool_names(self.affix_pool, GameCatalog().charm_affix_dict, "affixPool")
         return self
 
