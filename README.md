@@ -87,6 +87,8 @@ Both default to all item types.
 
 ## Vision mode
 
+Hover anywhere on a vendor offer to see the same preview as an inventory item.
+
 Choose a mode in **Settings > UI & Theme > Vision Mode Type** and restart D4LF. To move the `fast` overlay,
 set **Advanced > Fast Vision Mode Coordinates**.
 

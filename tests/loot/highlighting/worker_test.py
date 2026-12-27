@@ -283,3 +283,17 @@ def test_stationary_pointer_still_checks_for_a_closed_menu_unless_cancelled(mock
     else:
         presence.is_visible.assert_called_once_with(center)
         clear.assert_called_once()
+
+
+def test_vendor_hover_uses_tooltip_visibility_across_the_whole_row(mocker):
+    center = SlotGrid.VENDOR.centers()[0]
+    mocker.patch.object(worker_module, "pointer_position", return_value=(center[0] // 2, center[1]))
+    presence = mocker.Mock()
+    presence.is_visible.side_effect = [True, False]
+    overlay = _RecordingOverlay(None, mocker)
+    clear = mocker.spy(overlay, "clear")
+    cancel = Event()
+    mocker.patch.object(cancel, "wait", return_value=False)
+    HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(center, presence, cancel)
+    assert presence.is_visible.call_count == 2
+    clear.assert_called_once()

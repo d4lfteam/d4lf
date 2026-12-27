@@ -176,3 +176,30 @@ def test_same_fast_feedback_moves_with_the_game(mocker):
     window["left"] = 3840
     mode.draw(("text", [("item", "red")]))
     root.geometry.assert_called_with("1920x1080+3840+0")
+
+
+def test_vendor_hover_shows_the_same_fast_feedback_as_inventory(mocker: MockerFixture) -> None:
+    mode = _new_fast_mode(mocker)
+    draw = mocker.patch.object(mode, "request_draw")
+    evaluator = mocker.patch.object(fast_module, "Filter").return_value.for_scan.return_value
+    evaluator.should_keep.return_value = FilterResult(True, [MatchedFilter("Build", [Affix(name="strength")])])
+    sword = [
+        "SKIRMISH WARD",
+        "Rare Sword (Slashing)",
+        "850 Item Power",
+        "1,511 Damage Per Second  (-295)",
+        "[1,118 - 1,630] Damage per Hit",
+        "1.10 Attacks per Second (Fast)",
+        "+95 Weapon Damage [76 - 127] (-12)",
+        "+146 Strength +[125 - 149] (-39)",
+        "+465 Life on Kill +[438 - 526] (+465)",
+        "Empty Socket",
+        "Requires Level 70",
+    ]
+    mode.on_tts([*sword, "Sell Value: 500 Gold", "Right mouse button"])
+    mode.on_tts([*sword, "Cost : 233 Pale Mark", "Right mouse button"])
+    inventory, vendor = evaluator.should_keep.call_args_list
+    assert not inventory.args[0].is_in_shop
+    assert vendor.args[0].is_in_shop
+    assert draw.call_count == 2
+    assert draw.call_args_list[0] == draw.call_args_list[1]
