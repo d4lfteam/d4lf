@@ -2,7 +2,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from src.game_data import SigilRules
-from src.item.filter.matching import keep_mythic, match_entry, single_entry
+from src.item.filter.matching import keep_mythic, match_entry
 from src.item.models import FilterResult, MatchedFilter
 from src.profiles import CharmFilterModel, SigilPriority
 from src.settings import CosmeticFilterType
@@ -25,12 +25,11 @@ def check_cosmetic(settings: EvaluationSettings, item: Item) -> FilterResult:
 
 
 def check_sigil(rules: LoadedRules, item: Item) -> FilterResult:
-    res = FilterResult()
-    sigil_item = SigilRules.default().for_item(item)
     if not rules.sigil_filters:
         LOGGER.info(f"{item.original_name} -- Matched Sigils")
-        res.keep = True
-        res.matched.append(MatchedFilter("Sigils not filtered"))
+        return FilterResult(keep=True, matched=[MatchedFilter("Sigils not filtered")])
+    res = FilterResult()
+    sigil_item = SigilRules.default().for_item(item)
     for profile_name, profile_filter, whitelist, blacklist in rules.sigil_conditions:
         whitelisted = whitelist.matches(sigil_item)
         if (
@@ -57,7 +56,7 @@ def check_seal_charm_filters(
     res = FilterResult()
     for profile_name, profile_filter in seal_or_charm_filters.items():
         for filter_item in profile_filter:
-            filter_name, filter_spec = single_entry(filter_item.root)
+            filter_name, filter_spec = next(iter(filter_item.root.items()))
             sets = filter_spec.set if isinstance(filter_spec, CharmFilterModel) else []
             if sets and seal_or_charm.set not in sets:
                 continue
@@ -83,11 +82,10 @@ def check_seal_charm_filters(
 
 
 def check_tribute(rules: LoadedRules, item: Item) -> FilterResult:
-    res = FilterResult()
     if not rules.tribute_filters:
         LOGGER.info(f"{item.original_name} -- Matched Tributes")
-        res.keep = True
-        res.matched.append(MatchedFilter("Tributes not filtered"))
+        return FilterResult(keep=True, matched=[MatchedFilter("Tributes not filtered")])
+    res = FilterResult()
     for profile_name, filter_item in rules.tribute_filters.items():
         name_match = item.name is not None and any(item.name.startswith(name) for name in filter_item.name)
         rarity_match = item.rarity in filter_item.rarities

@@ -1,9 +1,9 @@
-from typing import TYPE_CHECKING, ClassVar, Self, override
+from typing import TYPE_CHECKING, override
 
 from src.item.filter.evaluator import FilterEvaluator
-from src.item.filter.repository import ProfileLoadListener, ProfileLoadReport, ProfileRulesRepository
+from src.item.filter.repository import ProfileLoadListener, ProfileRulesRepository
 from src.item.filter.rules import EvaluationSettings
-from src.settings import IniConfigLoaderType, get_settings
+from src.settings import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -12,26 +12,10 @@ if TYPE_CHECKING:
     from src.profiles import ParagonPayloadModel
 
 
-class Filter(FilterEvaluator):
-    _instance: ClassVar[Self | None] = None
-    _initialized = False
-
-    def __new__(cls) -> Self:
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-        return cls._instance
-
+class FilterEngine(FilterEvaluator):
     def __init__(self) -> None:
-        if self._initialized:
-            return
-        self._repository = ProfileRulesRepository(self._current_settings)
-        super().__init__(rules=self._repository.rules, evaluation_settings=EvaluationSettings())
-        self._initialized = True
-
-    @staticmethod
-    def _current_settings() -> IniConfigLoaderType:
-        # Resolved per call so the settings lookup is not frozen when the singleton is created.
-        return get_settings()
+        self._repository = ProfileRulesRepository(get_settings)
+        super().__init__(self._repository.rules)
 
     @property
     def files_loaded(self) -> bool:
@@ -53,13 +37,10 @@ class Filter(FilterEvaluator):
 
     def for_scan(self) -> FilterEvaluator:
         self._refresh_rules()
-        return FilterEvaluator(self.rules, EvaluationSettings.from_settings(self._current_settings()))
+        return FilterEvaluator(self.rules, EvaluationSettings.from_settings(get_settings()))
 
     @override
     def should_keep(self, item: Item) -> FilterResult:
         self._refresh_rules()
-        self.evaluation_settings = EvaluationSettings.from_settings(self._current_settings())
+        self.evaluation_settings = EvaluationSettings.from_settings(get_settings())
         return super().should_keep(item)
-
-
-__all__ = ["Filter", "ProfileLoadReport"]
