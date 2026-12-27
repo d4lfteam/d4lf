@@ -4,17 +4,16 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from src.type_aliases import JsonValue
 
-
-def singleton[T](cls: type[T]) -> Callable[..., T]:
-    instances: dict[type[T], T] = {}
+def singleton[T](cls: type[T]) -> Callable[[], T]:
+    instance: T | None = None
     lock = threading.Lock()
 
-    def get_instance(*args: JsonValue, **kwargs: JsonValue) -> T:
+    def get_instance() -> T:
+        nonlocal instance
         with lock:
-            if cls not in instances:
-                instances[cls] = cls(*args, **kwargs)
-        return instances[cls]
+            if instance is None:
+                instance = cls()
+            return instance
 
     return get_instance

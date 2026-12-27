@@ -20,7 +20,9 @@ def test_load_builds_uses_typed_paragon_payloads(monkeypatch) -> None:
         }
     )
 
-    monkeypatch.setattr("src.item.filter.Filter.get_paragon_filters", lambda _self: {"profile_name": payload})
+    monkeypatch.setattr(
+        "src.item.filter.engine.FilterEngine.get_paragon_filters", lambda _self: {"profile_name": payload}
+    )
 
     builds = load_builds()
 

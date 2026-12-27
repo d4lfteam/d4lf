@@ -6,11 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Protocol, cast
 
-import pytest
-
 import src.item.filter.engine as engine_module
 from src.item import Affix, Aspect, Item
-from src.item.filter import Filter
 from src.profiles import ProfileModel
 
 if typing.TYPE_CHECKING:
@@ -54,12 +51,6 @@ def _type(name: str) -> _FixtureConstructor:
 
 def _mapping(value: FixtureValue) -> dict[str, FixtureValue]:
     return cast("dict[str, FixtureValue]", value)
-
-
-@pytest.fixture
-def fresh_filter(monkeypatch: pytest.MonkeyPatch) -> Filter:
-    monkeypatch.setattr(Filter, "_instance", None)
-    return Filter()
 
 
 def _patch_override_settings(mocker, **overrides):

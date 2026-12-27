@@ -8,8 +8,6 @@ from src.item.data.aspect import Aspect  # ruff:ignore[TC001]
 from src.item.models import FilterResult, MatchedFilter
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from src.item.models import Item
     from src.profiles import (
         AffixFilterCountModel,
@@ -23,11 +21,6 @@ if TYPE_CHECKING:
     type AffixPools = list[tuple[list[AffixFilterCountModel], list[Affix]]]
 
 LOGGER = logging.getLogger(__name__)
-
-
-def single_entry[T](root: Mapping[str, T]) -> tuple[str, T]:
-    name = next(iter(root.keys()))
-    return name, root[name]
 
 
 def keep_mythic(res: FilterResult, name: str | None, rarity: ItemRarity | None, kind: str, label: str) -> FilterResult:
@@ -114,20 +107,14 @@ def match_affixes_count(
         if len(best_matches) < count_group.min_count:
             return []
 
-        if min_greater_affix_count > 0 and (
-            want_greater_count := sum(expected.want_greater for expected in count_group.count)
-        ):
-            if min_greater_affix_count > want_greater_count:
-                for expected, matched_item_affix in best_matches:
-                    if expected.want_greater and matched_item_affix.type != AffixType.greater:
-                        return []
-            else:
-                flagged_ga_count = sum(
-                    1
-                    for expected, matched in best_matches
-                    if expected.want_greater and matched.type == AffixType.greater
-                )
-                if flagged_ga_count < min_greater_affix_count:
+        if min_greater_affix_count:
+            requested = sum(expected.want_greater for expected in count_group.count)
+            if 0 < requested < min_greater_affix_count:
+                if any(rule.want_greater and affix.type != AffixType.greater for rule, affix in best_matches):
+                    return []
+            elif requested:
+                flagged = sum(rule.want_greater and affix.type == AffixType.greater for rule, affix in best_matches)
+                if flagged < min_greater_affix_count:
                     return []
         result.extend(matched for _, matched in best_matches)
     return result
@@ -157,7 +144,7 @@ def roll_in_percent_range(expected_percent: int, item_aspect_or_affix: Aspect | 
         return False
     if max_value == min_value:
         return True
-    if not _is_smaller_roll_better(item_aspect_or_affix):
+    if max_value > min_value:
         percent_float = expected_percent / 100.0
         return (value - min_value) / (max_value - min_value) >= percent_float
     percent_float = (100 - expected_percent) / 100.0
@@ -195,9 +182,7 @@ def aspect_or_affix_matches(
 
 
 def item_power_ok(min_power: int, item_power: int | None) -> bool:
-    if item_power is None:
-        return False
-    return min_power <= item_power
+    return item_power is not None and min_power <= item_power
 
 
 def match_entry(
