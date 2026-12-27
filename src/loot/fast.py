@@ -126,11 +126,13 @@ class FastVisionMode(VisionMode[FastVisionTask]):
         width, height = get_ui_coordinates().resolution
         x, y = coordinates or (width / 2, height * 2 / 3)
         rows = [row for text, _ in lines for row in text.split("\n")]
+        box_width = max(map(font.measure, rows), default=0) + 4
+        box_height = (len(rows) + 1) * font.metrics("linespace")
         textbox.place(
-            x=x,
-            y=y,
-            width=max(map(font.measure, rows), default=0) + 4,
-            height=(len(rows) + 1) * font.metrics("linespace"),
+            x=max(0, min(x, width - box_width)),
+            y=max(0, min(y, height - box_height)),
+            width=box_width,
+            height=box_height,
         )
         self.refresh_clear_timer()
 

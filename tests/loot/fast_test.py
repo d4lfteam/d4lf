@@ -85,7 +85,9 @@ def test_fast_mode_reuses_widget_and_refreshes_text_and_timer(mocker: MockerFixt
     root.after_cancel.assert_called_once_with(root.after.return_value)
 
 
-@pytest.mark.parametrize(("configured", "expected"), [(None, (1920.0, 1440.0)), ((300, 500), (300, 500))])
+@pytest.mark.parametrize(
+    ("configured", "expected"), [(None, (1920.0, 1440.0)), ((300, 500), (300, 500)), ((3800, 2500), (3666, 2100))]
+)
 def test_fast_textbox_uses_configured_position_or_centered_default(
     monkeypatch, configured, expected, mocker: MockerFixture
 ) -> None:
