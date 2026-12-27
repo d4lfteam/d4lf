@@ -75,12 +75,12 @@ def test_read_slot_requires_matching_fresh_messages(mocker):
     mocker.patch.object(stash_module.time, "sleep")
     mouse = mocker.patch.object(stash_module, "Mouse")
     mouse.at.return_value = True
-    publisher = stash_module.Publisher()
+    publisher = stash_module.tts_items
     slot = ItemSlot(center=(100, 200))
 
     def move(x, y):
         if (x, y) == slot.center:
-            publisher.publish_item(["HELM"])
+            publisher.publish(["HELM"])
 
     mocker.patch.object(stash_module, "window_to_monitor", side_effect=lambda p: p)
     mocker.patch.object(stash_module, "abs_window_to_monitor", side_effect=lambda p: p)

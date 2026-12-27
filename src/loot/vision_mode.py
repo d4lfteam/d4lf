@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 from src.desktop import call_on_ui_thread, create_overlay_toplevel, get_root
-from src.perception import Publisher
+from src.perception import tts_items
 
 if TYPE_CHECKING:
     import tkinter as tk
@@ -61,13 +61,13 @@ class VisionMode[C](ABC):
 
     def start(self) -> None:
         LOGGER.info("Starting Vision Mode")
-        Publisher().subscribe_item(self.on_tts)
+        tts_items.subscribe(self.on_tts)
         self.is_running = True
 
     def stop(self) -> None:
         LOGGER.info("Stopping Vision Mode")
         # Unsubscribing waits for any in-flight TTS callback before we stop its workers.
-        Publisher().unsubscribe_item(self.on_tts)
+        tts_items.unsubscribe(self.on_tts)
         self.on_stop()
         self.is_running = False
 

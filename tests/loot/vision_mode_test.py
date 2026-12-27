@@ -36,31 +36,31 @@ class _RecordingMode(VisionMode[str]):
 
 def test_start_subscribes_to_item_events(monkeypatch, mocker: MockerFixture) -> None:
     publisher = mocker.Mock()
-    monkeypatch.setattr(vision_mode_module, "Publisher", mocker.Mock(return_value=publisher))
+    monkeypatch.setattr(vision_mode_module, "tts_items", publisher)
     mode = _RecordingMode(mocker.Mock(), mocker.Mock())
 
     mode.start()
 
     assert mode.running()
-    publisher.subscribe_item.assert_called_once_with(mode.on_tts)
+    publisher.subscribe.assert_called_once_with(mode.on_tts)
 
 
 def test_stop_unsubscribes_before_cleanup(monkeypatch, mocker: MockerFixture) -> None:
     publisher = mocker.Mock()
     mode = _RecordingMode(mocker.Mock(), mocker.Mock())
-    publisher.unsubscribe_item.side_effect = lambda _callback: mode.events.append("unsubscribe")
-    monkeypatch.setattr(vision_mode_module, "Publisher", mocker.Mock(return_value=publisher))
+    publisher.unsubscribe.side_effect = lambda _callback: mode.events.append("unsubscribe")
+    monkeypatch.setattr(vision_mode_module, "tts_items", publisher)
     mode.start()
 
     mode.stop()
 
     assert not mode.running()
     assert mode.events == ["unsubscribe", "stop"]
-    publisher.unsubscribe_item.assert_called_once_with(mode.on_tts)
+    publisher.unsubscribe.assert_called_once_with(mode.on_tts)
 
     mode.start()
     assert mode.running()
-    assert publisher.subscribe_item.call_count == 2
+    assert publisher.subscribe.call_count == 2
 
 
 def test_draw_from_queue_draws_submitted_commands_in_order(mocker: MockerFixture) -> None:
@@ -138,7 +138,7 @@ def test_create_on_ui_thread_builds_mode_with_overlay_window_without_polling(
 
 
 def test_restart_keeps_one_tk_loop_and_drains_final_clear(mocker: MockerFixture) -> None:
-    mocker.patch.object(vision_mode_module, "Publisher")
+    mocker.patch.object(vision_mode_module, "tts_items")
     canvas = mocker.Mock()
     mode = _RecordingMode(mocker.Mock(), canvas)
     mode.start()

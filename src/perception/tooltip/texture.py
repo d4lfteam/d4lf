@@ -13,18 +13,9 @@ if TYPE_CHECKING:
     from src.perception.matching.config import SearchMode
     from src.perception.matching.models import TemplateMatch
 
-_LONG_SEPARATOR_TEMPLATE_REFS = [
-    "item_seperator_long_legendary",
-    "item_seperator_long_magic",
-    "item_seperator_long_mythic",
-    "item_seperator_long_rare",
-]
-_SHORT_SEPARATOR_TEMPLATE_REFS = [
-    "item_seperator_short_legendary",
-    "item_seperator_short_magic",
-    "item_seperator_short_mythic",
-    "item_seperator_short_rare",
-]
+_RARITIES = ("legendary", "magic", "mythic", "rare")
+_LONG_SEPARATOR_TEMPLATE_REFS = [f"item_seperator_long_{rarity}" for rarity in _RARITIES]
+_SHORT_SEPARATOR_TEMPLATE_REFS = [f"item_seperator_short_{rarity}" for rarity in _RARITIES]
 
 MIN_SEPARATOR_SEARCH_WIDTH = 60
 ITEM_SEP_SHORT_THRESHOLD = 0.85
@@ -53,17 +44,12 @@ def find_seperator_short(
         ]
     if mode == "first":
         return find_edge(img_item_descr, _SHORT_SEPARATOR_TEMPLATE_REFS, roi, ITEM_SEP_SHORT_THRESHOLD, candidates=2)
-    if not (
-        sep_short := search(
-            ref=_SHORT_SEPARATOR_TEMPLATE_REFS,
-            inp_img=img_item_descr,
-            config=SearchConfig(
-                threshold=ITEM_SEP_SHORT_THRESHOLD, roi=roi, use_grayscale=True, mode=mode, use_parallel=False
-            ),
-        )
-    ).success:
-        return None
-    return min(sep_short.matches, key=lambda match: match.center[1])
+    result = search(
+        _SHORT_SEPARATOR_TEMPLATE_REFS,
+        img_item_descr,
+        SearchConfig(threshold=ITEM_SEP_SHORT_THRESHOLD, roi=roi, use_grayscale=True, mode=mode, use_parallel=False),
+    )
+    return min(result.matches, key=lambda match: match.center[1], default=None)
 
 
 def find_seperator_long(

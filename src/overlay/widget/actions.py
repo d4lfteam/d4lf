@@ -24,9 +24,7 @@ class _OverlayActions(BossTimerContract):
 
     def _change_font_family(self, new_font_family: str) -> None:
         self.settings.font_family = new_font_family
-        for lbl in self.labels_to_resize:
-            lbl.config(font=self._bold_font)
-        self._save_settings()
+        self._apply_font()
 
     def _reset_exp_stats(self) -> None:
         SessionStats().reset_exp()
@@ -93,9 +91,6 @@ class _OverlayActions(BossTimerContract):
             self._settings_popup = None
         self._open_submenus.clear()
 
-    def _bind_events(self) -> None:
-        self._recursive_bind_drag(self)
-
     def _recursive_bind_drag(self, widget: tk.Misc) -> None:
         widget.bind("<Button-1>", self._start_drag, add="+")
         widget.bind("<B1-Motion>", self._do_drag, add="+")
@@ -106,6 +101,9 @@ class _OverlayActions(BossTimerContract):
 
     def _change_size(self, delta: int) -> None:
         self.settings.font_size = max(8, min(48, self.settings.font_size + delta))
+        self._apply_font()
+
+    def _apply_font(self) -> None:
         for lbl in self.labels_to_resize:
             lbl.config(font=self._bold_font)
         self._save_settings()

@@ -78,3 +78,14 @@ def test_verified_totals_are_saved_and_restored_without_qsettings(monkeypatch) -
     restored = _statistics._SessionStats()
     assert restored.total_gold == 150
     assert restored.total_exp == 175
+
+
+def test_gold_spending_and_implausible_jumps_only_update_baseline(monkeypatch) -> None:
+    monkeypatch.setattr(_statistics, "load_settings", lambda: InfoSettings(capture_gold_stats=True))
+    monkeypatch.setattr(_statistics, "save_settings", lambda *_args: None)
+    stats = _statistics._SessionStats()
+    stats.on_info_stat("50,000,000 Gold")
+    for balance in (100, 20_000_000, 20_000_050):
+        for _ in range(3):
+            stats.on_info_stat(f"{balance:,} Gold")
+    assert stats.total_gold == 50
