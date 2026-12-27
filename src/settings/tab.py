@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from pydantic import ValidationError
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QFrame,
@@ -18,9 +19,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from src.settings import CATEGORY_KEY, HIDE_FROM_GUI_KEY, IS_HOTKEY_KEY, GeneralModel, SettingsCategory
+from src.settings import CATEGORY_KEY, HIDE_FROM_GUI_KEY, IS_HOTKEY_KEY, GeneralModel, SettingsCategory, get_settings
 from src.settings.controls import create_control, prompt_restart, reset_control
-from src.settings.store import SettingsStore
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -57,7 +57,7 @@ class ConfigTab(QWidget):
         super().__init__()
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.theme_changed_callback = theme_changed_callback
-        self._settings_store = SettingsStore()
+        self._settings = get_settings()
         self.rows: dict[tuple[str, str], SettingRow] = {}
         self._group_boxes: dict[str, QGroupBox] = {}
         self._pages: dict[str, QVBoxLayout] = {}
@@ -101,11 +101,10 @@ class ConfigTab(QWidget):
         action_hbox.addWidget(reset_button)
         action_hbox.addStretch()
         layout.addWidget(action_bar)
-        self.setLayout(layout)
 
     def _build_sections(self) -> None:
         categories_map = {}
-        for section, model in self._settings_store.section_models().items():
+        for section, model in self._settings.section_models.items():
             meta_all = model.model_json_schema()["properties"]
             for key, val in model:
                 if key == "profiles":
@@ -182,17 +181,22 @@ class ConfigTab(QWidget):
         self.rows[section, key] = SettingRow(section, key, title, description, label_container, control, group)
 
     def save(self, model: BaseModel, section: str, key: str, value: SettingValue) -> bool:
-        result = self._settings_store.set_value(model, section, key, value)
-        if not result.success:
-            self._reset_control(section, key, result.previous_value)
+        previous = getattr(model, key)
+        values = model.model_dump(mode="python")
+        values[key] = value
+        try:
+            type(model)(**values)
+        except ValidationError as error:
+            self._reset_control(section, key, previous)
             QMessageBox.critical(
                 self,
                 "Error validating value",
                 f"There was an error setting {key} to {value}. Your value has been reset to its previous version."
-                f"\n\n{result.validation_error}",
+                f"\n\n{error}",
             )
             return False
-        if str(result.previous_value) == str(value):
+        self._settings.save_value(section, key, value)
+        if str(previous) == str(value):
             return True
         if key == "max_stash_tabs" and isinstance(model, GeneralModel):
             self._reset_control(section, "check_chest_tabs", model.check_chest_tabs)
@@ -230,7 +234,7 @@ class ConfigTab(QWidget):
             gb.setVisible(any(not row.label.isHidden() for row in self.rows.values() if row.group is gb))
 
     def show_tab(self) -> None:
-        for section, model in self._settings_store.section_models().items():
+        for section, model in self._settings.section_models.items():
             self._reset_section(model, section)
 
     def reset_button_click(self) -> None:
@@ -261,19 +265,19 @@ class ConfigTab(QWidget):
             msg.setStandardButtons(QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
             if msg.exec() != QMessageBox.StandardButton.Ok:
                 return
-        self._settings_store.reset_all()
+        self._settings.load(clear=True)
         self.show_tab()
 
     def _reset_current_category(self, category_name: str) -> None:
-        group = self._group_boxes.get(category_name)
-        settings = [
-            (self._settings_store.section_models()[row.section], row.section, row.key)
-            for row in self.rows.values()
-            if row.group is group
-        ]
-        changes = self._settings_store.reset_category(settings)
-        for section in {section for section, _, _ in changes}:
-            self._reset_section(self._settings_store.section_models()[section], section)
+        group = self._group_boxes[category_name]
+        models = self._settings.section_models
+        sections: set[str] = set()
+        for row in self.rows.values():
+            if row.group is group:
+                self._settings.reset_field(row.section, row.key)
+                sections.add(row.section)
+        for section in sections:
+            self._reset_section(models[section], section)
 
     def _reset_section(self, model: BaseModel, section: str) -> None:
         for key, value in model:

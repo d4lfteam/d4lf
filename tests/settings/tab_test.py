@@ -3,7 +3,7 @@ from PyQt6.QtWidgets import QLineEdit, QMessageBox
 
 from src.settings import SettingsCategory
 from src.settings.tab import ConfigTab
-from src.settings.widgets import QChestTabWidget
+from src.settings.widgets import HotkeyListenerDialog, QChestTabWidget, QHotkeyWidget
 
 
 @pytest.fixture
@@ -11,10 +11,6 @@ def tab(qapp, isolated_ini_loader):
     config_tab = ConfigTab()
     yield config_tab
     config_tab.close()
-
-
-def test_config_tab_can_be_constructed(tab: ConfigTab) -> None:
-    assert tab.nav_list.count() > 0
 
 
 def test_loot_filter_override_switches_explain_mythic_behavior(tab: ConfigTab) -> None:
@@ -49,6 +45,7 @@ def test_saving_max_stash_tabs_refreshes_chest_tab_checkboxes(tab: ConfigTab, is
     assert tab.save(isolated_ini_loader.general, "general", "max_stash_tabs", "6")
 
     assert len(chest_tabs.all_checkboxes) == 6
+    assert isolated_ini_loader.general.max_stash_tabs == 6
 
 
 def test_changing_theme_setting_notifies_callback(qapp, isolated_ini_loader) -> None:
@@ -78,7 +75,7 @@ def test_search_hides_non_matching_rows_and_restores_them(tab: ConfigTab) -> Non
 def test_reset_category_restores_defaults_of_that_category_only(tab: ConfigTab, isolated_ini_loader) -> None:
     hotkey_row = next(row for row in tab.rows.values() if row.group is tab._group_boxes[SettingsCategory.HOTKEYS])
     other_row = tab.rows["general", "mark_as_favorite"]
-    model = tab._settings_store.section_models()[hotkey_row.section]
+    model = isolated_ini_loader.section_models[hotkey_row.section]
     default = getattr(model, hotkey_row.key)
     tab.save(model, hotkey_row.section, hotkey_row.key, "f3")
     tab.save(isolated_ini_loader.general, "general", "mark_as_favorite", "False")
@@ -88,3 +85,28 @@ def test_reset_category_restores_defaults_of_that_category_only(tab: ConfigTab, 
     assert getattr(model, hotkey_row.key) == default
     assert isolated_ini_loader.general.mark_as_favorite is False
     assert other_row.group is not hotkey_row.group
+
+
+def test_hotkey_edit_rejects_duplicate_and_global_reset_restores_default(
+    tab: ConfigTab, isolated_ini_loader, mocker
+) -> None:
+    button = tab.rows["advanced_options", "run_filter"].control
+    assert isinstance(button, QHotkeyWidget)
+    default = button.text()
+    error = mocker.patch.object(QMessageBox, "critical")
+    hotkey = isolated_ini_loader.advanced_options.exit_key
+
+    def choose(picker: HotkeyListenerDialog) -> int:
+        picker.hotkey = hotkey
+        return 1
+
+    mocker.patch.object(HotkeyListenerDialog, "exec", choose)
+    button.click()
+    error.assert_called_once()
+    assert button.text() == isolated_ini_loader.advanced_options.run_filter == default
+
+    hotkey = "f3"
+    button.click()
+    assert button.text() == isolated_ini_loader.advanced_options.run_filter == "f3"
+    tab._perform_global_reset()
+    assert button.text() == isolated_ini_loader.advanced_options.run_filter == default

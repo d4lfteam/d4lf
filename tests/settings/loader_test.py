@@ -182,3 +182,18 @@ class TestIniConfigLoader:
             "Deprecated key=removed_setting found in [general]. Removing it from params.ini."
         ]
         assert loader.consume_deferred_cleanup_log_records() == []
+
+
+def test_reset_persists_list_defaults_in_ini_format(isolated_ini_loader: IniConfigLoaderType) -> None:
+    loader = isolated_ini_loader
+    loader.save_value("general", "check_chest_tabs", "3")
+    loader.save_value("general", "move_to_inv_item_type", "junk")
+    loader.reset_field("general", "check_chest_tabs")
+    loader.reset_field("general", "move_to_inv_item_type")
+
+    config_text = (loader.user_dir / PARAMS_INI).read_text(encoding="utf-8")
+    assert "check_chest_tabs = 1,2" in config_text
+    assert "move_to_inv_item_type = favorites,junk,unmarked" in config_text
+    loader.load(notify=False)
+    assert loader.general.check_chest_tabs == [0, 1]
+    assert len(loader.general.move_to_inv_item_type) == 3

@@ -24,7 +24,7 @@ class SegmentedControl(QWidget):
         self,
         options: Mapping[str, SettingValue],
         selected: SettingValue,
-        callback: Callable[[str], None],
+        callback: Callable[[str], bool | None],
         multi: bool = False,
     ) -> None:
         super().__init__()
@@ -59,18 +59,14 @@ class SegmentedControl(QWidget):
 
 
 class QChestTabWidget(QWidget):
-    def __init__(
-        self, model: GeneralModel, section: str, key: str, chest_tab_config: list[int], save: SaveSetting
-    ) -> None:
+    def __init__(self, model: GeneralModel, save: Callable[[str], bool]) -> None:
         super().__init__()
         self.model = model
-        self.section = section
-        self.key = key
         self._save = save
         self.all_checkboxes: list[CheckmarkCheckBox] = []
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
-        self.reset_values(chest_tab_config)
+        self.reset_values(model.check_chest_tabs)
 
     def reset_values(self, chest_tab_config: list[int]) -> None:
         while self.all_checkboxes:
@@ -87,33 +83,20 @@ class QChestTabWidget(QWidget):
 
     def _save_checked_tabs(self) -> None:
         active_tabs = [check_box.text() for check_box in self.all_checkboxes if check_box.isChecked()]
-        self._save(self.model, self.section, self.key, ",".join(active_tabs))
+        self._save(",".join(active_tabs))
 
 
-class QHotkeyWidget(QWidget):
-    def __init__(
-        self, model: BaseModel, section: str, key: str, current_value: SettingValue, save: SaveSetting
-    ) -> None:
-        super().__init__()
+class QHotkeyWidget(QPushButton):
+    def __init__(self, current_value: str, save: Callable[[str], bool]) -> None:
+        super().__init__(current_value)
         self._save = save
-        layout = QHBoxLayout()
-        layout.setContentsMargins(0, 0, 0, 0)
-        self.open_picker_button = QPushButton()
-        self.reset_values(current_value)
-        self.open_picker_button.clicked.connect(
-            lambda: self._launch_hotkey_dialog(model, section, key, self.open_picker_button.text())
-        )
-        self.open_picker_button.setProperty("hotkeyButton", True)  # ruff:ignore[FBT003]
-        layout.addWidget(self.open_picker_button)
-        self.setLayout(layout)
+        self.setProperty("hotkeyButton", True)  # ruff:ignore[FBT003]
+        self.clicked.connect(self._launch_hotkey_dialog)
 
-    def reset_values(self, current_value: SettingValue) -> None:
-        self.open_picker_button.setText(str(current_value))
-
-    def _launch_hotkey_dialog(self, model: BaseModel, section: str, key: str, current_value: str) -> None:
-        hotkey_dialog = HotkeyListenerDialog(self, current_value)
-        if hotkey_dialog.exec() and self._save(model, section, key, hotkey_dialog.hotkey):
-            self.open_picker_button.setText(hotkey_dialog.hotkey)
+    def _launch_hotkey_dialog(self) -> None:
+        dialog = HotkeyListenerDialog(self, self.text())
+        if dialog.exec() and self._save(dialog.hotkey):
+            self.setText(dialog.hotkey)
 
 
 class HotkeyListenerDialog(QDialog):
