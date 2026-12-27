@@ -18,10 +18,9 @@ from src.importing.pipeline import ExtractedBuild
 
 if TYPE_CHECKING:
     from src.importing.contracts import ImportRequest
-    from src.importing.d2core.catalog import CatalogStore
+    from src.importing.d2core.catalog import CatalogStore, Warn
     from src.type_aliases import JsonValue
 
-Warn = Callable[[str, str, str, str], None]
 type Selected = list[tuple[int, Mapping[str, JsonValue]]]
 
 
@@ -41,21 +40,20 @@ def normalize_build(
     if has_type(selected, "uniqueitem"):
         catalogs.load("uniqueItem")
     ensure_open()
-    aspect_selected = [item for item in selected if _has_base_aspect_attempt(item[1])]
+    options = request.options
+    aspect_selected = [
+        item for item in selected if options.import_aspect_upgrades and _has_base_aspect_attempt(item[1])
+    ]
     talisman_selected = [
         item
         for item in selected
-        if (request.options.import_charms and has_talisman_category(item[1], "charm"))
-        or (request.options.import_seals and has_talisman_category(item[1], "seal"))
+        if (options.import_charms and has_talisman_category(item[1], "charm"))
+        or (options.import_seals and has_talisman_category(item[1], "seal"))
     ]
-    paragon_selected = [item for item in selected if bool(item[1].get("paragon"))]
-    aspect_enabled = load_optional_catalog(
-        catalogs, "aspect", bool(aspect_selected) and request.options.import_aspect_upgrades, aspect_selected, warn
-    )
-    talisman_enabled = load_optional_catalog(catalogs, "talisman", bool(talisman_selected), talisman_selected, warn)
-    paragon_enabled = load_optional_catalog(
-        catalogs, "paragon", bool(paragon_selected) and request.options.export_paragon, paragon_selected, warn
-    )
+    paragon_selected = [item for item in selected if options.export_paragon and bool(item[1].get("paragon"))]
+    aspect_enabled = load_optional_catalog(catalogs, "aspect", aspect_selected, warn)
+    talisman_enabled = load_optional_catalog(catalogs, "talisman", talisman_selected, warn)
+    paragon_enabled = load_optional_catalog(catalogs, "paragon", paragon_selected, warn)
     normalized_class_name = class_name(raw_build.get("char"))
     normalized = []
     for index, raw_variant in selected:
@@ -67,8 +65,7 @@ def normalize_build(
             variant_name=name,
             class_name=normalized_class_name,
             catalogs=catalogs,
-            import_greater_affixes=request.options.import_greater_affixes,
-            require_greater_affixes=request.options.require_greater_affixes,
+            options=options,
             import_aspect_upgrades=aspect_enabled,
             warn=warn,
         )
@@ -76,20 +73,13 @@ def normalize_build(
             warn(OPTIONAL_NO_OUTPUT, name, "aspect", "")
         if talisman_enabled:
             charm_filters, seal_filters = normalize_talismans(
-                raw_variant,
-                variant_name=name,
-                catalogs=catalogs,
-                import_greater_affixes=request.options.import_greater_affixes,
-                require_greater_affixes=request.options.require_greater_affixes,
-                import_charms=request.options.import_charms,
-                import_seals=request.options.import_seals,
-                warn=warn,
+                raw_variant, variant_name=name, catalogs=catalogs, options=options, warn=warn
             )
             variant.charm_filters = charm_filters
             variant.seal_filters = seal_filters
-            if request.options.import_charms and has_talisman_category(raw_variant, "charm") and not charm_filters:
+            if options.import_charms and has_talisman_category(raw_variant, "charm") and not charm_filters:
                 warn(OPTIONAL_NO_OUTPUT, name, "charm", "")
-            if request.options.import_seals and has_talisman_category(raw_variant, "seal") and not seal_filters:
+            if options.import_seals and has_talisman_category(raw_variant, "seal") and not seal_filters:
                 warn(OPTIONAL_NO_OUTPUT, name, "seal", "")
         if paragon_enabled:
             paragon_steps = normalize_paragon(
@@ -144,24 +134,25 @@ def has_type(selected: Selected, item_type: str) -> bool:
 def resolve_variants(
     variants: Sequence[Mapping[str, JsonValue]], planner_variant: int | None, request: ImportRequest, warn: Warn
 ) -> Selected:
+    options = request.options
     available = list(enumerate(variants, start=1))
-    if request.options.multi_build and request.variant_selection is not None:
-        wanted = set(request.variant_selection.ids)
+    if options.multi_build and request.variant_selection is not None:
+        wanted = set(request.variant_selection)
         for value in wanted - {str(index) for index, _ in available}:
             warn(UNKNOWN_SELECTION, "", "selection", value)
         selected = [(index, value) for index, value in available if str(index) in wanted]
-    elif request.options.multi_build:
+    elif options.multi_build:
         selected = available
     else:
-        selected_index = planner_variant if planner_variant in {index for index, _ in available} else 1
-        selected = [(index, value) for index, value in available if index == selected_index]
+        index = planner_variant if planner_variant is not None and 1 <= planner_variant <= len(available) else 1
+        selected = available[index - 1 : index]
     if not selected:
         raise D2CoreImportError(NO_USABLE_VARIANT, "No selected d2core Variant could be resolved")
     return selected
 
 
-def load_optional_catalog(catalogs: CatalogStore, kind: str, enabled: bool, selected: Selected, warn: Warn) -> bool:
-    if not enabled:
+def load_optional_catalog(catalogs: CatalogStore, kind: str, selected: Selected, warn: Warn) -> bool:
+    if not selected:
         return False
     try:
         catalogs.load(kind)

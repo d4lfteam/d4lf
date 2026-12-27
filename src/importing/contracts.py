@@ -40,27 +40,16 @@ class ImportOptions:
 
 
 @dataclass(frozen=True, slots=True)
-class VariantSelection:
-    ids: tuple[str, ...]
-
-    def __contains__(self, value: str) -> bool:
-        return value in self.ids
-
-    def __bool__(self) -> bool:
-        return bool(self.ids)
-
-
-@dataclass(frozen=True, slots=True)
 class ImportRequest:
     url: str
     options: ImportOptions = field(default_factory=ImportOptions)
-    variant_selection: VariantSelection | None = None
+    variant_selection: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "url", self.url.strip().replace("\n", ""))
 
     def with_variant_selection(self, ids: tuple[str, ...]) -> ImportRequest:
-        return replace(self, variant_selection=VariantSelection(ids))
+        return replace(self, variant_selection=ids)
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +78,7 @@ class ImportSource(Protocol):
     @property
     def name(self) -> str: ...
 
-    def fetch_variants(self, request: ImportRequest) -> list[VariantMetadata]: ...
+    def fetch_variants(self, request: ImportRequest, /) -> list[VariantMetadata]: ...
 
     def import_build(self, request: ImportRequest) -> ImportResult: ...
 
@@ -99,18 +88,10 @@ class ClosableImportSource(Protocol):
     def close(self) -> None: ...
 
 
+@dataclass(slots=True, eq=False)
 class ImportSession:
-    # Reuse one adapter across variant discovery and import so they share the same source state.
-
-    __slots__ = ("_closed", "_source")
-
-    def __init__(self, source: ImportSource) -> None:
-        self._source = source
-        self._closed = False
-
-    @property
-    def closed(self) -> bool:
-        return self._closed
+    _source: ImportSource
+    closed: bool = field(default=False, init=False)
 
     def fetch_variants(self, request: ImportRequest) -> list[VariantMetadata]:
         return self._source.fetch_variants(request)
@@ -119,9 +100,9 @@ class ImportSession:
         return self._source.import_build(request)
 
     def close(self) -> None:
-        if self._closed:
+        if self.closed:
             return
-        self._closed = True
+        self.closed = True
         if isinstance(self._source, ClosableImportSource):
             self._source.close()
 

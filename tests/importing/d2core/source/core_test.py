@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from src.game_data import GameCatalog
-from src.importing import ImportOptions, ImportRequest, VariantSelection
+from src.importing import ImportOptions, ImportRequest
 from src.importing.d2core import D2CoreImportSource
 from src.importing.d2core.browser import BrowserSnapshot
 from src.importing.d2core.errors import PRIVATE_ACCESS, D2CoreImportError
@@ -106,7 +106,7 @@ def test_source_discovers_all_variants_and_imports_selected_snapshot_once(mocker
         ImportRequest(
             url=request.url,
             options=ImportOptions(multi_build=True, custom_file_name="offline"),
-            variant_selection=VariantSelection(("3", "1", "3")),
+            variant_selection=("3", "1", "3"),
         )
     )
 
@@ -180,7 +180,7 @@ def test_source_fetches_optional_catalogs_only_for_enabled_supported_data(mocker
         ImportRequest(
             "https://d2core.com/d4/planner?bd=offline",
             options=ImportOptions(multi_build=True, custom_file_name="offline"),
-            variant_selection=VariantSelection(("1", "2")),
+            variant_selection=("1", "2"),
         )
     )
     assert [url.split("?", maxsplit=1)[0].rsplit("/", maxsplit=1)[-1] for url in catalog.urls] == [
@@ -253,7 +253,7 @@ def test_discovery_boundary_fixture_imports_usable_variants_and_skips_narrative(
         ImportRequest(
             "https://d2core.com/d4/planner?bd=2216",
             options=ImportOptions(multi_build=True, custom_file_name="boundary", export_paragon=True),
-            variant_selection=VariantSelection(tuple(str(index) for index in range(1, 6))),
+            variant_selection=tuple(str(index) for index in range(1, 6)),
         ),
     )
 
@@ -271,7 +271,7 @@ def test_supported_module_fixture_imports_its_matrix_offline(mocker) -> None:
             options=ImportOptions(
                 multi_build=True, custom_file_name="matrix", import_greater_affixes=True, export_paragon=True
             ),
-            variant_selection=VariantSelection(tuple(str(index) for index in range(1, 10))),
+            variant_selection=tuple(str(index) for index in range(1, 10)),
         ),
     )
 

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from lxml import etree
 
-from src.importing.contracts import ImportRequest, ImportResult, VariantMetadata, VariantSelection
+from src.importing.contracts import ImportRequest, ImportResult, VariantMetadata
 from src.importing.d4builds.constants import BASE_URL, BUILD_OVERVIEW_XPATH, PAPERDOLL_XPATH
 from src.importing.d4builds.metadata import D4BuildsError, _extract_build_metadata
 from src.importing.d4builds.variants import extract_variant
@@ -54,7 +54,7 @@ def _variant_key(loaded_page: _LoadedVariantPage) -> str:
 
 
 def _iter_variant_pages(
-    url: str, driver: WebDriver, *, selection: VariantSelection | None = None, wait_for_paperdoll: bool = False
+    url: str, driver: WebDriver, *, selection: tuple[str, ...] | None = None, wait_for_paperdoll: bool = False
 ) -> Iterator[tuple[int, _LoadedVariantPage]]:
     seen_variant_keys: set[str] = set()
     for variant_index in range(MAX_VARIANTS):
@@ -115,9 +115,6 @@ def import_d4builds(request: ImportRequest, driver: WebDriver) -> ImportResult |
                 variant_name=final_page.variant_name,
             )
         )
-
-        if not request.options.multi_build:
-            break
 
     if request.options.multi_build and len(variants) == MAX_VARIANTS:
         LOGGER.warning("Stopped D4Builds import after %s variants", MAX_VARIANTS)

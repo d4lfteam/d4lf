@@ -1,4 +1,5 @@
 from src.game_data import GameCatalog
+from src.importing import ImportOptions
 from src.importing.d2core.catalog import CatalogStore
 from src.importing.d2core.optional import normalize_talismans
 
@@ -33,10 +34,7 @@ def test_disabled_talisman_category_is_silent() -> None:
         },
         variant_name="Variant 1",
         catalogs=catalogs,
-        import_greater_affixes=False,
-        require_greater_affixes=False,
-        import_charms=True,
-        import_seals=False,
+        options=ImportOptions(import_seals=False),
         warn=warn,
     )
 
@@ -63,10 +61,7 @@ def test_charm_set_and_unique_claim_is_rejected_even_when_set_join_is_missing() 
         {"charms": [{"type": "Charm", "key": "charm-key", "itemQuality": "Unique"}]},
         variant_name="Variant 1",
         catalogs=catalogs,
-        import_greater_affixes=False,
-        require_greater_affixes=False,
-        import_charms=True,
-        import_seals=True,
+        options=ImportOptions(),
         warn=lambda *warning: warnings.append(warning),
     )
 

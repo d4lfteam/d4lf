@@ -8,6 +8,7 @@ from src.importing.filters import create_charm_filter, create_seal_filter
 from src.perception import correct_name
 
 if TYPE_CHECKING:
+    from src.importing.contracts import ImportOptions
     from src.importing.d2core.catalog import CatalogStore, Warn
     from src.item import Affix
     from src.profiles import CharmFilterModel, SealFilterModel
@@ -33,10 +34,7 @@ def normalize_talismans(
     *,
     variant_name: str,
     catalogs: CatalogStore,
-    import_greater_affixes: bool,
-    require_greater_affixes: bool,
-    import_charms: bool,
-    import_seals: bool,
+    options: ImportOptions,
     warn: Warn,
 ) -> tuple[list[CharmFilterModel], list[SealFilterModel]]:
     charm_filters: list[CharmFilterModel] = []
@@ -52,7 +50,7 @@ def normalize_talismans(
             warn(OPTIONAL_ENTRY_JOIN, variant_name, "talisman", source_type)
             continue
         is_seal = category == "seal"
-        if not (import_seals if is_seal else import_charms):
+        if not (options.import_seals if is_seal else options.import_charms):
             continue
         record = cast("Mapping[str, JsonValue]", catalog.get(category, {})).get(str(source_entry.get("key")))
         if not isinstance(record, Mapping):
@@ -69,8 +67,7 @@ def normalize_talismans(
             category=category,
             catalog=catalog,
             variant_name=variant_name,
-            import_greater_affixes=import_greater_affixes,
-            require_greater_affixes=require_greater_affixes,
+            options=options,
             warn=warn,
         )
         if filter_model is None:
@@ -89,8 +86,7 @@ def _normalize_talisman(
     category: str,
     catalog: Mapping[str, JsonValue],
     variant_name: str,
-    import_greater_affixes: bool,
-    require_greater_affixes: bool,
+    options: ImportOptions,
     warn: Warn,
 ) -> CharmFilterModel | SealFilterModel | None:
     unique_name = None
@@ -116,7 +112,7 @@ def _normalize_talisman(
             if not isinstance(raw_mod, Mapping):
                 continue
             key = str(raw_mod.get("name", ""))
-            affix = build_mod_affix(raw_mod, affix_records.get(key), mapping, import_greater_affixes)
+            affix = build_mod_affix(raw_mod, affix_records.get(key), mapping, options.import_greater_affixes)
             if affix is None:
                 warn(OPTIONAL_ENTRY_JOIN, variant_name, category, key or "unknown")
                 continue
@@ -124,10 +120,12 @@ def _normalize_talisman(
     if not affixes and unique_name is None and set_name is None:
         return None
     if category == "seal":
-        result = create_seal_filter(affixes=affixes, require_gas=require_greater_affixes, unique_name=unique_name)
+        result = create_seal_filter(
+            affixes=affixes, require_gas=options.require_greater_affixes, unique_name=unique_name
+        )
     else:
         result = create_charm_filter(
-            affixes=affixes, require_gas=require_greater_affixes, unique_name=unique_name, set_name=set_name
+            affixes=affixes, require_gas=options.require_greater_affixes, unique_name=unique_name, set_name=set_name
         )
     rarity = _rarity(quality)
     if rarity is not None:

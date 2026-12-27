@@ -1,4 +1,5 @@
 from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
+from src.importing import ImportOptions
 from src.importing.d2core.catalog import CatalogStore
 from src.importing.d2core.equipment import _canonical_aspect_name, _item_type, normalize_variant
 
@@ -32,8 +33,7 @@ def test_unique_equipment_type_comes_from_joined_catalog_not_payload_label() -> 
         variant_name="Variant 1",
         class_name="Druid",
         catalogs=catalogs,
-        import_greater_affixes=False,
-        require_greater_affixes=False,
+        options=ImportOptions(),
         import_aspect_upgrades=False,
         warn=lambda *_args: None,
     )
@@ -93,8 +93,7 @@ def test_current_d2core_catalog_schema_preserves_english_helm_stats() -> None:
         variant_name="Variant 1",
         class_name="Druid",
         catalogs=catalogs,
-        import_greater_affixes=True,
-        require_greater_affixes=False,
+        options=ImportOptions(import_greater_affixes=True),
         import_aspect_upgrades=False,
         warn=lambda *_args: None,
     )
@@ -117,8 +116,7 @@ def test_non_unique_item_keeps_safe_type_when_all_affix_joins_fail() -> None:
         variant_name="Variant 1",
         class_name="Druid",
         catalogs=catalogs,
-        import_greater_affixes=False,
-        require_greater_affixes=False,
+        options=ImportOptions(),
         import_aspect_upgrades=False,
         warn=lambda *_args: None,
     )
@@ -136,8 +134,7 @@ def test_missing_aspect_join_uses_optional_warning_code() -> None:
         variant_name="Variant 1",
         class_name="Druid",
         catalogs=catalogs,
-        import_greater_affixes=False,
-        require_greater_affixes=False,
+        options=ImportOptions(),
         import_aspect_upgrades=True,
         warn=lambda *warning: warnings.append(warning),
     )

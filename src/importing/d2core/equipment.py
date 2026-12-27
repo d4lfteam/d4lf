@@ -16,6 +16,7 @@ from src.importing.pipeline import Variant
 from src.profiles import AspectUniqueFilterModel, ItemFilterModel
 
 if TYPE_CHECKING:
+    from src.importing.contracts import ImportOptions
     from src.importing.d2core.catalog import CatalogStore, Warn
     from src.item import Affix
     from src.type_aliases import JsonObject, JsonValue
@@ -53,8 +54,7 @@ def normalize_variant(
     variant_name: str,
     class_name: str,
     catalogs: CatalogStore,
-    import_greater_affixes: bool,
-    require_greater_affixes: bool,
+    options: ImportOptions,
     import_aspect_upgrades: bool,
     warn: Warn,
 ) -> Variant:
@@ -74,8 +74,7 @@ def normalize_variant(
             class_name=class_name,
             affixes=affix_catalog,
             uniques=unique_catalog,
-            import_greater_affixes=import_greater_affixes,
-            require_greater_affixes=require_greater_affixes,
+            options=options,
             warn=warn,
             variant_name=variant_name,
         )
@@ -111,8 +110,7 @@ def _normalize_item(
     class_name: str,
     affixes: Mapping[str, JsonValue],
     uniques: Mapping[str, JsonValue],
-    import_greater_affixes: bool,
-    require_greater_affixes: bool,
+    options: ImportOptions,
     warn: Warn,
     variant_name: str,
 ) -> tuple[ItemFilterModel | None, str | None]:
@@ -140,7 +138,7 @@ def _normalize_item(
             if not isinstance(mod, Mapping):
                 continue
             affix = build_mod_affix(
-                mod, _catalog_record(affixes, mod.get("name")), GameCatalog().affix_dict, import_greater_affixes
+                mod, _catalog_record(affixes, mod.get("name")), GameCatalog().affix_dict, options.import_greater_affixes
             )
             if affix is None:
                 warn(EQUIPMENT_JOIN, variant_name, "equipment", str(mod.get("name", "")) or "unknown")
@@ -152,7 +150,7 @@ def _normalize_item(
         item_filter.unique_aspect = [AspectUniqueFilterModel(name=unique_name)]
     if normalized_affixes:
         item_filter.affix_pool = create_item_affix_pool(normalized_affixes, unique_like=unique_like)
-        update_mingreateraffixcount(item_filter, require_greater_affixes)
+        update_mingreateraffixcount(item_filter, options.require_greater_affixes)
     hint = weapon_slot_name_hint(item_filter, slot)
     return item_filter, hint
 

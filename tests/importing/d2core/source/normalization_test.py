@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from src.importing import ImportOptions, ImportRequest, VariantSelection
+from src.importing import ImportOptions, ImportRequest
 from src.importing.d2core import D2CoreImportSource
 from src.importing.d2core.browser import BrowserSnapshot
 from src.importing.d2core.catalog import CatalogStore
@@ -51,7 +51,7 @@ def test_multi_variant_resolution_preserves_source_order_and_warns_unknown_ids()
     request = ImportRequest(
         "https://d2core.com/d4/planner?bd=offline",
         options=ImportOptions(multi_build=True),
-        variant_selection=VariantSelection(("3", "1", "3", "9")),
+        variant_selection=("3", "1", "3", "9"),
     )
 
     def warn(code: str, variant: str, module: str, key: str) -> None:

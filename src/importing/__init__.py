@@ -16,7 +16,6 @@ from src.importing.contracts import (
     ImportSession,
     ImportSourceError,
     VariantMetadata,
-    VariantSelection,
     assemble_profile_file_name,
 )
 from src.importing.gui import ImporterWindow
@@ -42,7 +41,6 @@ __all__ = [
     "ImportSourceError",
     "UnsupportedImportSourceError",
     "VariantMetadata",
-    "VariantSelection",
     "assemble_profile_file_name",
     "create_importer_window",
     "import_build",

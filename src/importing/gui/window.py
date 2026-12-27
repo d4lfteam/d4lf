@@ -117,68 +117,52 @@ class ImporterWindow(QMainWindow):
         layout.addLayout(row)
 
     def _build_options(self, layout: QVBoxLayout) -> None:
-        self.import_aspect_upgrades_checkbox = self._generate_checkbox(
-            "Import Aspect Upgrades",
-            "import_aspect_upgrades",
-            "If legendary aspects are in the build, do you want an aspect upgrades section generated for them?",
-            default=True,
-        )
-        self.import_charms_checkbox = self._generate_checkbox(
-            "Import Charms",
-            "import_charms",
-            "If a build has charms, should they be included in the imported profile? D4Guides requires Google Chrome for this option.",
-            default=True,
-        )
-        self.import_seals_checkbox = self._generate_checkbox(
-            "Import Seals",
-            "import_seals",
-            "If a build has seals, should they be included in the imported profile? D4Guides requires Google Chrome for this option.",
-            default=True,
-        )
-        self.add_to_profiles_checkbox = self._generate_checkbox(
-            "Add to profiles",
-            "add_to_profiles",
-            "Do you want to add this build to your active profiles upon generating?",
-        )
-        self.import_gas_checkbox = self._generate_checkbox(
-            "Include GAs",
-            "import_greater_affixes",
-            "Include the greater affix tags from the build, making it look for GAs?",
-        )
-        self.require_all_gas_checkbox = self._generate_checkbox(
-            "Require all GAs", "require_all_greater_affixes", "Are the GAs required to match the item?"
-        )
-        self.export_paragon_checkbox = self._generate_checkbox(
-            "Import Paragon", "export_paragon", "Import paragon boards for the paragon overlay?"
-        )
-        self.multi_build_checkbox = self._generate_checkbox(
-            "Multi Build Import", "multi_build_import", "Import multiple builds from the link?"
-        )
-
-        self._update_greater_affix_dependency()
-        self.import_gas_checkbox.stateChanged.connect(self._update_greater_affix_dependency)
         grid = QGridLayout()
         grid.setContentsMargins(0, 10, 0, 10)
         grid.setSpacing(10)
-        grid.addWidget(self.import_aspect_upgrades_checkbox, 0, 0)
-        grid.addWidget(self.import_charms_checkbox, 0, 1)
-        grid.addWidget(self.import_seals_checkbox, 0, 2)
-        grid.addWidget(self.import_gas_checkbox, 1, 0)
-        grid.addWidget(self.require_all_gas_checkbox, 1, 1)
-        grid.addWidget(self.export_paragon_checkbox, 1, 2)
-        grid.addWidget(self.add_to_profiles_checkbox, 2, 0)
-        grid.addWidget(self.multi_build_checkbox, 2, 1)
         layout.addLayout(grid)
 
-    def _generate_checkbox(
-        self, name: str, setting: str, description: str, *, default: bool = False
-    ) -> CheckmarkCheckBox:
-        checkbox = CheckmarkCheckBox(name)
-        val = self.settings.value(setting, default)
-        checkbox.setChecked(str(val).casefold() == "true")
-        checkbox.setToolTip(description)
-        checkbox.stateChanged.connect(lambda: self.settings.setValue(setting, checkbox.isChecked()))
-        return checkbox
+        def option(name: str, key: str, tooltip: str, *, default: bool = False) -> CheckmarkCheckBox:
+            box = CheckmarkCheckBox(name)
+            box.setChecked(str(self.settings.value(key, default)).casefold() == "true")
+            box.setToolTip(tooltip)
+            box.toggled.connect(lambda checked: self.settings.setValue(key, checked))
+            grid.addWidget(box, *divmod(grid.count(), 3))
+            return box
+
+        self.import_aspect_upgrades_checkbox = option(
+            "Import Aspect Upgrades",
+            "import_aspect_upgrades",
+            "Include legendary aspect upgrades from the build.",
+            default=True,
+        )
+        self.import_charms_checkbox = option(
+            "Import Charms",
+            "import_charms",
+            "Include charms. D4Guides requires Google Chrome for this option.",
+            default=True,
+        )
+        self.import_seals_checkbox = option(
+            "Import Seals",
+            "import_seals",
+            "Include seals. D4Guides requires Google Chrome for this option.",
+            default=True,
+        )
+        self.import_gas_checkbox = option(
+            "Include GAs", "import_greater_affixes", "Import greater affix tags from the build."
+        )
+        self.require_all_gas_checkbox = option(
+            "Require all GAs", "require_all_greater_affixes", "Require all tagged greater affixes to match."
+        )
+        self.export_paragon_checkbox = option(
+            "Import Paragon", "export_paragon", "Import boards for the Paragon overlay."
+        )
+        self.add_to_profiles_checkbox = option("Add to profiles", "add_to_profiles", "Activate the generated profile.")
+        self.multi_build_checkbox = option(
+            "Multi Build Import", "multi_build_import", "Import multiple builds from the link."
+        )
+        self._update_greater_affix_dependency()
+        self.import_gas_checkbox.stateChanged.connect(self._update_greater_affix_dependency)
 
     def _update_greater_affix_dependency(self) -> None:
         enabled = self.import_gas_checkbox.isChecked()
@@ -205,7 +189,7 @@ class ImporterWindow(QMainWindow):
     def _generate_button_click(self) -> None:
         self.log_output.clear()
         request = ImportRequest(
-            url=self.input_box.text().strip(),
+            url=self.input_box.text(),
             options=ImportOptions(
                 import_aspect_upgrades=self.import_aspect_upgrades_checkbox.isChecked(),
                 import_charms=self.import_charms_checkbox.isChecked(),
@@ -261,8 +245,7 @@ class ImporterWindow(QMainWindow):
         selected_ids = select_variants_dialog(self, variants, "the build guide")
         if selected_ids is None or not selected_ids:
             LOGGER.info("No variants selected or dialog cancelled, aborting import.")
-            self._waiting_for_user_selection = False
-            self._on_worker_finished()
+            self._on_persist_finished()
             return
         LOGGER.info(f"User selected {len(selected_ids)} variant(s). Generating...")
         self.generate_button.setText("Saving...")
