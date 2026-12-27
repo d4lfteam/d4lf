@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from src.item import Item
 
 from . import listener as _listener
-from .capture.core import Cam
+from .capture.core import Cam, WindowROI
 from .geometry import (
     DiagnosticLocatorResult,
     LocatedMarker,
@@ -18,6 +18,9 @@ from .geometry import (
     locate_affix_markers_with_diagnostics,
 )
 from .image import compare_histograms, crop
+from .listener import info as tts_info
+from .listener import items as tts_items
+from .listener import start_connection
 from .matching import SearchArgs, SearchConfig, SearchResult, TemplateMatch, match_grayscale_regions, search
 from .parser.item import parse_item_text
 from .polling import run_until_condition
@@ -33,11 +36,9 @@ from .tooltip import (
 )
 from .tooltip.texture import BulletSearchTrace
 
-Publisher = _listener.Publisher
-
 
 def read_latest_item() -> Item | None:
-    return parse_item_text(list(_listener.STATE.last_item))
+    return parse_item_text(latest_item_lines())
 
 
 def latest_item_lines() -> list[str]:
@@ -46,10 +47,6 @@ def latest_item_lines() -> list[str]:
 
 def is_connected() -> bool:
     return _listener.STATE.connected
-
-
-def start_connection() -> None:
-    _listener.start_connection()
 
 
 def capture(force_new: bool = False, *, region: tuple[int, int, int, int] | None = None) -> np.ndarray:
@@ -64,9 +61,8 @@ def game_window_ready() -> bool:
     return Cam().is_offset_set()
 
 
-def game_window_roi() -> dict[str, int]:
-    roi = Cam().window_roi
-    return {"top": roi["top"], "left": roi["left"], "width": roi["width"], "height": roi["height"]}
+def game_window_roi() -> WindowROI:
+    return Cam().window_roi.copy()
 
 
 def monitor_to_window(coordinate: Sequence[int | float] | np.ndarray) -> np.ndarray:
@@ -96,7 +92,6 @@ __all__ = [
     "LocatedMarker",
     "LocatorDiagnostics",
     "LocatorResult",
-    "Publisher",
     "SearchArgs",
     "SearchConfig",
     "SearchResult",
@@ -131,6 +126,8 @@ __all__ = [
     "start_connection",
     "to_grid",
     "tooltip_region",
+    "tts_info",
+    "tts_items",
     "update_window_position",
     "window_to_monitor",
 ]

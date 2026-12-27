@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from src.overlay.settings import InfoSettings, capture_revision, load_settings, save_settings
-from src.perception import Publisher
+from src.perception import tts_info
 from src.singleton import singleton
 
 StatsListener = Callable[["StatsSnapshot"], None]
@@ -58,17 +58,12 @@ class _SessionStats:
         self.last_gold: int | None = None
         self.last_exp: int | None = None
         self.max_exp: int | None = None
-        self._subscribed = False
 
     def subscribe(self) -> None:
-        if not self._subscribed:
-            Publisher().subscribe_info(self.on_info_stat)
-            self._subscribed = True
+        tts_info.subscribe(self.on_info_stat)
 
     def unsubscribe(self) -> None:
-        if self._subscribed:
-            Publisher().unsubscribe_info(self.on_info_stat)
-            self._subscribed = False
+        tts_info.unsubscribe(self.on_info_stat)
 
     def reset_gold(self) -> None:
         self.total_gold = 0
@@ -102,15 +97,13 @@ class _SessionStats:
             self._capture_revision = revision
         config = self._capture_settings
         text = raw_line.lower()
-        capture_gold = config.capture_gold_stats
-        capture_exp = config.capture_exp_stats
-        if not capture_gold and not capture_exp:
+        if not config.capture_gold_stats and not config.capture_exp_stats:
             return
         if "gold" in text and not any(
             word in text for word in ("sell value", "repair", "cost", "price", "buy", "fee", "spent", "purchase")
         ):
             match = re.search(r"([0-9,.]+)\s+Gold", raw_line, re.IGNORECASE)
-            if not match or not capture_gold:
+            if not match or not config.capture_gold_stats:
                 return
             value = int(re.sub(r"\D", "", match.group(1)))
             if self.last_gold is None:
@@ -127,18 +120,20 @@ class _SessionStats:
             )
             self.pending_gold = value
             if self.gold_verify_count >= GOLD_VERIFICATIONS_REQUIRED:
-                if not (self.last_gold > 0 and value > self.last_gold * 10 and value > LARGE_GOLD_THRESHOLD) and not (
-                    value < self.last_gold * 0.01 and self.last_gold > LARGE_GOLD_THRESHOLD
+                if value > self.last_gold and not (
+                    self.last_gold > 0 and value > self.last_gold * 10 and value > LARGE_GOLD_THRESHOLD
                 ):
-                    self.total_gold += max(0, value - self.last_gold)
+                    self.total_gold += value - self.last_gold
                 self.last_gold = value
                 self.pending_gold = None
                 self.gold_verify_count = 0
                 self._persist()
                 _notify(StatsSnapshot(gph=self._rate(self.total_gold), total_gained=self.total_gold))
             return
+        if not config.capture_exp_stats:
+            return
         match = re.search(r"Experience:\s+([0-9,.]+)\s+/\s+([0-9,.]+)", raw_line, re.IGNORECASE)
-        if "experience" not in text or not match or not capture_exp:
+        if not match:
             return
         value, maximum = (int(re.sub(r"\D", "", part)) for part in match.groups())
         if self.last_exp is None:

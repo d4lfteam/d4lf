@@ -9,7 +9,6 @@ from src.automation.inventory import Inventory, SlotGrid
 from src.automation.mouse import Mouse
 from src.automation.window import WindowSpec, is_window_foreground
 from src.perception import (
-    Publisher,
     SearchArgs,
     SearchConfig,
     abs_window_to_monitor,
@@ -19,6 +18,7 @@ from src.perception import (
     parse_item_text,
     search,
     to_grid,
+    tts_items,
     window_to_monitor,
 )
 from src.settings import get_settings, get_ui_coordinates
@@ -125,15 +125,14 @@ class Stash(Inventory):
 
     def _wait_for_item(self, target: np.ndarray, timeout: float) -> Item | None:
         messages: Queue[list[str]] = Queue()
-        publisher = Publisher()
         if not is_window_foreground(self.window):
             raise InterruptedError
-        publisher.subscribe_item(messages.put)
+        tts_items.subscribe(messages.put)
         try:
             Mouse.move_direct(*target)
             lines = messages.get(timeout=timeout)
         finally:
-            publisher.unsubscribe_item(messages.put)
+            tts_items.unsubscribe(messages.put)
         if not messages.empty() or not is_window_foreground(self.window) or not Mouse.at(*target):
             raise InterruptedError
         return parse_item_text(lines)

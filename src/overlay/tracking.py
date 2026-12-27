@@ -1,6 +1,5 @@
 import threading
 import time
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from src.automation import move_pointer
@@ -15,20 +14,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 
-def _not_busy() -> bool:
-    return False
-
-
-@dataclass
-class _TrackingState:
-    busy_checker: Callable[[], bool] = _not_busy
-
-
-_STATE = _TrackingState()
-
-
 def set_busy_checker(checker: Callable[[], bool]) -> None:
-    _STATE.busy_checker = checker
+    InventoryExpTracker().busy_checker = checker
 
 
 def _hover_experience_balance(config: InfoSettings) -> None:
@@ -45,11 +32,12 @@ def _hover_experience_balance(config: InfoSettings) -> None:
 @singleton
 class InventoryExpTracker:
     def __init__(self) -> None:
+        self.busy_checker: Callable[[], bool] = lambda: False
         self.last_hover_time = 0.0
         self.hover_active = False
 
     def on_inventory_open(self) -> None:
-        if self.hover_active or _STATE.busy_checker() or not BOSS_TIMER_SLOT.is_open():
+        if self.hover_active or self.busy_checker() or not BOSS_TIMER_SLOT.is_open():
             return
         config = load_settings()
         if not config.capture_exp_stats or not config.check_exp_on_inventory_open:

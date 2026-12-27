@@ -66,7 +66,7 @@ class _OverlayCore(BossTimerContract):
 
         self._flash_toggle = False
         self._setup_ui()
-        self._bind_events()
+        self._recursive_bind_drag(self)
         self._update_timers()
 
         self._session_stats = SessionStats()

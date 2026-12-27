@@ -87,67 +87,16 @@ def locate_affix_markers(
     matched_affixes: list[Affix],
     aspect_matched: bool = False,
     short_separator_match: TemplateMatch | None = None,
-) -> LocatorResult:
-    return _locate_affix_markers_core(tooltip_image, item, matched_affixes, aspect_matched, short_separator_match, None)
-
-
-def locate_affix_markers_with_diagnostics(
-    *,
-    tooltip_image: np.ndarray,
-    item: Item,
-    matched_affixes: list[Affix],
-    aspect_matched: bool = False,
-    short_separator_match: TemplateMatch | None = None,
-) -> DiagnosticLocatorResult:
-    diagnostics = LocatorDiagnostics()
-    result = _locate_affix_markers_core(
-        tooltip_image, item, matched_affixes, aspect_matched, short_separator_match, diagnostics
-    )
-    return DiagnosticLocatorResult(result, diagnostics)
-
-
-def _locate_affix_markers_core(
-    tooltip_image: np.ndarray,
-    item: Item,
-    matched_affixes: list[Affix],
-    aspect_matched: bool,
-    short_separator_match: TemplateMatch | None,
-    diagnostics: LocatorDiagnostics | None,
+    diagnostics: LocatorDiagnostics | None = None,
 ) -> LocatorResult:
     if not matched_affixes and not aspect_matched:
         return LocatorResult(markers=[], reliable=True)
 
-    all_markers = _locate_tts_guided_template(
-        tooltip_image, item, matched_affixes, aspect_matched, short_separator_match, diagnostics
-    )
-    if all_markers is None:
-        return LocatorResult(markers=[], reliable=False)
-
-    selected = _select_requested_markers(item, matched_affixes, aspect_matched, all_markers)
-    reliable = not aspect_matched or any(marker.kind == "aspect" for marker in selected)
-    if diagnostics is not None:
-        diagnostics.all_markers = all_markers
-        diagnostics.selected_markers = selected
-        if not reliable:
-            diagnostics.failure_reason = "missing_aspect_marker"
-    return LocatorResult(markers=selected if reliable else [], reliable=reliable)
-
-
-def _locate_tts_guided_template(
-    tooltip_image: np.ndarray,
-    item: Item,
-    matched_affixes: list[Affix],
-    aspect_matched: bool,
-    short_separator_match: TemplateMatch | None,
-    diagnostics: LocatorDiagnostics | None,
-) -> list[LocatedMarker] | None:
-    separator_match = (
-        short_separator_match if short_separator_match is not None else texture.find_seperator_short(tooltip_image)
-    )
+    separator_match = short_separator_match or texture.find_seperator_short(tooltip_image)
     if separator_match is None:
         if diagnostics is not None:
             diagnostics.failure_reason = "missing_separator"
-        return None
+        return LocatorResult(markers=[], reliable=False)
 
     if diagnostics is not None:
         diagnostics.separator = separator_match
@@ -174,7 +123,7 @@ def _locate_tts_guided_template(
         if len(affix_bullets) < expected_affix_rows:
             if diagnostics is not None:
                 diagnostics.failure_reason = "insufficient_affix_rows"
-            return None
+            return LocatorResult(markers=[], reliable=False)
 
         markers.extend(
             LocatedMarker(kind="affix", index=index, center=match.center, confidence=match.score)
@@ -195,7 +144,34 @@ def _locate_tts_guided_template(
             best_match = max(aspect_bullets, key=lambda match: match.score)
             markers.append(LocatedMarker(kind="aspect", index=0, center=best_match.center, confidence=best_match.score))
 
-    return markers
+    selected = _select_requested_markers(item, matched_affixes, aspect_matched, markers)
+    reliable = not aspect_matched or any(marker.kind == "aspect" for marker in selected)
+    if diagnostics is not None:
+        diagnostics.all_markers = markers
+        diagnostics.selected_markers = selected
+        if not reliable:
+            diagnostics.failure_reason = "missing_aspect_marker"
+    return LocatorResult(markers=selected if reliable else [], reliable=reliable)
+
+
+def locate_affix_markers_with_diagnostics(
+    *,
+    tooltip_image: np.ndarray,
+    item: Item,
+    matched_affixes: list[Affix],
+    aspect_matched: bool = False,
+    short_separator_match: TemplateMatch | None = None,
+) -> DiagnosticLocatorResult:
+    diagnostics = LocatorDiagnostics()
+    result = locate_affix_markers(
+        tooltip_image=tooltip_image,
+        item=item,
+        matched_affixes=matched_affixes,
+        aspect_matched=aspect_matched,
+        short_separator_match=short_separator_match,
+        diagnostics=diagnostics,
+    )
+    return DiagnosticLocatorResult(result, diagnostics)
 
 
 def _select_requested_markers(
