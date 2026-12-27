@@ -53,7 +53,8 @@ POSITIONS = (
         rel_descr_search_left=np.array([-920, 0, 150, 1760]),
         rel_descr_search_right=np.array([60, 0, 120, 1760]),
         rel_fav_flag=np.array([8, 6, 16, 20]),
-        slots_8x1=np.array([1166, 165, 125, 1462]),
+        # Keep the full 40-pixel magic corner inside the vendor search area at 1080p.
+        slots_8x1=np.array([1178, 165, 125, 1462]),
         slots_3x11=np.array([2536, 1444, 1214, 486]),
         slots_5x10=np.array([92, 538, 1224, 972]),
         sort_icon=np.array([2440, 1332, 126, 124]),

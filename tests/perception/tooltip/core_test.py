@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from src.automation import SlotGrid
 from src.perception.matching.models import SearchResult, TemplateMatch
 from src.perception.tooltip.core import (
     DescrDetection,
@@ -9,7 +10,10 @@ from src.perception.tooltip.core import (
     confirmation_crop,
     find_descr_with_diagnostics,
     get_separator_match_in_crop,
+    tooltip_region,
 )
+from src.settings import get_ui_coordinates
+from src.tools.replay.common import game_resolution
 
 
 def _make_match(
@@ -17,6 +21,24 @@ def _make_match(
 ) -> TemplateMatch:
     resolved_region = region if region is not None else [center[0], center[1], 1, 1]
     return TemplateMatch(center=center, name=name, region=resolved_region, score=score)
+
+
+def test_vendor_search_includes_full_magic_corner_at_1080p():
+    with game_resolution("1920x1080"):
+        anchor = SlotGrid.VENDOR.centers()[2]
+        left, _, width, height = tooltip_region(anchor)
+        frame = np.zeros((height, width, 4), np.uint8)
+        name = "item_top_left_magic_1080p_special"
+        pixels = get_ui_coordinates().templates[name].img_bgr
+        assert pixels is not None
+        h, w = pixels.shape[:2]
+        # The weapons vendor's third offer placed the corner here in a 1080p capture.
+        x, y = 667 - left, 174
+        frame[y : y + h, x : x + w, :3] = pixels
+        corner = find_descr_with_diagnostics(frame, anchor, left).top_left_match
+        assert corner is not None
+        assert corner.name == name
+        assert corner.region == [x, y, w, h]
 
 
 def test_choose_best_match_selects_closest_match() -> None:
