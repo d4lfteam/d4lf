@@ -4,8 +4,6 @@ import re
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-import lxml.html
-
 from src.importing.contracts import ImportSourceError
 from src.importing.web import get_with_retry
 
@@ -61,11 +59,10 @@ def load_planner(url: str) -> PlannerBuild:
 
 
 def _planner_link_from_guide(url: str) -> str:
-    page = lxml.html.fromstring(get_with_retry(url=url).text)
-    for script in page.findall(".//div[@id='root']/script"):
-        text = script.text or ""
-        if text.startswith(BUILD_SCRIPT_PREFIX) and (link := PLANNER_LINK_REGEX.search(text)):
-            return link.group()
+    # The libxml2 version in the Windows build of lxml drops this script from some guides, so search the raw page.
+    page_state = get_with_retry(url=url).text.partition(BUILD_SCRIPT_PREFIX)[2]
+    if link := PLANNER_LINK_REGEX.search(page_state):
+        return link.group()
     msg = "Couldn't resolve a planner profile from this Maxroll build guide. Use the planner link directly and please report a bug."
     LOGGER.error(msg)
     raise MaxrollError(msg)
