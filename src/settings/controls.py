@@ -7,7 +7,7 @@ from PyQt6.QtCore import QCoreApplication, QSignalBlocker
 from PyQt6.QtWidgets import QCheckBox, QLineEdit, QMessageBox, QSpinBox, QWidget
 
 from src.desktop.widgets import CheckmarkCheckBox, IgnoreScrollWheelComboBox
-from src.settings import GeneralModel, MoveItemsType
+from src.settings import IS_FROZEN, GeneralModel, MoveItemsType
 from src.settings.widgets import QChestTabWidget, QHotkeyWidget, SaveSetting, SegmentedControl
 
 if TYPE_CHECKING:
@@ -84,7 +84,7 @@ def prompt_restart(parent: QWidget) -> None:
     msg.exec()
     if msg.clickedButton() is not restart_button:
         return
-    command = [sys.executable, *sys.argv[1:]] if getattr(sys, "frozen", False) else [sys.executable, *sys.argv]
+    command = [sys.executable, *sys.argv[1:]] if IS_FROZEN else [sys.executable, *sys.argv]
     creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
     subprocess.Popen(command, creationflags=creationflags)
     if app := QCoreApplication.instance():

@@ -1,5 +1,4 @@
-import pytest
-from PyQt6.QtWidgets import QApplication
+lazy from PyQt6.QtWidgets import QApplication
 
 from src.desktop.themes import DARK_THEME_TEMPLATE, LIGHT_THEME_TEMPLATE
 
@@ -34,14 +33,6 @@ def test_theme_templates_can_be_applied_with_the_runtime_accent() -> None:
 def test_theme_templates_are_accepted_by_qt(qapp: QApplication) -> None:
     qapp.setStyleSheet(DARK_THEME_TEMPLATE.replace("{accent}", "#56B4E9"))
     qapp.setStyleSheet(LIGHT_THEME_TEMPLATE.replace("{accent}", "#56B4E9"))
-
-
-@pytest.fixture(scope="module")
-def qapp() -> QApplication:
-    app = QApplication.instance()
-    if isinstance(app, QApplication):
-        return app
-    return QApplication([])
 
 
 def test_dark_theme_retains_secondary_button_styling() -> None:

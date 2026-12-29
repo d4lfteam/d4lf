@@ -13,7 +13,7 @@ from src import __version__
 from src.app import prepare_runtime_directories, run_backend, show_settings_load_error
 from src.autoupdater import start_auto_update
 from src.desktop import ICON_PATH
-from src.settings import SettingsLoadError, get_settings
+from src.settings import IS_FROZEN, SettingsLoadError, get_settings
 lazy from src.app.shell import UnifiedMainWindow
 
 if TYPE_CHECKING:
@@ -87,15 +87,14 @@ def run() -> int:
         action()
         return 0
 
-    running_from_source = not getattr(sys, "frozen", False)
     try:
-        _configure_logging(stdout=running_from_source, buffer_startup=True)
+        _configure_logging(stdout=not IS_FROZEN, buffer_startup=True)
     except SettingsLoadError as error:
         app = QApplication(sys.argv)
         show_settings_load_error(error)
         return 1
 
-    if not running_from_source:
+    if IS_FROZEN:
         hide_console()
     os.environ["QT_LOGGING_RULES"] = "qt.qpa.window=false"
     app = QApplication(sys.argv)

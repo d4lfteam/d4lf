@@ -2,7 +2,6 @@
 
 #include <tchar.h>
 
-#include <sstream>
 #include <string>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -19,10 +18,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
         case DLL_PROCESS_DETACH:
             SA_SayW(L"DISCONNECTED");
             break;
-
-        case DLL_THREAD_ATTACH:
-        case DLL_THREAD_DETACH:
-            break;
     }
     return TRUE;
 }
@@ -32,9 +27,8 @@ void InitPipe() { hPipe = CreateFile(_T("\\\\.\\pipe\\d4lf"), GENERIC_WRITE, 0, 
 extern "C" bool SA_SayW(const wchar_t* str) {
     if (!str) return false;
 
-    std::string narrowStr;
     int size_needed = WideCharToMultiByte(CP_UTF8, 0, str, -1, nullptr, 0, nullptr, nullptr);
-    narrowStr.resize(size_needed);
+    std::string narrowStr(size_needed, '\0');
     WideCharToMultiByte(CP_UTF8, 0, str, -1, &narrowStr[0], size_needed, nullptr, nullptr);
 
     DWORD bytesWritten = 0;

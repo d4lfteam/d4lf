@@ -2,19 +2,12 @@ import logging
 from collections import UserList
 from typing import override
 
-import pytest
 from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import QApplication, QMainWindow
 
 from src.app.shell import UnifiedMainWindow
 from src.desktop.activity import QtLogHandler
 from src.type_aliases import JsonValue
-
-
-@pytest.fixture(scope="module")
-def qapp() -> QApplication:
-    app = QApplication.instance()
-    return app if isinstance(app, QApplication) else QApplication([])
 
 
 def test_close_event_preserves_existing_handler_registration(qapp: QApplication, monkeypatch) -> None:

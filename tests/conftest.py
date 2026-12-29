@@ -6,6 +6,7 @@ import sys
 import typing
 
 import pytest
+lazy from PyQt6.QtWidgets import QApplication
 
 from src.settings import BrowserType, get_settings
 
@@ -33,6 +34,12 @@ D4GUIDES_IMPORT_URLS = (
     "https://d4guides.gg/en/build/necromancer-minionmancer-leveling",
     "https://d4guides.gg/en/build/necromancer-golem",
 )
+
+
+@pytest.fixture(scope="module")
+def qapp() -> QApplication:
+    app = QApplication.instance()
+    return app if isinstance(app, QApplication) else QApplication([])
 
 
 def pytest_ignore_collect(collection_path, config) -> bool:

@@ -108,7 +108,7 @@ def match_affix_name(stat_clean: str, item_type: ItemType | None, guessed_set_na
     ):
         return best_global_key
     set_affixes = {key: value for key, value in affix_dict.items() if key.startswith(f"{guessed_set_name}_")}
-    set_match = closest_match(stat_clean, set_affixes) if set_affixes else None
+    set_match = closest_match(stat_clean, set_affixes)
     if (
         set_match is not None
         and rapidfuzz.fuzz.token_set_ratio(stat_clean, affix_dict[set_match]) >= SET_AFFIX_MIN_TOKEN_SET_RATIO

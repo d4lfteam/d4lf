@@ -348,14 +348,7 @@ and "Windows 11 SDK".
 See [AGENTS.md](AGENTS.md) for the code layout and conventions, and the
 [game data guide](assets/lang/enUS/How%20to%20add%20to%20these%20files.md) for catalog updates.
 
-Before submitting a PR:
-
-```bash
-prek run -a
-uv run pytest -m "not selenium" -n logical
-```
-
-`prek install` runs the checks before every push.
+Run the [project checks](AGENTS.md#checks) before submitting a PR. Install the pre-push hooks with `prek install`.
 
 ### Use of AI for PRs
 

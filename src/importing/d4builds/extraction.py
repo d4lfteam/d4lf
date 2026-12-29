@@ -76,8 +76,7 @@ def _get_weapon_paperdoll_icons(driver: WebDriver) -> dict[str, WebElement]:
 
 
 def _get_weapon_type_from_paperdoll_tooltip(driver: WebDriver, icon: WebElement) -> ItemType | None:
-    # D4Builds only reveals a weapon's type this way for unique/mythic items; generic legendary weapons
-    # (aspect only) show an aspect tooltip with no type info, so this returns None for those.
+    # Only unique and mythic tooltips reveal the weapon type.
     tooltip_html = hover_and_get_tooltip_html(
         driver=driver, element=icon, tooltip_css=UNIQUE_TOOLTIP_CSS, warn_on_timeout=False
     )

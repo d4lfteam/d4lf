@@ -1,7 +1,8 @@
 import sys
 from pathlib import Path
 
-BASE_DIR = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent.parent.parent
+IS_FROZEN = getattr(sys, "frozen", False)
+BASE_DIR = Path(sys.executable).parent if IS_FROZEN else Path(__file__).resolve().parents[2]
 PARAMS_INI = "params.ini"
 
-__all__ = ["BASE_DIR", "PARAMS_INI"]
+__all__ = ["BASE_DIR", "IS_FROZEN", "PARAMS_INI"]

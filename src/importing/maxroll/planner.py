@@ -100,7 +100,7 @@ def load_planner(url: str) -> PlannerBuild:
 
 def _planner_link_from_guide(url: str) -> str:
     data = lxml.html.fromstring(get_with_retry(url=url).text, parser=lxml.html.HTMLParser())
-    # As of season 13, the link to the planner is stuck in a script so we get it from there
+    # Maxroll embeds the planner link in a script.
     for script in data.findall(SCRIPT_PATH):
         if (
             script.text

@@ -1,4 +1,3 @@
-import pytest
 from PyQt6.QtWidgets import QApplication, QCheckBox
 
 from src.desktop.widgets import CheckmarkCheckBox, set_accent_color
@@ -22,15 +21,3 @@ def test_set_accent_color_updates_the_shared_checkbox_accent(monkeypatch) -> Non
     set_accent_color("#56B4E9")
 
     assert CheckmarkCheckBox.accent_color == "#56B4E9"
-
-
-def test_qapp(qapp: QApplication) -> None:
-    assert QApplication.instance() is qapp
-
-
-@pytest.fixture(scope="module")
-def qapp() -> QApplication:
-    app = QApplication.instance()
-    if isinstance(app, QApplication):
-        return app
-    return QApplication([])

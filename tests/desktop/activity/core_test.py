@@ -1,18 +1,9 @@
 import logging
 
-import pytest
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QApplication, QTextEdit
 
 from src.desktop.activity import ANSIConsoleWidget, QtLogHandler
-
-
-@pytest.fixture(scope="module")
-def qapp() -> QApplication:
-    app = QApplication.instance()
-    if isinstance(app, QApplication):
-        return app
-    return QApplication([])
 
 
 def test_ansi_console_escapes_text_and_renders_colors(qapp: QApplication) -> None:

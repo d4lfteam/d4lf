@@ -48,7 +48,7 @@ def closest_match(target: str, candidates: Mapping[str, str]) -> str | None:
 def find_number(s: str, idx: int = 0) -> float | None:
     s = remove_text_after_first_keyword(s, GameCatalog().filter_after_keyword)
     s = s.replace(",", "")
-    matches = re.findall(r"[+-]?(\d+\.\d+|\.\d+|\d+\.?|\d+)\%?", s)
+    matches = re.findall(r"\d+\.?\d*|\.\d+", s)
     if "up to a 5%" in s:
         idx = 1
     return float(matches[idx]) if len(matches) > idx else None
@@ -68,6 +68,4 @@ def clean_str(s: str) -> str:
     cleaned_str = remove_text_after_first_keyword(cleaned_str, GameCatalog().filter_after_keyword)
     for s in GameCatalog().filter_words:
         cleaned_str = cleaned_str.replace(s, "")
-    if "(" in cleaned_str:
-        cleaned_str = cleaned_str[: cleaned_str.rfind("(")]
-    return " ".join(cleaned_str.split()).strip().lower()
+    return " ".join(cleaned_str.rsplit("(", 1)[0].split()).lower()
