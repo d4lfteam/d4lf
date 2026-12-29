@@ -3,6 +3,7 @@ import pytest
 from src.game_data import WEAPON_TYPES, GameCatalog, ItemRarity, ItemType
 from src.importing.filters import (
     affix_dict_for_item_type,
+    aspect_upgrade_name,
     create_item_affix_pool,
     is_unique_like_rarity,
     match_affix_name,
@@ -84,3 +85,15 @@ def test_match_affix_name_prefers_guessed_set_for_seals(
     text: str, item_type: ItemType, set_name: str, expected: str
 ) -> None:
     assert match_affix_name(text, item_type, set_name) == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Edgemaster's Aspect", "edgemasters"),
+        ("Aspect of Channeling", "of_channeling"),
+        ("Crushing Aspect", "crushing"),
+    ],
+)
+def test_aspect_upgrade_name_strips_the_word_aspect(name: str, expected: str) -> None:
+    assert aspect_upgrade_name(name) == expected

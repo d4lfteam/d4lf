@@ -11,7 +11,7 @@ from src.game_data import GameCatalog, ItemType
 from src.importing.contracts import ImportSourceError
 from src.importing.conversion import as_string_keyed_mapping as _as_mapping
 from src.importing.conversion import as_text as _as_text
-from src.importing.filters import fix_weapon_type, match_affix_name
+from src.importing.filters import aspect_upgrade_name, fix_weapon_type, match_affix_name
 from src.importing.web import hover_and_get_tooltip_html
 from src.item import Affix, AffixType
 from src.perception import clean_str, correct_name
@@ -94,7 +94,7 @@ def _get_weapon_type_from_slot_tooltip(driver: WebDriver, slot_type: str) -> Ite
 def _get_legendary_aspect(name: str) -> str:
     if "aspect" not in name.lower():
         return ""
-    aspect_name = correct_name(name.lower().replace("aspect", "").strip())
+    aspect_name = aspect_upgrade_name(name)
     if aspect_name in GameCatalog().aspect_list:
         return aspect_name
     LOGGER.warning(f"Legendary aspect '{aspect_name}' that is not in our aspect data, unable to add to AspectUpgrades.")

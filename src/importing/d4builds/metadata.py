@@ -18,8 +18,7 @@ from src.importing.d4builds.constants import (
     SEASON_DROPDOWN_XPATH,
     VARIANT_INPUT_XPATH,
 )
-from src.importing.filters import get_class_name
-from src.perception import correct_name
+from src.importing.filters import aspect_upgrade_name, get_class_name
 
 if TYPE_CHECKING:
     from lxml.html import HtmlElement
@@ -69,7 +68,7 @@ def legendary_aspects(data: HtmlElement) -> list[str]:
     for aspect in data.xpath(PAPERDOLL_LEGENDARY_ASPECT_XPATH):
         if not aspect.text:
             continue
-        aspect_name = correct_name(aspect.text.lower().replace("aspect", "").strip())
+        aspect_name = aspect_upgrade_name(aspect.text)
         if aspect_name in GameCatalog().aspect_list:
             result.append(aspect_name)
         else:

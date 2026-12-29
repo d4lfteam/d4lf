@@ -278,6 +278,9 @@ def test_import_maps_talisman_charms_and_seal(page, profile_store) -> None:
             "gear": gear,
             "talisman": {
                 "seal": "item-1128-seal",
+                "sealAffixes": [None, "affix-damage"],
+                "sealAffixValues": [None, None],
+                "sealAffixGreater": [],
                 "charms": ["Talisman_Charm_Set_Barb_01_03", "Talisman_Charm_Unique_Gloves"],
                 "charmAffixes": [["affix-all-stats", None], [None, None]],
                 "charmAffixValues": [[100, None], [None, None]],
@@ -298,4 +301,5 @@ def test_import_maps_talisman_charms_and_seal(page, profile_store) -> None:
     assert [charm.unique_aspect[0].name for charm in charms if charm.unique_aspect] == ["endurant_faith"]
     [seal] = [seal for group in first.seals for seal in group.root.values()]
     assert seal.rarities == [ItemRarity.Legendary]
+    assert [affix.name for affix in seal.affix_pool[0].count] == ["damage"]
     assert not second.seals

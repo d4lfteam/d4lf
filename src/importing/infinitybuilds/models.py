@@ -18,6 +18,9 @@ class GearPiece(TypedDict, total=False):
 
 class RawTalisman(TypedDict, total=False):
     seal: str | None
+    sealAffixes: list[str | None]
+    sealAffixValues: list[int | float | None]
+    sealAffixGreater: list[bool | None]
     charms: list[str | None]
     charmAffixes: list[list[str | None]]
     charmAffixValues: list[list[int | float | None]]
@@ -69,6 +72,7 @@ class CatalogAspect(TypedDict, total=False):
 class CatalogAffix(TypedDict, total=False):
     id: str
     label: str
+    resolvedDescription: str
     greaterAffixEligible: bool
     valueRange: _ValueRange
 

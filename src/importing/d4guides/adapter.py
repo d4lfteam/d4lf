@@ -9,6 +9,7 @@ from src.importing.d4guides.affixes import to_affix
 from src.importing.d4guides.paragon import ParagonBoard, paragon_steps
 from src.importing.d4guides.talisman import TalismanCatalog, TalismanSetup, add_talismans, load_talisman_catalog
 from src.importing.filters import (
+    aspect_upgrade_name,
     create_item_affix_pool,
     fix_offhand_type,
     update_mingreateraffixcount,
@@ -118,11 +119,7 @@ def _add_gear(result: Variant, slot: str, piece: _GearPiece, class_name: str, op
     if item_filter.affix_pool or item_filter.unique_aspect:
         result.affix_filters.append(item_filter)
         result.affix_filter_name_hints.append(weapon_slot_name_hint(item_filter, "Weapon"))
-    aspect = (
-        correct_name(piece["aspectName"].lower().replace("aspect", "").strip())
-        if piece["aspectName"] is not None
-        else ""
-    )
+    aspect = aspect_upgrade_name(piece["aspectName"]) if piece["aspectName"] is not None else ""
     if aspect in GameCatalog().aspect_list:
         result.aspect_upgrade_filters.append(aspect)
 

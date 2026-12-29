@@ -8,7 +8,7 @@ import rapidfuzz
 
 from src.game_data import WEAPON_TYPES, GameCatalog, ItemRarity, ItemType
 from src.item import Affix, AffixType
-from src.perception import closest_match
+from src.perception import closest_match, correct_name
 from src.profiles import (
     AffixFilterCountModel,
     AffixFilterModel,
@@ -79,6 +79,10 @@ def get_class_name(input_str: str) -> str:
             return class_name.title()
     LOGGER.error(f"Couldn't match class name {input_str=}")
     return "Unknown"
+
+
+def aspect_upgrade_name(name: str) -> str:
+    return correct_name(name.lower().replace("aspect", "").strip())
 
 
 def update_mingreateraffixcount(item_filter: ItemFilterModel, require_gas: bool) -> None:
