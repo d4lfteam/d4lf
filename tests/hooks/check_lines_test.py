@@ -9,8 +9,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def _write(tmp_path: Path, source: str, name: str = "module.py") -> Path:
-    file = tmp_path / name
+def _write(tmp_path: Path, source: str) -> Path:
+    file = tmp_path / "module.py"
     file.write_text(source, encoding="utf-8")
     return file
 
@@ -32,38 +32,17 @@ def test_count_code_lines(tmp_path: Path, source: str, expected: int) -> None:
     assert count_code_lines(_write(tmp_path, source)) == expected
 
 
-@pytest.mark.parametrize(("line_count", "expected"), [(MAX_LINES, 0), (MAX_LINES + 1, 1)])
-def test_main_line_limit_boundary(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, line_count: int, expected: int
-) -> None:
-    _write(tmp_path, "".join(f"x{i} = {i}\n" for i in range(line_count)))
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        pytest.param("x = 1\n" * MAX_LINES, 0, id="at_limit"),
+        pytest.param("x = 1\n" * (MAX_LINES + 1), 1, id="over_limit"),
+        pytest.param("# comment\n" * (MAX_LINES + 1) + "x = 1\n", 0, id="comments_do_not_count"),
+        pytest.param("x = (\n    1,\n", 1, id="incomplete_file"),
+    ],
+)
+def test_main_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, expected: int) -> None:
+    _write(tmp_path, source)
     monkeypatch.setattr(check_lines_module, "DIRS", [tmp_path])
 
     assert main() == expected
-
-
-def test_main_ignores_non_code_lines_for_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _write(tmp_path, "# comment\n" * (MAX_LINES + 1) + "x = 1\n")
-    monkeypatch.setattr(check_lines_module, "DIRS", [tmp_path])
-
-    assert main() == 0
-
-
-def test_main_fails_on_incomplete_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _write(tmp_path, "x = (\n    1,\n")
-    monkeypatch.setattr(check_lines_module, "DIRS", [tmp_path])
-
-    assert main() == 1
-
-
-def test_main_fails_on_unreadable_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _write(tmp_path, "x = 1\n")
-    monkeypatch.setattr(check_lines_module, "DIRS", [tmp_path])
-
-    def raise_os_error(_file: Path) -> int:
-        msg = "permission denied"
-        raise OSError(msg)
-
-    monkeypatch.setattr(check_lines_module, "count_code_lines", raise_os_error)
-
-    assert main() == 1

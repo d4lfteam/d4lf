@@ -60,21 +60,19 @@ def copy_additional_resources(release_dir: Path) -> None:
     shutil.copy("tts/install_dll.cmd", release_dir)
 
 
-def create_batch_for_consoleonly(release_dir: Path, exe_name: str) -> None:
-    batch_file_path = release_dir / "d4lf-consoleonly.bat"
-    with Path(batch_file_path).open("w", encoding="utf-8") as f:
-        f.write("@echo off\n")
-        f.write('cd /d "%~dp0"\n')
-        f.write(f'start "" {exe_name} --consoleonly\n')
-
-
-def create_batch_for_autoupdater(release_dir: Path, exe_name: str) -> None:
-    batch_file_path = release_dir / "autoupdater.bat"
-    Path(batch_file_path).write_text(
+def create_batch_files(release_dir: Path) -> None:
+    (release_dir / "d4lf-consoleonly.bat").write_text(
+        f"""@echo off
+cd /d "%~dp0"
+start "" {EXE_NAME} --consoleonly
+""",
+        encoding="utf-8",
+    )
+    (release_dir / "autoupdater.bat").write_text(
         f"""@echo off
 cd /d "%~dp0"
 echo Starting D4LF auto update preprocessing
-start /WAIT {exe_name} --autoupdate
+start /WAIT {EXE_NAME} --autoupdate
 if %errorlevel% == 1 (
     echo Process did not complete successfully, check logs for more information.
 ) else if %errorlevel% == 2 (
@@ -86,7 +84,7 @@ if %errorlevel% == 1 (
     echo Updating files
     robocopy "./temp_update/d4lf" "." /MIR /XF "autoupdater.bat" /XD "temp_update" "logs"
     echo Running postprocessing to verify update and clean up files
-    start /WAIT {exe_name} --autoupdatepost
+    start /WAIT {EXE_NAME} --autoupdatepost
 )""",
         encoding="utf-8",
     )
@@ -101,6 +99,5 @@ if __name__ == "__main__":
     clean_up()
     build(release_dir=release_dir)
     copy_additional_resources(release_dir)
-    create_batch_for_consoleonly(release_dir=release_dir, exe_name=EXE_NAME)
-    create_batch_for_autoupdater(release_dir=release_dir, exe_name=EXE_NAME)
+    create_batch_files(release_dir)
     clean_up()

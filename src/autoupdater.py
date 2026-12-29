@@ -5,18 +5,18 @@ import time
 import zipfile
 from json import JSONDecodeError
 from pathlib import Path
-from typing import TypedDict, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 
 from httpx2 import HTTPError, get, stream
 
 import src.logger
 from src import __version__
 
+if TYPE_CHECKING:
+    from src.type_aliases import JsonValue
+
 LOGGER = logging.getLogger(__name__)
 
-_REPO_API_URL = "https://api.github.com/repos/d4lfteam/d4lf"
-_LATEST_RELEASE_URL = f"{_REPO_API_URL}/releases/latest"
-_RELEASES_URL = f"{_REPO_API_URL}/releases?per_page=100"
 _SEPARATOR = "=" * 50
 _CHECK_COOLDOWN_SECONDS = 4 * 3600
 
@@ -40,31 +40,30 @@ def _current_version() -> str:
     return normalize_version(__version__)
 
 
-def _temp_dir() -> Path:
-    return Path.cwd() / "temp_update"
+def _fetch(path: str) -> JsonValue:
+    response = get(f"https://api.github.com/repos/d4lfteam/d4lf/{path}", timeout=10, follow_redirects=True)
+    response.raise_for_status()
+    return cast("JsonValue", response.json())
 
 
 def get_latest_release() -> ReleaseData | None:
-    include_prereleases = any(marker in _current_version().lower() for marker in ("-alpha", "-beta"))
+    include_prereleases = any(marker in __version__.lower() for marker in ("-alpha", "-beta"))
     try:
-        response = get(_RELEASES_URL if include_prereleases else _LATEST_RELEASE_URL, timeout=10, follow_redirects=True)
-        response.raise_for_status()
-        release_data = response.json()
+        if include_prereleases:
+            return cast("list[ReleaseData]", _fetch("releases?per_page=100"))[0]
+        return cast("ReleaseData", _fetch("releases/latest"))
     except (HTTPError, JSONDecodeError) as e:
         LOGGER.error(f"Error fetching release info: {e}")
         return None
-    return cast("ReleaseData", release_data[0] if include_prereleases else release_data)
 
 
 def _print_changes_between_releases(current_version: str, latest_version: str) -> None:
     try:
-        response = get(
-            f"{_REPO_API_URL}/compare/{current_version}...{latest_version}", timeout=10, follow_redirects=True
+        comparison = cast(
+            "dict[str, list[dict[str, dict[str, str]]]]", _fetch(f"compare/{current_version}...{latest_version}")
         )
-        response.raise_for_status()
-
         LOGGER.info("Changes since last update:")
-        for commit in response.json()["commits"]:
+        for commit in comparison["commits"]:
             LOGGER.info(f"- {commit['commit']['message']}")
     except (HTTPError, JSONDecodeError) as e:
         LOGGER.error(f"Error fetching changes since last update: {e}")
@@ -97,7 +96,7 @@ def extract_release(zip_path: Path, target_dir: Path, latest_version: str) -> bo
         with zipfile.ZipFile(zip_path, "r") as zip_ref:
             zip_ref.extractall(target_dir)
         (target_dir / "version").write_text(latest_version, encoding="utf-8")
-    except (OSError, zipfile.BadZipFile, zipfile.LargeZipFile) as e:
+    except (OSError, zipfile.BadZipFile) as e:
         LOGGER.error(f"Error during extraction: {e}")
         return False
     LOGGER.info("Files extracted successfully!")
@@ -152,7 +151,7 @@ def _preprocess() -> bool:
         LOGGER.error("Could not find d4lf zip file in release assets.")
         return False
 
-    temp_dir = _temp_dir()
+    temp_dir = Path.cwd() / "temp_update"
     temp_dir.mkdir(exist_ok=True)
     zip_filename = temp_dir / zip_asset["name"]
     LOGGER.info("")
@@ -168,7 +167,7 @@ def _preprocess() -> bool:
 
 def _postprocess() -> bool:
     _print_header()
-    temp_dir = _temp_dir()
+    temp_dir = Path.cwd() / "temp_update"
     updated_to_version = (temp_dir / "version").read_text().strip()
     current_version = _current_version()
     if updated_to_version != current_version:

@@ -10,7 +10,7 @@ from sys import argv
 def check_file(path: Path) -> int:
     try:
         tree = parse(path.read_bytes(), filename=str(path))
-    except (OSError, SyntaxError) as error:
+    except SyntaxError as error:
         print(f"{path}: {error}")
         return 1
 

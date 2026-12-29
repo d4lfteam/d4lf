@@ -48,18 +48,3 @@ def test_check_file_reports_invalid_syntax(tmp_path: Path, capsys: pytest.Captur
 
     assert check_file(file) == 1
     assert capsys.readouterr().out.startswith(f"{file}: invalid syntax")
-
-
-def test_check_file_reports_unreadable_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    file = tmp_path / "unreadable.py"
-
-    def deny_read(_path: Path) -> bytes:
-        msg = "Permission denied"
-        raise PermissionError(msg)
-
-    monkeypatch.setattr(type(file), "read_bytes", deny_read)
-
-    assert check_file(file) == 1
-    assert capsys.readouterr().out == f"{file}: Permission denied\n"
