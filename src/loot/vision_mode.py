@@ -33,21 +33,12 @@ class VisionMode[C](ABC):
         if self._draining:
             return
         self._draining = True
-        try:
-            self._drain_queue()
-        finally:
-            self._draining = False
-
-    def _drain_queue(self) -> None:
-        while True:
+        while not self._queue.empty():
             try:
-                command = self._queue.get_nowait()
-            except queue.Empty:
-                return
-            try:
-                self.draw(command)
+                self.draw(self._queue.get_nowait())
             except Exception:
                 LOGGER.exception("Error while drawing vision mode overlay")
+        self._draining = False
 
     @abstractmethod
     def draw(self, command: C) -> None: ...
@@ -56,8 +47,7 @@ class VisionMode[C](ABC):
     def on_tts(self, _: list[str], /) -> None: ...
 
     @abstractmethod
-    def on_stop(self) -> None:
-        pass
+    def on_stop(self) -> None: ...
 
     def start(self) -> None:
         LOGGER.info("Starting Vision Mode")
@@ -76,12 +66,8 @@ class VisionMode[C](ABC):
 
 
 def create_on_ui_thread[M](create: Callable[[tk.Toplevel, tk.Canvas], M]) -> M:
-    modes: list[M] = []
-
-    def _build_ui() -> None:
-        root, canvas = create_overlay_toplevel(get_root())
-        modes.append(create(root, canvas))
+    def build_ui() -> M:
+        return create(*create_overlay_toplevel(get_root()))
 
     # Widget creation and every subsequent Tk call must happen on the shared UI thread.
-    call_on_ui_thread(_build_ui)
-    return modes[0]
+    return call_on_ui_thread(build_ui)

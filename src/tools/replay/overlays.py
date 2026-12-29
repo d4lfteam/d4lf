@@ -1,32 +1,30 @@
 import tkinter as tk
-from datetime import UTC, datetime
-from functools import partial
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
-import numpy as np
 from PyQt6 import sip
 from PyQt6.QtWidgets import QApplication
 
-from src.automation import WindowSpec
+from src.desktop import overlay
 from src.item import FilterResult, Item, MatchedFilter
 from src.loot.fast import FastVisionMode
 from src.loot.highlighting.overlay import HighlightingVisionMode
 from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
+from src.overlay import window as info_window
+from src.overlay.schedule import EventSchedule
 from src.overlay.settings import InfoSettings
-from src.overlay.widget import timers
-from src.paragon.overlay.contracts import OverlayConfig
-from src.paragon.overlay.grid import OverlayGridMixin
+from src.paragon.overlay.data import OverlaySettings, compact_view, full_view
+from src.paragon.overlay.grid import ParagonGrid
 from src.paragon.transform import NODES_LEN
 from src.perception import LocatedMarker, LocatorResult
-from src.profiles import ParagonBoardModel, ProfileDocumentStore
+from src.profiles import ProfileDocumentStore
 from src.profiles.affix import AffixesTab, AffixGroupEditor
 from src.profiles.pool_controls import AffixWidget
 from src.settings import BASE_DIR
-from src.tools.replay.common import game_resolution
+from src.tools.replay.common import game_resolution, reject
 
 if TYPE_CHECKING:
-    from src.tools.benchmark import Timings
+    from src.tools.replay.common import Timings
 
 
 def replay_overlays(rounds: int, times: Timings) -> None:
@@ -39,8 +37,7 @@ def replay_overlays(rounds: int, times: Timings) -> None:
             canvas = tk.Canvas(window)
             canvas.pack()
             fast = FastVisionMode(window, canvas)
-            centers = np.array([[0, 0]])
-            highlight = HighlightingVisionMode(window, canvas, 4, (0, 0), centers, centers)
+            highlight = HighlightingVisionMode(window, canvas)
             item = Item(name="helm")
             highlight.current_item = item
             result = FilterResult(keep=True, matched=[MatchedFilter("Build")])
@@ -50,23 +47,24 @@ def replay_overlays(rounds: int, times: Timings) -> None:
                 FilterEvaluation(FilterOutcome.MATCH, result),
                 LocatorResult([LocatedMarker("affix", 0, (30, 40), 0.99)], reliable=True),
             )
-            board = HiddenBoard(root)
+            settings = OverlaySettings(full_view(24, 24, 1), compact_view(1))
+            settings.full = full_view(24, 24, 1)
+            settings.is_collapsed = False
+            board = ParagonGrid(window, settings, frame_width=6)
+            nodes = [i % 7 == 0 for i in range(NODES_LEN)]
             replay_timers(root, rounds, times)
-            for iteration in range(rounds + 1):
-                sample = times if iteration else type(times)()
+            for sample in times.rounds(rounds):
                 sample.measure(
-                    "fast_draw", lambda: fast.draw(("text", [("Build", "#23fc5d"), ("  - maximum_life", "#ffffff")]))
+                    "fast_draw", fast.draw, ("text", [("Build", "#23fc5d"), ("  - maximum_life", "#ffffff")])
                 )
-                sample.measure("paragon_draw", board.redraw)
-                previous_x = board.grid_x
-                sample.measure("paragon_nudge", partial(board._move_grid, 1, 0))
-                if board.saved_x != previous_x + 1:
-                    msg = "Paragon grid did not move"
-                    raise ValueError(msg)
-                sample.measure("highlight_draw", partial(highlight.draw, command))
+                sample.measure("paragon_draw", board.redraw, nodes, "#23fc5d")
+                left = board.bbox("all")[0]
+                sample.measure("paragon_nudge", board.shift, 1, 0)
+                if board.bbox("all")[0] != left + 1:
+                    reject("Paragon grid did not move")
+                sample.measure("highlight_draw", highlight.draw, command)
                 if fast.textbox is None or not canvas.find_all():
-                    msg = "Missing overlay widgets"
-                    raise ValueError(msg)
+                    reject("Missing overlay widgets")
     finally:
         root.destroy()
     replay_editor(rounds, times)
@@ -93,74 +91,32 @@ def replay_editor(rounds: int, times: Timings) -> None:
         for prefix in prefixes:
             widget.name_combo.setEditText(prefix)
 
-    for iteration in range(rounds + 1):
-        sample = times if iteration else type(times)()
+    for sample in times.rounds(rounds):
         tabs = sample.measure("affixes_open", open_groups)
         sample.measure("affix_edit", edit)
         tabs.tab_widget.setCurrentIndex(len(groups) - 1)
         page = tabs.tab_widget.currentWidget()
         if not isinstance(page, AffixGroupEditor) or page.item_name != "Armor 23" or widget.affix.name != name:
-            msg = "Unexpected affix group or edited name"
-            raise ValueError(msg)
+            reject("Unexpected affix group or edited name")
         sip.delete(tabs)
     sip.delete(widget)
 
 
-class HiddenBoard(OverlayGridMixin):
-    def __init__(self, root: tk.Tk) -> None:
-        super().__init__(root)
-        self.withdraw()
-        self.canvas = tk.Canvas(self)
-        self._cfg = OverlayConfig()
-        self.grid_x = self.grid_y = 24
-        self.selected_board_idx = 0
-        self.boards = [
-            ParagonBoardModel.model_validate({"Name": "Build", "Nodes": [i % 7 == 0 for i in range(NODES_LEN)]})
-        ]
-
-    def _persist_state(self) -> None:
-        self.saved_x = self.grid_x
-
-    def _accent_frame_color(self) -> str:
-        return "#23fc5d"
-
-    def _apply_accent_frames(self) -> None:
-        pass
-
-    def _grid_frame_thickness(self) -> int:
-        return 2
-
-
-class HiddenTimers(timers._OverlayTimers):
-    wb_timer: tk.Label
-    legion_timer: tk.Label
-    ht_timer: tk.Label
-    next_scan_value_label: tk.Label
-
-
 def replay_timers(root: tk.Tk, rounds: int, times: Timings) -> None:
-    panel = HiddenTimers(root)
-    panel.withdraw()
-    panel.settings = InfoSettings(check_exp_on_inventory_open=False)
-    panel._scan_revision = timers.scan_revision()
-    panel._is_dragging = False
-    panel._settings_popup = None
-    panel._win_spec = WindowSpec("Diablo IV")
-    panel._flash_toggle = False
-    panel.synced_wb = panel.synced_legion = None
-    panel.synced_helltide = datetime(2024, 1, 1, tzinfo=UTC)
-    panel.wb_timer = tk.Label(panel)
-    panel.legion_timer = tk.Label(panel)
-    panel.ht_timer = tk.Label(panel)
-    panel.next_scan_value_label = tk.Label(panel)
+    settings = InfoSettings(check_exp_on_inventory_open=False)
     with (
-        patch.object(timers, "load_info_settings", return_value=panel.settings) as reload_settings,
-        patch.object(timers, "is_self_foreground", lambda: False),
-        patch.object(timers, "is_window_foreground", lambda _: True),
-        patch.object(panel, "deiconify", lambda: None),
+        patch.object(info_window, "load_settings", return_value=settings) as load,
+        patch.object(EventSchedule, "refresh"),
+        patch.object(overlay, "is_self_foreground", return_value=True),
+        # Only Windows supports the transparent color, and the replay never shows the window.
+        patch.object(overlay.OverlayWindow, "attributes"),
+        patch.object(info_window.BossTimerOverlay, "state", return_value="normal"),
     ):
-        for iteration in range(rounds + 1):
-            sample = times if iteration else type(times)()
-            sample.measure("event_timers", panel._update_timers)
+        panel = info_window.BossTimerOverlay(root)
+        panel.withdraw()
+        load.reset_mock()
+        for sample in times.rounds(rounds):
             panel.after_cancel(panel._timer_id)
-        reload_settings.assert_not_called()
+            sample.measure("event_timers", panel._update_timers)
+        load.assert_not_called()
+        panel.destroy()

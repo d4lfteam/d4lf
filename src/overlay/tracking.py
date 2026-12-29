@@ -1,21 +1,13 @@
 import threading
 import time
-from typing import TYPE_CHECKING
 
 from src.automation import move_pointer
 from src.overlay.settings import InfoSettings, load_settings
 from src.overlay.statistics import SessionStats
-from src.overlay.widget.shared import BOSS_TIMER_SLOT
 from src.perception import abs_window_to_monitor, game_window_roi, window_to_monitor
 from src.settings import get_settings
 from src.singleton import singleton
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-
-def set_busy_checker(checker: Callable[[], bool]) -> None:
-    InventoryExpTracker().busy_checker = checker
+lazy from src.overlay.window import is_open
 
 
 def _hover_experience_balance(config: InfoSettings) -> None:
@@ -32,12 +24,11 @@ def _hover_experience_balance(config: InfoSettings) -> None:
 @singleton
 class InventoryExpTracker:
     def __init__(self) -> None:
-        self.busy_checker: Callable[[], bool] = lambda: False
         self.last_hover_time = 0.0
         self.hover_active = False
 
     def on_inventory_open(self) -> None:
-        if self.hover_active or self.busy_checker() or not BOSS_TIMER_SLOT.is_open():
+        if self.hover_active or not is_open():
             return
         config = load_settings()
         if not config.capture_exp_stats or not config.check_exp_on_inventory_open:

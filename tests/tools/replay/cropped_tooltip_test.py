@@ -1,8 +1,5 @@
 import logging
-from pathlib import Path
 
-import cv2
-import numpy as np
 import pytest
 
 from src.item import Affix, Aspect, Item
@@ -14,159 +11,97 @@ from src.perception import (
     LocatorResult,
     TemplateMatch,
 )
+from src.tools.replay import cropped_tooltip
 from src.tools.replay.common import ReplayConfigurationError
-from src.tools.replay.cropped_tooltip import ReplayConfig, main, run_replay, validate_replay_config
+from src.tools.replay.cropped_tooltip import ReplayConfig, run_replay
 
 
-def make_item() -> Item:
-    return Item(
-        inherent=[Affix(name="inherent")],
-        affixes=[Affix(name="life"), Affix(name="armor")],
-        aspect=Aspect(name="test_aspect"),
+@pytest.fixture
+def config(replay_image) -> ReplayConfig:
+    return ReplayConfig(
+        aspect_matched=True,
+        game_resolution="1920x1080",
+        image_path=replay_image.path,
+        item=Item(
+            inherent=[Affix(name="inherent")],
+            affixes=[Affix(name="life"), Affix(name="armor")],
+            aspect=Aspect(name="test_aspect"),
+        ),
+        matched_row_indices=[1],
     )
-
-
-def make_replay_config(tmp_path: Path, *, item: Item | None = None, **overrides) -> ReplayConfig:
-    image_path = tmp_path / "tooltip.png"
-    cv2.imwrite(str(image_path), np.zeros((240, 320, 3), dtype=np.uint8))
-    values = {
-        "image_path": image_path,
-        "game_resolution": "3840x2160",
-        "item": item or make_item(),
-        "matched_row_indices": [1, 2],
-        "aspect_matched": True,
-    }
-    values.update(overrides)
-    return ReplayConfig(**values)
-
-
-def _read_output(path: Path) -> np.ndarray:
-    output = cv2.imread(str(path))
-    if output is None:
-        message = f"Missing replay output: {path}"
-        raise AssertionError(message)
-    return output
 
 
 @pytest.mark.parametrize(
-    ("overrides", "message"),
+    ("field", "value", "message"),
     [
-        ({"image_path": "missing.png"}, "cannot be read"),
-        ({"game_resolution": "3840"}, "WIDTHxHEIGHT"),
-        ({"matched_row_indices": [1, 1]}, "duplicate"),
-        ({"matched_row_indices": [3]}, "out of range"),
-        ({"aspect_matched": True, "item": Item(affixes=[Affix(name="life")])}, "aspect"),
+        ("matched_row_indices", [1, 1], "duplicate"),
+        ("matched_row_indices", [3], "out of range"),
+        ("matched_row_indices", [-1], "out of range"),
+        ("item", Item(affixes=[Affix(name="life")]), "aspect"),
     ],
 )
-def test_validate_replay_config_rejects_invalid_inputs(tmp_path, overrides, message) -> None:
+def test_run_replay_rejects_invalid_inputs(config, field, value, message) -> None:
+    setattr(config, field, value)
     with pytest.raises(ReplayConfigurationError, match=message):
-        validate_replay_config(make_replay_config(tmp_path, **overrides))
+        run_replay(config, display=False)
 
 
-def test_validate_replay_config_rejects_unreadable_image(tmp_path) -> None:
-    config = make_replay_config(tmp_path)
-    Path(config.image_path).write_text("not an image", encoding="utf-8")
-
-    with pytest.raises(ReplayConfigurationError, match="cannot be read"):
-        validate_replay_config(config)
-
-
-def test_run_replay_saves_annotated_output_and_logs_all_stages(tmp_path, monkeypatch, caplog) -> None:
-    trace = TemplateMatch(name="affix_bullet_point_1", center=(20, 100), region=[16, 96, 8, 8], score=0.91)
-    separator = TemplateMatch((40, 60), "item_separator", [0, 50, 20, 10], 0.95)
-    long_separator = TemplateMatch((50, 75), "item_long_separator", [40, 70, 20, 10], 0.95)
-    diagnostics = LocatorDiagnostics(
-        separator=separator,
-        long_separator=long_separator,
-        affix_bullets=BulletSearchTrace(
-            raw=[trace],
-            rejected_outliers=[TemplateMatch((80, 100), "outlier", [76, 96, 8, 8], 0.82)],
-            rejected_duplicates=[TemplateMatch((20, 101), "duplicate", [16, 97, 8, 8], 0.84)],
-            accepted=[trace],
+def test_run_replay_annotates_and_logs_every_match_stage(config, replay_image, monkeypatch, caplog) -> None:
+    replay_image.write(1000, 1000)
+    located = DiagnosticLocatorResult(
+        LocatorResult([LocatedMarker("affix", 1, (500, 500), 0.9)], reliable=True),
+        LocatorDiagnostics(
+            separator=TemplateMatch((40, 60), "item_separator", [30, 50, 20, 10], 0.95),
+            long_separator=TemplateMatch((50, 75), "item_long_separator", [40, 70, 20, 10], 0.95),
+            affix_bullets=BulletSearchTrace(
+                raw=[TemplateMatch((100, 100), "raw", [96, 96, 8, 8], 0.81)],
+                rejected_outliers=[TemplateMatch((200, 100), "outlier", [196, 96, 8, 8], 0.82)],
+                rejected_duplicates=[TemplateMatch((400, 100), "duplicate", [396, 96, 8, 8], 0.84)],
+                accepted=[TemplateMatch((300, 100), "accepted", [296, 96, 8, 8], 0.91)],
+            ),
+            all_markers=[LocatedMarker("affix", 0, (300, 100), 0.91)],
+            selected_markers=[LocatedMarker("affix", 1, (500, 500), 0.9)],
         ),
-        selected_markers=[LocatedMarker("affix", 1, (20, 100), 0.91)],
     )
-    diagnostic_result = DiagnosticLocatorResult(
-        LocatorResult([LocatedMarker("affix", 1, (20, 100), 0.91)], reliable=True), diagnostics
-    )
-    monkeypatch.setattr(
-        "src.tools.replay.cropped_tooltip.locate_affix_markers_with_diagnostics", lambda **_: diagnostic_result
-    )
+    monkeypatch.setattr(cropped_tooltip, "locate_affix_markers_with_diagnostics", lambda **_: located)
 
-    config = make_replay_config(tmp_path, matched_row_indices=[1])
     with caplog.at_level(logging.INFO, logger="d4lf"):
-        result = run_replay(config, display=False)
+        assert run_replay(config, display=False)
 
-    assert result.reliable
-    assert result.output_path == tmp_path / "tooltip_template_matches.png"
-    assert result.output_path.exists()
-    output = _read_output(result.output_path)
-    assert tuple(output[100, 20]) == (93, 252, 35)
-    assert tuple(output[70, 40]) == (255, 255, 0)
+    output = replay_image.output("template_matches")
+    for (row, column), color in {
+        (50, 30): (255, 255, 0),
+        (70, 40): (255, 255, 0),
+        (96, 100): (128, 128, 128),
+        (96, 200): (0, 165, 255),
+        (96, 400): (0, 165, 255),
+        (96, 300): (255, 255, 0),
+        (500, 500): (93, 252, 35),
+        (500, 493): (93, 252, 35),
+        (500, 492): (0, 0, 0),
+    }.items():
+        assert tuple(output[row, column]) == color
     for expected in (
         "Replay inputs",
-        "separator",
-        "long_separator",
-        "affix_bullets.raw",
-        "affix_bullets.rejected_outliers",
-        "affix_bullets.rejected_duplicates",
-        "affix_bullets.accepted",
-        "Final marker",
+        "separator: template=item_separator",
+        "long_separator: template=item_long_separator",
+        "affix_bullets.raw: count=1",
+        "affix_bullets.rejected_outliers: template=outlier",
+        "affix_bullets.rejected_duplicates: template=duplicate",
+        "affix_bullets.accepted: template=accepted",
+        "aspect_bullets: unavailable",
+        "all_markers: kind=affix index=0",
+        "Selected marker: kind=affix index=1",
+        "Final marker: kind=affix index=1",
         "reliable=True",
-        "tooltip_template_matches.png",
+        "source_template_matches.png",
     ):
         assert expected in caplog.text
 
 
-def test_run_replay_saves_failure_annotation_without_display(tmp_path, monkeypatch) -> None:
-    diagnostic_result = DiagnosticLocatorResult(
-        LocatorResult([], reliable=False), LocatorDiagnostics(failure_reason="missing_separator")
-    )
-    monkeypatch.setattr(
-        "src.tools.replay.cropped_tooltip.locate_affix_markers_with_diagnostics", lambda **_: diagnostic_result
-    )
+def test_run_replay_annotates_a_blank_tooltip_as_a_failure(config, replay_image, caplog) -> None:
+    with caplog.at_level(logging.INFO, logger="d4lf"):
+        assert not run_replay(config, display=False)
 
-    result = run_replay(make_replay_config(tmp_path, matched_row_indices=[1]), display=False)
-
-    assert not result.reliable
-    output = _read_output(result.output_path)
-    assert tuple(output[0, 0]) == (0, 0, 255)
-
-
-def test_run_replay_annotates_all_match_stages_and_resolution_sized_marker(tmp_path, monkeypatch) -> None:
-    config = make_replay_config(tmp_path, matched_row_indices=[1], aspect_matched=False, game_resolution="1920x1080")
-    cv2.imwrite(str(config.image_path), np.zeros((1000, 1000, 3), dtype=np.uint8))
-    diagnostic_result = DiagnosticLocatorResult(
-        LocatorResult([LocatedMarker("affix", 0, (500, 500), 0.9)], reliable=True),
-        LocatorDiagnostics(
-            affix_bullets=BulletSearchTrace(
-                raw=[TemplateMatch((100, 100), "raw", [96, 96, 8, 8], 0.81)],
-                rejected_outliers=[TemplateMatch((200, 100), "outlier", [196, 96, 8, 8], 0.82)],
-                accepted=[TemplateMatch((300, 100), "accepted", [296, 96, 8, 8], 0.91)],
-            )
-        ),
-    )
-    monkeypatch.setattr(
-        "src.tools.replay.cropped_tooltip.locate_affix_markers_with_diagnostics", lambda **_: diagnostic_result
-    )
-
-    result = run_replay(config, display=False)
-    output = _read_output(result.output_path)
-
-    assert tuple(output[96, 100]) == (128, 128, 128)
-    assert tuple(output[96, 200]) == (0, 165, 255)
-    assert tuple(output[96, 300]) == (255, 255, 0)
-    assert tuple(output[500, 500]) == (93, 252, 35)
-    assert tuple(output[500, 493]) == (93, 252, 35)
-    assert tuple(output[500, 492]) != (93, 252, 35)
-
-
-@pytest.mark.parametrize(("reliable", "expected_status"), [(True, 0), (False, 1)])
-def test_main_returns_reliability_status_without_requiring_window(monkeypatch, reliable, expected_status) -> None:
-    config = ReplayConfig(False, "3840x2160", Path("tooltip.png"), Item(), [])
-    result = type("ReplayResult", (), {"reliable": reliable})()
-    monkeypatch.setattr("src.tools.replay.cropped_tooltip.REPLAY_CONFIG", config)
-    monkeypatch.setattr("src.tools.replay.common.setup", lambda **_kwargs: None)
-    monkeypatch.setattr("src.tools.replay.cropped_tooltip.run_replay", lambda *_args, **_kwargs: result)
-
-    assert main() == expected_status
+    assert tuple(replay_image.output("template_matches")[0, 0]) == (0, 0, 255)
+    assert "failure_reason=missing_separator" in caplog.text

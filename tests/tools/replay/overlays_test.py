@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from src.tools.benchmark import Timings
+from src.tools.replay.common import Timings
 from src.tools.replay.overlays import replay_overlays
 
 

@@ -1,275 +1,245 @@
 import re
-from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from dataclasses import dataclass
+from functools import cache
+from typing import TYPE_CHECKING, TypedDict, cast
 
-from src.tools.data_generation.affix_helpers import (
-    replace_numeric_value_placeholders,
-    replace_parameter_placeholder,
-    update_affix_localisation_id,
-)
 from src.tools.data_generation.common import (
-    D4LF_BASE_DIR,
-    EXCLUDED_SEAL_AFFIX_KEYS,
-    AffixData,
-    AffixGenerationContext,
-    AttributeReplacement,
-    _is_nested_data,
-    clean_item_name,
+    STRING_LISTS,
     load_json_file,
+    remove_apostrophes,
     remove_content_in_braces,
     string_list_map,
-    write_json_file,
+    write_catalog,
 )
-from src.tools.data_generation.constants import EXPECTED_MISSING_AFFIX_LOCALISATIONS
+from src.tools.data_generation.constants import (
+    CROWD_CONTROL_LOCALISATION_IDS,
+    CROWD_CONTROL_TYPES,
+    CROWD_CONTROLLED_LOCALISATION_IDS,
+    CROWD_CONTROLLED_TYPES,
+    DAMAGE_LOCALISATION_IDS,
+    DAMAGE_TYPES,
+    DOT_LOCALISATION_IDS,
+    DOT_SUB_LOCALISATION_IDS,
+    DOT_TYPES,
+    EXCLUDED_SEAL_AFFIX_KEYS,
+    EXPECTED_MISSING_AFFIX_LOCALISATIONS,
+    LOCALISATION_ID_RENAMES,
+    NECRO_PET_LOCALISATION_IDS,
+    NECRO_PET_NAMES,
+    POWER_LOCALISATION_IDS,
+    POWER_SUB_LOCALISATION_IDS,
+    RESISTANCE_TYPES,
+    RESOURCE_LOCALISATION_IDS,
+    RESOURCE_TYPES,
+    SHAPESHIFT_FORMS,
+    SKILL_TAG_LOCALISATION_IDS,
+    SKILL_TAG_SUB_LOCALISATION_IDS,
+    WEAPON_TYPE_LOCALISATION_IDS,
+)
 
 if TYPE_CHECKING:
-    from src.type_aliases import JsonValue
+    from pathlib import Path
 
 SHORT_AFFIX_DESCRIPTION_LENGTH = 2
 
 
-def _power_index(core_toc: dict[str, dict[str, str] | dict[str, list[str]]], d4data_dir: Path) -> dict[int, str]:
-    indexed_powers = core_toc.get("29")
-    if indexed_powers is not None:
-        power_index = {
-            int(sno): power_name for sno, power_name in indexed_powers.items() if isinstance(power_name, str)
-        }
-        if power_index:
-            return power_index
-    return {
-        int(power_data["__snoID__"]): str(power_data["__fileName__"])
-        for power_data in (
-            cast("dict[str, str | int]", load_json_file(power_file))
-            for power_file in sorted((d4data_dir / "json/base/meta/Power").glob("*.json"))
+class AffixFormula(TypedDict):
+    value: str
+
+
+class AffixAttribute(TypedDict):
+    __eAttribute_name__: str | None
+    nParam: int
+    szAttributeFormula: AffixFormula
+
+
+class AffixAttributeEntry(TypedDict):
+    tAttribute: AffixAttribute
+
+
+class AffixData(TypedDict):
+    eMagicType: int
+    ptItemAffixAttributes: list[AffixAttributeEntry]
+
+
+class AffixContext:
+    def __init__(self, d4data_dir: Path) -> None:
+        self.string_lists = d4data_dir / STRING_LISTS
+        core_toc = cast("dict[str, dict[str, str]]", load_json_file(d4data_dir / "json/base/CoreTOC.dat.json"))
+        gbid = cast("dict[str, dict[str, list[str]]]", load_json_file(d4data_dir / "json/GBID.json"))
+        self.powers = {int(sno): name for sno, name in core_toc["29"].items()}
+        self.weapon_types = {int(sno) % 2**32: name for sno, name in core_toc["116"].items()}
+        self.skill_categories = {int(sno) % 2**32: names[0] for sno, names in gbid["56"].items()}
+        self.attribute_descriptions = self._strings("AttributeDescriptions")
+        self.attribute_prefixes = {label.split("#")[0] for label in self.attribute_descriptions if "#" in label}
+        skill_tags = self._strings("SkillTags")
+        ui_tooltips = self._strings("UIToolTips")
+        skill_tag_labels = {sno: f"{category}_TagName" for sno, category in self.skill_categories.items()}
+        # Localisation IDs, their parameter labels and the strings holding the label texts. The first match wins.
+        self.label_sources = (
+            (SKILL_TAG_LOCALISATION_IDS, skill_tag_labels, skill_tags),
+            (RESOURCE_LOCALISATION_IDS, RESOURCE_TYPES, skill_tags),
+            (DAMAGE_LOCALISATION_IDS, DAMAGE_TYPES, ui_tooltips),
+            (CROWD_CONTROLLED_LOCALISATION_IDS, CROWD_CONTROLLED_TYPES, ui_tooltips),
+            (CROWD_CONTROL_LOCALISATION_IDS, CROWD_CONTROL_TYPES, ui_tooltips),
+            (WEAPON_TYPE_LOCALISATION_IDS, self.weapon_types, self._strings("ItemRequirements")),
+            (DOT_LOCALISATION_IDS, DOT_TYPES, ui_tooltips),
+            (NECRO_PET_LOCALISATION_IDS, NECRO_PET_NAMES, self._strings("NecromancerArmy")),
+            ({"Damage_Percent_Bonus_Per_Shapeshift_Form"}, SHAPESHIFT_FORMS, ui_tooltips),
         )
-    }
+
+    def _strings(self, name: str) -> dict[str, str]:
+        return string_list_map(self.string_lists / f"{name}.stl.json")
 
 
-def companion_style_affix_description(
-    affix_data: AffixData, context: AffixGenerationContext, d4data_dir: Path, language: str
-) -> str:
-    affix_name = Path(affix_data["__fileName__"]).stem
-    attributes: list[AttributeReplacement] = []
-    for item_affix_attribute in affix_data.get("ptItemAffixAttributes") or []:
-        attribute = item_affix_attribute.get("tAttribute")
-        if attribute is None:
-            continue
-        localisation_id = attribute.get("__eAttribute_name__") or ""
-        if not localisation_id:
-            continue
-        parameter = attribute.get("nParam", 0) % (2**32)
-        formula = (attribute.get("szAttributeFormula") or {}).get("value", "")
-        localisation_id = update_affix_localisation_id(
-            localisation_id,
-            parameter,
-            context["attribute_descriptions"],
-            context["attribute_prefixes"],
-            context["power_by_sno"],
-            context["skill_tags_by_sno"],
-            context["weapon_types_by_sno"],
-        )
-        attributes.append({"formula": formula, "id": localisation_id, "parameter": parameter})
+@dataclass
+class ResolvedAttribute:
+    localisation_id: str
+    parameter: int
+    formula: str
 
+
+def _resolve_localisation_id(localisation_id: str, parameter: int, context: AffixContext) -> str:
+    if localisation_id in context.attribute_prefixes:
+        labels: dict[int, str] = {}
+        if localisation_id in POWER_SUB_LOCALISATION_IDS:
+            labels = context.powers
+        elif localisation_id in SKILL_TAG_SUB_LOCALISATION_IDS:
+            labels = context.skill_categories
+        elif localisation_id == "Primary_Resource_Gain_Bonus_Percent_Per_Weapon_Requirement":
+            labels = context.weapon_types
+        elif localisation_id == "Resistance":
+            labels = RESISTANCE_TYPES
+        elif localisation_id in DOT_SUB_LOCALISATION_IDS:
+            labels = {0: "Physical", 1: "Fire", 4: "Poison", 5: "Shadow"}
+        else:
+            print(f"WARNING: Sub localisation data available but rules not set for {localisation_id}.")
+        if parameter in labels:
+            sub_localisation_id = f"{localisation_id}#{labels[parameter]}"
+            if sub_localisation_id in context.attribute_descriptions:
+                localisation_id = sub_localisation_id
+    return LOCALISATION_ID_RENAMES.get(localisation_id, localisation_id)
+
+
+def replace_numeric_value_placeholders(description: str) -> str:
+    description = re.sub(r"\[([^%]+?)\]", "#", description)
+    description = re.sub(r"\[(.+?)\]", "#%", description)
+    description = re.sub(r"\+\{(?:VALUE1|vALUE2)\}", "+#", description)
+    description = re.sub(r"\{(?:VALUE2|s1|s2)\}", "#", description)
+    description = re.sub(
+        r"\{(?:icon:bullet|c_important|c_label|c_legendary|c_number|c:FFf74444|/c|/?u|/?i)\}", "", description
+    )
+    return description.replace("{d}", " ").replace("|2", "")
+
+
+@cache
+def _power_name(string_lists: Path, power_id: str) -> str:
+    power_string_file = string_lists / f"Power_{power_id}.stl.json"
+    if not power_string_file.exists():
+        print(f"WARNING: Could not find file named {power_string_file} in d4data.")
+        return ""
+    return string_list_map(power_string_file).get("name", "")
+
+
+def _replace_parameter_placeholder(description: str, attribute: ResolvedAttribute, context: AffixContext) -> str:
+    base_id = attribute.localisation_id.split("#", maxsplit=1)[0]
+    if base_id in POWER_LOCALISATION_IDS:
+        power_id = context.powers.get(attribute.parameter, "")
+        if power_id and "{" in description and (name := _power_name(context.string_lists, power_id)):
+            return description.replace("{VALUE1}", name).replace("{vALUE1}", name)
+        return description
+    for localisation_ids, labels, strings in context.label_sources:
+        if base_id in localisation_ids:
+            value = strings.get(labels.get(attribute.parameter, ""), "")
+            return description.replace("{VALUE1}", value) if value else description
+    return description
+
+
+def _attributes_description(affix_name: str, entries: list[AffixAttributeEntry], context: AffixContext) -> str:
+    attributes: list[ResolvedAttribute] = []
     description = ""
-    for attribute in attributes:
-        localisation = context["attribute_descriptions"].get(attribute["id"], "")
-        if not localisation:
-            if (affix_name, attribute["id"]) not in EXPECTED_MISSING_AFFIX_LOCALISATIONS:
-                print(f"WARNING: ({affix_name}) Localisation id {attribute['id']} not found.")
+    for attribute in (entry["tAttribute"] for entry in entries):
+        # d4data leaves some attribute names empty.
+        if (name := attribute["__eAttribute_name__"]) is None:
             continue
-        if not description or description != localisation:
+        parameter = attribute["nParam"] % 2**32
+        localisation_id = _resolve_localisation_id(name, parameter, context)
+        attributes.append(ResolvedAttribute(localisation_id, parameter, attribute["szAttributeFormula"]["value"]))
+        localisation = context.attribute_descriptions.get(localisation_id, "")
+        if not localisation and (affix_name, localisation_id) not in EXPECTED_MISSING_AFFIX_LOCALISATIONS:
+            print(f"WARNING: ({affix_name}) Localisation id {localisation_id} not found.")
+        if description != localisation:
             description += localisation
 
     description = replace_numeric_value_placeholders(description)
-    for index, attribute in enumerate(attributes):
-        if index > 0 and attribute["id"] == attributes[index - 1]["id"]:
+    previous_id = None
+    for attribute in attributes:
+        if attribute.localisation_id == previous_id:
             break
-        if attribute["id"] == "Weapon_On_Hit_Percent_Bleed_Proc_Chance_Combined":
-            for value_index, value_attribute in enumerate(attributes, start=1):
-                description = description.replace(f"{{VALUE{value_index}}}", value_attribute["formula"])
+        previous_id = attribute.localisation_id
+        if previous_id == "Weapon_On_Hit_Percent_Bleed_Proc_Chance_Combined":
+            for index, value in enumerate(attributes, start=1):
+                description = description.replace(f"{{VALUE{index}}}", value.formula)
         else:
-            description = replace_parameter_placeholder(
-                description, attribute["id"], attribute["parameter"], context, d4data_dir, language
-            )
-
+            description = _replace_parameter_placeholder(description, attribute, context)
     return description
 
 
 def normalise_affix_description(description: str) -> tuple[str, str] | None:
-    desc = description.lower().strip().replace("'", "").replace("’", "").replace("â€™", "").replace(".", "")  # ruff:ignore[RUF001]
-    desc = desc.replace("lighting", "lightning")
-    desc = remove_content_in_braces(desc)
-    desc = desc.removeprefix("x ")
+    desc = remove_apostrophes(description.lower().strip()).replace(".", "").replace("lighting", "lightning")
+    desc = remove_content_in_braces(desc).removeprefix("x ")
     if len(desc) <= SHORT_AFFIX_DESCRIPTION_LENGTH:
         return None
     return desc.replace(",", "").replace(" ", "_"), desc
 
 
-def affix_string_description(
-    affix_name: str, string_list_dir: Path, strip_prefix_pattern: str | None = None
-) -> str | None:
-    string_list_file = string_list_dir / f"Affix_{affix_name}.stl.json"
-    if not string_list_file.exists():
-        return None
-
-    description = string_list_map(string_list_file).get("Desc", "")
-    if not description:
-        return None
-
-    if strip_prefix_pattern is not None:
-        return re.sub(strip_prefix_pattern, "", description, count=1)
-    return description
-
-
-def _generate_affix(
-    affix_file: Path, context: AffixGenerationContext, d4data_dir: Path, language: str
-) -> tuple[str, str, str] | None:
-    affix_data = cast("AffixData", load_json_file(affix_file))
-    affix_name = Path(affix_data["__fileName__"]).stem
-    is_seal_affix = affix_name.startswith("Talisman_SealAffix_")
-    is_charm_affix = affix_name.startswith("Talisman_Charm_")
-    if affix_data.get("eMagicType") != 0 and not is_seal_affix:
-        return None
-    if affix_name.startswith("zz"):
-        return None
-    if "_Resistance_" in affix_name and "_Dual_" in affix_name:
-        return None
-    if affix_name.casefold() == "2HStaff_Unique_AF_001_Int_Decrease".casefold():
-        return None
-    description = None
-    string_list_dir = d4data_dir / f"json/{language}_Text/meta/StringList"
-    if is_seal_affix or is_charm_affix:
-        description = affix_string_description(affix_name, string_list_dir)
-    if description is None:
-        if affix_data.get("eMagicType") != 0 or affix_data.get("ptItemAffixAttributes") in (None, []):
-            return None
-        description = companion_style_affix_description(affix_data, context, d4data_dir, language)
-    normalised = normalise_affix_description(description)
-    if normalised is None:
-        return None
-    key, value = normalised
-    if is_seal_affix and (
+def is_excluded_seal_affix(key: str) -> bool:
+    return (
         key in EXCLUDED_SEAL_AFFIX_KEYS
         or (key.startswith("while_at_least_") and "_charms_equipped_" in key)
         or "_charm_equipped_" in key
-    ):
-        return None
-    category = "seals" if is_seal_affix else "charms" if is_charm_affix else "affixes"
-    return category, key, value
-
-
-def generate_affixes(d4data_dir: Path, language: str, output_file: Path | None = None) -> int:
-    print(f"Gen Affixes for {language}")
-    core_toc = cast(
-        "dict[str, dict[str, str] | dict[str, list[str]]]", load_json_file(d4data_dir / "json/base/CoreTOC.dat.json")
     )
-    gbid = cast("dict[str, dict[str, list[str]]]", load_json_file(d4data_dir / "json/GBID.json"))
-    string_list_dir = d4data_dir / f"json/{language}_Text/meta/StringList"
-    attribute_descriptions = string_list_map(string_list_dir / "AttributeDescriptions.stl.json")
-    context: AffixGenerationContext = {
-        "attribute_descriptions": attribute_descriptions,
-        "attribute_prefixes": {label.split("#", maxsplit=1)[0] for label in attribute_descriptions if "#" in label},
-        "item_requirements": string_list_map(string_list_dir / "ItemRequirements.stl.json"),
-        "necromancer_army": string_list_map(string_list_dir / "NecromancerArmy.stl.json"),
-        "skill_tags": string_list_map(string_list_dir / "SkillTags.stl.json"),
-        "ui_tooltips": string_list_map(string_list_dir / "UIToolTips.stl.json"),
-        "power_by_sno": _power_index(core_toc, d4data_dir),
-        "skill_tags_by_sno": {
-            int(key) % (2**32): value for key, value in cast("dict[str, list[str]]", core_toc.get("56", {})).items()
-        },
-        "weapon_types_by_sno": {
-            int(key) % (2**32): value for key, value in cast("dict[str, str]", core_toc.get("116", {})).items()
-        },
-        "power_names_by_id": {},
-    }
-    if not context["skill_tags_by_sno"]:
-        context["skill_tags_by_sno"] = {int(key) % (2**32): value for key, value in gbid.get("56", {}).items()}
 
-    affix_dict = {}
-    seal_dict = {}
-    charm_dict = {}
-    affix_pattern = "json/base/meta/Affix/*.json"
-    affix_files = sorted(d4data_dir.glob(affix_pattern, case_sensitive=False))
+
+def _affix_description(affix_file: Path, catalog: str, context: AffixContext) -> str:
+    affix_name = affix_file.name.split(".")[0]
+    affix_data = cast("AffixData", load_json_file(affix_file))
+    is_regular = affix_data["eMagicType"] == 0
+    if not is_regular and catalog != "seals_affixes":
+        return ""
+    if (
+        affix_name.startswith("zz")
+        or ("_Resistance_" in affix_name and "_Dual_" in affix_name)
+        or affix_name.casefold() == "2hstaff_unique_af_001_int_decrease"
+    ):
+        return ""
+    string_list_file = context.string_lists / f"Affix_{affix_name}.stl.json"
+    if catalog != "affixes" and string_list_file.exists():
+        description = string_list_map(string_list_file).get("Desc", "")
+        if description:
+            return description
+    if not is_regular:
+        return ""
+    return _attributes_description(affix_name, affix_data["ptItemAffixAttributes"], context)
+
+
+def generate_affixes(d4data_dir: Path) -> int:
+    context = AffixContext(d4data_dir)
+    catalogs: dict[str, dict[str, str]] = {"affixes": {}, "seals_affixes": {}, "charms_affixes": {}}
+    affix_files = sorted(d4data_dir.glob("json/base/meta/Affix/*.json", case_sensitive=False))
     for affix_file in affix_files:
-        result = _generate_affix(affix_file, context, d4data_dir, language)
-        if result is None:
+        catalog = "affixes"
+        if affix_file.name.startswith("Talisman_SealAffix_"):
+            catalog = "seals_affixes"
+        elif affix_file.name.startswith("Talisman_Charm_"):
+            catalog = "charms_affixes"
+        normalised = normalise_affix_description(_affix_description(affix_file, catalog, context))
+        if normalised is None:
             continue
-        category, key, value = result
-        {"affixes": affix_dict, "seals": seal_dict, "charms": charm_dict}[category][key] = value
+        key, value = normalised
+        if catalog != "seals_affixes" or not is_excluded_seal_affix(key):
+            catalogs[catalog][key] = value
 
-    merge_custom_data(affix_dict, "affixes", language)
-    merge_custom_data(seal_dict, "seals_affixes", language)
-    merge_custom_data(charm_dict, "charms_affixes", language)
-
-    output_path = output_file or D4LF_BASE_DIR / f"assets/lang/{language}/affixes.json"
-    write_json_file(output_path, affix_dict)
-
-    seal_output_path = D4LF_BASE_DIR / f"assets/lang/{language}/seals_affixes.json"
-    write_json_file(seal_output_path, seal_dict)
-
-    charm_output_path = D4LF_BASE_DIR / f"assets/lang/{language}/charms_affixes.json"
-    write_json_file(charm_output_path, charm_dict)
+    for name, data in catalogs.items():
+        write_catalog(name, data)
     return len(affix_files)
-
-
-def merge_custom_data[DataT](data: list[DataT] | dict[str, DataT], name: str, language: str) -> None:
-    custom_file = D4LF_BASE_DIR / f"src/tools/data/custom_{language}.json"
-    if not custom_file.exists():
-        return
-    all_custom = cast("dict[str, JsonValue]", load_json_file(custom_file))
-
-    custom = all_custom.get(name)
-    if custom is None:
-        return
-
-    if isinstance(data, list):
-        _merge_list(data, cast("list[DataT]", custom), name)
-    elif _is_nested_data(cast("JsonValue", data)) and _is_nested_data(cast("JsonValue", custom)) and custom:
-        _merge_nested_dict(cast("dict[str, dict[str, DataT]]", data), cast("dict[str, dict[str, DataT]]", custom), name)
-    else:
-        _merge_flat_dict(data, cast("dict[str, DataT]", custom), name)
-
-
-def _merge_list[DataT](data: list[DataT], custom: list[DataT], name: str) -> None:
-    existing = set(data)
-    for entry in custom:
-        if entry in existing:
-            print(f"{name}: '{entry}' already exists. Can be deleted from custom json")
-        else:
-            data.append(entry)
-
-
-def _merge_flat_dict[DataT](data: dict[str, DataT], custom: dict[str, DataT], name: str) -> None:
-    for key, value in custom.items():
-        if key in data:
-            if data[key] == value:
-                print(f"{name}: '{key}' already exists. Can be deleted from custom json")
-            else:
-                print(f"{name}: '{key}' already exists but with different value")
-                data[key] = value
-        else:
-            data[key] = value
-
-
-def _merge_nested_dict[DataT](
-    data: dict[str, dict[str, DataT]], custom: dict[str, dict[str, DataT]], name: str
-) -> None:
-    for section, entries in custom.items():
-        if section not in data:
-            data[section] = entries
-            continue
-        current = data[section]
-        for key, value in entries.items():
-            if key in current:
-                if current[key] == value:
-                    print(f"{name}: '{key}' in '{section}' already exists. Can be deleted from custom json")
-                else:
-                    print(f"{name}: '{key}' in '{section}' already exists but with different value")
-                    current[key] = value
-            else:
-                current[key] = value
-
-
-def get_string_list_name(string_list_file: Path) -> str | None:
-    name = string_list_map(string_list_file).get("Name")
-    return clean_item_name(name) if name is not None else None

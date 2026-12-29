@@ -178,6 +178,12 @@ WEAPON_TYPE_LOCALISATION_IDS = {
     "Primary_Resource_Gain_Bonus_Percent_Per_Weapon_Requirement",
 }
 
+DOT_SUB_LOCALISATION_IDS = {
+    "Damage_Percent_Bonus_Against_Dot_Type",
+    "Damage_Percent_Reduction_From_Dotted_Enemy",
+    "DOT_DPS_Bonus_Percent_Per_Damage_Type",
+}
+
 DOT_LOCALISATION_IDS = {"Damage_Percent_Reduction_From_Dotted_Enemy", "Damage_Percent_Bonus_Against_Dot_Type"}
 
 NECRO_PET_LOCALISATION_IDS = {"NecroArmy_Pet_Type_Damage_Bonus_Pct", "NecroArmy_Pet_Type_Inherit_Thorns_Bonus_Pct"}
@@ -236,7 +242,13 @@ EXPECTED_MISSING_AFFIX_LOCALISATIONS = {
     ("X2_Transfiguration_LifePerHit_Lesser", "Flat_Hitpoints_On_Hit_Unscaled_By_Player_Health"),
 }
 
-GEAR_TYPES = [
+EXCLUDED_SEAL_AFFIX_KEYS = {
+    "when_you_gain_a_stack_of_stoicism_gain_damage_for_second",
+    "while_in_a_feral_rage_your_werewolf_skills_gain_attack_speed",
+    "cannot_have_more_than_sockets_but_can_equip_unique_charms",
+}
+
+GEAR_TYPES = {
     "Amulet",
     "Axe",
     "Axe2H",
@@ -264,4 +276,4 @@ GEAR_TYPES = [
     "Sword",
     "Sword2H",
     "Wand",
-]
+}

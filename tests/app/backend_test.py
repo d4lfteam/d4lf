@@ -29,14 +29,10 @@ def test_backend_starts_tts_listener_before_waiting_for_game_window(monkeypatch)
         def load_files(self) -> None:
             calls.append("load_files")
 
-    class Overlay:
-        def run(self) -> None:
-            calls.append("overlay")
-
     monkeypatch.setattr(backend_module.sys, "platform", "win32")
     monkeypatch.setattr(backend_module, "Filter", Filter)
     monkeypatch.setattr(backend_module, "start_connection", lambda: calls.append("tts"))
-    monkeypatch.setattr(backend_module, "Overlay", Overlay)
+    monkeypatch.setattr(backend_module, "join_ui_thread", lambda: calls.append("wait"))
     monkeypatch.setattr(backend_module, "start_detecting_window", lambda _spec: calls.append("detect_window"))
     monkeypatch.setattr(backend_module, "prepare_capture", lambda: calls.append("prepare"))
     monkeypatch.setattr(backend_module, "game_window_ready", lambda: True)
@@ -52,4 +48,5 @@ def test_backend_starts_tts_listener_before_waiting_for_game_window(monkeypatch)
     BackendWorker().run()
 
     assert calls.index("detect_window") < calls.index("prepare") < calls.index("script_handler")
+    assert calls[-1] == "wait"
     assert calls.index("tts") < calls.index("load_files")

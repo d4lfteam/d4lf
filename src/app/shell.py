@@ -1,14 +1,15 @@
 import logging
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
-from PyQt6.QtCore import QSize, Qt, QThread, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices, QIcon
+from PyQt6.QtCore import QEvent, QPoint, QSettings, QSize, Qt, QThread, QTimer, QUrl, pyqtSignal
+from PyQt6.QtGui import QAction, QCloseEvent, QDesktopServices, QIcon
 from PyQt6.QtWidgets import (
     QApplication,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMenu,
     QPushButton,
     QSystemTrayIcon,
     QTabWidget,
@@ -18,7 +19,6 @@ from PyQt6.QtWidgets import (
 from src import __version__
 from src.app.backend import BackendWorker
 from src.app.dashboard import ActivityLogWidget
-from src.app.lifecycle import UnifiedWindowLifecycle
 from src.desktop import DISCORD_ICON, GITHUB_ICON, ICON_PATH
 from src.desktop.activity import ANSIConsoleWidget, QtLogHandler
 from src.desktop.themes import DARK_THEME_TEMPLATE, LIGHT_THEME_TEMPLATE
@@ -52,7 +52,7 @@ def _show_status(indicator: QLabel, name: str, state: bool | None, on_text: str,
     indicator.setStyleSheet(f"color: {color}; font-weight: bold; font-size: 10pt;")
 
 
-class UnifiedMainWindow(UnifiedWindowLifecycle):
+class UnifiedMainWindow(QMainWindow):
     profile_load_report_signal = pyqtSignal(object)
     settings_load_error_signal = pyqtSignal(object)
 
@@ -202,7 +202,7 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
     def open_import_dialog(self) -> None:
         set_accent_color(get_filter_colors().matched)
         self._show_singleton_modal(
-            "importer", create_importer_window, on_import_completed=self.activity_tab.refresh_profiles
+            "importer", create_importer_window, on_import_completed=self.activity_tab.profiles.refresh
         )
 
     def open_settings_dialog(self) -> None:
@@ -224,3 +224,69 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         app = QApplication.instance()
         if isinstance(app, QApplication):
             app.setStyleSheet(template.replace("{accent}", accent_color))
+
+    def _setup_tray(self) -> None:
+        self.tray_icon = QSystemTrayIcon(self)
+        self.tray_icon.setIcon(QIcon(str(ICON_PATH)))
+        tray_menu = QMenu()
+        restore_action = QAction("Restore", tray_menu)
+        tray_menu.addAction(restore_action)
+        restore_action.triggered.connect(self._restore_from_tray)
+        tray_menu.addSeparator()
+        exit_action = QAction("Exit", tray_menu)
+        tray_menu.addAction(exit_action)
+        exit_action.triggered.connect(self.close)
+        self.tray_icon.setContextMenu(tray_menu)
+        self.tray_icon.activated.connect(self._on_tray_icon_activated)
+        self.tray_icon.setToolTip("D4 Loot Filter")
+        self.tray_icon.show()
+
+    def _on_tray_icon_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self._restore_from_tray()
+
+    def _restore_from_tray(self) -> None:
+        self.showNormal()
+        self.activateWindow()
+
+    def restore_geometry(self) -> None:
+        settings = QSettings("d4lf", "mainwindow")
+        size = settings.value("size", QSize(1000, 800))
+        pos = settings.value("pos", QPoint(100, 100))
+        maximized = settings.value("maximized", defaultValue=True, type=bool)
+        self.resize(size)
+        self.move(pos)
+        if maximized:
+            self.showMaximized()
+        self.tabs.setCurrentIndex(settings.value("selected_tab", 0, int))
+        self.activity_tab.minimize_to_tray_cb.setChecked(
+            settings.value("minimize_to_tray", False, type=bool)  # ruff:ignore[FBT003]
+        )
+
+    def save_geometry(self) -> None:
+        settings = QSettings("d4lf", "mainwindow")
+        if not self.isMaximized():
+            settings.setValue("size", self.size())
+            settings.setValue("pos", self.pos())
+        settings.setValue("maximized", self.isMaximized())
+        settings.setValue("selected_tab", self.tabs.currentIndex())
+        settings.setValue("minimize_to_tray", self.activity_tab.minimize_to_tray_cb.isChecked())
+
+    @override
+    def changeEvent(self, a0: QEvent | None) -> None:
+        if (
+            a0 is not None
+            and a0.type() == QEvent.Type.WindowStateChange
+            and self.isMinimized()
+            and self.activity_tab.minimize_to_tray_cb.isChecked()
+        ):
+            self.hide()
+        super().changeEvent(a0)
+
+    @override
+    def closeEvent(self, a0: QCloseEvent | None) -> None:
+        for win in list(self._child_windows.values()):
+            win.close()
+        self.save_geometry()
+        logging.getLogger().removeHandler(self.console_handler)
+        super().closeEvent(a0)

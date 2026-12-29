@@ -5,70 +5,90 @@ from types import SimpleNamespace
 import pytest
 
 if typing.TYPE_CHECKING:
-    from pytest_mock import MockerFixture
+    from pytest_mock import MockerFixture, MockType
 
 import src.loot.fast as fast_module
 from src.game_data import ItemRarity
 from src.item import Affix, FilterResult, Item, MatchedFilter
-from src.loot.fast import FastVisionMode, create_match_text, fast_feedback
-from src.settings import get_settings
+from src.loot.colors import FILTER_COLORS_DEFAULT
+from src.loot.fast import FastVisionMode, FeedbackStyle, create_match_text, fast_feedback
+
+STYLE = FeedbackStyle(FILTER_COLORS_DEFAULT, 1)
+BUILD = [("Build", "green")]
 
 
-def _new_fast_mode(mocker: MockerFixture) -> FastVisionMode:
+@pytest.fixture
+def mode(mocker: MockerFixture) -> FastVisionMode:
     return FastVisionMode(mocker.Mock(), mocker.Mock())
 
 
-def test_fast_mode_preserves_match_details_and_feedback() -> None:
-    assert create_match_text([MatchedFilter("Build", aspect_match=True, set_match=True)], "green", "red") == [
-        ("Build", "green"),
-        ("  - Aspect", "green"),
-        ("  - Set", "green"),
-    ]
-    assert fast_feedback(Item(), FilterResult(keep=False, matched=[])) is None
-    assert fast_feedback(Item(rarity=ItemRarity.Unique), FilterResult(keep=True, matched=[])) == [("Unique", "#23fc5d")]
-
-
-def test_fast_mode_lists_missing_affixes_after_matched_ones_in_missing_color(mocker: MockerFixture) -> None:
-    mocker.patch.object(get_settings().advanced_options, "max_missing_affixes_shown", 10)
-    match = MatchedFilter("Build.Helm", [Affix(name="armor")], missing_affixes=["maximum_life"])
-
-    assert create_match_text([match], "green", "red") == [
-        ("Build.Helm", "green"),
-        ("  - armor", "green"),
-        ("  - maximum_life", "red"),
-    ]
-
-
-def test_fast_mode_has_no_result_for_a_skipped_item() -> None:
-    assert fast_feedback(Item(), FilterResult(keep=False, matched=[], skipped=True)) is None
-
-
-def test_fast_mode_omits_redundant_aspect_for_always_kept_mythics() -> None:
-    assert fast_feedback(
-        Item(rarity=ItemRarity.Mythic),
-        FilterResult(keep=True, matched=[MatchedFilter("Mythics always kept", aspect_match=True)]),
-    ) == [("Mythics always kept", "#23fc5d")]
-
-
-def test_fast_mode_clears_unmatched_items_without_drawing(monkeypatch, mocker: MockerFixture) -> None:
-    mode = _new_fast_mode(mocker)
-    mode.request_clear = mocker.Mock()
-    mode.request_draw = mocker.Mock()
-
-    monkeypatch.setattr(fast_module, "is_ignored_item", lambda _item: False)
-    monkeypatch.setattr(fast_module.src.perception, "parse_item_text", lambda _lines: Item())
+@pytest.fixture
+def evaluator(mocker: MockerFixture):
     evaluator = mocker.patch.object(fast_module, "Filter").return_value.for_scan.return_value
     evaluator.should_keep.return_value = FilterResult(keep=False, matched=[])
+    return evaluator
+
+
+@pytest.fixture
+def submit(mocker: MockerFixture, mode: FastVisionMode) -> MockType:
+    return mocker.patch.object(mode, "submit")
+
+
+@pytest.mark.parametrize(
+    ("match", "expected"),
+    [
+        (
+            MatchedFilter("Build", aspect_match=True, set_match=True),
+            [("Build", "green"), ("  - Aspect", "green"), ("  - Set", "green")],
+        ),
+        (
+            MatchedFilter("Build.Helm", [Affix(name="armor")], missing_affixes=["maximum_life", "dexterity"]),
+            [("Build.Helm", "green"), ("  - armor", "green"), ("  - maximum_life", "red")],
+        ),
+        (MatchedFilter("Mythics always kept", aspect_match=True), [("Mythics always kept", "green")]),
+    ],
+)
+def test_match_text_lists_matches_then_limited_missing_affixes(match, expected) -> None:
+    assert create_match_text([match], "green", "red", 1) == expected
+
+
+@pytest.mark.parametrize(
+    ("rarity", "result", "expected"),
+    [
+        (None, FilterResult(keep=False), None),
+        (None, FilterResult(keep=False, skipped=True), None),
+        (ItemRarity.Unique, FilterResult(keep=True), [("Unique", "#23fc5d")]),
+        (ItemRarity.Mythic, FilterResult(keep=True), [("Mythic (Always Kept)", "#23fc5d")]),
+        (None, FilterResult(keep=True), []),
+        (
+            None,
+            FilterResult(keep=True, matched=[MatchedFilter("A"), MatchedFilter("B")]),
+            [("B", "#23fc5d"), ("A", "#23fc5d")],
+        ),
+        (
+            None,
+            FilterResult(keep=True, matched=[MatchedFilter("Build.AspectUpgrades")]),
+            [("Build.AspectUpgrades", "#fca503")],
+        ),
+    ],
+)
+def test_fast_feedback(rarity, result, expected) -> None:
+    assert fast_feedback(Item(rarity=rarity), result, STYLE) == expected
+
+
+@pytest.mark.parametrize("ignored", [False, True])
+def test_unmatched_and_ignored_items_clear_the_overlay(mode, submit, evaluator, mocker, ignored) -> None:
+    mocker.patch.object(fast_module, "is_ignored_item", return_value=ignored)
+    mocker.patch.object(fast_module.src.perception, "parse_item_text", return_value=Item())
 
     mode.on_tts([])
 
-    mode.request_clear.assert_called_once_with()
-    mode.request_draw.assert_not_called()
+    submit.assert_called_once_with(("clear",))
+    assert evaluator.should_keep.call_count == int(not ignored)
 
 
-def test_fast_mode_reuses_widget_and_refreshes_text_and_timer(mocker: MockerFixture) -> None:
-    root = mocker.Mock()
-    mode = FastVisionMode(root, mocker.Mock())
+def test_fast_mode_reuses_widget_and_refreshes_text_and_timer(mode, mocker: MockerFixture) -> None:
+    root = mode.root
     create = mocker.patch.object(fast_module.tk, "Text")
     font = mocker.patch.object(fast_module, "Font").return_value
     font.measure.return_value = 100
@@ -89,9 +109,8 @@ def test_fast_mode_reuses_widget_and_refreshes_text_and_timer(mocker: MockerFixt
     ("configured", "expected"), [(None, (1920.0, 1440.0)), ((300, 500), (300, 500)), ((3800, 2500), (3666, 2100))]
 )
 def test_fast_textbox_uses_configured_position_or_centered_default(
-    monkeypatch, configured, expected, mocker: MockerFixture
+    mode, monkeypatch, configured, expected, mocker: MockerFixture
 ) -> None:
-    mode = _new_fast_mode(mocker)
     textbox = mocker.patch.object(fast_module.tk, "Text").return_value
     font = mocker.patch.object(fast_module, "Font").return_value
     font.measure.side_effect = lambda value: 170 if value == "  - maximum_life" else 10
@@ -111,51 +130,35 @@ def test_fast_textbox_uses_configured_position_or_centered_default(
     textbox.place.assert_called_once_with(x=expected[0], y=expected[1], width=174, height=60)
 
 
-def test_draw_dispatches_text_and_clear(mocker: MockerFixture) -> None:
-    mode = _new_fast_mode(mocker)
+def test_draw_dispatches_text_and_queued_clear_on_stop(mode, mocker: MockerFixture) -> None:
     insert = mocker.patch.object(mode, "insert_colored_lines")
     clear = mocker.patch.object(mode, "clear_textbox")
 
-    mode.draw(("text", [("Build", "green")]))
-    insert.assert_called_once_with([("Build", "green")])
+    mode.draw(("text", BUILD))
+    insert.assert_called_once_with(BUILD)
     clear.assert_not_called()
-
-    mode.draw(("clear",))
-    clear.assert_called_once_with()
-
-
-def test_on_stop_queues_a_clear(mocker: MockerFixture) -> None:
-    mode = _new_fast_mode(mocker)
-    clear = mocker.patch.object(mode, "clear_textbox")
 
     mode.on_stop()
     mode.draw_from_queue()
-
     clear.assert_called_once_with()
 
 
-def test_identical_draw_renews_timer_until_clear_or_settings_change(mocker: MockerFixture) -> None:
-    mode = _new_fast_mode(mocker)
+def test_identical_draw_renews_timer_until_clear_or_settings_change(mode, mocker: MockerFixture) -> None:
     insert = mocker.patch.object(mode, "insert_colored_lines")
     renew = mocker.patch.object(mode, "refresh_clear_timer")
-    lines = [("Build", "green")]
-    mode.draw(("text", lines))
-    mode.draw(("text", lines.copy()))
-    insert.assert_called_once_with(lines)
+    mode.draw(("text", BUILD))
+    mode.draw(("text", BUILD.copy()))
+    insert.assert_called_once_with(BUILD)
     renew.assert_called_once()
     mode.clear_textbox()
-    mode.draw(("text", lines))
+    mode.draw(("text", BUILD))
     mode._invalidate(frozenset({"minimum_overlay_font_size"}))
-    mode.draw(("text", lines))
+    mode.draw(("text", BUILD))
     assert insert.call_count == 3
 
 
-def test_decision_cache_tracks_text_rules_and_preferences(mocker: MockerFixture) -> None:
-    mode = _new_fast_mode(mocker)
-    mode.request_clear = mocker.Mock()
+def test_decision_cache_tracks_text_rules_and_preferences(mode, submit, evaluator, mocker: MockerFixture) -> None:
     parse = mocker.patch.object(fast_module.src.perception, "parse_item_text", return_value=Item())
-    evaluator = mocker.patch.object(fast_module, "Filter").return_value.for_scan.return_value
-    evaluator.should_keep.return_value = FilterResult(False, [])
     mode.on_tts(["a"])
     mode.on_tts(["a"])
     assert parse.call_count == 1
@@ -165,25 +168,20 @@ def test_decision_cache_tracks_text_rules_and_preferences(mocker: MockerFixture)
     mode._invalidate(frozenset({"general.language"}))
     mode.on_tts(["a"])
     assert evaluator.should_keep.call_count == 4
-    assert mode.request_clear.call_count == 5
+    assert submit.call_args_list == [mocker.call(("clear",))] * 5
 
 
-def test_same_fast_feedback_moves_with_the_game(mocker):
-    root = mocker.Mock()
-    mode = FastVisionMode(root, mocker.Mock())
+def test_same_fast_feedback_moves_with_the_game(mode, mocker):
     mocker.patch.object(mode, "insert_colored_lines")
     window = {"left": 0, "top": 0, "width": 1920, "height": 1080}
     mocker.patch("src.perception.game_window_roi", return_value=window)
-    mode.draw(("text", [("item", "red")]))
+    mode.draw(("text", BUILD))
     window["left"] = 3840
-    mode.draw(("text", [("item", "red")]))
-    root.geometry.assert_called_with("1920x1080+3840+0")
+    mode.draw(("text", BUILD))
+    mode.root.geometry.assert_called_with("1920x1080+3840+0")
 
 
-def test_vendor_hover_shows_the_same_fast_feedback_as_inventory(mocker: MockerFixture) -> None:
-    mode = _new_fast_mode(mocker)
-    draw = mocker.patch.object(mode, "request_draw")
-    evaluator = mocker.patch.object(fast_module, "Filter").return_value.for_scan.return_value
+def test_vendor_hover_shows_the_same_fast_feedback_as_inventory(mode, submit, evaluator) -> None:
     evaluator.should_keep.return_value = FilterResult(True, [MatchedFilter("Build", [Affix(name="strength")])])
     sword = [
         "SKIRMISH WARD",
@@ -203,5 +201,6 @@ def test_vendor_hover_shows_the_same_fast_feedback_as_inventory(mocker: MockerFi
     inventory, vendor = evaluator.should_keep.call_args_list
     assert not inventory.args[0].is_in_shop
     assert vendor.args[0].is_in_shop
-    assert draw.call_count == 2
-    assert draw.call_args_list[0] == draw.call_args_list[1]
+    first, second = submit.call_args_list
+    assert first == second
+    assert first.args[0][0] == "text"
