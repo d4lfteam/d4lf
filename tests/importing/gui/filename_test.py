@@ -1,14 +1,8 @@
-import pytest
 from PyQt6.QtCore import QSettings
-from PyQt6.QtWidgets import QApplication, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
 from src.importing.contracts import DEFAULT_FILENAME_PARTS, FilenamePart
 from src.importing.gui.filename import FilenameControls
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def test_filename_part_selector_defaults_to_all_parts(qapp, tmp_path) -> None:

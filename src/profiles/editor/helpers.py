@@ -1,7 +1,17 @@
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QCompleter, QHBoxLayout, QLineEdit, QPushButton, QSizePolicy, QWidget
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QCompleter,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSizePolicy,
+    QWidget,
+)
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
 
@@ -31,6 +41,13 @@ def refresh_widget_style(widget: QWidget) -> None:
     if style is not None:
         style.unpolish(widget)
         style.polish(widget)
+
+
+def header_label(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setProperty("affixHeaderLabel", True)  # ruff:ignore[FBT003]
+    refresh_widget_style(label)
+    return label
 
 
 def create_picker_row(line_edit: QLineEdit, on_edit: Callable[[], None]) -> QHBoxLayout:

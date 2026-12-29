@@ -2,7 +2,6 @@ import importlib
 from typing import TYPE_CHECKING, Never
 
 import pytest
-from PyQt6.QtWidgets import QApplication
 
 from src.importing.contracts import ImportSession, VariantMetadata
 from src.importing.web import validated_url
@@ -45,11 +44,6 @@ class RecordingSource:
 class RunningThreadPool:
     def start(self, worker: QRunnable) -> None:
         worker.run()
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture

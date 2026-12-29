@@ -6,7 +6,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from src.app.startup import check_for_proper_tts_configuration
 from src.autoupdater import notify_if_update
-from src.settings import get_settings
+from src.settings import IS_FROZEN, get_settings
 
 if sys.platform == "win32":
     from src.app.handler import ScriptHandler
@@ -30,7 +30,7 @@ class BackendWorker(QObject):
 
         start_connection()
         Filter().load_files()
-        if getattr(sys, "frozen", False):
+        if IS_FROZEN:
             notify_if_update()
         else:
             LOGGER.debug("Skipping autoupdate check as code is being run from source.")

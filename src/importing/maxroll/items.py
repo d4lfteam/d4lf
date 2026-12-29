@@ -115,7 +115,7 @@ def _find_item_affixes(
                         if param in damage_type_labels:
                             attr_desc = damage_type_labels[param] + " Damage Multiplier"
                         elif "desc" in affix:
-                            # These are seal affixes and we have to get the skill from the description
+                            # Seal affixes encode the skill in the description.
                             pattern = r"\{c_important\}([^{}]+)\{/c\}\s*(.+)$"
                             match = re.search(pattern, str(affix["desc"]))
                             if match:

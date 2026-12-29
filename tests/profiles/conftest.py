@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING, ClassVar
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtWidgets import QWidget
 
 import src.profiles.editor.profile.tab as profile_tab_module
 
@@ -45,9 +45,3 @@ class FakeEditor(QWidget):
 @pytest.fixture
 def fake_tab_editor(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(profile_tab_module, "ProfileEditor", FakeEditor)
-
-
-@pytest.fixture(scope="module")
-def qapp() -> QApplication:
-    app = QApplication.instance()
-    return app if isinstance(app, QApplication) else QApplication([])

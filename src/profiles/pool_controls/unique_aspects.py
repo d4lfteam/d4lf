@@ -1,23 +1,16 @@
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout
+from PyQt6.QtWidgets import QHBoxLayout, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout
 
 from src.game_data import GameCatalog
 from src.profiles import AspectUniqueFilterModel, CharmFilterModel, ItemFilterModel, SealFilterModel
+from src.profiles.editor import header_label
 from src.profiles.editor.container import Container
-from src.profiles.editor.helpers import refresh_widget_style
 from src.profiles.pool_controls.unique_aspect_widget import UNIQUE_ASPECTS_TITLE, UniqueAspectWidget
 
 
 def _title(config: ItemFilterModel | CharmFilterModel | SealFilterModel) -> str:
     aspect_names = ", ".join(unique_aspect.name for unique_aspect in config.unique_aspect) or "None"
     return f"{UNIQUE_ASPECTS_TITLE} - {aspect_names}"
-
-
-def _header_label(text: str) -> QLabel:
-    label = QLabel(text)
-    label.setProperty("affixHeaderLabel", True)  # ruff:ignore[FBT003]
-    refresh_widget_style(label)
-    return label
 
 
 class UniqueAspectSection(Container):
@@ -45,11 +38,11 @@ class UniqueAspectSection(Container):
         title_layout = QHBoxLayout()
         title_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
         title_layout.addSpacing(25)
-        title_layout.addWidget(_header_label("Aspect"))
+        title_layout.addWidget(header_label("Aspect"))
         title_layout.addSpacing(440)
-        title_layout.addWidget(_header_label("Mode"))
+        title_layout.addWidget(header_label("Mode"))
         title_layout.addSpacing(85)
-        title_layout.addWidget(_header_label("Threshold"))
+        title_layout.addWidget(header_label("Threshold"))
 
         layout = QVBoxLayout(self.content_widget)
         layout.setAlignment(Qt.AlignmentFlag.AlignTop)

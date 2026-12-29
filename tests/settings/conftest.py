@@ -1,17 +1,11 @@
 from typing import TYPE_CHECKING
 
 import pytest
-from PyQt6.QtWidgets import QApplication
 
 from src.settings.loader import IniConfigLoader
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture
