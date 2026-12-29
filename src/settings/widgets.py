@@ -16,6 +16,13 @@ if TYPE_CHECKING:
     from src.settings import GeneralModel
     from src.settings.types import SettingValue
 
+MODIFIERS = (
+    ("ctrl", Qt.KeyboardModifier.ControlModifier, Qt.Key.Key_Control),
+    ("shift", Qt.KeyboardModifier.ShiftModifier, Qt.Key.Key_Shift),
+    ("alt", Qt.KeyboardModifier.AltModifier, Qt.Key.Key_Alt),
+    ("cmd", Qt.KeyboardModifier.MetaModifier, Qt.Key.Key_Meta),
+)
+
 type SaveSetting = Callable[[BaseModel, str, str, SettingValue], bool]
 
 
@@ -135,22 +142,12 @@ class HotkeyListenerDialog(QDialog):
         if key == Qt.Key.Key_Escape:
             self.reject()
             return
-        modifiers = []
-        if a0.modifiers() & Qt.KeyboardModifier.ControlModifier or key == Qt.Key.Key_Control:
-            modifiers.append("ctrl")
-        if a0.modifiers() & Qt.KeyboardModifier.ShiftModifier or key == Qt.Key.Key_Shift:
-            modifiers.append("shift")
-        if a0.modifiers() & Qt.KeyboardModifier.AltModifier or key == Qt.Key.Key_Alt:
-            modifiers.append("alt")
-        if a0.modifiers() & Qt.KeyboardModifier.MetaModifier or key == Qt.Key.Key_Meta:
-            modifiers.append("cmd")
-        non_mod_key = ""
-        if key not in (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt, Qt.Key.Key_Meta):
-            if Qt.Key.Key_F1 <= key <= Qt.Key.Key_F35:
-                non_mod_key = f"f{key - Qt.Key.Key_F1 + 1}"
-            else:
-                non_mod_key = QKeySequence(key).toString().lower()
-        self.hotkey = "+".join([*modifiers, non_mod_key] if non_mod_key else modifiers)
+        keys = [name for name, modifier, modifier_key in MODIFIERS if a0.modifiers() & modifier or key == modifier_key]
+        if Qt.Key.Key_F1 <= key <= Qt.Key.Key_F35:
+            keys.append(f"f{key - Qt.Key.Key_F1 + 1}")
+        elif all(key != modifier_key for _, _, modifier_key in MODIFIERS):
+            keys.append(QKeySequence(key).toString().lower())
+        self.hotkey = "+".join(filter(None, keys))
         try:
             self.hotkey = canonicalize_hotkey(self.hotkey)
             self.save_button.setEnabled(True)

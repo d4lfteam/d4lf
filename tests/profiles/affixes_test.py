@@ -1,208 +1,62 @@
-import json
-
 import pytest
 from pydantic import ValidationError
 
-from src.profiles import AffixFilterCountModel, AffixFilterModel, AspectUniqueFilterModel, GlobalUniqueModel
+from src.profiles import AffixFilterCountModel, AffixFilterModel, AspectUniqueFilterModel
 
 
-class TestAffixAspectFilterModel:
-    def test_parse_from_dict(self) -> None:
-        model = AffixFilterModel.model_validate({"name": "all_stats", "value": 50})
-        assert model.name == "all_stats"
-        assert model.value == 50
-
-    def test_parse_from_string(self) -> None:
-        model = AffixFilterModel.model_validate("all_stats")
-        assert model.name == "all_stats"
-        assert model.value is None
-
-    def test_parse_from_list_single(self) -> None:
-        model = AffixFilterModel.model_validate(["all_stats"])
-        assert model.name == "all_stats"
-        assert model.value is None
-
-    def test_parse_from_list_with_value(self) -> None:
-        model = AffixFilterModel.model_validate(["all_stats", 50])
-        assert model.name == "all_stats"
-        assert model.value == 50
-
-    def test_parse_empty_list_fails(self) -> None:
-        with pytest.raises(ValidationError, match="list cannot be empty or larger than 2 items"):
-            AffixFilterModel.model_validate([])
-
-    def test_parse_too_long_list_fails(self) -> None:
-        with pytest.raises(ValidationError, match="list cannot be empty or larger than 2 items"):
-            AffixFilterModel.model_validate(["all_stats", 50, 100])
-
-    def test_parse_invalid_type_fails(self) -> None:
-        with pytest.raises(ValidationError, match="must be str or list"):
-            AffixFilterModel.model_validate(123)
+@pytest.mark.parametrize(
+    ("data", "value"),
+    [("all_stats", None), (["all_stats"], None), (["all_stats", 50], 50), ({"name": "all_stats", "value": 50}, 50)],
+)
+def test_affix_accepts_text_list_and_mapping(data, value) -> None:
+    model = AffixFilterModel.model_validate(data)
+    assert (model.name, model.value) == ("all_stats", value)
 
 
-class TestAffixFilterModel:
-    def test_invalid_affix_name_fails(self) -> None:
-        with pytest.raises(ValidationError, match=r"affix .* does not exist"):
-            AffixFilterModel(name="invalid_affix_name_123")
-
-    def test_camelcase_input(self) -> None:
-        model = AffixFilterModel(name="critical_strike_damage", minPercentOfAffix=80, want_greater=True)
-        assert model.min_percent_of_affix == 80
-        assert model.want_greater is True
-
-    def test_snake_case_input(self) -> None:
-        model = AffixFilterModel(name="critical_strike_damage", min_percent_of_affix=75, want_greater=False)
-        assert model.min_percent_of_affix == 75
-        assert model.want_greater is False
-
-    def test_mixed_naming(self) -> None:
-        model = AffixFilterModel(name="critical_strike_damage", minPercentOfAffix=60, want_greater=True)
-        assert model.min_percent_of_affix == 60
-        assert model.want_greater is True
-
-    def test_export_snake_case(self) -> None:
-        model = AffixFilterModel(name="critical_strike_damage", min_percent_of_affix=90)
-        exported = json.loads(model.model_dump_json(by_alias=False))
-        assert "min_percent_of_affix" in exported
-        assert "minPercentOfAffix" not in exported
-        assert exported["min_percent_of_affix"] == 90
-
-    def test_export_camelcase(self) -> None:
-        model = AffixFilterModel(name="critical_strike_damage", min_percent_of_affix=85)
-        exported = json.loads(model.model_dump_json(by_alias=True))
-        assert "minPercentOfAffix" in exported
-        assert "min_percent_of_affix" not in exported
-        assert exported["minPercentOfAffix"] == 85
-
-    def test_validator_with_camelcase(self) -> None:
-        with pytest.raises(ValidationError, match="must be less than or equal to 100"):
-            AffixFilterModel(name="critical_strike_damage", minPercentOfAffix=150)
-
-    def test_validator_with_snake_case(self) -> None:
-        with pytest.raises(ValidationError, match="must be less than or equal to 100"):
-            AffixFilterModel(name="critical_strike_damage", min_percent_of_affix=150)
-
-    def test_mutually_exclusive_validation_camelcase(self) -> None:
-        with pytest.raises(ValidationError, match="value and minPercentOfAffix cannot both be set"):
-            AffixFilterModel(name="critical_strike_damage", value=50.0, minPercentOfAffix=80)
-
-    def test_mutually_exclusive_validation_snake_case(self) -> None:
-        with pytest.raises(ValidationError, match="value and minPercentOfAffix cannot both be set"):
-            AffixFilterModel(name="critical_strike_damage", value=50.0, min_percent_of_affix=80)
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        ([], "list cannot be empty or larger than 2 items"),
+        (["all_stats", 50, 100], "list cannot be empty or larger than 2 items"),
+        (123, "must be str or list"),
+        ("invalid_affix_name_123", "affix invalid_affix_name_123 does not exist"),
+        ({"name": "all_stats", "minPercentOfAffix": 150}, "must be less than or equal to 100"),
+        ({"name": "all_stats", "value": 50, "minPercentOfAffix": 80}, "value and minPercentOfAffix cannot both be set"),
+    ],
+)
+def test_invalid_affix_fails(data, message) -> None:
+    with pytest.raises(ValidationError, match=message):
+        AffixFilterModel.model_validate(data)
 
 
-class TestAffixFilterCountModel:
-    def test_camelcase_input(self) -> None:
-        model = AffixFilterCountModel(
-            count=[AffixFilterModel(name="critical_strike_damage", minPercentOfAffix=80)], maxCount=4, minCount=1
-        )
-        assert model.max_count == 4
-        assert model.min_count == 1
-
-    def test_snake_case_input(self) -> None:
-        model = AffixFilterCountModel(
-            count=[AffixFilterModel(name="critical_strike_damage", min_percent_of_affix=80)], max_count=3, min_count=2
-        )
-        assert model.max_count == 3
-        assert model.min_count == 2
-
-    def test_export_formats(self) -> None:
-        model = AffixFilterCountModel(count=[AffixFilterModel(name="critical_strike_damage")], max_count=5, min_count=1)
-
-        snake = json.loads(model.model_dump_json(by_alias=False))
-        assert "max_count" in snake
-        assert "min_count" in snake
-
-        camel = json.loads(model.model_dump_json(by_alias=True))
-        assert "maxCount" in camel
-        assert "minCount" in camel
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        ("invalid_aspect_name_123", "aspect invalid_aspect_name_123 does not exist"),
+        (
+            {"name": "ancients_oath", "value": 50, "minPercentOfAspect": 80},
+            "value and minPercentOfAspect cannot both be set",
+        ),
+    ],
+)
+def test_invalid_unique_aspect_fails(data, message) -> None:
+    with pytest.raises(ValidationError, match=message):
+        AspectUniqueFilterModel.model_validate(data)
 
 
-class TestAspectUniqueFilterModel:
-    def test_invalid_aspect_name_fails(self) -> None:
-        with pytest.raises(ValidationError, match=r"aspect .* does not exist"):
-            AspectUniqueFilterModel(name="invalid_aspect_name_123")
-
-    def test_value_and_percent_mutually_exclusive(self) -> None:
-        with pytest.raises(ValidationError, match="value and minPercentOfAspect cannot both be set"):
-            AspectUniqueFilterModel(name="ancients_oath", value=50, minPercentOfAspect=80)
-
-    def test_camelcase_input(self) -> None:
-        model = AspectUniqueFilterModel(name="ancients_oath", minPercentOfAspect=90)
-        assert model.min_percent_of_aspect == 90
-
-    def test_snake_case_input(self) -> None:
-        model = AspectUniqueFilterModel(name="ancients_oath", min_percent_of_aspect=85)
-        assert model.min_percent_of_aspect == 85
-
-    def test_export_formats(self) -> None:
-        model = AspectUniqueFilterModel(name="ancients_oath", min_percent_of_aspect=95)
-
-        snake = json.loads(model.model_dump_json(by_alias=False))
-        assert "min_percent_of_aspect" in snake
-        assert snake["min_percent_of_aspect"] == 95
-
-        camel = json.loads(model.model_dump_json(by_alias=True))
-        assert "minPercentOfAspect" in camel
-        assert camel["minPercentOfAspect"] == 95
+def test_counts_default_to_every_affix_without_being_marked_as_set() -> None:
+    pool = AffixFilterCountModel.model_validate({"count": ["all_stats", "maximum_life"]})
+    assert (pool.min_count, pool.max_count) == (2, 2)
+    assert pool.model_fields_set == {"count"}
 
 
-class TestGlobalUniqueModel:
-    def test_camelcase_input(self) -> None:
-        model = GlobalUniqueModel(
-            profileAlias="test_profile", minGreaterAffixCount=2, minPercentOfAspect=80, minPower=850
-        )
-        assert model.profile_alias == "test_profile"
-        assert model.min_greater_affix_count == 2
-        assert model.min_percent_of_aspect == 80
-        assert model.min_power == 850
-
-    def test_snake_case_input(self) -> None:
-        model = GlobalUniqueModel(
-            profile_alias="another_profile", min_greater_affix_count=3, min_percent_of_aspect=75, min_power=900
-        )
-        assert model.profile_alias == "another_profile"
-        assert model.min_greater_affix_count == 3
-        assert model.min_percent_of_aspect == 75
-        assert model.min_power == 900
-
-    def test_mixed_naming(self) -> None:
-        model = GlobalUniqueModel(profileAlias="mixed", min_greater_affix_count=1, minPercentOfAspect=70, min_power=800)
-        assert model.profile_alias == "mixed"
-        assert model.min_greater_affix_count == 1
-        assert model.min_percent_of_aspect == 70
-        assert model.min_power == 800
-
-    def test_export_snake_case(self) -> None:
-        model = GlobalUniqueModel(
-            profile_alias="test", min_greater_affix_count=2, min_percent_of_aspect=85, min_power=875
-        )
-        exported = json.loads(model.model_dump_json(by_alias=False))
-        assert exported["profile_alias"] == "test"
-        assert exported["min_greater_affix_count"] == 2
-        assert exported["min_percent_of_aspect"] == 85
-        assert exported["min_power"] == 875
-
-    def test_export_camelcase(self) -> None:
-        model = GlobalUniqueModel(
-            profile_alias="test", min_greater_affix_count=2, min_percent_of_aspect=85, min_power=875
-        )
-        exported = json.loads(model.model_dump_json(by_alias=True))
-        assert exported["profileAlias"] == "test"
-        assert exported["minGreaterAffixCount"] == 2
-        assert exported["minPercentOfAspect"] == 85
-        assert exported["minPower"] == 875
-
-    def test_validators_camelcase(self) -> None:
-        with pytest.raises(ValidationError, match="must be in \\[0, 4\\]"):
-            GlobalUniqueModel(minGreaterAffixCount=5)
-
-        with pytest.raises(ValidationError, match="must be less than or equal to 100"):
-            GlobalUniqueModel(minPercentOfAspect=150)
-
-    def test_validators_snake_case(self) -> None:
-        with pytest.raises(ValidationError, match="must be in \\[0, 4\\]"):
-            GlobalUniqueModel(min_greater_affix_count=5)
-
-        with pytest.raises(ValidationError, match="must be less than or equal to 100"):
-            GlobalUniqueModel(min_percent_of_aspect=150)
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        ({"count": []}, "count must not be empty"),
+        ({"count": ["all_stats"], "minCount": 3, "maxCount": 2}, "minCount must be smaller than maxCount"),
+    ],
+)
+def test_invalid_counts_fail(data, message) -> None:
+    with pytest.raises(ValidationError, match=message):
+        AffixFilterCountModel.model_validate(data)

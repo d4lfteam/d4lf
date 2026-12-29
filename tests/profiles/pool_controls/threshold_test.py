@@ -1,33 +1,39 @@
-from src.game_data import GameCatalog
-from src.profiles import AffixFilterModel
+import pytest
+
+from src.profiles import AffixFilterModel, AspectUniqueFilterModel
 from src.profiles.pool_controls.threshold import ThresholdWidget
 
 
-def test_threshold_widget_starts_in_percent_mode_for_percent_filters(qapp, mock_ini_loader) -> None:
-    model = AffixFilterModel(name=next(iter(GameCatalog().affix_dict)), min_percent_of_affix=40)
+def test_out_of_range_percent_is_rejected(qapp, warning) -> None:
+    model = AffixFilterModel(name="movement_speed", min_percent_of_affix=40)
+    widget = ThresholdWidget(model)
+    assert (widget.mode_combo.currentText(), widget.value_edit.text()) == ("Min %", "40")
+
+    widget.value_edit.setText("150")
+
+    assert warning.call_args.args[2] == "Min % must be between 0 and 100."
+    assert (model.min_percent_of_affix, widget.value_edit.text()) == (40, "40")
+
+
+def test_convert_to_min_percent_replaces_value(qapp) -> None:
+    model = AffixFilterModel(name="movement_speed", value=3.0)
+    ThresholdWidget(model).convert_to_min_percent(55)
+    assert (model.min_percent_of_affix, model.value) == (55, None)
+
+
+def test_value_and_percent_are_mutually_exclusive(qapp) -> None:
+    model = AspectUniqueFilterModel(name="ancients_oath", value=1.5)
     widget = ThresholdWidget(model)
 
-    assert widget.mode_combo.currentText() == "Min %"
-    assert widget.value_edit.text() == "40"
+    widget.mode_combo.setCurrentText("Min %")
+    widget.value_edit.setText("25")
+    assert (model.min_percent_of_aspect, model.value) == (25, None)
 
-
-def test_threshold_widget_rejects_out_of_range_percent(qapp, mock_ini_loader, mocker) -> None:
-    warning = mocker.patch("src.profiles.pool_controls.threshold.QMessageBox.warning")
-    model = AffixFilterModel(name=next(iter(GameCatalog().affix_dict)), min_percent_of_affix=40)
-    widget = ThresholdWidget(model)
-
-    widget.update_value("150")
-
-    warning.assert_called_once()
-    assert model.min_percent_of_affix == 40
-    assert widget.value_edit.text() == "40"
-
-
-def test_set_min_percent_converts_value_mode(qapp, mock_ini_loader) -> None:
-    model = AffixFilterModel(name=next(iter(GameCatalog().affix_dict)), value=3.0)
-    widget = ThresholdWidget(model)
-
-    widget.set_min_percent(55, convert_mode=True)
-
-    assert model.min_percent_of_affix == 55
+    widget.mode_combo.setCurrentText("Value")
+    widget.value_edit.setText("2.5")
+    assert model.value == pytest.approx(2.5)
+    assert model.min_percent_of_aspect == 0
+    widget.value_edit.setText("-")
+    assert model.value == pytest.approx(2.5)
+    widget.value_edit.setText("")
     assert model.value is None

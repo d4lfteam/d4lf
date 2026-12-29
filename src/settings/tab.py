@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from src.settings.types import SettingValue
     from src.type_aliases import JsonObject
 
-FILTER_KEYS = {"filter_equipment", "filter_sigils", "filter_tributes", "filter_seals", "filter_charms"}
+GROUP_TITLES = {SettingsCategory.HOTKEYS: "Key Bindings", SettingsCategory.ADVANCED: "Technical Settings"}
 THEME_KEYS = {"theme", "colorblind_mode"}
 
 
@@ -119,13 +119,7 @@ class ConfigTab(QWidget):
             if not settings_list:
                 continue
             layout = self._create_page(cat_name)
-            if cat_name == SettingsCategory.HOTKEYS:
-                gb_title = "Key Bindings"
-            elif cat_name == SettingsCategory.ADVANCED:
-                gb_title = "Technical Settings"
-            else:
-                gb_title = str(cat_name).replace("&", "&&")
-            gb = QGroupBox(gb_title)
+            gb = QGroupBox(GROUP_TITLES.get(cat_name, cat_name.replace("&", "&&")))
             grid = QGridLayout(gb)
             grid.setColumnStretch(0, 1)
             grid.setColumnStretch(2, 1)
@@ -173,7 +167,7 @@ class ConfigTab(QWidget):
         label_vbox.addWidget(title_lbl)
         label_vbox.addWidget(desc_lbl)
         control = create_control(model, section, key, val, bool(meta.get(IS_HOTKEY_KEY)), self.save)
-        if key in FILTER_KEYS:
+        if key.startswith("filter_"):
             control.setToolTip(description)
         row = grid.rowCount()
         grid.addWidget(label_container, row, 0, Qt.AlignmentFlag.AlignTop)

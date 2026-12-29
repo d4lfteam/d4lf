@@ -1,47 +1,43 @@
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 import pytest
-from PyQt6.QtWidgets import QWidget
-
-import src.profiles.editor.profile.tab as profile_tab_module
+from PyQt6.QtWidgets import QPushButton, QWidget
 
 if TYPE_CHECKING:
-    from src.profiles import LoadedProfile, ProfileModel
+    from collections.abc import Callable
 
+    from PyQt6.QtCore import QSize
 
-class FakeSettings:
-    store: ClassVar[dict[str, bool]] = {}
-
-    def __init__(self, *_args: str) -> None:
-        pass
-
-    def value(self, key: str, **kwargs: bool | type[bool]) -> bool:
-        return self.store.get(key, kwargs["defaultValue"] is True)
-
-    def setValue(self, key: str, value: bool) -> None:  # noqa: N802 - mirrors the QSettings API
-        self.store[key] = value
+type SettingValue = bool | str | QSize | None
 
 
 @pytest.fixture(autouse=True)
-def fake_settings(monkeypatch: pytest.MonkeyPatch) -> dict[str, bool]:
-    FakeSettings.store = {}
-    monkeypatch.setattr("src.profiles.pool_controls.greater.QSettings", FakeSettings)
-    return FakeSettings.store
+def fake_settings(monkeypatch: pytest.MonkeyPatch) -> dict[str, SettingValue]:
+    store: dict[str, SettingValue] = {}
 
+    class FakeSettings:
+        def __init__(self, *_args: str) -> None:
+            pass
 
-class FakeEditor(QWidget):
-    def __init__(self, loaded_profile: LoadedProfile, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._model: ProfileModel = loaded_profile.profile
-        self.saved_marks = 0
+        def value(self, key: str, defaultValue: SettingValue = None, **_kwargs: type) -> SettingValue:  # ruff:ignore[N803]
+            return store.get(key, defaultValue)
 
-    def get_current_model(self) -> ProfileModel:
-        return self._model
+        def setValue(self, key: str, value: SettingValue) -> None:  # ruff:ignore[N802]
+            store[key] = value
 
-    def mark_saved(self) -> None:
-        self.saved_marks += 1
+    for module in ("pool_controls.greater", "sigil", "ui.profile", "ui.window"):
+        monkeypatch.setattr(f"src.profiles.{module}.QSettings", FakeSettings)
+    return store
 
 
 @pytest.fixture
-def fake_tab_editor(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(profile_tab_module, "ProfileEditor", FakeEditor)
+def click() -> Callable[[QWidget, str], None]:
+    def click_button(widget: QWidget, text: str) -> None:
+        next(button for button in widget.findChildren(QPushButton) if button.text() == text).click()
+
+    return click_button
+
+
+@pytest.fixture
+def warning(mocker):
+    return mocker.patch("PyQt6.QtWidgets.QMessageBox.warning")

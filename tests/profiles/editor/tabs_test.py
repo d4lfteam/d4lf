@@ -1,10 +1,9 @@
 from typing import override
 
-from PyQt6.QtWidgets import QDialog, QLabel, QWidget
-lazy import pytest
+import pytest
+from PyQt6.QtWidgets import QLabel, QWidget
 
-from src.profiles.editor import SelectToDeleteDialog, tabs
-from src.profiles.editor.tabs import TabGroupWidget
+from src.profiles.editor import TabGroupWidget, tabs
 
 
 class NamedTabs(TabGroupWidget[str]):
@@ -16,48 +15,25 @@ class NamedTabs(TabGroupWidget[str]):
     def tab_label(self, model: str, index: int) -> str:
         return model.split("#", maxsplit=1)[0]
 
-
-def fake_dialog_selecting(selected: list[int]) -> type[SelectToDeleteDialog[int]]:
-    class FakeSelectToDeleteDialog(SelectToDeleteDialog[int]):
-        @override
-        def exec(self) -> int:
-            return QDialog.DialogCode.Accepted
-
-        @override
-        def get_value(self) -> list[int]:
-            return selected
-
-    return FakeSelectToDeleteDialog
+    @override
+    def create_model(self) -> str:
+        return "New"
 
 
-def build(models: list[str]) -> NamedTabs:
-    widget = NamedTabs(models)
+@pytest.mark.parametrize(
+    ("models", "selected", "remaining"),
+    [(["Same#a", "Same#b"], [1], "Same#a"), (["First", "Middle", "Last"], [0, 2], "Middle")],
+    ids=["duplicate_names", "non_adjacent"],
+)
+def test_remove_item_removes_only_selected(qapp, monkeypatch, click, models, selected, remaining) -> None:
+    widget = NamedTabs(models, "Thing")
     widget.load()
-    return widget
+    monkeypatch.setattr(tabs, "select_to_delete", lambda *_args: selected)
 
+    click(widget, "Remove Thing")
 
-def tab_texts(widget: NamedTabs) -> list[str]:
-    return [widget.tab_widget.tabText(i) for i in range(widget.tab_widget.count())]
-
-
-def test_remove_item_with_duplicate_names_removes_only_selected(qapp, monkeypatch: pytest.MonkeyPatch) -> None:
-    widget = build(["Same#a", "Same#b"])
-    monkeypatch.setattr(tabs, "SelectToDeleteDialog", fake_dialog_selecting([1]))
-
-    widget.remove_item()
-
-    assert widget.models == ["Same#a"]
-    assert tab_texts(widget) == ["Same"]
+    assert widget.models == [remaining]
+    assert widget.tab_names() == [widget.tab_label(remaining, 0)]
     editor = widget.tab_widget.widget(0)
     assert isinstance(editor, QLabel)
-    assert editor.text() == "Same#a"
-
-
-def test_remove_item_non_adjacent_keeps_middle(qapp, monkeypatch: pytest.MonkeyPatch) -> None:
-    widget = build(["First", "Middle", "Last"])
-    monkeypatch.setattr(tabs, "SelectToDeleteDialog", fake_dialog_selecting([0, 2]))
-
-    widget.remove_item()
-
-    assert widget.models == ["Middle"]
-    assert tab_texts(widget) == ["Middle"]
+    assert editor.text() == remaining

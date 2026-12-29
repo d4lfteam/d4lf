@@ -118,7 +118,7 @@ class UnifiedMainWindow(UnifiedWindowLifecycle):
         rule = "═" * 79
         self.console_output.append_ansi_text(f"{rule}\nD4LF - Diablo 4 Loot Filter\n{rule}")
         self.console_output.append_ansi_text("")
-        for record in [*consume_startup_log_records(), *self._config.consume_deferred_cleanup_log_records()]:
+        for record in consume_startup_log_records():
             if (
                 logging.getLogger(record.name).isEnabledFor(record.levelno)
                 and record.levelno >= self.console_handler.level

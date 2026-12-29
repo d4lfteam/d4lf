@@ -1,143 +1,67 @@
 from typing import TYPE_CHECKING
 
 import pytest
+from PyQt6.QtCore import QSize
 from PyQt6.QtGui import QCloseEvent
-from PyQt6.QtWidgets import QMessageBox, QWidget
+from PyQt6.QtWidgets import QWidget
 
-import src.profiles.editor.profile.tab as tab_module
 import src.profiles.ui.window as window_module
-from src.profiles import Loaded, LoadedProfile, ProfileCatalog, ProfileModel, YamlError
-from src.profiles.editor.profile import ProfileTab
+from src.profiles.ui import ProfileEditorWindow
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Callable
 
 
-pytestmark = pytest.mark.usefixtures("fake_tab_editor")
+@pytest.fixture
+def callbacks(monkeypatch) -> list[Callable[[], None]]:
+    callbacks: list[Callable[[], None]] = []
+    monkeypatch.setattr(window_module.QTimer, "singleShot", lambda _delay, callback: callbacks.append(callback))
+    return callbacks
 
 
-class FakeSession:
-    def __init__(self, catalog, results, last_opened=None) -> None:
-        self.catalog = catalog
-        self.results = results
-        self.last_opened = last_opened
-
-    def discover(self):
-        return self.catalog
-
-    def load(self, name):
-        result = self.results[name]
-        if isinstance(result, list):
-            return result.pop(0)
-        return result
-
-    def last_opened_profile(self):
-        return self.last_opened
-
-
-def profile(tmp_path: Path, name: str) -> LoadedProfile:
-    path = tmp_path / f"{name}.yaml"
-    path.write_text("AspectUpgrades:\n- accelerating\n", encoding="utf-8")
-    return LoadedProfile(path=path, name=name, profile=ProfileModel(name=name, AspectUpgrades=["accelerating"]))
-
-
-def make_tab(monkeypatch, qapp, tmp_path, results, names=("alpha", "beta"), initial="alpha"):
-    paths = {name: tmp_path / f"{name}.yaml" for name in names}
-    catalog = ProfileCatalog(active=list(names), inactive=[], paths=paths)
-    session = FakeSession(catalog, results)
-    monkeypatch.setattr(tab_module, "ProfileSession", lambda **_: session)
-    return tab_module.ProfileTab(initial_profile_name=initial), session
-
-
-def test_failed_switch_restores_loaded_state_and_combo(monkeypatch, qapp, tmp_path) -> None:
-    alpha = profile(tmp_path, "alpha")
-    results = {"alpha": Loaded(alpha), "beta": YamlError(message="broken")}
-    tab, _ = make_tab(monkeypatch, qapp, tmp_path, results)
-    editor = tab.model_editor
-    tab.load_selected_profile("beta")
-    assert tab.current_profile_name == "alpha"
-    assert tab.loaded_profile is alpha
-    assert tab.model_editor is editor
-    assert tab.profile_combo.currentData() == "alpha"
-
-
-def test_refresh_replaces_editor_with_reloaded_profile(monkeypatch, qapp, tmp_path) -> None:
-    first = profile(tmp_path, "alpha")
-    second = profile(tmp_path, "alpha")
-    results = {"alpha": [Loaded(first), Loaded(second)], "beta": Loaded(second)}
-    tab, _ = make_tab(monkeypatch, qapp, tmp_path, results, names=("alpha",), initial="alpha")
-    first_editor = tab.model_editor
-    tab.refresh()
-    assert tab.model_editor is not first_editor
-    assert tab.loaded_profile is second
-
-
-def test_initial_profile_is_selected_once_and_unknown_falls_back(monkeypatch, qapp, tmp_path) -> None:
-    alpha = profile(tmp_path, "alpha")
-    beta = profile(tmp_path, "beta")
-    results = {"alpha": Loaded(alpha), "beta": Loaded(beta)}
-    tab, _ = make_tab(monkeypatch, qapp, tmp_path, results, initial="beta")
-    assert tab.current_profile_name == "beta"
-    assert tab.loaded_profile is beta
-
-    fallback, _ = make_tab(monkeypatch, qapp, tmp_path, results, names=("alpha",), initial="missing")
-    assert fallback.current_profile_name == "alpha"
-
-
-def test_window_passes_initial_profile_and_close_before_construction(monkeypatch, qapp) -> None:
-    calls = []
+@pytest.fixture
+def tabs(monkeypatch) -> list[str | None]:
+    created = []
 
     class FakeTab(QWidget):
-        def __init__(self, initial_profile_name=None) -> None:
+        def __init__(self, initial_profile_name: str | None) -> None:
             super().__init__()
-            calls.append(initial_profile_name)
+            created.append(initial_profile_name)
 
         def check_close_save(self) -> bool:
-            return True
+            return created[0] == "saved"
 
     monkeypatch.setattr(window_module, "ProfileTab", FakeTab)
-    callbacks = []
-    monkeypatch.setattr(window_module.QTimer, "singleShot", lambda _delay, callback: callbacks.append(callback))
-    window = window_module.ProfileEditorWindow(profile_name="beta")
-    early_event = QCloseEvent()
-    window.closeEvent(early_event)
-    assert early_event.isAccepted()
+    return created
+
+
+def test_closing_before_construction_skips_the_tab(qapp, callbacks, tabs) -> None:
+    window = ProfileEditorWindow(profile_name="saved")
+    event = QCloseEvent()
+    window.closeEvent(event)
     callbacks[0]()
-    assert calls == []
+    assert event.isAccepted()
+    assert tabs == []
 
 
-def test_window_can_be_forced_maximized_by_parent(monkeypatch, qapp) -> None:
-    class FakeSettings:
-        def __init__(self, *_args) -> None:
-            pass
+@pytest.mark.parametrize(("profile_name", "accepted"), [("saved", True), ("dirty", False)])
+def test_tab_decides_whether_the_window_closes(qapp, callbacks, tabs, fake_settings, profile_name, accepted) -> None:
+    fake_settings["maximized"] = False
+    window = ProfileEditorWindow(profile_name=profile_name)
+    callbacks[0]()
+    window.resize(700, 500)
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert tabs == [profile_name]
+    assert event.isAccepted() is accepted
+    assert fake_settings["size"] == QSize(700, 500)
 
-        def value(self, key, default=None):
-            return False if key == "maximized" else default
 
-    monkeypatch.setattr(window_module, "QSettings", FakeSettings)
+def test_window_can_be_forced_maximized_by_parent(qapp, monkeypatch, callbacks, fake_settings) -> None:
+    fake_settings["maximized"] = False
     maximized = []
+    monkeypatch.setattr(ProfileEditorWindow, "showMaximized", lambda _self: maximized.append(True))
 
-    def record_maximized(window: QWidget) -> None:
-        maximized.append(window)
+    ProfileEditorWindow(force_maximized=True)
 
-    monkeypatch.setattr(window_module.QMainWindow, "showMaximized", record_maximized)
-    monkeypatch.setattr(window_module.QTimer, "singleShot", lambda *_args: None)
-
-    window = window_module.ProfileEditorWindow(force_maximized=True)
-
-    assert maximized == [window]
-
-
-@pytest.mark.parametrize(
-    ("reply", "accepted"),
-    [
-        (QMessageBox.StandardButton.Yes, True),
-        (QMessageBox.StandardButton.No, True),
-        (QMessageBox.StandardButton.Cancel, False),
-    ],
-)
-def test_close_save_yes_no_cancel(monkeypatch, qapp, reply, accepted) -> None:
-    monkeypatch.setattr(tab_module.QMessageBox, "warning", lambda *_args, **_kwargs: reply)
-    monkeypatch.setattr(ProfileTab, "save_yaml", lambda _self: None)
-    tab = ProfileTab.__new__(ProfileTab)
-    assert tab.confirm_discard_changes() is accepted
+    assert maximized == [True]

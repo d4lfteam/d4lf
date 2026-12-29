@@ -4,41 +4,11 @@ from typing import TYPE_CHECKING
 import cv2
 import numpy as np
 
-from src.type_aliases import JsonObject
-
 if TYPE_CHECKING:
-    from src.settings.models.core import (
-        AspectFilterType,
-        BrowserType,
-        CosmeticFilterType,
-        LogLevels,
-        MoveItemsType,
-        ThemeType,
-        UnfilteredUniquesType,
-        VisionModeType,
-    )
+    from src.settings.models.core import MoveItemsType
 
-
-type SettingValue = (
-    bool
-    | int
-    | float
-    | str
-    | list[int]
-    | list[str]
-    | list[MoveItemsType]
-    | tuple[int, int]
-    | AspectFilterType
-    | BrowserType
-    | CosmeticFilterType
-    | LogLevels
-    | ThemeType
-    | UnfilteredUniquesType
-    | VisionModeType
-    | None
-)
-type SettingInput = SettingValue | JsonObject
-
+# Enum settings are StrEnum members and therefore covered by str.
+type SettingValue = bool | int | str | list[int] | list[str] | list[MoveItemsType] | tuple[int, int] | None
 
 BGRA_CHANNEL_COUNT = 4
 

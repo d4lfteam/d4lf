@@ -1,70 +1,65 @@
-import operator
-
 from PyQt6 import sip
-from PyQt6.QtWidgets import QWidget
 
-from src.profiles import AffixFilterModel, CharmFilterModel, SealFilterModel
+from src.game_data import GameCatalog
+from src.profiles import AffixFilterModel
 from src.profiles.pool_controls import AffixWidget
+from src.profiles.pool_controls.affix_widget import _affixes_for_set
 
 
-class MockGroupEditor(QWidget):
-    def __init__(self, config) -> None:
-        super().__init__()
-        self.config = config
-
-    def refresh_greater_count(self) -> None:
-        pass
+def _widget(name: str = "movement_speed") -> AffixWidget:
+    return AffixWidget(AffixFilterModel(name=name))
 
 
-def test_affix_widget_parent_config(qapp, mock_ini_loader) -> None:
-    seal_config = SealFilterModel(affix_pool=[])
-    charm_config = CharmFilterModel(affix_pool=[])
+def test_affixes_for_set_uses_longest_set_prefix_and_strips_its_label() -> None:
+    affixes = {
+        "fury_damage": "fury Damage",
+        "fury_of_the_storm_damage": "fury of the storm Damage",
+        "movement_speed": "Movement Speed",
+    }
+    sets = {"fury", "fury_of_the_storm"}
 
-    affix = AffixFilterModel(name="movement_speed", value=None)
-
-    parent_seal = MockGroupEditor(seal_config)
-    widget_seal = AffixWidget(affix, parent=parent_seal)
-    assert widget_seal.is_seal
-
-    parent_charm = MockGroupEditor(charm_config)
-    widget_charm = AffixWidget(affix, parent=parent_charm)
-    assert not widget_charm.is_seal
+    assert _affixes_for_set(affixes, sets, "fury") == {"fury_damage": "Damage"}
+    assert _affixes_for_set(affixes, sets, "fury_of_the_storm") == {"fury_of_the_storm_damage": "Damage"}
+    assert _affixes_for_set(affixes, sets, None) == {"movement_speed": "Movement Speed"}
 
 
-def test_affix_widget_clears_on_empty_filter(qapp, mock_ini_loader) -> None:
-    affix = AffixFilterModel(name="adept_action_damage_reduction_while_moving", value=None)
-    seal_config = SealFilterModel(affix_pool=[])
+def test_seal_affixes_are_grouped_by_set(qapp) -> None:
+    name = "applied_alchemy_physical_damage"
+    widget = AffixWidget(AffixFilterModel(name=name), "seal")
+    selected_set = widget.set_combo.currentText()
+    assert selected_set == "applied_alchemy"
+    assert widget.name_combo.currentText() == "physical damage"
+    assert widget.affix.name == name
 
-    parent = MockGroupEditor(seal_config)
-    widget = AffixWidget(affix, parent=parent)
+    widget.set_combo.setCurrentIndex(0)
 
-    assert widget.affix.name == "adept_action_damage_reduction_while_moving"
-
-    widget.filtered_affixes = {}
-    widget.name_combo.clear()
-
-    widget.update_name("")
-
-    assert operator.not_(widget.affix.name)
+    assert widget.affix.name in GameCatalog().seal_affix_dict
+    assert not widget.affix.name.startswith(selected_set)
+    widget.name_combo.setEditText("invalid")
+    assert widget.affix.name == ""
 
 
-def test_shared_choices_keep_selections_independent(qapp, mock_ini_loader) -> None:
-    a, b = (AffixWidget(AffixFilterModel(name="movement_speed", value=None)) for _ in range(2))
+def test_only_seals_have_a_set_selector(qapp) -> None:
+    assert not hasattr(AffixWidget(AffixFilterModel(name="movement_speed"), "charm"), "set_combo")
+
+
+def test_shared_choices_keep_selections_independent(qapp) -> None:
+    labels = GameCatalog().affix_dict
+    a, b = _widget(), _widget()
     assert a.name_combo.model() is b.name_combo.model()
-    a.name_combo.setEditText(a.get_affix_dict()["maximum_life"])
+    a.name_combo.setEditText(labels["maximum_life"])
     assert a.affix.name == "maximum_life"
     assert b.affix.name == "movement_speed"
     a.name_combo.setEditText("invalid")
     assert a.affix.name == ""
-    assert b.name_combo.currentText() == b.get_affix_dict()["movement_speed"]
+    assert b.name_combo.currentText() == labels["movement_speed"]
 
 
-def test_affix_choices_rebuild_after_qt_disposes_model(qapp, mock_ini_loader, monkeypatch) -> None:
+def test_affix_choices_rebuild_after_qt_disposes_model(qapp, monkeypatch) -> None:
     monkeypatch.setattr(AffixWidget, "_choices", {})
-    first = AffixWidget(AffixFilterModel(name="movement_speed", value=None))
+    first = _widget()
     model = first.name_combo.model()
     assert model is not None
     sip.delete(first)
     sip.delete(model)
-    second = AffixWidget(AffixFilterModel(name="movement_speed", value=None))
-    assert second.name_combo.currentText() == second.get_affix_dict()["movement_speed"]
+    assert _widget().name_combo.currentText() == GameCatalog().affix_dict["movement_speed"]

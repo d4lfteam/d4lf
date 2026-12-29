@@ -1,13 +1,11 @@
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel, field_validator, model_validator
+from pydantic import AfterValidator, Field, RootModel, field_validator, model_validator
 
 from src.game_data import GameCatalog, ItemType
 from src.perception import correct_name
 from src.profiles.affixes import AffixFilterCountModel, AspectUniqueFilterModel
-from src.profiles.validation import GreaterAffixCount, NonNegativeInt, Rarities  # ruff:ignore[TC001]
-from src.profiles.validation.normalization import _normalize_item_types, _validate_affix_pool_names
-from src.type_aliases import JsonObject  # ruff:ignore[TC001]
+from src.profiles.validation import GreaterAffixCount, NonNegativeInt, ProfileSectionModel, Rarities
 
 
 def _unique_aspects(aspects: list[AspectUniqueFilterModel]) -> list[AspectUniqueFilterModel]:
@@ -17,32 +15,37 @@ def _unique_aspects(aspects: list[AspectUniqueFilterModel]) -> list[AspectUnique
     return aspects
 
 
+def _validate_affix_pool_names(
+    affix_pool: list[AffixFilterCountModel], valid_affixes: dict[str, str], field_name: str
+) -> None:
+    invalid_affix_names = sorted(
+        {affix.name for affix_group in affix_pool for affix in affix_group.count if affix.name not in valid_affixes}
+    )
+    if invalid_affix_names:
+        msg = f"{field_name} affix {', '.join(invalid_affix_names)} does not exist"
+        raise ValueError(msg)
+
+
 UniqueAspects = Annotated[list[AspectUniqueFilterModel], AfterValidator(_unique_aspects)]
 
 
-class ItemFilterModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
+class ItemFilterModel(ProfileSectionModel):
     affix_pool: list[AffixFilterCountModel] = Field(default=[], alias="affixPool")
     inherent_pool: list[AffixFilterCountModel] = Field(default=[], alias="inherentPool")
     item_type: list[ItemType] = Field(default=[], alias="itemType")
     min_greater_affix_count: GreaterAffixCount = Field(default=0, alias="minGreaterAffixCount")
     min_power: NonNegativeInt = Field(default=0, alias="minPower")
-    rarities: Rarities = []
+    rarities: Rarities = Field(default=[])
     unique_aspect: UniqueAspects = Field(default=[], alias="uniqueAspect")
 
     @field_validator("item_type", mode="before")
     @classmethod
-    def parse_item_type(cls, data: str | ItemType | list[str | ItemType]) -> list[str]:
-        return _normalize_item_types(data)
-
-    @field_validator("unique_aspect", mode="before")
-    @classmethod
-    def parse_unique_aspect(cls, data: JsonObject | list[JsonObject] | None) -> list[JsonObject]:
-        if data is None or not data:
-            return []
-        if isinstance(data, dict):
-            return [data]
-        return data
+    def parse_item_type(cls, data: str | ItemType | list[str | ItemType]) -> list[str | ItemType]:
+        values = [data] if isinstance(data, (str, ItemType)) else data
+        catalog = GameCatalog()
+        return [
+            value if isinstance(value, ItemType) else catalog.item_type_from_text(value) or value for value in values
+        ]
 
     @model_validator(mode="after")
     def affix_names_must_match_item_pool(self) -> ItemFilterModel:
@@ -55,16 +58,15 @@ class ItemFilterModel(BaseModel):
 DynamicItemFilterModel = RootModel[dict[str, ItemFilterModel]]
 
 
-class _BaseSealOrCharmFilterModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
+class _BaseSealOrCharmFilterModel(ProfileSectionModel):
     affix_pool: list[AffixFilterCountModel] = Field(default=[], alias="affixPool")
     min_greater_affix_count: GreaterAffixCount = Field(default=0, alias="minGreaterAffixCount")
-    rarities: Rarities = []
+    rarities: Rarities = Field(default=[])
     unique_aspect: UniqueAspects = Field(default=[], alias="uniqueAspect")
 
 
 class CharmFilterModel(_BaseSealOrCharmFilterModel):
-    set: list[str] = []
+    set: list[str] = Field(default=[])
 
     @field_validator("set")
     @classmethod

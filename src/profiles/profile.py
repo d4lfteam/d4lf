@@ -1,17 +1,17 @@
 from typing import cast
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
+from pydantic import Field, field_serializer, field_validator
 
 from src.game_data import GameCatalog
 from src.profiles.affixes import GlobalUniqueModel  # ruff:ignore[TC001]
 from src.profiles.equipment import DynamicCharmFilterModel, DynamicItemFilterModel, DynamicSealFilterModel  # ruff:ignore[TC001]
 from src.profiles.paragon import ParagonPayloadModel  # ruff:ignore[TC001]
 from src.profiles.sigils import SigilFilterModel, TributeFilterModel
+from src.profiles.validation import ProfileSectionModel
 from src.type_aliases import JsonObject  # ruff:ignore[TC001]
 
 
-class ProfileModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
+class ProfileModel(ProfileSectionModel):
     affixes: list[DynamicItemFilterModel] = Field(default=[], alias="Affixes")
     aspect_upgrades: list[str] = Field(default=[], alias="AspectUpgrades")
     charms: list[DynamicCharmFilterModel] = Field(default=[], alias="Charms")

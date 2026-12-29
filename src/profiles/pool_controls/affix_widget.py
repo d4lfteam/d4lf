@@ -1,4 +1,4 @@
-from typing import ClassVar, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 from PyQt6 import sip
 from PyQt6.QtCore import QSignalBlocker, QStringListModel, Qt
@@ -6,20 +6,33 @@ from PyQt6.QtWidgets import QApplication, QCheckBox, QHBoxLayout, QWidget
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
 from src.game_data import GameCatalog
-from src.profiles import AffixFilterModel, SealFilterModel
 from src.profiles.editor import refresh_widget_style, searchable_combo
-from src.profiles.pool_controls.helpers import (
-    affix_dict_for_widget,
-    get_affixes_for_set,
-    get_set_and_base_for_key,
-    parent_config,
-)
 from src.profiles.pool_controls.threshold import ThresholdWidget
 
+if TYPE_CHECKING:
+    from src.profiles import AffixFilterModel
 
-@runtime_checkable
-class GreaterCountParent(Protocol):
-    def refresh_greater_count(self) -> None: ...
+FilterKind = Literal["affix", "charm", "seal"]
+NO_SET = "(No Set Selected)"
+
+
+def affix_names(kind: FilterKind) -> dict[str, str]:
+    catalog = GameCatalog()
+    return {"affix": catalog.affix_dict, "charm": catalog.charm_affix_dict, "seal": catalog.seal_affix_dict}[kind]
+
+
+def _set_of(key: str, sets: set[str]) -> str | None:
+    prefix, separator, _ = key.rpartition("_")
+    while separator:
+        if prefix in sets:
+            return prefix
+        prefix, separator, _ = prefix.rpartition("_")
+    return None
+
+
+def _affixes_for_set(affixes: dict[str, str], sets: set[str], target_set: str | None) -> dict[str, str]:
+    label_prefix = f"{target_set.replace('_', ' ')} " if target_set is not None else ""
+    return {key: label.removeprefix(label_prefix) for key, label in affixes.items() if _set_of(key, sets) == target_set}
 
 
 class _Choices:
@@ -30,97 +43,70 @@ class _Choices:
 
 
 class AffixWidget(ThresholdWidget):
-    _choices: ClassVar[dict[bool, _Choices]] = {}
+    _choices: ClassVar[dict[FilterKind, _Choices]] = {}
 
-    def __init__(self, affix: AffixFilterModel, parent: QWidget | None = None) -> None:
+    def __init__(self, affix: AffixFilterModel, kind: FilterKind = "affix", parent: QWidget | None = None) -> None:
         super().__init__(affix, parent)
         self.affix = affix
-        self.filtered_affixes: dict[str, str] = {}
-        self.is_seal = isinstance(parent_config(self), SealFilterModel)
-        self.setup_ui()
+        self._names = affix_names(kind)
+        self._keys: dict[str, str] = {}
 
-    def setup_ui(self) -> None:
-        layout = QHBoxLayout()
+        layout = QHBoxLayout(self)
         layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
         layout.setSpacing(50)
 
-        if self.is_seal:
-            self.create_set_name_combobox()
+        self.name_combo = searchable_combo(match_contains=True)
+        self.name_combo.setMaximumWidth(600)
+        if kind == "seal":
+            sets = set(GameCatalog().set_list)
+            self.set_combo = IgnoreScrollWheelComboBox()
+            self.set_combo.setFixedWidth(200)
+            self.set_combo.addItems([NO_SET, *sorted(sets)])
+            self.set_combo.setCurrentText(_set_of(affix.name, sets) or NO_SET)
+            self.set_combo.currentTextChanged.connect(self._show_set_affixes)
             layout.addWidget(self.set_combo)
+            self._show_set_affixes(self.set_combo.currentText())
+        else:
+            self._show_shared_choices(kind)
+        # currentIndexChanged misses some editable-combobox keyboard flows.
+        self.name_combo.currentTextChanged.connect(self.update_name)
 
-        self.create_affix_name_combobox()
-        self.create_greater_checkbox()
+        self.greater_checkbox = QCheckBox("Greater")
+        self.greater_checkbox.setChecked(affix.want_greater)
+        self.greater_checkbox.setFixedWidth(80)
+        self.greater_checkbox.setProperty("greaterCheckbox", True)  # ruff:ignore[FBT003]
+        refresh_widget_style(self.greater_checkbox)
+        self.greater_checkbox.toggled.connect(self._update_greater)
 
         layout.addWidget(self.name_combo)
         layout.addWidget(self.greater_checkbox)
         layout.addWidget(self.mode_combo)
         layout.addWidget(self.value_edit)
 
-        self.setLayout(layout)
-
-    def get_affix_dict(self) -> dict[str, str]:
-        return affix_dict_for_widget(self)
-
-    def create_set_name_combobox(self) -> None:
-        self.set_combo = IgnoreScrollWheelComboBox()
-        self.set_combo.setFixedWidth(200)
-        self.set_combo.addItems(["(No Set Selected)", *sorted(GameCatalog().set_list)])
-
-        curr_set, _ = get_set_and_base_for_key(self.affix.name, GameCatalog().set_list)
-        self.set_combo.setCurrentText(curr_set or "(No Set Selected)")
-        self.set_combo.currentTextChanged.connect(self.populate_affix_combo)
-
-    def populate_affix_combo(self) -> None:
-        _blocker = QSignalBlocker(self.name_combo)
-        affix_dict = self.get_affix_dict()
-
-        if self.is_seal:
+    def _show_set_affixes(self, selected_set: str) -> None:
+        names = _affixes_for_set(
+            self._names, set(GameCatalog().set_list), None if selected_set == NO_SET else selected_set
+        )
+        self._keys = {label: key for key, label in names.items()}
+        with QSignalBlocker(self.name_combo):
             self.name_combo.clear()
-            selected_set = self.set_combo.currentText()
-            target_set = None if selected_set == "(No Set Selected)" else selected_set
-            self.filtered_affixes = get_affixes_for_set(affix_dict, GameCatalog().set_list, target_set)
-            self._keys = {label: key for key, label in self.filtered_affixes.items()}
-            self.name_combo.addItems(sorted(self.filtered_affixes.values()))
-            if self.affix.name in self.filtered_affixes:
-                self.name_combo.setCurrentText(self.filtered_affixes[self.affix.name])
+            self.name_combo.addItems(sorted(self._keys))
+            if self.affix.name in names:
+                self.name_combo.setCurrentText(names[self.affix.name])
             else:
-                self.update_name()
-        else:
-            charm = affix_dict is GameCatalog().charm_affix_dict
-            choices = self._choices.get(charm)
-            if choices is None or choices.names is not affix_dict or sip.isdeleted(choices.model):
-                choices = self._choices[charm] = _Choices(affix_dict)
-            self._keys = choices.keys
-            self.name_combo.setModel(choices.model)
-            if self.affix.name in affix_dict:
-                self.name_combo.setCurrentText(affix_dict[self.affix.name])
+                self.update_name(self.name_combo.currentText())
 
-    def create_affix_name_combobox(self) -> None:
-        self.name_combo = searchable_combo(match_contains=True)
-        self.name_combo.setMaximumWidth(600)
-        self.populate_affix_combo()
-        # currentIndexChanged misses some editable-combobox keyboard flows.
-        self.name_combo.currentTextChanged.connect(self.update_name)
+    def _show_shared_choices(self, kind: FilterKind) -> None:
+        choices = self._choices.get(kind)
+        if choices is None or choices.names is not self._names or sip.isdeleted(choices.model):
+            choices = self._choices[kind] = _Choices(self._names)
+        self._keys = choices.keys
+        self.name_combo.setModel(choices.model)
+        if self.affix.name in self._names:
+            self.name_combo.setCurrentText(self._names[self.affix.name])
 
-    def create_greater_checkbox(self) -> None:
-        self.greater_checkbox = QCheckBox("Greater")
-        self.greater_checkbox.setChecked(self.affix.want_greater)
-        self.greater_checkbox.setFixedWidth(80)
-        self.greater_checkbox.setProperty("greaterCheckbox", True)  # ruff:ignore[FBT003]
-        refresh_widget_style(self.greater_checkbox)
-        self.greater_checkbox.stateChanged.connect(self.update_greater)
-        self.greater_checkbox.stateChanged.connect(self.update_parent_count_label)
+    def update_name(self, text: str) -> None:
+        self.affix.name = self._keys.get(text, "")
 
-    def update_parent_count_label(self) -> None:
-        parent = self.parent()
-        while parent:
-            if isinstance(parent, GreaterCountParent):
-                parent.refresh_greater_count()
-                break
-            parent = parent.parent()
-
-    def update_name(self, current_text: str | None = None) -> None:
-        self.affix.name = self._keys.get(current_text or self.name_combo.currentText(), "")
-
-    def update_greater(self) -> None:
-        self.affix.want_greater = self.greater_checkbox.isChecked()
+    def _update_greater(self, checked: bool) -> None:
+        self.affix.want_greater = checked

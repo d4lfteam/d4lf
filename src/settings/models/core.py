@@ -6,7 +6,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, NonNegativeIn
 lazy from pydantic.config import JsonDict
 
 from src.settings.binding import canonicalize_hotkey
-from src.settings.types import SettingInput  # ruff:ignore[TC001]
+from src.settings.types import SettingValue  # ruff:ignore[TC001]
 
 MODULE_LOGGER = logging.getLogger(__name__)
 HIDE_FROM_GUI_KEY = "hide_from_gui"
@@ -82,7 +82,7 @@ class VisionModeType(enum.StrEnum):
 
 
 class _IniBaseModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, validate_assignment=True)
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True, validate_assignment=True)
 
 
 def _setting[T](
@@ -196,7 +196,7 @@ class AdvancedOptionsModel(_IniBaseModel):
 
     @field_validator("fast_vision_mode_coordinates", mode="before")
     @classmethod
-    def parse_fast_vision_mode_coordinates(cls, v: SettingInput) -> SettingInput:
+    def parse_fast_vision_mode_coordinates(cls, v: SettingValue) -> SettingValue:
         if not isinstance(v, str):
             return v
         return None if v == "None" else v.strip("()").replace(",", " ").split() or None

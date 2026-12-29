@@ -1,10 +1,9 @@
 import enum
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
-from src.game_data import SigilRules
-from src.profiles.validation import Rarities  # ruff:ignore[TC001]
-from src.profiles.validation.normalization import _normalize_tribute_names
+from src.game_data import GameCatalog, SigilRules
+from src.profiles.validation import ProfileSectionModel, Rarities
 from src.type_aliases import JsonObject  # ruff:ignore[TC001]
 
 
@@ -13,10 +12,9 @@ class SigilPriority(enum.StrEnum):
     whitelist = enum.auto()
 
 
-class SigilConditionModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class SigilConditionModel(ProfileSectionModel):
     name: str
-    condition: list[str] = []
+    condition: list[str] = Field(default=[])
 
     @model_validator(mode="before")
     @classmethod
@@ -30,7 +28,7 @@ class SigilConditionModel(BaseModel):
                 msg = "list cannot be empty"
                 raise ValueError(msg)
             name, *conditions = data
-            return {"name": name, "condition": conditions} if conditions else {"name": name}
+            return {"name": name, "condition": conditions}
         msg = "must be str or list"
         raise ValueError(msg)
 
@@ -46,12 +44,11 @@ class SigilConditionModel(BaseModel):
         return names_in
 
 
-class SigilFilterModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
-    blacklist: list[SigilConditionModel] = []
+class SigilFilterModel(ProfileSectionModel):
+    blacklist: list[SigilConditionModel] = Field(default=[])
     priority: SigilPriority = SigilPriority.blacklist
-    rarities: Rarities = []
-    whitelist: list[SigilConditionModel] = []
+    rarities: Rarities = Field(default=[])
+    whitelist: list[SigilConditionModel] = Field(default=[])
 
     @model_validator(mode="after")
     def data_integrity(self) -> SigilFilterModel:
@@ -63,12 +60,22 @@ class SigilFilterModel(BaseModel):
         return self
 
 
-class TributeFilterModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
-    name: list[str] = []
-    rarities: Rarities = Field(default=[], validation_alias=AliasChoices("rarity", "rarities"))
+class TributeFilterModel(ProfileSectionModel):
+    name: list[str] = Field(default=[])
+    rarities: Rarities = Field(default=[])
 
     @field_validator("name", mode="before")
     @classmethod
     def parse_names(cls, data: str | list[str] | None) -> list[str]:
-        return _normalize_tribute_names(data)
+        tribute_dict = GameCatalog().tribute_dict
+        normalized_names: list[str] = []
+        for name in [data] if isinstance(data, str) else data or []:
+            if not name:
+                continue
+            candidates = (name, f"tribute_of_{name}")
+            tribute = next((candidate for candidate in candidates if candidate in tribute_dict), None)
+            if tribute is None:
+                msg = f"No tribute named {' or '.join(candidates)} exists"
+                raise ValueError(msg)
+            normalized_names.append(tribute)
+        return normalized_names
