@@ -112,11 +112,12 @@ def test_resolve_gear_data_queries_unique_sorted_ids_and_indexes_source_ids(mock
         {"itemId": "item-17-1", "aspectId": "aspect-1", "affixes": [{"affixId": "affix-2"}, {"affixId": "affix-1"}]},
     ]
     item = {"id": "item-1", "sourceId": "Talisman_Charm.itm", "label": "Item One"}
+    sourceless = {"id": "item-2", "label": "Item Two"}
     aspect = {"id": "aspect-1", "label": "Aspect One"}
     affix = {"id": "affix-1", "label": "Affix One"}
     get_json = mocker.patch(
         "src.importing.infinitybuilds.extraction.get_json_in_browser",
-        return_value={"dataset": {"gear": {"items": [item], "aspects": [aspect], "affixes": [affix]}}},
+        return_value={"dataset": {"gear": {"items": [item, sourceless], "aspects": [aspect], "affixes": [affix]}}},
     )
 
     resolved = _resolve_gear_data(mocker.Mock(), "barbarian", gear)
@@ -131,6 +132,6 @@ def test_resolve_gear_data_queries_unique_sorted_ids_and_indexes_source_ids(mock
         "aspectIds=aspect-1",
         "affixIds=affix-1%2Caffix-2",
     ]
-    assert resolved.items == {"item-1": item, "Talisman_Charm": item}
+    assert resolved.items == {"item-1": item, "Talisman_Charm": item, "item-2": sourceless}
     assert resolved.aspects == {"aspect-1": aspect}
     assert resolved.affixes == {"affix-1": affix}

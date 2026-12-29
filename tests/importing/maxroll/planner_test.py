@@ -1,4 +1,5 @@
 import json
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -13,6 +14,9 @@ from src.importing.maxroll.planner import (
     load_planner,
 )
 
+if TYPE_CHECKING:
+    from src.type_aliases import JsonValue
+
 DOCUMENT = {
     "name": "Build",
     "class": "Druid",
@@ -21,7 +25,7 @@ DOCUMENT = {
 }
 
 
-def _serve(mocker, responses: dict[str, object]) -> None:
+def _serve(mocker, responses: dict[str, JsonValue]) -> None:
     mocker.patch(
         "src.importing.maxroll.planner.get_with_retry",
         side_effect=lambda url: mocker.Mock(text=responses[url], **{"json.return_value": responses[url]}),

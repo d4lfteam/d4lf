@@ -104,7 +104,8 @@ def _resolve_gear_data(driver: WebDriver, class_name: str, gear: Sequence[GearPi
     catalog = cast("dict[str, dict[str, GearCatalog]]", response)["dataset"]["gear"]
     items = catalog.get("items", [])
     # Charms refer to their item by source ID.
-    items_by_id = {item["sourceId"].removesuffix(".itm"): item for item in items} | {item["id"]: item for item in items}
+    items_by_id = {item["sourceId"].removesuffix(".itm"): item for item in items if "sourceId" in item}
+    items_by_id |= {item["id"]: item for item in items}
     return ResolvedGearData(
         items=items_by_id,
         aspects={aspect["id"]: aspect for aspect in catalog.get("aspects", [])},

@@ -1,16 +1,22 @@
 import pytest
 
-from src.importing import ImportRequest, ImportSession, VariantMetadata
+from src.importing import ImportRequest, ImportResult, ImportSession, VariantMetadata
 from src.importing.d4builds.metadata import D4BuildsError
 from src.importing.gui.support import fetch_variants_worker, import_worker
+from src.profiles import ProfileModel
 
 REQUEST = ImportRequest("https://d4builds.gg/builds/example")
 
 
-def test_workers_run_session_and_emit_finished() -> None:
+def test_workers_run_session_and_emit_finished(caplog) -> None:
     variants = [VariantMetadata("1", "One")]
     imported: list[ImportRequest] = []
-    session = ImportSession("d4builds", lambda _request: variants, imported.append)
+
+    def record_import(request: ImportRequest) -> ImportResult:
+        imported.append(request)
+        return ImportResult(source_name="d4builds", selected_variant="One", profile=ProfileModel(name="profile"))
+
+    session = ImportSession("d4builds", lambda _request: variants, record_import)
     emitted: list[list[VariantMetadata]] = []
     finished: list[str] = []
 
@@ -22,6 +28,7 @@ def test_workers_run_session_and_emit_finished() -> None:
     assert emitted == [variants]
     assert imported == [REQUEST]
     assert finished == ["fetch", "import"]
+    assert not [record for record in caplog.records if record.levelname == "ERROR"]
 
 
 @pytest.mark.parametrize(

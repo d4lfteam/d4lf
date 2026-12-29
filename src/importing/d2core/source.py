@@ -84,6 +84,7 @@ class D2CoreImportSource:
         self._require_open()
         if self._snapshot is None:
             self._snapshot = acquire_snapshot(planner)
+            self._require_open()
         return self._snapshot
 
     def _require_open(self) -> None:

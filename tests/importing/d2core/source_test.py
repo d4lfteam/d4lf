@@ -173,6 +173,17 @@ def test_closing_the_session_stops_a_running_import_from_saving(mocker, profile_
     profile_store.save_new.assert_not_called()
 
 
+def test_closing_while_the_browser_loads_skips_the_catalogs(mocker) -> None:
+    catalog_fetcher = mocker.Mock()
+    source = D2CoreImportSource(catalog_fetcher=catalog_fetcher)
+    mocker.patch("src.importing.d2core.source.acquire_snapshot", side_effect=lambda _: source.close())
+
+    with pytest.raises(D2CoreImportError, match="session is closed"):
+        source.import_build(ImportRequest("https://www.d2core.com/d4/planner?bd=offline"))
+
+    catalog_fetcher.assert_not_called()
+
+
 def test_closed_session_rejects_requests_without_opening_a_browser(mocker) -> None:
     acquire = mocker.patch("src.importing.d2core.source.acquire_snapshot")
     source = D2CoreImportSource()
