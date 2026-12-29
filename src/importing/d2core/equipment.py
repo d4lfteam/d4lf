@@ -1,26 +1,23 @@
-import re
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
-from src.importing.d2core.catalog import build_mod_affix, canonical_catalog_name
+from src.importing.d2core.catalog import build_affixes
 from src.importing.d2core.errors import EQUIPMENT_JOIN, OPTIONAL_ENTRY_JOIN
 from src.importing.filters import (
     create_item_affix_pool,
     fix_offhand_type,
-    fix_weapon_type,
+    match_to_enum,
     update_mingreateraffixcount,
     weapon_slot_name_hint,
 )
 from src.importing.pipeline import Variant
+from src.perception import correct_name
 from src.profiles import AspectUniqueFilterModel, ItemFilterModel
 
 if TYPE_CHECKING:
     from src.importing.contracts import ImportOptions
-    from src.importing.d2core.catalog import CatalogStore, Warn
-    from src.item import Affix
-    from src.type_aliases import JsonObject, JsonValue
-
+    from src.importing.d2core.catalog import Records, Warn
+    from src.importing.d2core.planner import PlannerItem, PlannerVariant
 
 SLOT_TYPES = {
     "0": ItemType.Helm,
@@ -32,173 +29,84 @@ SLOT_TYPES = {
     "9": ItemType.Ring,
     "10": ItemType.Ring,
 }
-TYPE_ALIASES = {
-    "helmet": ItemType.Helm,
-    "chest": ItemType.ChestArmor,
-    "chestarmor": ItemType.ChestArmor,
-    "glove": ItemType.Gloves,
-    "pants": ItemType.Legs,
-    "legs": ItemType.Legs,
-    "boot": ItemType.Boots,
-    "amulet": ItemType.Amulet,
-    "ring": ItemType.Ring,
-    "weapon": None,
-    "2hweapon": None,
-    "offhand": None,
-}
+WEAPON_SLOTS = {"5", "6", "7"}
+OFFHAND_SLOT = "12"
 
 
-def normalize_variant(
-    raw_variant: Mapping[str, JsonValue],
+def normalize_equipment(
+    planned: PlannerVariant,
     *,
-    variant_name: str,
     class_name: str,
-    catalogs: CatalogStore,
+    affixes: Records,
+    uniques: Records,
+    aspects: Records | None,
     options: ImportOptions,
-    import_aspect_upgrades: bool,
     warn: Warn,
 ) -> Variant:
-    affix_catalog = _catalog(catalogs.load("affix"), "affix")
-    unique_catalog = _catalog(catalogs.data.get("uniqueItem", {}), "uniqueItem")
-    aspect_catalog = _catalog(catalogs.data.get("aspect", {}), "aspect")
-    filters: list[ItemFilterModel] = []
-    hints: list[str | None] = []
-    aspect_upgrades: list[str] = []
-    for slot, raw_item in cast("Mapping[str, JsonValue]", raw_variant.get("gear", {})).items():
-        if not isinstance(raw_item, Mapping):
-            continue
-        source_item = cast("Mapping[str, JsonValue]", raw_item)
-        item_filter, hint = _normalize_item(
-            source_item,
-            slot=slot,
-            class_name=class_name,
-            affixes=affix_catalog,
-            uniques=unique_catalog,
-            options=options,
-            warn=warn,
-            variant_name=variant_name,
+    variant = Variant(name=planned.name, paragon_build_name=planned.name)
+    for slot, item in planned.gear.items():
+        item_filter = _normalize_item(
+            item, slot=slot, class_name=class_name, affixes=affixes, uniques=uniques, options=options, warn=warn
         )
         if item_filter is None:
             continue
-        filters.append(item_filter)
-        hints.append(hint)
-        if (
-            import_aspect_upgrades
-            and str(raw_item.get("type", "")).casefold() == "legendary"
-            and not any(raw_item.get(field) for field in ("transfiguredAspect", "transfiguredAspectName"))
-        ):
-            aspect_key = raw_item.get("key")
-            aspect = _catalog_record(aspect_catalog, aspect_key)
-            aspect_name = None if aspect is None else _canonical_aspect_name(aspect)
-            if aspect_name is not None and aspect_name not in aspect_upgrades:
-                aspect_upgrades.append(aspect_name)
-            elif bool(aspect_key):
-                warn(OPTIONAL_ENTRY_JOIN, variant_name, "aspect", str(aspect_key))
-    return Variant(
-        name=variant_name,
-        affix_filters=filters,
-        affix_filter_name_hints=hints,
-        aspect_upgrade_filters=aspect_upgrades,
-        paragon_build_name=variant_name,
-    )
+        variant.affix_filters.append(item_filter)
+        variant.affix_filter_name_hints.append(weapon_slot_name_hint(item_filter, slot))
+        if aspects is not None and item.has_base_aspect:
+            aspect = aspects.get(item.key)
+            name = correct_name(aspect.name) if aspect is not None else ""
+            if name in GameCatalog().aspect_list and name not in variant.aspect_upgrade_filters:
+                variant.aspect_upgrade_filters.append(name)
+            else:
+                warn(OPTIONAL_ENTRY_JOIN, "aspect", item.key)
+    return variant
 
 
 def _normalize_item(
-    item: Mapping[str, JsonValue],
+    item: PlannerItem,
     *,
     slot: str,
     class_name: str,
-    affixes: Mapping[str, JsonValue],
-    uniques: Mapping[str, JsonValue],
+    affixes: Records,
+    uniques: Records,
     options: ImportOptions,
     warn: Warn,
-    variant_name: str,
-) -> tuple[ItemFilterModel | None, str | None]:
-    unique_like = str(item.get("type", "")).casefold() == "uniqueitem"
-    unique_name = None
-    unique_record = None
-    if unique_like:
-        unique_record = _catalog_record(uniques, item.get("key"))
-        if unique_record is not None:
-            unique_name = canonical_catalog_name(unique_record, GameCatalog().aspect_unique_dict)
-        if unique_name is None:
-            warn(EQUIPMENT_JOIN, variant_name, "equipment", str(item.get("key", "unknown")))
-            return None, None
-    # A Unique or Mythic payload can carry a display label in itemType, so use the catalog type.
-    item_type_text = _catalog_item_type(unique_record) if unique_record is not None else str(item.get("itemType", ""))
-
-    item_type = _item_type(item_type_text, slot=slot, class_name=class_name)
-    if item_type is None:
-        warn(EQUIPMENT_JOIN, variant_name, "equipment", slot)
-        return None, None
-    normalized_affixes: list[Affix] = []
-    mods = item.get("mods", [])
-    if isinstance(mods, list):
-        for mod in mods:
-            if not isinstance(mod, Mapping):
-                continue
-            affix = build_mod_affix(
-                mod, _catalog_record(affixes, mod.get("name")), GameCatalog().affix_dict, options.import_greater_affixes
-            )
-            if affix is None:
-                warn(EQUIPMENT_JOIN, variant_name, "equipment", str(mod.get("name", "")) or "unknown")
-                continue
-            normalized_affixes.append(affix)
-    item_types = item_type if isinstance(item_type, list) else [item_type]
+) -> ItemFilterModel | None:
+    is_unique = item.type == "uniqueItem"
+    item_type_name = item.item_type
+    unique_name = ""
+    if is_unique:
+        unique = uniques.get(item.key)
+        unique_name = correct_name(unique.name) if unique is not None else ""
+        if unique is None or unique_name not in GameCatalog().aspect_unique_dict:
+            warn(EQUIPMENT_JOIN, "equipment", item.key)
+            return None
+        # A Unique or Mythic payload can carry a display label in itemType, so use the catalog type.
+        item_type_name = unique.item_type
+    item_types = _item_types(item_type_name, slot, class_name)
+    if not item_types:
+        warn(EQUIPMENT_JOIN, "equipment", slot)
+        return None
     item_filter = ItemFilterModel(item_type=item_types, min_power=100)
-    if unique_name is not None:
+    if is_unique:
         item_filter.unique_aspect = [AspectUniqueFilterModel(name=unique_name)]
-    if normalized_affixes:
-        item_filter.affix_pool = create_item_affix_pool(normalized_affixes, unique_like=unique_like)
+    item_affixes = build_affixes(
+        item.mods,
+        affixes,
+        GameCatalog().affix_dict,
+        options.import_greater_affixes,
+        lambda key: warn(EQUIPMENT_JOIN, "equipment", key),
+    )
+    if item_affixes:
+        item_filter.affix_pool = create_item_affix_pool(item_affixes, unique_like=is_unique)
         update_mingreateraffixcount(item_filter, options.require_greater_affixes)
-    hint = weapon_slot_name_hint(item_filter, slot)
-    return item_filter, hint
+    return item_filter
 
 
-def _item_type(raw: str, *, slot: str, class_name: str) -> ItemType | list[ItemType] | None:
-    normalized = re.sub(r"[\s_\-]+", "", raw.casefold())
-    if normalized in TYPE_ALIASES:
-        result = TYPE_ALIASES[normalized]
-        if result is not None:
-            return result
-        if "offhand" in normalized:
-            return fix_offhand_type(raw, class_name)
-        return WEAPON_TYPES if slot == "5" else None
-    if raw:
-        for item_type in ItemType:
-            if (
-                normalized == re.sub(r"[\s_\-]+", "", str(item_type.value).casefold())
-                or normalized == item_type.name.casefold()
-            ):
-                return item_type
-        if weapon := fix_weapon_type(raw):
-            return weapon
-    if slot in SLOT_TYPES:
-        return SLOT_TYPES[slot]
-    if slot == "5":
+def _item_types(name: str, slot: str, class_name: str) -> list[ItemType]:
+    if (item_type := match_to_enum(ItemType, name, check_keys=True)) is not None:
+        return [item_type]
+    if slot in WEAPON_SLOTS:
         return WEAPON_TYPES
-    if slot == "12":
-        return fix_offhand_type("offhand", class_name)
-    return WEAPON_TYPES if slot in {"6", "7"} else None
-
-
-def _catalog(catalog: JsonObject, kind: str) -> Mapping[str, JsonValue]:
-    return cast("Mapping[str, JsonValue]", catalog.get(kind, {}))
-
-
-def _catalog_record(catalog: Mapping[str, JsonValue], key: JsonValue) -> Mapping[str, JsonValue] | None:
-    value = catalog.get(str(key))
-    return cast("Mapping[str, JsonValue]", value) if isinstance(value, Mapping) else None
-
-
-def _canonical_aspect_name(record: Mapping[str, JsonValue]) -> str | None:
-    aspect_mapping = {str(name): str(name) for name in GameCatalog().aspect_list}
-    return canonical_catalog_name(record, aspect_mapping)
-
-
-def _catalog_item_type(record: Mapping[str, JsonValue]) -> str:
-    for field in ("equipTypeName", "equipType"):
-        value = record.get(field)
-        if isinstance(value, str) and value.strip():
-            return value
-    return ""
+    slot_type = fix_offhand_type(name, class_name) if slot == OFFHAND_SLOT else SLOT_TYPES.get(slot)
+    return [slot_type] if slot_type is not None else []

@@ -18,12 +18,14 @@ PAPERDOLL_GEAR_ICON_CSS = ".builder__gear__icon"
 PAPERDOLL_ITEM_SLOT_CSS = ".builder__gear__slot"
 PAPERDOLL_ITEM_SLOT_XPATH = ".//*[contains(@class, 'builder__gear__slot')]"
 PAPERDOLL_ITEM_UNIQUE_NAME_XPATH = ".//*[contains(@class, 'builder__gear__name--')]"
-PAPERDOLL_ITEM_XPATH = ".//*[contains(@class, 'builder__gear__item') and not(contains(@class, 'disabled'))]"
 PAPERDOLL_LEGENDARY_ASPECT_XPATH = (
     "//*[@class='builder__gear__name' and not(contains(@class, 'builder__gear__name--'))]"
 )
 PAPERDOLL_WEAPON_ITEM_CSS = ".builder__gear__item.weapon:not(.disabled)"
 PAPERDOLL_XPATH = "//*[contains(@class, 'builder__gear__items')]"
+PAPERDOLL_ITEM_XPATH = (
+    f"({PAPERDOLL_XPATH})[1]//*[contains(@class, 'builder__gear__item') and not(contains(@class, 'disabled'))]"
+)
 SANCTIFIED_ICON_XPATH = ".//*[contains(@src, 'sanctified_icon.png')]"
 SEAL_TOOLTIP_CSS = "[data-tippy-root] .seal__tooltip"
 SEAL_TOOLTIP_VALUE_XPATH = ".//*[contains(@class, 'seal__tooltip__value__text')]"

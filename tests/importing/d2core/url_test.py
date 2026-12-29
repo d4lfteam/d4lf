@@ -1,19 +1,19 @@
 import pytest
 
-from src.importing.d2core import canonicalize_d2core_url, parse_d2core_url
+from src.importing.d2core import parse_d2core_url
 from src.importing.d2core.errors import INVALID_URL, D2CoreImportError
 
 
-def test_canonicalize_d2core_url_replaces_locale_and_preserves_parameters() -> None:
-    value = canonicalize_d2core_url("https://www.d2core.com/d4/planner?lang=zhCN&bd=2268&foo=two+words&var=2&lang=zhTW")
-    assert value == "https://www.d2core.com/d4/planner?lang=enUS&bd=2268&foo=two+words&var=2"
-    assert parse_d2core_url(value).variant == 2
+def test_url_replaces_locale_and_preserves_parameters() -> None:
+    planner = parse_d2core_url(" https://d2core.com/d4/planner?lang=zhCN&bd=2268&foo=two+words&lang=zhTW&var=2 ")
+
+    assert planner.canonical == "https://www.d2core.com/d4/planner?lang=enUS&bd=2268&foo=two+words&var=2"
+    assert (planner.build_id, planner.variant) == ("2268", 2)
 
 
-def test_canonicalize_d2core_url_uses_www_planner_endpoint() -> None:
-    value = canonicalize_d2core_url("https://www.d2core.com/d4/planner?bd=2216&lang=enUS")
-
-    assert value == "https://www.d2core.com/d4/planner?bd=2216&lang=enUS"
+@pytest.mark.parametrize("suffix", ["", "&var=", "&var=first"])
+def test_url_defaults_to_the_first_variant(suffix: str) -> None:
+    assert parse_d2core_url(f"https://www.d2core.com/d4/planner?bd=2216{suffix}").variant == 1
 
 
 @pytest.mark.parametrize(

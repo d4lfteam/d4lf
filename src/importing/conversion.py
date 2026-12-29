@@ -5,10 +5,8 @@ if TYPE_CHECKING:
     from src.type_aliases import JsonObject, JsonValue
 
 
-def as_string_keyed_mapping(value: JsonValue | Mapping[str | int, JsonValue] | None) -> JsonObject:
-    if not isinstance(value, Mapping):
-        return {}
-    return {key: item for key, item in value.items() if isinstance(key, str)}
+def as_string_keyed_mapping(value: JsonValue) -> JsonObject:
+    return dict(value) if isinstance(value, Mapping) else {}
 
 
 def as_string_keyed_mapping_list(value: JsonValue) -> list[JsonObject]:
@@ -19,3 +17,12 @@ def as_string_keyed_mapping_list(value: JsonValue) -> list[JsonObject]:
 
 def as_text(value: JsonValue) -> str:
     return value if isinstance(value, str) else ""
+
+
+# Sites can store unset fields as null, which should count as missing.
+def without_nulls(value: JsonValue) -> JsonValue:
+    if isinstance(value, dict):
+        return {key: without_nulls(entry) for key, entry in value.items() if entry is not None}
+    if isinstance(value, list):
+        return [without_nulls(entry) for entry in value if entry is not None]
+    return value

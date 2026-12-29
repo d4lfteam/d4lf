@@ -5,19 +5,24 @@ from typing import TYPE_CHECKING, override
 from PyQt6.QtCore import QObject, QRunnable, pyqtSignal, pyqtSlot
 
 from src.importing.contracts import ImportSourceError
-from src.importing.service import import_build
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from src.importing.contracts import ImportRequest, ImportSession
+    from src.importing.contracts import ImportRequest, ImportResult
+    from src.importing.service import ImportSession
 
 LOGGER = logging.getLogger(__name__)
 
 
 class ImportWorker(QRunnable):
     def __init__(
-        self, task: Callable[[WorkerSignals], None], finished: Callable[[], None], *, thread_name: str, label: str
+        self,
+        task: Callable[[WorkerSignals], ImportResult | None],
+        finished: Callable[[], None],
+        *,
+        thread_name: str,
+        label: str,
     ) -> None:
         super().__init__()
         self.task = task
@@ -41,10 +46,7 @@ class ImportWorker(QRunnable):
 
 
 def import_worker(request: ImportRequest, finished: Callable[[], None], session: ImportSession) -> ImportWorker:
-    def task(_signals: WorkerSignals) -> None:
-        import_build(request, session=session)
-
-    return ImportWorker(task, finished, thread_name="import", label="Import")
+    return ImportWorker(lambda _: session.import_build(request), finished, thread_name="import", label="Import")
 
 
 def fetch_variants_worker(request: ImportRequest, finished: Callable[[], None], session: ImportSession) -> ImportWorker:

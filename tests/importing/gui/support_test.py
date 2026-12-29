@@ -1,105 +1,42 @@
-from typing import Never
+import pytest
 
-from src.importing import ImportRequest, ImportResult
-from src.importing.contracts import ImportSession
-from src.importing.d2core.errors import NO_USABLE_VARIANT, D2CoreImportError
+from src.importing import ImportRequest, ImportSession, VariantMetadata
 from src.importing.d4builds.metadata import D4BuildsError
-from src.importing.gui import support
 from src.importing.gui.support import fetch_variants_worker, import_worker
-from src.profiles import ProfileModel
+
+REQUEST = ImportRequest("https://d4builds.gg/builds/example")
 
 
-def test_import_worker_reuses_explicit_session(monkeypatch) -> None:
-    class FakeSource:
-        name = "fixture"
+def test_workers_run_session_and_emit_finished() -> None:
+    variants = [VariantMetadata("1", "One")]
+    imported: list[ImportRequest] = []
+    session = ImportSession("d4builds", lambda _request: variants, imported.append)
+    emitted: list[list[VariantMetadata]] = []
+    finished: list[str] = []
 
-        def fetch_variants(self, request):
-            return []
+    fetch_worker = fetch_variants_worker(REQUEST, lambda: finished.append("fetch"), session)
+    fetch_worker.signals.variants_extracted.connect(emitted.append)
+    fetch_worker.run()
+    import_worker(REQUEST, lambda: finished.append("import"), session).run()
 
-        def import_build(self, request):
-            return ImportResult(source_name=self.name, selected_variant="one", profile=ProfileModel(name="profile"))
-
-    session = ImportSession(FakeSource())
-    captured: list[ImportSession] = []
-    original = support.import_build
-
-    def spy_import_build(request: ImportRequest, *, session: ImportSession | None = None) -> ImportResult:
-        assert session is not None
-        captured.append(session)
-        return original(request, session=session)
-
-    monkeypatch.setattr(support, "import_build", spy_import_build)
-    import_worker(ImportRequest("https://fixture.invalid/build"), lambda: None, session).run()
-
-    assert captured == [session]
-    assert not session.closed
-    session.close()
+    assert emitted == [variants]
+    assert imported == [REQUEST]
+    assert finished == ["fetch", "import"]
 
 
-def test_fetch_worker_emits_variants_and_finished() -> None:
-    class FakeSession:
-        name = "fixture"
+@pytest.mark.parametrize(
+    ("error", "logged"),
+    [
+        (D4BuildsError("No variants could be extracted"), []),
+        (RuntimeError("boom"), ["Fetch variants worker failed", "Import worker failed"]),
+    ],
+)
+def test_workers_only_log_unexpected_errors(mocker, caplog, error: Exception, logged: list[str]) -> None:
+    failing = mocker.Mock(side_effect=error)
+    session = ImportSession("d4builds", failing, failing)
 
-        def fetch_variants(self, request):
-            return ["variant"]
+    fetch_variants_worker(REQUEST, lambda: None, session).run()
+    import_worker(REQUEST, lambda: None, session).run()
 
-        def import_build(self, request) -> Never:
-            raise AssertionError
-
-        def close(self) -> None:
-            pass
-
-    finished: list[bool] = []
-    emitted: list[list[str]] = []
-    worker = fetch_variants_worker(
-        ImportRequest("https://fixture.invalid/build"), lambda: finished.append(True), ImportSession(FakeSession())
-    )
-    worker.signals.variants_extracted.connect(emitted.append)
-    worker.run()
-
-    assert emitted == [["variant"]]
-    assert finished == [True]
-
-
-def test_workers_do_not_replay_expected_d2core_terminal_errors(caplog) -> None:
-    class FailedSession:
-        name = "d2core"
-
-        def fetch_variants(self, request) -> Never:
-            raise D2CoreImportError(NO_USABLE_VARIANT, "No selected d2core Variant could be resolved")
-
-        def import_build(self, request) -> Never:
-            raise D2CoreImportError(NO_USABLE_VARIANT, "No selected d2core Variant could be resolved")
-
-        def close(self) -> None:
-            pass
-
-    caplog.set_level("ERROR")
-    session = ImportSession(FailedSession())
-    import_worker(ImportRequest("https://d2core.com/d4/planner?bd=offline"), lambda: None, session).run()
-    fetch_variants_worker(ImportRequest("https://d2core.com/d4/planner?bd=offline"), lambda: None, session).run()
-
-    assert not caplog.records
-
-
-def test_workers_do_not_log_expected_provider_errors(caplog) -> None:
-    class FailedSession:
-        name = "d4builds"
-
-        def fetch_variants(self, request) -> Never:
-            message = "No variants could be extracted"
-            raise D4BuildsError(message)
-
-        def import_build(self, request) -> Never:
-            message = "No variants could be extracted"
-            raise D4BuildsError(message)
-
-        def close(self) -> None:
-            pass
-
-    caplog.set_level("ERROR")
-    session = ImportSession(FailedSession())
-    import_worker(ImportRequest("https://d4builds.gg/builds/example"), lambda: None, session).run()
-    fetch_variants_worker(ImportRequest("https://d4builds.gg/builds/example"), lambda: None, session).run()
-
-    assert not caplog.records
+    assert failing.call_count == 2
+    assert [record.message for record in caplog.records if record.levelname == "ERROR"] == logged

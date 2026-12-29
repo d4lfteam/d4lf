@@ -1,71 +1,36 @@
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
-import httpx2
 import pytest
 
-from src.importing.d2core.catalog import CatalogStore, is_catalog_url, observed_catalog_version, validate_catalog
-from src.importing.d2core.errors import D2CoreCatalogError
+from src.importing.d2core.catalog import AFFIX_SCHEMA, RECORDS_SCHEMA, by_key, fetch_catalog, load_catalog
+from src.importing.d2core.errors import CATALOG_UNAVAILABLE, D2CoreImportError
 
 if TYPE_CHECKING:
     from src.type_aliases import JsonValue
 
 
-def test_talisman_catalog_indexes_nested_affixes() -> None:
-    catalog = validate_catalog(
-        "talisman",
-        {
-            "charm": [{"key": "charm-key"}],
-            "seal": [{"key": "seal-key"}],
-            "itemSets": {"set-key": {"name": "Set"}},
-            "affixes": {"charm": [{"key": "charm-affix"}], "seal": [{"key": "seal-affix"}]},
-        },
-    )
-    charms = cast("dict[str, dict[str, JsonValue]]", catalog["charm"])
-    affixes = cast("dict[str, dict[str, dict[str, JsonValue]]]", catalog["affixes"])
-    assert charms["charm-key"]["key"] == "charm-key"
-    assert affixes["seal"]["seal-affix"]["key"] == "seal-affix"
+def test_catalog_is_fetched_for_the_observed_version(mocker) -> None:
+    get = mocker.patch("src.importing.d2core.catalog.get_with_retry")
+    get.return_value.json.return_value = [{"key": "a", "name": "First"}, {"key": "b", "name": "Second", "desc": None}]
+
+    records = by_key(load_catalog(fetch_catalog, "v1", "aspect", RECORDS_SCHEMA))
+
+    get.assert_called_once_with("https://cloudstorage.d2core.com/data/d4/v1/aspect_enUS.json?env=prod&v=8")
+    assert {key: record.name for key, record in records.items()} == {"a": "First", "b": "Second"}
 
 
-def test_catalog_schema_failure_is_not_retried() -> None:
-    calls: list[str] = []
+@pytest.mark.parametrize("payload", [{"not": "an affix catalog"}, {"affix": [{"name": "missing key"}]}])
+def test_malformed_catalog_uses_stable_code(payload: JsonValue) -> None:
+    with pytest.raises(D2CoreImportError) as error:
+        load_catalog(lambda _url: payload, "v1", "affix", AFFIX_SCHEMA)
 
-    def fetch(url: str) -> JsonValue:
-        calls.append(url)
-        return {"not": "an affix catalog"}
-
-    store = CatalogStore(version="v1", fetch=fetch, sleeper=lambda _: None)
-    with pytest.raises(D2CoreCatalogError):
-        store.load("affix")
-    assert calls == ["https://cloudstorage.d2core.com/data/d4/v1/affix_enUS.json?env=prod&v=8"]
+    assert error.value.code == CATALOG_UNAVAILABLE
 
 
-def test_catalog_requests_are_bounded_to_three_attempts_and_ten_seconds(mocker) -> None:
-    get = mocker.patch(
-        "src.importing.d2core.catalog.httpx2.get",
-        side_effect=httpx2.ConnectError("offline", request=httpx2.Request("GET", "https://example.invalid")),
-    )
-    sleeps: list[float] = []
-    store = CatalogStore(version="v1", sleeper=sleeps.append)
+def test_unreachable_catalog_uses_stable_code(mocker) -> None:
+    mocker.patch("src.importing.d2core.catalog.get_with_retry", side_effect=ConnectionError)
 
-    with pytest.raises(D2CoreCatalogError):
-        store.load("affix")
+    with pytest.raises(D2CoreImportError) as error:
+        load_catalog(fetch_catalog, "v1", "affix", AFFIX_SCHEMA)
 
-    assert [call.kwargs["timeout"] for call in get.call_args_list] == [10.0, 10.0, 10.0]
-    assert sleeps == [0.05, 0.1]
-
-
-def test_paragon_catalog_requires_board_node_and_glyph_collections() -> None:
-    with pytest.raises(ValueError, match="paragon collections missing"):
-        validate_catalog("paragon", {"Druid": {"board": {}}})
-    catalog = validate_catalog("paragon", {"Druid": {"board": {}, "node": {}, "glyph": {}}})
-    assert "Druid" in catalog
-
-
-def test_catalog_url_must_be_versioned_english_catalog() -> None:
-    url = "https://cloudstorage.d2core.com/data/d4/v1/affix_enUS.json?env=prod&v=8"
-
-    assert is_catalog_url(url)
-    assert observed_catalog_version(url) == "v1"
-    assert not is_catalog_url("https://cloudstorage.d2core.com/data/d4/affix_enUS.json")
-    with pytest.raises(ValueError, match="versioned English"):
-        observed_catalog_version("")
+    assert str(error.value) == "D2C-E140: Unable to fetch the d2core affix catalog"

@@ -1,9 +1,7 @@
-from collections.abc import Callable
-from contextlib import closing
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
-from src.importing.contracts import ImportRequest, ImportResult, ImportSession, ImportSource, VariantMetadata
 lazy from src.importing.d2core import D2CoreImportSource, parse_d2core_url
 lazy from src.importing.d4builds import fetch_variants_d4builds, import_d4builds
 lazy from src.importing.d4guides import D4GuidesImportSource
@@ -11,19 +9,22 @@ lazy from src.importing.infinitybuilds import fetch_variants_infinitybuilds, imp
 lazy from src.importing.maxroll import fetch_variants_maxroll, import_maxroll
 lazy from src.importing.mobalytics import fetch_variants_mobalytics, import_mobalytics
 
-ImportCallable = Callable[[ImportRequest], ImportResult | None]
-VariantFetcher = Callable[[ImportRequest], list[VariantMetadata]]
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from src.importing.contracts import ImportRequest, ImportResult, VariantMetadata
 
 
 class UnsupportedImportSourceError(ValueError):
     pass
 
 
-@dataclass(slots=True)
-class _SelectedSource:
+@dataclass(frozen=True, slots=True)
+class ImportSession:
     name: str
-    importer: ImportCallable
-    fetch_variants: VariantFetcher
+    fetch_variants: Callable[[ImportRequest], list[VariantMetadata]]
+    importer: Callable[[ImportRequest], ImportResult | None]
+    close: Callable[[], None] = lambda: None
 
     def import_build(self, request: ImportRequest) -> ImportResult:
         result = self.importer(request)
@@ -34,30 +35,23 @@ class _SelectedSource:
 
 
 def open_session(url: str) -> ImportSession:
-    return ImportSession(select_source(url))
-
-
-def select_source(url: str) -> ImportSource:
     host = (urlparse(url.strip()).hostname or "").casefold()
     if host in {"d2core.com", "www.d2core.com"}:
         parse_d2core_url(url)
-        return D2CoreImportSource()
+        d2core = D2CoreImportSource()
+        return ImportSession("d2core", d2core.fetch_variants, d2core.import_build, d2core.close)
     if host == "d4guides.gg":
-        return D4GuidesImportSource()
-    if host == "maxroll.gg" or host.endswith(".maxroll.gg"):
-        return _SelectedSource("maxroll", import_maxroll, fetch_variants_maxroll)
-    if host == "d4builds.gg" or host.endswith(".d4builds.gg"):
-        return _SelectedSource("d4builds", import_d4builds, fetch_variants_d4builds)
-    if host == "infinitybuilds.gg" or host.endswith(".infinitybuilds.gg"):
-        return _SelectedSource("infinitybuilds", import_infinitybuilds, fetch_variants_infinitybuilds)
-    if host == "mobalytics.gg" or host.endswith(".mobalytics.gg"):
-        return _SelectedSource("mobalytics", import_mobalytics, fetch_variants_mobalytics)
-    message = f"Unsupported build-guide URL: {url}"
-    raise UnsupportedImportSourceError(message)
-
-
-def import_build(request: ImportRequest, *, session: ImportSession | None = None) -> ImportResult:
-    if session is not None:
-        return session.import_build(request)
-    with closing(open_session(request.url)) as active_session:
-        return active_session.import_build(request)
+        d4guides = D4GuidesImportSource()
+        return ImportSession("d4guides", d4guides.fetch_variants, d4guides.import_build)
+    match ".".join(host.split(".")[-2:]):
+        case "maxroll.gg":
+            return ImportSession("maxroll", fetch_variants_maxroll, import_maxroll)
+        case "d4builds.gg":
+            return ImportSession("d4builds", fetch_variants_d4builds, import_d4builds)
+        case "infinitybuilds.gg":
+            return ImportSession("infinitybuilds", fetch_variants_infinitybuilds, import_infinitybuilds)
+        case "mobalytics.gg":
+            return ImportSession("mobalytics", fetch_variants_mobalytics, import_mobalytics)
+        case _:
+            message = f"Unsupported build-guide URL: {url}"
+            raise UnsupportedImportSourceError(message)

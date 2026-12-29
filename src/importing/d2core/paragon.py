@@ -1,97 +1,48 @@
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from src.importing.d2core.errors import OPTIONAL_ENTRY_JOIN
-from src.importing.paragon import as_int, class_prefixed_slug
+from src.importing.paragon import class_prefixed_slug
 from src.paragon import GRID, NODES_LEN, class_slug_from_name, rotation_info_quarter_turn, transform_flat_index
 
 if TYPE_CHECKING:
-    from src.importing.d2core.catalog import CatalogStore, Warn
-    from src.type_aliases import JsonObject, JsonValue
-
-
-NODE_ENTRY_PART_COUNT = 3
+    from src.importing.d2core.catalog import ParagonCatalog, Warn
+    from src.importing.d2core.planner import PlannerVariant
+    from src.type_aliases import JsonObject
 
 
 def normalize_paragon(
-    raw_variant: Mapping[str, JsonValue], *, class_name: str, variant_name: str, catalogs: CatalogStore, warn: Warn
+    planned: PlannerVariant, *, class_name: str, catalog: ParagonCatalog, warn: Warn
 ) -> list[list[JsonObject]]:
-    raw_boards = cast("Mapping[str, JsonValue]", raw_variant.get("paragon", {}))
-    class_catalog = cast("Mapping[str, Mapping[str, JsonValue]]", catalogs.data.get("paragon", {}).get(class_name, {}))
-    boards = class_catalog.get("board", {})
-    glyphs = class_catalog.get("glyph", {})
     class_slug = class_slug_from_name(class_name)
     result: list[JsonObject] = []
-    for board_key, raw_board in sorted(raw_boards.items(), key=_board_index):
-        if not isinstance(raw_board, Mapping) or raw_board.get("deleted") is True:
+    for board_key, board in sorted(planned.paragon.items(), key=lambda item: item[1].index):
+        if board.deleted:
             continue
-        board = boards.get(board_key)
-        if not isinstance(board, Mapping):
-            warn(OPTIONAL_ENTRY_JOIN, variant_name, "paragon", str(board_key))
+        if (record := catalog.board.get(board_key)) is None:
+            warn(OPTIONAL_ENTRY_JOIN, "paragon", board_key)
             continue
-        rotation = _quarter_turns(raw_board.get("rotate"))
+        # The catalog can be from a newer game version than the build, so skip nodes that no longer match it.
+        locations = {
+            f"{row}_{column}_{node}": row * GRID + column
+            for row, cells in enumerate(record.data)
+            for column, node in enumerate(cells.split(","))
+        }
         nodes = [False] * NODES_LEN
-        board_data = board.get("data", [])
-        raw_node_entries = raw_board.get("data")
-        node_entries = cast("list[JsonValue]", raw_node_entries) if isinstance(raw_node_entries, list) else []
-        for entry in node_entries:
-            row, column, node_key = _node_entry(entry)
-            if (
-                row is None
-                or column is None
-                or node_key is None
-                or not _catalog_node(board_data, row, column, node_key)
-            ):
-                warn(OPTIONAL_ENTRY_JOIN, variant_name, "paragon", str(node_key or entry))
-                continue
-            nodes[transform_flat_index(row * GRID + column, rotation % 4)] = True
-        glyph_id, glyph_name = _glyph(cast("Mapping[str, JsonValue]", raw_board), glyphs, class_slug)
+        for entry in board.data:
+            if entry in locations:
+                nodes[transform_flat_index(locations[entry], board.rotate % 4)] = True
+            else:
+                warn(OPTIONAL_ENTRY_JOIN, "paragon", entry.split("_", 2)[-1])
+        glyph_id = next(iter(board.glyph.values()), "")
+        glyph = catalog.glyph.get(glyph_id)
         result.append(
             {
-                "Name": class_prefixed_slug(str(board.get("name", board_key)), class_slug),
-                "Glyph": glyph_name,
-                "Rotation": rotation_info_quarter_turn(rotation),
+                "Name": class_prefixed_slug(record.name, class_slug),
+                "Glyph": class_prefixed_slug(glyph.name, class_slug) if glyph is not None else "",
+                "Rotation": rotation_info_quarter_turn(board.rotate),
                 "Nodes": nodes,
                 "BoardId": board_key,
                 "GlyphId": glyph_id,
             }
         )
     return [result] if result else []
-
-
-def _glyph(raw_board: Mapping[str, JsonValue], glyphs: Mapping[str, JsonValue], class_slug: str) -> tuple[str, str]:
-    raw = raw_board.get("glyph")
-    if not isinstance(raw, Mapping) or not raw:
-        return "", ""
-    _glyph_id, source_key = next(iter(raw.items()))
-    glyph = glyphs.get(str(source_key))
-    if not isinstance(glyph, Mapping):
-        return str(source_key), ""
-    return str(source_key), class_prefixed_slug(str(glyph.get("name", source_key)), class_slug)
-
-
-def _catalog_node(data: JsonValue, row: int, column: int, node_key: str) -> bool:
-    if not isinstance(data, list) or not 0 <= row < len(data):
-        return False
-    cells = str(data[row]).split(",")
-    return 0 <= column < len(cells) and cells[column] == node_key
-
-
-def _node_entry(entry: JsonValue) -> tuple[int | None, int | None, str | None]:
-    if not isinstance(entry, str):
-        return None, None, None
-    parts = entry.split("_", 2)
-    if len(parts) != NODE_ENTRY_PART_COUNT:
-        return None, None, None
-    try:
-        return int(parts[0]), int(parts[1]), parts[2]
-    except ValueError:
-        return None, None, None
-
-
-def _quarter_turns(value: JsonValue) -> int:
-    return 0 if isinstance(value, float) else as_int(value)
-
-
-def _board_index(item: tuple[str, JsonValue]) -> int:
-    return as_int(item[1].get("index")) if isinstance(item[1], Mapping) else 0

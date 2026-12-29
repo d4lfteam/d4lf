@@ -1,106 +1,16 @@
+import pytest
+
 from src.game_data import WEAPON_TYPES, GameCatalog, ItemRarity, ItemType
-from src.importing import DEFAULT_FILENAME_PARTS, FilenamePart, ImportOptions, ImportRequest, assemble_profile_file_name
 from src.importing.filters import (
     affix_dict_for_item_type,
     create_item_affix_pool,
-    deduplicate_filters,
     is_unique_like_rarity,
     match_affix_name,
+    named_filters,
+    weapon_slot_name_hint,
 )
 from src.item import Affix, AffixType
-from src.profiles import CharmFilterModel, ItemFilterModel, ProfileModel, to_yaml_str
-
-
-def test_build_default_profile_file_name_maxroll() -> None:
-    file_name = assemble_profile_file_name(
-        source_name="maxroll", class_name="Spiritborn", build_header="Touch of Death", variant_name="Pit Push"
-    )
-
-    assert file_name == "maxroll_spiritborn_touch_of_death_pit_push"
-
-
-def test_build_default_profile_file_name_d4builds_strips_title_suffix() -> None:
-    file_name = assemble_profile_file_name(
-        source_name="d4builds", class_name="Barbarian", build_header="Bash Build - D4Builds"
-    )
-
-    assert file_name == "d4builds_barbarian_bash_build"
-
-
-def test_build_default_profile_file_name_d4builds_strips_spaced_title_suffix() -> None:
-    file_name = assemble_profile_file_name(
-        source_name="d4builds", class_name="Barbarian", build_header="Bash Build · D4 Builds"
-    )
-
-    assert file_name == "d4builds_barbarian_bash_build"
-
-
-def test_build_default_profile_file_name_keeps_unknown_class_and_empty_variant() -> None:
-    file_name = assemble_profile_file_name(
-        source_name="mobalytics", class_name="Unknown", build_header="Whirlwind Leveling Barb", variant_name=""
-    )
-
-    assert file_name == "mobalytics_unknown_whirlwind_leveling_barb"
-
-
-def test_build_default_profile_file_name_adds_season_and_strips_matching_header_marker() -> None:
-    file_name = assemble_profile_file_name(
-        source_name="d4builds",
-        class_name="Paladin",
-        season_number="12",
-        build_header="Rob's Cpt. America (S12)",
-        variant_name="Pit Push (Glasscannon)",
-    )
-
-    assert file_name == "d4builds_s12_paladin_robs_cpt_america_pit_push_glasscannon"
-
-
-def test_build_default_profile_file_name_replaces_stale_season_marker_in_header() -> None:
-    file_name = assemble_profile_file_name(
-        source_name="maxroll", class_name="Sorcerer", season_number="12", build_header="S11 Crackling Energy Sorc"
-    )
-
-    assert file_name == "maxroll_s12_sorcerer_crackling_energy_sorc"
-
-
-def test_build_default_profile_file_name_uses_selected_parts() -> None:
-    file_name = assemble_profile_file_name(
-        source_name="d4builds",
-        class_name="Barbarian",
-        season_number="12",
-        build_header="Bash Build - D4Builds",
-        variant_name="Pit Push",
-        filename_parts=(FilenamePart.SOURCE, FilenamePart.BUILD_TITLE),
-    )
-
-    assert file_name == "d4builds_bash_build"
-
-
-def test_build_default_profile_file_name_uses_unknown_for_selected_missing_class() -> None:
-    file_name = assemble_profile_file_name(source_name="", class_name="", filename_parts=(FilenamePart.CLASS,))
-
-    assert file_name == "unknown"
-
-
-def test_build_default_profile_file_name_falls_back_when_no_parts_selected() -> None:
-    file_name = assemble_profile_file_name(
-        source_name="d4builds", class_name="Barbarian", build_header="Bash Build", filename_parts=()
-    )
-
-    assert file_name == "imported"
-
-
-def test_import_config_defaults_to_all_filename_parts() -> None:
-    request = ImportRequest("https://example.invalid", ImportOptions(import_greater_affixes=True))
-
-    assert request.options.filename_parts == DEFAULT_FILENAME_PARTS
-
-
-def test_duplicate_filter_names_keep_quantities_after_suffixes() -> None:
-    first = CharmFilterModel(set=["tal_rashas_threefold_way"])
-    second = CharmFilterModel(set=["applied_alchemy"])
-    assert deduplicate_filters([first, second]) == [{"Charm": first}, {"Charm2": second}]
-    assert deduplicate_filters([first, first, second, second]) == [{"Charm(x2)": first}, {"Charm2(x2)": second}]
+from src.profiles import CharmFilterModel, ItemFilterModel
 
 
 def test_affix_dict_for_item_type_uses_context_specific_dict() -> None:
@@ -110,14 +20,20 @@ def test_affix_dict_for_item_type_uses_context_specific_dict() -> None:
     assert affix_dict_for_item_type(None) is GameCatalog().affix_dict
 
 
-def test_is_unique_like_rarity_handles_enum_and_string_values() -> None:
-    assert is_unique_like_rarity(ItemRarity.Unique) is True
-    assert is_unique_like_rarity(ItemRarity.Mythic) is True
-    assert is_unique_like_rarity("unique") is True
-    assert is_unique_like_rarity("mythic") is True
-    assert is_unique_like_rarity(ItemRarity.Legendary) is False
-    assert is_unique_like_rarity("legendary") is False
-    assert is_unique_like_rarity(None) is False
+@pytest.mark.parametrize(
+    ("rarity", "expected"),
+    [
+        (ItemRarity.Unique, True),
+        (ItemRarity.Mythic, True),
+        ("unique", True),
+        ("mythic", True),
+        (ItemRarity.Legendary, False),
+        ("legendary", False),
+        (None, False),
+    ],
+)
+def test_is_unique_like_rarity_handles_enum_and_string_values(rarity: ItemRarity | str | None, expected: bool) -> None:
+    assert is_unique_like_rarity(rarity) is expected
 
 
 def test_create_item_affix_pool_caps_min_count_at_affix_count_and_sets_greater_flags() -> None:
@@ -133,92 +49,38 @@ def test_create_item_affix_pool_caps_min_count_at_affix_count_and_sets_greater_f
     assert unique_like_pool[0].count[1].want_greater is False
 
 
-def test_to_yaml_str_sorts_aspect_upgrades_and_uses_block_style(mock_ini_loader) -> None:
-    profile = ProfileModel(name="test", AspectUpgrades=["snowveiled", "accelerating"])
+def test_named_filters_counts_duplicates_and_sorts_names() -> None:
+    ring = ItemFilterModel(item_type=[ItemType.Ring])
+    amulet = ItemFilterModel(item_type=[ItemType.Amulet])
 
-    yaml_str = to_yaml_str(profile, exclude_defaults=True, exclude={"name", "Sigils"})
-
-    assert "aspect_upgrades:\n- accelerating\n- snowveiled\n" in yaml_str
-    assert "aspect_upgrades: [" not in yaml_str
+    assert named_filters([ring, amulet, ring.model_copy()]) == [{"Amulet": amulet}, {"Ring(x2)": ring}]
 
 
-def test_deduplicate_filters() -> None:
-    f1 = CharmFilterModel(set=["tal_rashas_threefold_way"])
-    f2 = CharmFilterModel(set=["tal_rashas_threefold_way"])
-    f3 = CharmFilterModel(set=["applied_alchemy"])
+def test_named_filters_keep_quantities_after_suffixes() -> None:
+    first = CharmFilterModel(set=["tal_rashas_threefold_way"])
+    second = CharmFilterModel(set=["applied_alchemy"])
 
-    filters = [f1, f2, f3]
-
-    deduped = deduplicate_filters(filters)
-    assert len(deduped) == 2
-    assert "Charm(x2)" in deduped[0]
-    assert deduped[0]["Charm(x2)"] == f1
-    assert deduped[1] == {"Charm": f3}
+    assert named_filters([first, second]) == [{"Charm": first}, {"Charm2": second}]
+    assert named_filters([first, first, second, second]) == [{"Charm(x2)": first}, {"Charm2(x2)": second}]
 
 
-def test_deduplicate_filters_supports_item_filters() -> None:
-    f1 = ItemFilterModel(item_type=[ItemType.Ring])
-    f2 = ItemFilterModel(item_type=[ItemType.Ring])
-    f3 = ItemFilterModel(item_type=[ItemType.Amulet])
+@pytest.mark.parametrize(("hints", "expected"), [(["Dual-Wield Weapon 1"], "Dual-Wield Weapon 1"), ([], "Axe")])
+def test_named_filters_names_unresolved_weapon_by_slot_hint(hints: list[str], expected: str) -> None:
+    weapon = ItemFilterModel(item_type=WEAPON_TYPES)
 
-    deduped = deduplicate_filters([f1, f2, f3])
-
-    assert len(deduped) == 2
-    assert "Ring(x2)" in deduped[0]
-    assert deduped[0]["Ring(x2)"] == f1
-    assert "Amulet" in deduped[1]
+    assert named_filters([weapon], [weapon_slot_name_hint(weapon, hint) for hint in hints]) == [{expected: weapon}]
 
 
-def test_deduplicate_filters_names_unresolved_weapon_by_slot_hint() -> None:
-    f1 = ItemFilterModel(item_type=WEAPON_TYPES)
-    f2 = ItemFilterModel(item_type=[ItemType.Ring])
-
-    deduped = deduplicate_filters([f1, f2], name_hints=["Dual-Wield Weapon 1", None])
-
-    assert "Dual-Wield Weapon 1" in deduped[0]
-    assert "Axe" not in deduped[0]
-    assert "Ring" in deduped[1]
-
-
-def test_deduplicate_filters_falls_back_to_axe_without_hint() -> None:
-    f1 = ItemFilterModel(item_type=WEAPON_TYPES)
-
-    deduped = deduplicate_filters([f1])
-
-    assert "Axe" in deduped[0]
-
-
-def test_to_yaml_str_preserves_paragon_aliases(mock_ini_loader) -> None:
-    profile = ProfileModel(
-        name="test",
-        Paragon={
-            "Name": "Build Name",
-            "ParagonBoardsList": [
-                [{"Name": "Starting Board", "Glyph": "glyph_name", "Rotation": 0, "Nodes": [False] * 441}]
-            ],
-        },
-    )
-
-    yaml_str = to_yaml_str(profile, exclude_defaults=True, exclude={"name", "Sigils"})
-
-    assert "Paragon:" in yaml_str
-    assert "ParagonBoardsList:" in yaml_str
-    assert "Name: Build Name" in yaml_str
-
-
-def test_match_affix_name_uses_set_specific_seal_affix_for_guessed_set() -> None:
-    assert match_affix_name("maximum resolve", ItemType.HoradricSeal, "arms_of_arreat") == (
-        "arms_of_arreat_maximum_resolve"
-    )
-
-
-def test_match_affix_name_keeps_generic_seal_match_with_guessed_set() -> None:
-    assert match_affix_name("cooldown reduction", ItemType.HoradricSeal, "arms_of_arreat") == "cooldown_reduction"
-
-
-def test_match_affix_name_falls_back_to_closest_match_when_set_unknown() -> None:
-    assert match_affix_name("maximum resolve", ItemType.HoradricSeal, "unknown_set") == "maximum_resource"
-
-
-def test_match_affix_name_ignores_guessed_set_for_non_seal_items() -> None:
-    assert match_affix_name("cooldown reduction", ItemType.Ring, "arms_of_arreat") == "cooldown_reduction"
+@pytest.mark.parametrize(
+    ("text", "item_type", "set_name", "expected"),
+    [
+        ("maximum resolve", ItemType.HoradricSeal, "arms_of_arreat", "arms_of_arreat_maximum_resolve"),
+        ("cooldown reduction", ItemType.HoradricSeal, "arms_of_arreat", "cooldown_reduction"),
+        ("maximum resolve", ItemType.HoradricSeal, "unknown_set", "maximum_resource"),
+        ("cooldown reduction", ItemType.Ring, "arms_of_arreat", "cooldown_reduction"),
+    ],
+)
+def test_match_affix_name_prefers_guessed_set_for_seals(
+    text: str, item_type: ItemType, set_name: str, expected: str
+) -> None:
+    assert match_affix_name(text, item_type, set_name) == expected

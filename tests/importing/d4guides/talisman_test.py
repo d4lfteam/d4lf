@@ -1,4 +1,4 @@
-from src.game_data import GameCatalog, ItemRarity
+from src.game_data import ItemRarity
 from src.importing import ImportOptions
 from src.importing.d4guides.talisman import CATALOG_URL, TalismanCatalog, add_talismans, load_talisman_catalog
 from src.importing.pipeline import Variant
@@ -31,7 +31,6 @@ def test_load_talisman_catalog_fetches_from_build_page(mocker) -> None:
 
 
 def test_add_talismans_maps_seal_and_charms(mock_ini_loader, talisman_catalog: TalismanCatalog) -> None:
-    GameCatalog()
     result = Variant()
 
     add_talismans(

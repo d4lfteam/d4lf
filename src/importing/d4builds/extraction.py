@@ -1,8 +1,8 @@
 import logging
+import re
 from typing import TYPE_CHECKING
 
-import lxml.html
-from lxml import etree
+from lxml.html import HtmlElement, fromstring
 from selenium.webdriver.common.by import By
 
 from src.game_data import ItemType
@@ -21,7 +21,7 @@ from src.importing.d4builds.constants import (
     UNIQUE_TOOLTIP_CSS,
     UNIQUE_TOOLTIP_SLOT_XPATH,
 )
-from src.importing.d4builds.metadata import _xpath_elements
+from src.importing.d4builds.metadata import first_text, texts
 from src.importing.filters import create_charm_filter, create_seal_filter, fix_weapon_type, match_affix_name
 from src.importing.web import hover_and_get_tooltip_html
 from src.item import Affix
@@ -31,7 +31,6 @@ if TYPE_CHECKING:
     from selenium.webdriver.remote.webdriver import WebDriver
     from selenium.webdriver.remote.webelement import WebElement
 
-    from src.importing.contracts import ImportRequest
     from src.profiles import CharmFilterModel, SealFilterModel
 
 LOGGER = logging.getLogger(__name__)
@@ -43,21 +42,14 @@ def _corrections(input_str: str) -> str:
         return "maximum life"
     if input_str == "total armor":
         return "armor"
-    if "ranks to" in input_str or "ranks of" in input_str or "ranks" in input_str:
-        return input_str.replace("ranks to", "to").replace("ranks of", "to").replace("ranks", "to")
     if "charm slot" in input_str:
         return "charm slot"
-    return input_str
+    return re.sub("ranks(?: to| of)?", "to", input_str)
 
 
-def _weapon_type_from_unique_tooltip_html(tooltip_html: str) -> ItemType | None:
-    tooltip = _tooltip_element(tooltip_html)
-    if tooltip is None:
-        return None
-    slot_text = _first_text(tooltip=tooltip, xpath=UNIQUE_TOOLTIP_SLOT_XPATH)
-    if not slot_text:
-        return None
-    return fix_weapon_type(input_str=slot_text)
+def _parse_tooltip(tooltip_html: str) -> HtmlElement:
+    # The HTML is empty when the tooltip never appeared.
+    return fromstring(tooltip_html or "<div></div>")
 
 
 def _get_weapon_paperdoll_icons(driver: WebDriver) -> dict[str, WebElement]:
@@ -80,16 +72,15 @@ def _get_weapon_type_from_paperdoll_tooltip(driver: WebDriver, icon: WebElement)
     tooltip_html = hover_and_get_tooltip_html(
         driver=driver, element=icon, tooltip_css=UNIQUE_TOOLTIP_CSS, warn_on_timeout=False
     )
-    return _weapon_type_from_unique_tooltip_html(tooltip_html)
+    return fix_weapon_type(first_text(_parse_tooltip(tooltip_html), UNIQUE_TOOLTIP_SLOT_XPATH))
 
 
 def _affixes_from_tooltip_values(
-    texts: list[str], item_type: ItemType, guessed_set_name: str | None = None
+    values: list[str], item_type: ItemType, guessed_set_name: str | None = None
 ) -> list[Affix]:
     affixes = []
-    for text in texts:
-        stat_clean = clean_str(_corrections(input_str=text))
-        affix_name = match_affix_name(stat_clean, item_type, guessed_set_name)
+    for text in values:
+        affix_name = match_affix_name(clean_str(_corrections(text)), item_type, guessed_set_name)
         if affix_name is None:
             LOGGER.error(f"Couldn't match D4Builds seal/charm tooltip affix {text=}")
             continue
@@ -97,45 +88,16 @@ def _affixes_from_tooltip_values(
     return affixes
 
 
-def _tooltip_texts(tooltip_html: str, value_xpath: str) -> list[str]:
-    tooltip = _tooltip_element(tooltip_html)
-    return [] if tooltip is None else _texts_from_nodes(_xpath_elements(tooltip, value_xpath))
-
-
-def _tooltip_element(tooltip_html: str) -> etree._Element | None:
-    if not tooltip_html:
-        return None
-    return lxml.html.fromstring(tooltip_html, parser=lxml.html.HTMLParser())
-
-
-def _texts_from_nodes(nodes: list[etree._Element]) -> list[str]:
-    return [
-        text for node in nodes if (text := " ".join(etree.tostring(node, method="text", encoding="unicode").split()))
-    ]
-
-
-def _first_text(tooltip: etree._Element, xpath: str) -> str:
-    nodes = _xpath_elements(tooltip, xpath)
-    return _texts_from_nodes(nodes)[0] if nodes else ""
-
-
-def _extract_d4builds_seal_charm_filters(
-    driver: WebDriver, request: ImportRequest
+def _extract_seal_charm_filters(
+    driver: WebDriver, require_gas: bool
 ) -> tuple[list[CharmFilterModel], list[SealFilterModel]]:
     charm_filters = []
-    seal_filters = []
-    set_names = []
-
     for charm_element in driver.find_elements(By.CSS_SELECTOR, ACTIVE_CHARM_CSS):
         tooltip_html = hover_and_get_tooltip_html(driver=driver, element=charm_element, tooltip_css=CHARM_TOOLTIP_CSS)
-        charm_filter, set_name = _create_charm_filter_from_tooltip_html(
-            tooltip_html=tooltip_html, require_gas=request.options.require_greater_affixes
-        )
-        if charm_filter is not None:
+        if (charm_filter := _create_charm_filter_from_tooltip_html(tooltip_html, require_gas)) is not None:
             charm_filters.append(charm_filter)
-        if set_name is not None and set_name not in set_names:
-            set_names.append(set_name)
 
+    set_names = list(dict.fromkeys(name for charm_filter in charm_filters for name in charm_filter.set))
     if len(set_names) > 1:
         LOGGER.warning(
             "Found multiple charm sets in D4Builds build (%s); using %s for set-specific seal affixes.",
@@ -144,52 +106,28 @@ def _extract_d4builds_seal_charm_filters(
         )
     guessed_set_name = set_names[0] if set_names else None
 
+    seal_filters = []
     for seal_element in driver.find_elements(By.CSS_SELECTOR, ACTIVE_SEAL_CSS):
         tooltip_html = hover_and_get_tooltip_html(driver=driver, element=seal_element, tooltip_css=SEAL_TOOLTIP_CSS)
-        seal_filter = _create_seal_filter_from_tooltip_html(
-            tooltip_html=tooltip_html,
-            require_gas=request.options.require_greater_affixes,
-            guessed_set_name=guessed_set_name,
-        )
+        seal_filter = _create_seal_filter_from_tooltip_html(tooltip_html, require_gas, guessed_set_name)
         if seal_filter is not None:
             seal_filters.append(seal_filter)
-
     return charm_filters, seal_filters
 
 
 def _create_seal_filter_from_tooltip_html(
     tooltip_html: str, require_gas: bool, guessed_set_name: str | None = None
 ) -> SealFilterModel | None:
-    affixes = _affixes_from_tooltip_values(
-        texts=_tooltip_texts(tooltip_html=tooltip_html, value_xpath=SEAL_TOOLTIP_VALUE_XPATH),
-        item_type=ItemType.HoradricSeal,
-        guessed_set_name=guessed_set_name,
-    )
-    if not affixes:
-        return None
-    return create_seal_filter(affixes=affixes, require_gas=require_gas)
+    values = texts(_parse_tooltip(tooltip_html), SEAL_TOOLTIP_VALUE_XPATH)
+    affixes = _affixes_from_tooltip_values(values, ItemType.HoradricSeal, guessed_set_name)
+    return create_seal_filter(affixes, require_gas) if affixes else None
 
 
-def _create_charm_filter_from_tooltip_html(
-    tooltip_html: str, require_gas: bool
-) -> tuple[CharmFilterModel | None, str | None]:
-    tooltip = _tooltip_element(tooltip_html)
-    if tooltip is None:
-        return None, None
-
-    set_name = correct_name(_first_text(tooltip=tooltip, xpath=CHARM_TOOLTIP_SET_NAME_XPATH)) or None
-    unique_name = correct_name(_first_text(tooltip=tooltip, xpath=CHARM_TOOLTIP_UNIQUE_XPATH)) or None
-    affixes = _affixes_from_tooltip_values(
-        texts=_texts_from_nodes(_xpath_elements(tooltip, CHARM_TOOLTIP_VALUE_XPATH)), item_type=ItemType.Charm
-    )
-
+def _create_charm_filter_from_tooltip_html(tooltip_html: str, require_gas: bool) -> CharmFilterModel | None:
+    tooltip = _parse_tooltip(tooltip_html)
+    set_name = correct_name(first_text(tooltip, CHARM_TOOLTIP_SET_NAME_XPATH)) or None
+    unique_name = correct_name(first_text(tooltip, CHARM_TOOLTIP_UNIQUE_XPATH)) or None
+    affixes = _affixes_from_tooltip_values(texts(tooltip, CHARM_TOOLTIP_VALUE_XPATH), ItemType.Charm)
     if not affixes and unique_name is None and set_name is None:
-        return None, None
-
-    return (
-        create_charm_filter(affixes=affixes, require_gas=require_gas, unique_name=unique_name, set_name=set_name),
-        set_name,
-    )
-
-
-__all__ = [name for name in globals() if not name.startswith("__")]
+        return None
+    return create_charm_filter(affixes, require_gas, unique_name, set_name)

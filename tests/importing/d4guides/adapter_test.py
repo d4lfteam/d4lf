@@ -1,10 +1,9 @@
 import logging
-from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
 
-from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
+from src.game_data import WEAPON_TYPES, ItemType
 from src.importing import ImportOptions, ImportRequest
 from src.importing.d4guides import D4GuidesError, D4GuidesImportSource
 from src.profiles import ItemFilterModel, ProfileDocumentStore, ProfileModel
@@ -23,13 +22,6 @@ BUILD_URL = "https://d4guides.gg/en/build/necromancer-golem"
 def _mock_requests(mocker: MockerFixture, build: JsonObject, page: str = '<div data-build-id="build-id"></div>'):
     responses = [mocker.Mock(text=page), mocker.Mock(json=mocker.Mock(return_value=build))]
     return mocker.patch("src.importing.d4guides.adapter.get_with_retry", side_effect=responses)
-
-
-def _mock_store(mocker: MockerFixture):
-    store = mocker.Mock()
-    store.save_new.side_effect = lambda *, file_name, **_: SimpleNamespace(file_name=file_name)
-    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=store)
-    return store
 
 
 def _request(
@@ -58,9 +50,8 @@ def _filters(profile: ProfileModel) -> dict[str, ItemFilterModel]:
     return {name: item_filter for entry in profile.affixes for name, item_filter in entry.root.items()}
 
 
-def test_source_reuses_build_between_variant_discovery_and_import(mock_ini_loader, mocker, d4guides_build) -> None:
+def test_source_reuses_build_between_variant_discovery_and_import(profile_store, mocker, d4guides_build) -> None:
     requests = _mock_requests(mocker, d4guides_build)
-    _mock_store(mocker)
     source = D4GuidesImportSource()
 
     variants = source.fetch_variants(_request())
@@ -72,10 +63,8 @@ def test_source_reuses_build_between_variant_discovery_and_import(mock_ini_loade
     assert requests.call_count == 2
 
 
-def test_import_maps_affixes_primary_core_stat_and_aspect(mock_ini_loader, mocker, d4guides_build) -> None:
-    GameCatalog()
+def test_import_maps_affixes_primary_core_stat_and_aspect(profile_store, mocker, d4guides_build) -> None:
     _mock_requests(mocker, d4guides_build)
-    _mock_store(mocker)
 
     result = D4GuidesImportSource().import_build(_request())
 
@@ -90,10 +79,8 @@ def test_import_maps_affixes_primary_core_stat_and_aspect(mock_ini_loader, mocke
     assert result.profile.aspect_upgrades == ["of_disobedience"]
 
 
-def test_import_url_variant_maps_uniques_weapons_and_offhand(mock_ini_loader, mocker, d4guides_build) -> None:
-    GameCatalog()
+def test_import_url_variant_maps_uniques_weapons_and_offhand(profile_store, mocker, d4guides_build) -> None:
     _mock_requests(mocker, d4guides_build)
-    _mock_store(mocker)
 
     result = D4GuidesImportSource().import_build(_request(f"{BUILD_URL}?v=endgame"))
 
@@ -107,17 +94,15 @@ def test_import_url_variant_maps_uniques_weapons_and_offhand(mock_ini_loader, mo
 
 
 def test_import_selected_variants_with_talismans_and_paragon(
-    mock_ini_loader, mocker, d4guides_build, talisman_catalog
+    profile_store, mocker, d4guides_build, talisman_catalog
 ) -> None:
-    GameCatalog()
     _mock_requests(mocker, d4guides_build)
-    store = _mock_store(mocker)
     load_catalog = mocker.patch("src.importing.d4guides.adapter.load_talisman_catalog", return_value=talisman_catalog)
 
     result = D4GuidesImportSource().import_build(_request(selection=("2",), export_paragon=True, talismans=True))
 
     load_catalog.assert_called_once_with(BUILD_URL)
-    assert store.save_new.call_count == 1
+    assert profile_store.save_new.call_count == 1
     assert result.selected_variant == "Endgame"
     assert [seal.unique_aspect[0].name for group in result.profile.seals for seal in group.root.values()] == [
         "seal_of_the_diamond_mind"
@@ -129,9 +114,8 @@ def test_import_selected_variants_with_talismans_and_paragon(
     assert result.paragon.paragon_boards_list[0][0].name == "necromancer-starting-board"
 
 
-def test_import_without_talisman_options_skips_browser(mock_ini_loader, mocker, d4guides_build) -> None:
+def test_import_without_talisman_options_skips_browser(profile_store, mocker, d4guides_build) -> None:
     _mock_requests(mocker, d4guides_build)
-    _mock_store(mocker)
     load_catalog = mocker.patch("src.importing.d4guides.adapter.load_talisman_catalog")
 
     D4GuidesImportSource().import_build(_request())

@@ -1,100 +1,63 @@
-import typing
-from typing import cast, override
+from typing import cast
 
 import pytest
-from selenium.webdriver.common.by import By
-from selenium.webdriver.remote.webdriver import WebDriver
-from selenium.webdriver.remote.webelement import WebElement
+from selenium.common.exceptions import TimeoutException
 
-from src.importing.d4builds import paragon as paragon_module
-from src.importing.paragon import build_paragon_profile_payload
-
-if typing.TYPE_CHECKING:
-    from selenium.webdriver.support.relative_locator import RelativeBy
-
-    from src.type_aliases import JsonObject, JsonValue
+from src.importing.d4builds.paragon import extract_d4builds_paragon_steps
 
 
-class _FakeTextNode(WebElement):
-    def __init__(self, text: str) -> None:
-        self._text = text
-
-    @override
-    def get_attribute(self, name: str) -> str:
-        return self._text if name == "innerText" else ""
+def _driver(mocker, board):
+    driver = mocker.Mock()
+    driver.find_elements.side_effect = lambda _by, class_name: {"paragon__board": [board]}[class_name]
+    return driver
 
 
-class _FakeTile(WebElement):
-    def __init__(self, class_name: str) -> None:
-        self._class_name = class_name
-
-    @override
-    def get_attribute(self, name: str) -> str:
-        return self._class_name if name == "class" else ""
-
-
-class _FakeBoardElement(WebElement):
-    def __init__(self, rotation_deg: int, glyph: str | None) -> None:
-        self._rotation_deg = rotation_deg
-        self._glyph = glyph
-
-    @override
-    def find_element(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> WebElement:
-        assert value == "paragon__board__name"
-        return _FakeTextNode("Starting Board")
-
-    @override
-    def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
-        if value == "paragon__board__name__glyph":
-            return [] if self._glyph is None else [_FakeTextNode(self._glyph)]
-        assert value == "paragon__board__tile"
-        return [_FakeTile("paragon__board__tile r2 c10 active enabled")]
-
-    @override
-    def get_attribute(self, name: str) -> str:
-        return f"transform: rotate({self._rotation_deg}deg);" if name == "style" else ""
-
-
-class _FakeDriver(WebDriver):
-    def __init__(self, board: _FakeBoardElement) -> None:
-        self._board = board
-
-    @override
-    def execute_script(self, script: str, *args: JsonValue) -> JsonValue:
-        return {"data-board-id": "Paragon_Barb_00"}
-
-    @override
-    def find_elements(self, by: str | By | RelativeBy = By.ID, value: str | None = None) -> list[WebElement]:
-        assert value == "paragon__board"
-        return [self._board]
-
-
-def _parse_board(rotation_deg: int, glyph: str | None = None) -> JsonObject:
-    driver = _FakeDriver(_FakeBoardElement(rotation_deg, glyph))
-    [[board]] = paragon_module._parse_d4builds_paragon_boards(driver, class_slug="barbarian")
+def _board(mocker, rotation: int = 0, glyph: str | None = None):
+    board = mocker.Mock()
+    board.find_element.return_value.get_attribute.return_value = f"2\nEldritch Bounty \n({glyph})\nStr 64"
+    children = {
+        "paragon__board__name__glyph": [] if glyph is None else [f"({glyph})"],
+        "paragon__board__tile": ["paragon__board__tile r2 c10 active enabled", "paragon__board__tile r3 c10 enabled"],
+    }
+    board.find_elements.side_effect = lambda _by, class_name: [
+        mocker.Mock(get_attribute=lambda _name, value=value: value) for value in children[class_name]
+    ]
+    board.get_attribute.return_value = f"top: 0px; transform: rotate({rotation}deg);"
     return board
 
 
-def test_parse_d4builds_paragon_boards_produces_valid_typed_payload_input() -> None:
-    payload = build_paragon_profile_payload("Build Name", "https://example.invalid", [[_parse_board(90, "Glyph Name")]])
+@pytest.mark.parametrize(("rotation", "expected_index"), [(0, 30), (90, 208), (180, 410), (270, 232)])
+def test_extract_paragon_steps_rotates_active_tiles(mocker, rotation: int, expected_index: int) -> None:
+    [[board]] = extract_d4builds_paragon_steps(_driver(mocker, _board(mocker, rotation, "Tracker")), "Rogue")
 
-    board = payload.paragon_boards_list[0][0]
-    assert board.name == "barbarian-paragon-barb-00"
-    assert board.rotation == "90°"
-    assert board.nodes.count(True) == 1
-
-
-@pytest.mark.parametrize(("rotation_deg", "expected_index"), [(0, 30), (90, 208), (180, 410), (270, 232)])
-def test_parse_d4builds_paragon_boards_keeps_supported_rotation_transform_behavior(
-    rotation_deg: int, expected_index: int
-) -> None:
-    board = _parse_board(rotation_deg)
-    nodes = cast("list[bool]", board["Nodes"])
-
-    assert board["Rotation"] == f"{rotation_deg}°"
-    assert nodes.count(True) == 1
-    assert nodes[expected_index] is True
+    assert board["Name"] == "rogue-eldritch-bounty"
+    assert board["Glyph"] == "rogue-tracker"
+    assert board["Rotation"] == f"{rotation}°"
+    assert [index for index, active in enumerate(cast("list[bool]", board["Nodes"])) if active] == [expected_index]
 
 
-def test_parse_d4builds_paragon_boards_uses_question_mark_fallback_for_unsupported_rotation() -> None:
-    assert _parse_board(45)["Rotation"] == "?°"
+def test_extract_paragon_steps_keeps_missing_glyph_and_unsupported_rotation(mocker) -> None:
+    [[board]] = extract_d4builds_paragon_steps(_driver(mocker, _board(mocker, 45)), "Rogue")
+
+    assert board["Glyph"] == ""
+    assert board["Rotation"] == "?°"
+
+
+def test_extract_paragon_steps_opens_paragon_tab(mocker) -> None:
+    mocker.patch("src.importing.d4builds.paragon.time.sleep")
+    links = [mocker.Mock() for _ in range(6)]
+    driver = mocker.Mock()
+    clicked = driver.execute_script
+    driver.find_elements.side_effect = lambda _by, class_name: {
+        "builder__navigation__link": links,
+        "paragon__board": [_board(mocker)] if clicked.called else [],
+    }[class_name]
+
+    assert len(extract_d4builds_paragon_steps(driver, "Rogue")[0]) == 1
+    clicked.assert_called_once_with("arguments[0].click();", links[2])
+
+
+def test_extract_paragon_steps_returns_nothing_without_navigation(mocker) -> None:
+    mocker.patch("src.importing.d4builds.paragon.WebDriverWait").return_value.until.side_effect = TimeoutException
+
+    assert extract_d4builds_paragon_steps(mocker.Mock(find_elements=lambda *_: []), "Rogue") == []

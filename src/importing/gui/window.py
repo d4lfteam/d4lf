@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
 from src.desktop import ICON_PATH
 from src.desktop.activity import QtLogHandler
 from src.desktop.widgets import CheckmarkCheckBox
-from src.importing.contracts import ImportOptions, ImportRequest, ImportSession, ImportSourceError, VariantMetadata
+from src.importing.contracts import ImportOptions, ImportRequest, ImportSourceError, VariantMetadata
 from src.importing.gui.constants import (
     GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP,
     IMPORTER_WINDOW_LOGGERS,
@@ -29,14 +29,14 @@ from src.importing.gui.constants import (
 from src.importing.gui.filename import FilenameControls
 from src.importing.gui.support import LOGGER as SUPPORT_LOGGER
 from src.importing.gui.support import fetch_variants_worker, import_worker
-from src.importing.service import UnsupportedImportSourceError, open_session
+from src.importing.service import ImportSession, UnsupportedImportSourceError, open_session
 from src.settings import get_settings
 
 LOGGER = logging.getLogger(__name__)
 THREADPOOL = QThreadPool()
 
 
-def select_variants_dialog(parent: QWidget, variants: list[VariantMetadata], source_name: str) -> list[str] | None:
+def select_variants_dialog(parent: QWidget, variants: list[VariantMetadata], source_name: str) -> list[str]:
     dialog = QDialog(parent)
     dialog.setWindowTitle("Select variants to import")
     dialog.setMinimumWidth(300)
@@ -56,7 +56,7 @@ def select_variants_dialog(parent: QWidget, variants: list[VariantMetadata], sou
     layout.addWidget(button_box)
     if dialog.exec() == QDialog.DialogCode.Accepted:
         return [variant_id for variant_id, cb in checkboxes if cb.isChecked()]
-    return None
+    return []
 
 
 class ImporterWindow(QMainWindow):
@@ -175,16 +175,14 @@ class ImporterWindow(QMainWindow):
             self.generate_button.setEnabled(False)
             return
         url_ready = bool(self.input_box.text().strip())
-        filename_ready = bool(self.filename_controls.input_box.text().strip()) or bool(
-            self.filename_controls.selected_parts()
+        filename_ready = bool(
+            self.filename_controls.input_box.text().strip() or self.filename_controls.selected_parts()
         )
         self.generate_button.setEnabled(url_ready and filename_ready)
-        if url_ready and not filename_ready:
-            self.generate_button.setToolTip(GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP)
-        elif not url_ready:
+        if not url_ready:
             self.generate_button.setToolTip("Enter a URL to generate a profile.")
         else:
-            self.generate_button.setToolTip("")
+            self.generate_button.setToolTip("" if filename_ready else GENERATE_DISABLED_FILENAME_PARTS_TOOLTIP)
 
     def _generate_button_click(self) -> None:
         self.log_output.clear()
@@ -208,10 +206,10 @@ class ImporterWindow(QMainWindow):
             return
         self._active_import_session = session
         if request.options.multi_build:
-            worker = fetch_variants_worker(request, self._on_worker_finished, self._active_import_session)
+            worker = fetch_variants_worker(request, self._on_worker_finished, session)
             worker.signals.variants_extracted.connect(self._on_variants_extracted)
         else:
-            worker = import_worker(request, self._on_worker_finished, self._active_import_session)
+            worker = import_worker(request, self._on_worker_finished, session)
         self.is_generating = True
         self.generate_button.setEnabled(False)
         self.generate_button.setText("Generating...")
@@ -243,7 +241,7 @@ class ImporterWindow(QMainWindow):
             return
         self._waiting_for_user_selection = True
         selected_ids = select_variants_dialog(self, variants, "the build guide")
-        if selected_ids is None or not selected_ids:
+        if not selected_ids:
             LOGGER.info("No variants selected or dialog cancelled, aborting import.")
             self._on_persist_finished()
             return
@@ -274,5 +272,3 @@ class ImporterWindow(QMainWindow):
         for name in IMPORTER_WINDOW_LOGGERS:
             logging.getLogger(name).removeHandler(self.log_handler)
         self._release_import_session()
-        if a0 is not None:
-            a0.accept()

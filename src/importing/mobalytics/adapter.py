@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
@@ -7,35 +8,35 @@ from urllib.parse import unquote
 
 from lxml.html import tostring
 
-from src.importing.contracts import ImportRequest, ImportResult, ImportSourceError, VariantMetadata
+from src.importing.contracts import ImportRequest, ImportResult, VariantMetadata
 from src.importing.conversion import as_string_keyed_mapping as _as_mapping
 from src.importing.conversion import as_string_keyed_mapping_list as _as_mapping_list
 from src.importing.conversion import as_text as _as_text
-from src.importing.mobalytics.extraction import _extract_mobalytics_season_number, _log_mobalytics_page_diagnostics
+from src.importing.mobalytics.extraction import (
+    MobalyticsError,
+    _extract_mobalytics_season_number,
+    _log_mobalytics_page_diagnostics,
+)
 from src.importing.mobalytics.filters import build_variant
+from src.importing.mobalytics.paragon import extract_mobalytics_paragon_steps
 from src.importing.pipeline import ExtractedBuild, save_build
 from src.importing.web import load_page, retry_eager_browser_importer, validated_url
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Iterator
 
-    import lxml.html
+    from lxml.html import HtmlElement
     from selenium.webdriver.remote.webdriver import WebDriver
 
     from src.type_aliases import JsonObject, JsonValue
 
 
 LOGGER = logging.getLogger(__name__)
-LOGGER.propagate = True
 BUILD_GUIDE_BASE_URL = "https://mobalytics.gg/diablo-4/"
 BUILD_SCRIPT_PREFIX = "window.__PRELOADED_STATE__="
 PROFILE_GUIDE_BASE_URL = f"{BUILD_GUIDE_BASE_URL}profile"
 SCRIPT_XPATH = "//script"
 URL_HINT = "a mobalytics build guide"
-
-
-class MobalyticsError(ImportSourceError):
-    pass
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,6 @@ class _BuildState:
     tags: list[JsonObject]
     variants: dict[str, JsonObject]
     variant_titles: dict[str, str]
-    first_child_id: str
 
 
 def _iter_state_mappings(value: JsonValue) -> Iterator[Mapping[str, JsonValue]]:
@@ -62,7 +62,6 @@ def _read_build_state(state: JsonValue) -> _BuildState:
     build_data: JsonObject = {}
     tags: list[JsonObject] = []
     variant_titles: dict[str, str] = {}
-    first_child_id = ""
     for node in _iter_state_mappings(state):
         if "userGeneratedDocumentBySlug" in node:
             document = _as_mapping(node["userGeneratedDocumentBySlug"])
@@ -71,34 +70,31 @@ def _read_build_state(state: JsonValue) -> _BuildState:
                 build_data = _as_mapping(data.get("data"))
             tags.extend(_as_mapping_list(_as_mapping(data.get("tags")).get("data")))
         if "childrenVariants" in node:
-            children = _as_mapping_list(node["childrenVariants"])
-            if children and not first_child_id:
-                first_child_id = _as_text(children[0].get("id"))
-            for child in children:
-                if (variant_id := _as_text(child.get("id"))) and (title := _as_text(child.get("title"))):
-                    variant_titles.setdefault(variant_id, title)
+            for child in _as_mapping_list(node["childrenVariants"]):
+                if variant_id := _as_text(child.get("id")):
+                    variant_titles[variant_id] = variant_titles.get(variant_id) or _as_text(child.get("title"))
     variants = {
         variant_id: variant
         for variant in _as_mapping_list(_as_mapping(build_data.get("buildVariants")).get("values"))
         if (variant_id := _as_text(variant.get("id")))
     }
-    return _BuildState(build_data, tags, variants, variant_titles, first_child_id)
+    return _BuildState(build_data, tags, variants, variant_titles)
 
 
-def _load_build_page(url: str, driver: WebDriver) -> tuple[str, str, JsonValue | None, int]:
+def _load_build_page(url: str, driver: WebDriver) -> tuple[str, HtmlElement, JsonValue]:
     normalized_url = unquote(url)
-    raw_html_data = load_page(driver, normalized_url, wait_xpaths=(SCRIPT_XPATH,))
-    page_source = str(tostring(raw_html_data, encoding="unicode"))
-    scripts = list(raw_html_data.iter("script"))
-    state = _load_preloaded_state(scripts)
-    return normalized_url, page_source, state, len(scripts)
+    page = load_page(driver, normalized_url, wait_xpaths=(SCRIPT_XPATH,))
+    for script in page.iter("script"):
+        if (text := (script.text or "").strip()).startswith(BUILD_SCRIPT_PREFIX):
+            return normalized_url, page, cast("JsonValue", json.loads(text.removeprefix(BUILD_SCRIPT_PREFIX)[:-1]))
+    return normalized_url, page, None
 
 
 @retry_eager_browser_importer
 def fetch_variants_mobalytics(request: ImportRequest, driver: WebDriver) -> list[VariantMetadata]:
     if (url := validated_url(request, BUILD_GUIDE_BASE_URL, hint=URL_HINT)) is None:
         return []
-    url, _, state, _ = _load_build_page(url, driver)
+    url, _, state = _load_build_page(url, driver)
     LOGGER.info("Loading %s for variants", url)
     build = _read_build_state(state)
     return [
@@ -117,21 +113,17 @@ def import_mobalytics(request: ImportRequest, driver: WebDriver) -> ImportResult
     if PROFILE_GUIDE_BASE_URL in url:
         LOGGER.error("Builds from user profiles are not supported at this time.")
         return None
-    url, page_source, state, script_count = _load_build_page(url, driver)
+    url, page, state = _load_build_page(url, driver)
     LOGGER.info("Loading %s", url)
-    variant_id_from_url = None
-    if "?variant=" in url:
-        variant_id_from_url = url.split("?variant=")[1].split("&")[0]
-    elif "activeVariantId," in url:
-        variant_id_from_url = url.split("activeVariantId,")[1].split("&")[0]
+    variant_match = re.search(r"activeVariantId,([^&#]+)", url)
     if state is None:
-        _log_mobalytics_page_diagnostics(driver=driver, page_source=page_source, script_count=script_count)
+        _log_mobalytics_page_diagnostics(driver, page)
         msg = "No script containing build data was found. This means Mobalytics has changed how they present data, please submit a bug."
         raise MobalyticsError(msg)
 
     build = _read_build_state(state)
     if not build.data:
-        if "page you are looking for is archived" in page_source.casefold():
+        if "page you are looking for is archived" in str(tostring(page, encoding="unicode")).casefold():
             LOGGER.warning("Mobalytics build is archived: %s", url)
             return None
         raise MobalyticsError(msg := "No build data found")
@@ -142,15 +134,13 @@ def import_mobalytics(request: ImportRequest, driver: WebDriver) -> ImportResult
     if not class_name:
         raise MobalyticsError(msg := "No class name found")
     # URLs can keep the id of a deleted or private variant; fall back to the first variant.
-    variant_id = variant_id_from_url or build.first_child_id
+    variant_id = variant_match[1] if variant_match else next(iter(build.variant_titles), "")
     if variant_id not in build.variants:
         variant_id = next(iter(build.variants), "")
-    selection = request.variant_selection
-    variants_to_extract = []
+    variants_to_extract = [variant_id] if variant_id else []
     if request.options.multi_build:
+        selection = request.variant_selection
         variants_to_extract = [vid for vid in build.variants if selection is None or vid in selection]
-    elif variant_id:
-        variants_to_extract = [variant_id]
 
     extracted_variants = []
     for vid in variants_to_extract:
@@ -158,18 +148,10 @@ def import_mobalytics(request: ImportRequest, driver: WebDriver) -> ImportResult
         slots = _as_mapping_list(_as_mapping(variant_data.get("genericBuilder")).get("slots"))
         if not slots:
             continue
-        v_name = build.variant_titles.get(vid, "")
-
-        variant = build_variant(
-            items=slots,
-            class_name=class_name,
-            request=request,
-            driver=driver,
-            variant_name=v_name,
-            build_name=f"{build_header} {v_name}".strip() if v_name else build_header,
-            paragon_data=_as_mapping(variant_data.get("paragon")),
-            error_type=MobalyticsError,
-        )
+        variant = build_variant(slots, class_name, request.options, driver)
+        variant.name = build.variant_titles.get(vid, "")
+        variant.paragon_steps = extract_mobalytics_paragon_steps(_as_mapping(variant_data.get("paragon")))
+        variant.paragon_build_name = f"{build_header} {variant.name}".strip()
         extracted_variants.append(variant)
 
     if not extracted_variants:
@@ -178,10 +160,3 @@ def import_mobalytics(request: ImportRequest, driver: WebDriver) -> ImportResult
     return save_build(
         ExtractedBuild("mobalytics", class_name, build_header, season_number, extracted_variants), request, url
     )
-
-
-def _load_preloaded_state(scripts: Iterable[lxml.html.HtmlElement]) -> JsonValue | None:
-    for script in scripts:
-        if script.text and (text := script.text.strip()).startswith(BUILD_SCRIPT_PREFIX):
-            return cast("JsonValue", json.loads(text.removeprefix(BUILD_SCRIPT_PREFIX)[:-1])) or None
-    return None

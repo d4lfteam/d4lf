@@ -3,7 +3,6 @@ from typing import cast
 
 import pytest
 
-from src.game_data import GameCatalog
 from src.importing import ImportOptions, ImportRequest
 from src.importing.infinitybuilds import (
     InfinityBuildsParagonCatalog,
@@ -20,27 +19,6 @@ if typing.TYPE_CHECKING:
     from pytest_mock import MockerFixture
 
     from src.importing.infinitybuilds.models import ParagonData
-
-
-def _request(
-    *,
-    url: str,
-    import_aspect_upgrades: bool = True,
-    add_to_profiles: bool = False,
-    import_greater_affixes: bool = False,
-    require_greater_affixes: bool = False,
-    custom_file_name: str | None = None,
-) -> ImportRequest:
-    return ImportRequest(
-        url=url,
-        options=ImportOptions(
-            import_aspect_upgrades=import_aspect_upgrades,
-            add_to_profiles=add_to_profiles,
-            import_greater_affixes=import_greater_affixes,
-            require_greater_affixes=require_greater_affixes,
-            custom_file_name=custom_file_name,
-        ),
-    )
 
 
 def test_extract_infinitybuilds_paragon_steps_groups_boards_transforms_nodes_and_resolves_names() -> None:
@@ -86,12 +64,9 @@ def test_extract_infinitybuilds_paragon_steps_falls_back_to_raw_id_slug_when_cat
 
 
 def test_extract_infinitybuilds_paragon_steps_returns_empty_when_no_active_nodes() -> None:
-    assert (
-        extract_infinitybuilds_paragon_steps(
-            {}, InfinityBuildsParagonCatalog(board_labels={}, glyph_labels={}), "barbarian"
-        )
-        == []
-    )
+    catalog = InfinityBuildsParagonCatalog(board_labels={}, glyph_labels={})
+
+    assert extract_infinitybuilds_paragon_steps({}, catalog, "barbarian") == []
 
 
 @pytest.mark.parametrize(("rotation", "expected_index"), [(0, 5), (1, 125), (2, 435), (3, 315)])
@@ -126,15 +101,7 @@ def test_fetch_infinitybuilds_paragon_catalog_builds_label_maps_from_both_datase
 
 @pytest.mark.parametrize("url", INFINITYBUILDS_IMPORT_URLS)
 def test_import_infinitybuilds(url: str, mock_ini_loader: MockerFixture, mocker: MockerFixture, tmp_path: Path) -> None:
-    GameCatalog()
     mocker.patch.object(ProfileDocumentStore, "default", return_value=ProfileDocumentStore(tmp_path, full_dump=False))
     import_infinitybuilds(
-        _request(
-            url=url,
-            import_aspect_upgrades=True,
-            add_to_profiles=False,
-            import_greater_affixes=True,
-            require_greater_affixes=True,
-            custom_file_name=None,
-        )
+        ImportRequest(url, options=ImportOptions(import_greater_affixes=True, require_greater_affixes=True))
     )
