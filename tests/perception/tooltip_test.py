@@ -1,0 +1,132 @@
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from src.automation import SlotGrid
+from src.perception import tooltip
+from src.perception.matching import SearchResult, TemplateMatch
+from src.perception.tooltip import (
+    DescrDetection,
+    _choose_best_match,
+    confirmation_crop,
+    find_descr_with_diagnostics,
+    get_separator_match_in_crop,
+    tooltip_region,
+)
+from src.settings import get_ui_coordinates
+from src.tools.replay.common import game_resolution
+
+
+def _make_match(
+    center: tuple[int, int], score: float = 0.9, name: str = "", region: list[int] | None = None
+) -> TemplateMatch:
+    return TemplateMatch(center=center, name=name, region=region or [*center, 1, 1], score=score)
+
+
+def test_vendor_search_includes_full_magic_corner_at_1080p():
+    with game_resolution("1920x1080"):
+        anchor = SlotGrid.VENDOR.centers()[2]
+        left, _, width, height = tooltip_region(anchor)
+        frame = np.zeros((height, width, 4), np.uint8)
+        name = "item_top_left_magic_1080p_special"
+        pixels = get_ui_coordinates().templates[name].img_bgr
+        assert pixels is not None
+        h, w = pixels.shape[:2]
+        # The weapons vendor's third offer placed the corner here in a 1080p capture.
+        x, y = 667 - left, 174
+        frame[y : y + h, x : x + w, :3] = pixels
+        corner = find_descr_with_diagnostics(frame, anchor, left).top_left_match
+        assert corner is not None
+        assert corner.name == name
+        assert corner.region == [x, y, w, h]
+
+
+@pytest.mark.parametrize(
+    ("candidates", "anchor_x", "expected"),
+    [
+        ([_make_match((90, 70), 0.99), _make_match((125, 60), 0.70)], 120, 1),
+        ([_make_match((275, 70), 0.99), _make_match((310, 60), 0.70)], 300, 1),
+        ([_make_match((110, 70), 0.70), _make_match((130, 60), 0.90)], 120, 1),
+    ],
+    ids=["closest", "closest despite lower score", "score breaks a distance tie"],
+)
+def test_choose_best_match(candidates, anchor_x, expected) -> None:
+    assert _choose_best_match(candidates, anchor_x) is candidates[expected]
+
+
+@pytest.mark.parametrize(("anchor_x", "searched"), [(100, (110, 0, 10, 10)), (300, (290, 0, 10, 10))])
+def test_find_descr_searches_the_side_with_more_room(mocker, anchor_x, searched) -> None:
+    resources = SimpleNamespace(
+        offsets=SimpleNamespace(item_descr_width=100, item_descr_pad=10),
+        pos=SimpleNamespace(window_dimensions=(400, 200)),
+        roi=SimpleNamespace(
+            rel_descr_search_left=np.array([-10, 0, 10, 10]), rel_descr_search_right=np.array([10, 0, 10, 10])
+        ),
+    )
+    mocker.patch.object(tooltip, "get_ui_coordinates", return_value=resources)
+    search = mocker.patch.object(tooltip, "search", return_value=SearchResult())
+
+    detection = find_descr_with_diagnostics(np.zeros((20, 20, 3), dtype=np.uint8), (anchor_x, 0))
+
+    assert detection.failure_reason == "missing_top_left_border"
+    assert search.call_args.args[2].roi == searched
+
+
+def test_find_descr_clips_crop_to_image_before_translating_separator(mocker) -> None:
+    mocker.patch.object(
+        tooltip,
+        "get_ui_coordinates",
+        return_value=SimpleNamespace(
+            offsets=SimpleNamespace(item_descr_width=100, item_descr_pad=10, item_descr_off_bottom_edge=0),
+            pos=SimpleNamespace(window_dimensions=(100, 100)),
+            roi=SimpleNamespace(rel_descr_search_left=[0, 0, 1, 1], rel_descr_search_right=[0, 0, 1, 1]),
+        ),
+    )
+    mocker.patch.object(tooltip, "_find_top_left", return_value=_make_match((80, 10), region=[70, 0, 20, 20]))
+    separator = _make_match((85, 30), name="separator", region=[80, 25, 10, 10])
+    mocker.patch.object(tooltip, "find_edge", side_effect=[separator, None, None])
+
+    detection = find_descr_with_diagnostics(np.zeros((100, 100, 3), dtype=np.uint8), (0, 0))
+
+    assert detection.crop_roi == [80, 10, 20, 90]
+    assert detection.cropped_descr is not None
+    assert detection.cropped_descr.shape[:2] == (90, 20)
+    assert get_separator_match_in_crop(detection) == _make_match((5, 20), name="separator", region=[0, 15, 10, 10])
+    assert detection.separator_match == _make_match((85, 30), name="separator", region=[80, 25, 10, 10])
+
+
+def test_confirmation_reads_new_pixels_and_redetects_changed_border(mocker) -> None:
+    old = np.zeros((100, 100, 4), dtype=np.uint8)
+    second = old.copy()
+    second[30, 30] = 255
+    detection = DescrDetection(
+        True, old[20:80, 20:80], [20, 20, 60, 60], _make_match((10, 10)), _make_match((25, 25)), _make_match((90, 90))
+    )
+    detect = mocker.patch.object(tooltip, "find_descr_with_diagnostics", return_value=DescrDetection(False))
+    result = confirmation_crop(old, second, (300, 200), detection, 100)
+    assert result is not None
+    assert np.shares_memory(result, second)
+    detect.assert_not_called()
+    second[90, 90] = 255
+    assert confirmation_crop(old, second, (300, 200), detection, 100) is None
+    detect.assert_called_once_with(second, (300, 200), left=100)
+
+
+@pytest.mark.parametrize("resolution", ["1920x1080", "2560x1440", "3840x2160"])
+@pytest.mark.parametrize("fallback", [True, False])
+def test_bottom_edge_returns_full_resolution_region(resolution, fallback, mocker):
+    with game_resolution(resolution):
+        ref = "item_bottom_edge"
+        pixels = get_ui_coordinates().templates[ref].img_bgr
+        assert pixels is not None
+        height, width = pixels.shape[:2]
+        frame = np.zeros((height + 64, width + 80, 4), np.uint8)
+        frame[27 : 27 + height, 31 : 31 + width, :3] = pixels
+        if fallback:
+            mocker.patch.object(tooltip, "_refine", return_value=(-1.0, 0, 0))
+        match = tooltip.find_edge(frame, [ref], (10, 8, width + 60, height + 48), 0.9, candidates=1)
+        assert match is not None
+        assert match.region == [31, 27, width, height]
+        blank = np.zeros_like(frame)
+        assert tooltip.find_edge(blank, [ref], (0, 0, width + 30, height + 40), 0.9, candidates=1) is None

@@ -1,15 +1,14 @@
 import logging
 import time
 from queue import Empty, Queue
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING
 
 import cv2
 
-from src.automation.inventory import Inventory, SlotGrid
+from src.automation.inventory import Inventory, SlotGrid, named_region
 from src.automation.mouse import Mouse
 from src.automation.window import WindowSpec, is_window_foreground
 from src.perception import (
-    SearchArgs,
     SearchConfig,
     abs_window_to_monitor,
     capture,
@@ -21,7 +20,7 @@ from src.perception import (
     tts_items,
     window_to_monitor,
 )
-from src.settings import get_settings, get_ui_coordinates
+from src.settings import get_settings
 
 if TYPE_CHECKING:
     import numpy as np
@@ -51,31 +50,26 @@ def selected_tab(strip: np.ndarray, count: int) -> int | None:
 
 
 class Stash(Inventory):
+    menu_name = "Stash"
     grid = SlotGrid.STASH
     junk_template = "junk_stash"
 
     def __init__(self) -> None:
-        self.menu_name = "Stash"
-        self.is_open_search_args = SearchArgs(
-            ref=["stash_menu_icon", "stash_menu_icon_medium"], threshold=0.8, roi="stash_menu_icon", use_grayscale=True
-        )
         self.window = WindowSpec(get_settings().advanced_options.process_name)
         self._header: tuple[str, tuple[int, int, int, int]] | None = None
 
-    @override
     def is_open(self, img: np.ndarray | None = None) -> bool:
-        x, y, w, h = map(int, get_ui_coordinates().roi.stash_menu_icon)
-        bounds = (x, y, w, h)
+        bounds = named_region("stash_menu_icon")
         header = capture(force_new=True, region=bounds) if img is None else crop(img, bounds)
         return self._matches_header(header)
 
     def _matches_header(self, header: np.ndarray) -> bool:
-        config = SearchConfig(threshold=self.is_open_search_args.threshold, use_grayscale=True)
+        config = SearchConfig(threshold=0.8, use_grayscale=True)
         if self._header:
             name, area = self._header
             if search(name, crop(header, area), config).success:
                 return True
-        result = search(self.is_open_search_args.ref, header, config)
+        result = search(("stash_menu_icon", "stash_menu_icon_medium"), header, config)
         if not result.success:
             return False
         match = result.matches[0]
@@ -84,14 +78,12 @@ class Stash(Inventory):
         return True
 
     def active_tab(self) -> int | None:
-        roi = get_ui_coordinates().roi
-        x, y, w, h = map(int, roi.tab_slots)
-        left, top, width, height = map(int, roi.stash_menu_icon)
+        x, y, w, h = named_region("tab_slots")
+        left, top, width, height = named_region("stash_menu_icon")
         panel = capture(force_new=True, region=(x, top, w, y + h - top))
         if not self._matches_header(crop(panel, (left - x, 0, width, height))):
             return None
-        strip = panel[-h:]
-        return selected_tab(strip, get_settings().general.max_stash_tabs)
+        return selected_tab(panel[-h:], get_settings().general.max_stash_tabs)
 
     def read_slot(self, slot: ItemSlot) -> Item | None:
         target = window_to_monitor(slot.center)
@@ -146,8 +138,7 @@ class Stash(Inventory):
         if active == tab_idx:
             return True
         LOGGER.info(f"Switch Stash Tab to: {tab_idx}")
-        x, y, w, h = map(int, get_ui_coordinates().roi.tab_slots)
-        tabs = to_grid((x, y, w, h), 1, get_settings().general.max_stash_tabs)
+        tabs = to_grid(named_region("tab_slots"), 1, get_settings().general.max_stash_tabs)
         target = window_to_monitor(get_center(tabs[tab_idx]))
         Mouse.move_direct(*target)
         time.sleep(0.025)

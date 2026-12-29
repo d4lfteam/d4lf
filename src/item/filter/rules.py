@@ -1,9 +1,9 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from functools import cached_property
 from typing import TYPE_CHECKING
 
 from src.game_data import ItemType
-from src.settings import AspectFilterType, CosmeticFilterType, UnfilteredUniquesType
+from src.item import ASPECT_UPGRADES_LABEL
 
 if TYPE_CHECKING:
     from src.game_data import SigilItem
@@ -14,11 +14,11 @@ if TYPE_CHECKING:
         GlobalUniqueModel,
         ItemFilterModel,
         ParagonPayloadModel,
+        ProfileModel,
         SigilConditionModel,
         SigilFilterModel,
         TributeFilterModel,
     )
-    from src.settings import IniConfigLoaderType
 
 
 class SigilConditions:
@@ -54,9 +54,7 @@ class LoadedRules:
 
     @cached_property
     def equipment_by_type(self) -> dict[ItemType | None, list[tuple[str, str, ItemFilterModel]]]:
-        result: dict[ItemType | None, list[tuple[str, str, ItemFilterModel]]] = {None: []}
-        for kind in ItemType:
-            result[kind] = []
+        result: dict[ItemType | None, list[tuple[str, str, ItemFilterModel]]] = {kind: [] for kind in (None, *ItemType)}
         for profile, filters in self.affix_filters.items():
             for entry in filters:
                 name, spec = next(iter(entry.root.items()))
@@ -74,41 +72,33 @@ class LoadedRules:
 
     @property
     def has_profile_rules(self) -> bool:
-        return any(
-            (
-                self.affix_filters,
-                self.aspect_upgrade_filters,
-                self.paragon_filters,
-                self.global_unique_filters,
-                self.seal_filters,
-                self.charm_filters,
-                self.sigil_filters,
-                self.tribute_filters,
-            )
-        )
+        return any(getattr(self, section.name) for section in fields(self))
 
-
-@dataclass(frozen=True)
-class EvaluationSettings:
-    filter_equipment: bool = True
-    filter_sigils: bool = True
-    filter_tributes: bool = True
-    filter_seals: bool = True
-    filter_charms: bool = True
-    handle_cosmetics: CosmeticFilterType = CosmeticFilterType.ignore
-    keep_aspects: AspectFilterType = AspectFilterType.upgrade
-    handle_uniques: UnfilteredUniquesType = UnfilteredUniquesType.favorite
-
-    @classmethod
-    def from_settings(cls, settings: IniConfigLoaderType) -> EvaluationSettings:
-        general = settings.general
-        return cls(
-            filter_equipment=general.filter_equipment,
-            filter_sigils=general.filter_sigils,
-            filter_tributes=general.filter_tributes,
-            filter_seals=general.filter_seals,
-            filter_charms=general.filter_charms,
-            handle_cosmetics=general.handle_cosmetics,
-            keep_aspects=general.keep_aspects,
-            handle_uniques=general.handle_uniques,
-        )
+    def add_profile(self, profile: ProfileModel, paragon_name: str) -> list[str]:
+        name = profile.name
+        sections: list[str] = []
+        if profile.affixes:
+            self.affix_filters[name] = profile.affixes
+            sections.append("Affixes")
+        if profile.aspect_upgrades:
+            self.aspect_upgrade_filters[name] = profile.aspect_upgrades
+            sections.append(ASPECT_UPGRADES_LABEL)
+        if profile.seals:
+            self.seal_filters[name] = profile.seals
+            sections.append("Seals")
+        if profile.charms:
+            self.charm_filters[name] = profile.charms
+            sections.append("Charms")
+        if profile.sigils.blacklist or profile.sigils.whitelist or profile.sigils.rarities:
+            self.sigil_filters[name] = profile.sigils
+            sections.append("Sigils")
+        if profile.tributes is not None:
+            self.tribute_filters[name] = profile.tributes
+            sections.append("Tributes")
+        if profile.global_uniques:
+            self.global_unique_filters[name] = profile.global_uniques
+            sections.append("GlobalUniques")
+        if profile.paragon:
+            self.paragon_filters[paragon_name] = profile.paragon
+            sections.append("Paragon")
+        return sections

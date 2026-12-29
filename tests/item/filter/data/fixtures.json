@@ -67,56 +67,56 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "fire_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "poison_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -153,42 +153,42 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "fire_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -227,56 +227,56 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "fire_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -313,28 +313,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -373,42 +373,42 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -445,56 +445,56 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "fire_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -534,42 +534,42 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "lightning_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -581,14 +581,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_evade_charges",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -623,42 +623,42 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "lightning_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -670,14 +670,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_fury",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -713,42 +713,42 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4,
                                     "min_value": 5,
                                     "name": "lightning_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
@@ -760,14 +760,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_fury",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -802,28 +802,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 10.0,
                                     "min_value": 5.0,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 9.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "dodge_chance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 3.0
@@ -860,28 +860,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 10.0,
                                     "min_value": 5.0,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 8.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "dodge_chance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 3.0
@@ -921,56 +921,56 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "intelligence",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
@@ -982,14 +982,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_fury",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -1026,56 +1026,56 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "intelligence",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
@@ -1087,14 +1087,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_fury",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -1133,7 +1133,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -1171,7 +1171,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -1211,7 +1211,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -1255,14 +1255,14 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 3.0,
                                     "min_value": 2.0,
                                     "name": "to_basic_skills",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 2.0
@@ -1301,28 +1301,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 9.0,
                                     "min_value": 5.0,
                                     "name": "gold_drop_rate",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 7.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 16.0,
                                     "min_value": 13.0,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 14.0
@@ -1361,28 +1361,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 8.0,
                                     "min_value": 6.5,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 8.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4.0,
                                     "min_value": 3.0,
                                     "name": "lucky_hit_up_to_a_chance_to_daze_for_seconds",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4.0
@@ -1421,28 +1421,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 523.0,
                                     "min_value": 416.0,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 486.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 1000.0,
                                     "min_value": 550.0,
                                     "name": "lucky_hit_up_to_a_chance_to_deal_physical_damage",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 950.0
@@ -1450,7 +1450,7 @@
                             }
                         ],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": 50.0,
                                 "min_value": 40.0,
@@ -1488,14 +1488,14 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 523.0,
                                     "min_value": 416.0,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 486.0
@@ -1503,7 +1503,7 @@
                             }
                         ],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -1541,14 +1541,14 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 9.0,
                                     "min_value": 5.0,
                                     "name": "gold_drop_rate",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 7.0
@@ -1585,28 +1585,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 210.0,
                                     "min_value": 165.0,
                                     "name": "fire_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 166.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 2.0,
                                     "min_value": 1.0,
                                     "name": "to_combat_skills",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 2.0
@@ -1643,14 +1643,14 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 3.0,
                                     "min_value": 2.0,
                                     "name": "to_basic_skills",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 2.0
@@ -1689,14 +1689,14 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "cold_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": null
@@ -3144,110 +3144,6 @@
             }
         }
     },
-    "items": {
-        "items": [
-            [
-                {
-                    "__class__": "src.item.models.Item",
-                    "fields": {
-                        "affixes": [
-                            {
-                                "__class__": "src.item.data.affix.Affix",
-                                "fields": {
-                                    "max_value": null,
-                                    "min_value": null,
-                                    "name": "potion_capacity",
-                                    "text": "",
-                                    "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
-                                        "value": "normal"
-                                    },
-                                    "value": 3
-                                }
-                            },
-                            {
-                                "__class__": "src.item.data.affix.Affix",
-                                "fields": {
-                                    "max_value": null,
-                                    "min_value": null,
-                                    "name": "thorns",
-                                    "text": "",
-                                    "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
-                                        "value": "normal"
-                                    },
-                                    "value": 873
-                                }
-                            },
-                            {
-                                "__class__": "src.item.data.affix.Affix",
-                                "fields": {
-                                    "max_value": null,
-                                    "min_value": null,
-                                    "name": "damage_reduction_from_close_enemies",
-                                    "text": "",
-                                    "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
-                                        "value": "normal"
-                                    },
-                                    "value": 11
-                                }
-                            },
-                            {
-                                "__class__": "src.item.data.affix.Affix",
-                                "fields": {
-                                    "max_value": null,
-                                    "min_value": null,
-                                    "name": "imbuement_skill_cooldown_reduction",
-                                    "text": "",
-                                    "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
-                                        "value": "normal"
-                                    },
-                                    "value": 5.8
-                                }
-                            }
-                        ],
-                        "aspect": null,
-                        "codex_upgrade": false,
-                        "cosmetic_upgrade": false,
-                        "inherent": [
-                            {
-                                "__class__": "src.item.data.affix.Affix",
-                                "fields": {
-                                    "max_value": null,
-                                    "min_value": null,
-                                    "name": "injured_potion_resource",
-                                    "text": "",
-                                    "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
-                                        "value": "normal"
-                                    },
-                                    "value": 20
-                                }
-                            }
-                        ],
-                        "is_ancestral": false,
-                        "is_in_shop": false,
-                        "item_type": {
-                            "__enum__": "src.game_data.item_type.ItemType",
-                            "value": "Legs"
-                        },
-                        "name": null,
-                        "original_name": null,
-                        "power": 844,
-                        "rarity": {
-                            "__enum__": "src.game_data.rarity.ItemRarity",
-                            "value": "Rare"
-                        },
-                        "seasonal_attribute": null,
-                        "set": null
-                    }
-                },
-                false
-            ]
-        ]
-    },
     "seals": {
         "seals": [
             [
@@ -3260,42 +3156,42 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 10.0,
                                     "min_value": 7.5,
                                     "name": "resistance_to_all_elements",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 7.5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 11.0,
                                     "min_value": 7.0,
                                     "name": "sescherons_fury_damage_reduction",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 8.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "charm_slot",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 1.0
@@ -3335,42 +3231,42 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 10.0,
                                     "min_value": 7.5,
                                     "name": "resistance_to_all_elements",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 8.5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 4.0,
                                     "min_value": 3.0,
                                     "name": "cains_wild_lightning_mana_per_second",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 3.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 3.0,
                                     "min_value": 2.0,
                                     "name": "tal_rashas_threefold_way_to_ball_lightning",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 3.0
@@ -3409,14 +3305,14 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "resistance_to_all_elements",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": null
@@ -3453,28 +3349,28 @@
             "fields": {
                 "affixes": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "astral_prophecy",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
                         }
                     },
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "shadow_damage",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": 2.0
@@ -3486,14 +3382,14 @@
                 "cosmetic_upgrade": false,
                 "inherent": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "jalals_vigil",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
@@ -3519,28 +3415,28 @@
             "fields": {
                 "affixes": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "amethyst_reserve",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
                         }
                     },
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "shadow_damage",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": 2.0
@@ -3552,14 +3448,14 @@
                 "cosmetic_upgrade": false,
                 "inherent": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "jalals_vigil",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
@@ -3589,14 +3485,14 @@
                 "cosmetic_upgrade": false,
                 "inherent": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "jalals_vigil",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
@@ -3625,28 +3521,28 @@
             "fields": {
                 "affixes": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "mythic_prankster",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
                         }
                     },
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "monster_attack_speed",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": 25.0
@@ -3658,14 +3554,14 @@
                 "cosmetic_upgrade": false,
                 "inherent": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "astral_prophecy",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
@@ -3694,28 +3590,28 @@
             "fields": {
                 "affixes": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "shadow_damage",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": 2.0
                         }
                     },
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "reduce_cooldowns_on_kill",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
@@ -3727,14 +3623,14 @@
                 "cosmetic_upgrade": false,
                 "inherent": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "iron_hold",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
@@ -3763,28 +3659,28 @@
             "fields": {
                 "affixes": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "amethyst_reserve",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
                         }
                     },
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "reduce_cooldowns_on_kill",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
@@ -3796,14 +3692,14 @@
                 "cosmetic_upgrade": false,
                 "inherent": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "jalals_vigil",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
@@ -3829,14 +3725,14 @@
             "fields": {
                 "affixes": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "shadow_damage",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": 2.0
@@ -3848,14 +3744,14 @@
                 "cosmetic_upgrade": false,
                 "inherent": [
                     {
-                        "__class__": "src.item.data.affix.Affix",
+                        "__class__": "src.item.models.Affix",
                         "fields": {
                             "max_value": null,
                             "min_value": null,
                             "name": "jalals_vigil",
                             "text": "",
                             "type": {
-                                "__enum__": "src.item.data.affix.AffixType",
+                                "__enum__": "src.item.models.AffixType",
                                 "value": "normal"
                             },
                             "value": null
@@ -3885,28 +3781,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "death_pulse",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "reduce_cooldowns_on_kill",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 0.25
@@ -3947,14 +3843,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "underroot",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -3991,14 +3887,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "lubans_rest",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4035,14 +3931,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "iron_hold",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4077,70 +3973,70 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "extra_shrines",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "empowered_elites_shock_lance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "monster_burning_damage",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 30.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "monster_regen",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 1.5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "slowing_projectiles",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 50.0
@@ -4152,14 +4048,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "jalals_vigil",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4194,70 +4090,70 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "increased_healing",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 15.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "volcanic",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "monster_cold_damage",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 20.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "monster_poison_resist",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 60
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "armor_breakers",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 7.0
@@ -4269,14 +4165,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "jalals_vigil",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4311,70 +4207,70 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "quick_killer",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 2.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "nightmare_portal",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "monster_attack_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 25.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "monster_burning_resist",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 60.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "backstabbers",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4386,14 +4282,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "jalals_vigil",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4428,70 +4324,70 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "shadow_damage",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 2.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "nightmare_portal",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "monster_attack_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 25.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "monster_burning_resist",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 60.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "backstabbers",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4503,14 +4399,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "iron_hold",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4549,14 +4445,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "jalals_vigil",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4591,28 +4487,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "mythic_prankster",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "monster_attack_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 25.0
@@ -4624,14 +4520,14 @@
                         "cosmetic_upgrade": false,
                         "inherent": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "astral_prophecy",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": null
@@ -4876,168 +4772,6 @@
         ]
     },
     "uniques": {
-        "aspect_only_mythic_tests": [
-            [
-                "matches filter",
-                true,
-                [
-                    "aspect_only.tibaults_will"
-                ],
-                {
-                    "__class__": "src.item.models.Item",
-                    "fields": {
-                        "affixes": [],
-                        "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
-                            "fields": {
-                                "max_value": null,
-                                "min_value": null,
-                                "name": "tibaults_will",
-                                "text": "",
-                                "value": null
-                            }
-                        },
-                        "codex_upgrade": false,
-                        "cosmetic_upgrade": false,
-                        "inherent": [],
-                        "is_ancestral": false,
-                        "is_in_shop": false,
-                        "item_type": {
-                            "__enum__": "src.game_data.item_type.ItemType",
-                            "value": "Shield"
-                        },
-                        "name": null,
-                        "original_name": null,
-                        "power": 925,
-                        "rarity": {
-                            "__enum__": "src.game_data.rarity.ItemRarity",
-                            "value": "Unique"
-                        },
-                        "seasonal_attribute": null,
-                        "set": null
-                    }
-                }
-            ],
-            [
-                "does not match filter",
-                false,
-                [],
-                {
-                    "__class__": "src.item.models.Item",
-                    "fields": {
-                        "affixes": [],
-                        "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
-                            "fields": {
-                                "max_value": null,
-                                "min_value": null,
-                                "name": "tibaults_will",
-                                "text": "",
-                                "value": null
-                            }
-                        },
-                        "codex_upgrade": false,
-                        "cosmetic_upgrade": false,
-                        "inherent": [],
-                        "is_ancestral": false,
-                        "is_in_shop": false,
-                        "item_type": {
-                            "__enum__": "src.game_data.item_type.ItemType",
-                            "value": "Shield"
-                        },
-                        "name": null,
-                        "original_name": null,
-                        "power": 800,
-                        "rarity": {
-                            "__enum__": "src.game_data.rarity.ItemRarity",
-                            "value": "Unique"
-                        },
-                        "seasonal_attribute": null,
-                        "set": null
-                    }
-                }
-            ],
-            [
-                "matches with alias",
-                true,
-                [
-                    "alias_test.black_river"
-                ],
-                {
-                    "__class__": "src.item.models.Item",
-                    "fields": {
-                        "affixes": [],
-                        "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
-                            "fields": {
-                                "max_value": null,
-                                "min_value": null,
-                                "name": "black_river",
-                                "text": "",
-                                "value": null
-                            }
-                        },
-                        "codex_upgrade": false,
-                        "cosmetic_upgrade": false,
-                        "inherent": [],
-                        "is_ancestral": false,
-                        "is_in_shop": false,
-                        "item_type": {
-                            "__enum__": "src.game_data.item_type.ItemType",
-                            "value": "Shield"
-                        },
-                        "name": null,
-                        "original_name": null,
-                        "power": 925,
-                        "rarity": {
-                            "__enum__": "src.game_data.rarity.ItemRarity",
-                            "value": "Unique"
-                        },
-                        "seasonal_attribute": null,
-                        "set": null
-                    }
-                }
-            ],
-            [
-                "no aspect applies",
-                true,
-                [],
-                {
-                    "__class__": "src.item.models.Item",
-                    "fields": {
-                        "affixes": [],
-                        "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
-                            "fields": {
-                                "max_value": null,
-                                "min_value": null,
-                                "name": "crown_of_lucion",
-                                "text": "",
-                                "value": null
-                            }
-                        },
-                        "codex_upgrade": false,
-                        "cosmetic_upgrade": false,
-                        "inherent": [],
-                        "is_ancestral": false,
-                        "is_in_shop": false,
-                        "item_type": {
-                            "__enum__": "src.game_data.item_type.ItemType",
-                            "value": "Shield"
-                        },
-                        "name": null,
-                        "original_name": null,
-                        "power": 910,
-                        "rarity": {
-                            "__enum__": "src.game_data.rarity.ItemRarity",
-                            "value": "Unique"
-                        },
-                        "seasonal_attribute": null,
-                        "set": null
-                    }
-                }
-            ]
-        ],
         "global_uniques": [
             [
                 "item power too low",
@@ -5047,7 +4781,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": 100,
                                 "min_value": 9,
@@ -5087,56 +4821,56 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "attack_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 9.6
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "lucky_hit_up_to_a_chance_to_restore_primary_resource",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 13.5
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 1111
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_essence",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 13
@@ -5144,7 +4878,7 @@
                             }
                         ],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": 300,
                                 "min_value": 20,
@@ -5184,7 +4918,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": 130,
                                 "min_value": 1,
@@ -5224,7 +4958,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -5262,7 +4996,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -5302,7 +5036,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -5340,14 +5074,14 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 641
@@ -5386,14 +5120,14 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 641
@@ -5401,7 +5135,7 @@
                             }
                         ],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -5439,14 +5173,14 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 5
@@ -5454,7 +5188,7 @@
                             }
                         ],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -5494,28 +5228,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 10.0,
                                     "min_value": 5.0,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 9.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "dodge_chance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 3.0
@@ -5523,7 +5257,7 @@
                             }
                         ],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": 11,
                                 "min_value": 1,
@@ -5561,28 +5295,28 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": 10.0,
                                     "min_value": 5.0,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 9.0
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "dodge_chance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 3.0
@@ -5590,7 +5324,7 @@
                             }
                         ],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": 11,
                                 "min_value": 1,
@@ -5631,56 +5365,56 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "intelligence",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
@@ -5688,7 +5422,7 @@
                             }
                         ],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -5726,56 +5460,56 @@
                     "fields": {
                         "affixes": [
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "movement_speed",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "intelligence",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "greater"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "maximum_life",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
                                 }
                             },
                             {
-                                "__class__": "src.item.data.affix.Affix",
+                                "__class__": "src.item.models.Affix",
                                 "fields": {
                                     "max_value": null,
                                     "min_value": null,
                                     "name": "shadow_resistance",
                                     "text": "",
                                     "type": {
-                                        "__enum__": "src.item.data.affix.AffixType",
+                                        "__enum__": "src.item.models.AffixType",
                                         "value": "normal"
                                     },
                                     "value": 4
@@ -5783,7 +5517,7 @@
                             }
                         ],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -5823,7 +5557,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": null,
                                 "min_value": null,
@@ -5861,7 +5595,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": 10,
                                 "min_value": 1,
@@ -5901,7 +5635,7 @@
                     "fields": {
                         "affixes": [],
                         "aspect": {
-                            "__class__": "src.item.data.aspect.Aspect",
+                            "__class__": "src.item.models.Aspect",
                             "fields": {
                                 "max_value": 10,
                                 "min_value": 15,

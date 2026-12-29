@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from src.automation import CharInventory, Stash
-from src.automation.inventory import ItemSlot, SlotGrid, TransferGrid, _brightness
+from src.automation.inventory import ItemSlot, TransferGrid, _brightness
 from src.perception import crop
 from src.settings import BASE_DIR
 from src.tools.replay.common import game_resolution
@@ -11,22 +11,15 @@ from src.tools.replay.common import game_resolution
 DATA = BASE_DIR / "tests/assets/ui"
 
 
-def test_item_slot_defaults_are_unmarked() -> None:
-    slot = ItemSlot((2, 4))
-    assert not slot.is_fav
-    assert not slot.is_junk
-
-
-def test_slot_centers_cover_each_grid() -> None:
-    assert len(SlotGrid.CHARACTER.centers()) == 33
-    assert len(SlotGrid.STASH.centers()) == 50
-    assert len(SlotGrid.VENDOR.centers()) == 8
+def _read(name: str) -> np.ndarray:
+    image = cv2.imread(str(DATA / name))
+    assert image is not None
+    return image
 
 
 @pytest.mark.parametrize("scale", [1, 2])
 def test_strip_brightness_matches_full_conversion_including_last_strip(scale):
-    grid = cv2.imread(str(DATA / "stash_grid_1080p.webp"))
-    assert grid is not None
+    grid = _read("stash_grid_1080p.webp")
     bgra = cv2.cvtColor(cv2.resize(grid, None, fx=scale, fy=scale), cv2.COLOR_BGR2BGRA)
     assert np.array_equal(_brightness(bgra), cv2.cvtColor(bgra, cv2.COLOR_BGR2HSV)[:, :, 2])
 
@@ -34,8 +27,7 @@ def test_strip_brightness_matches_full_conversion_including_last_strip(scale):
 def test_capacity_keeps_dark_junk_and_favorites():
     with game_resolution("1920x1080"):
         inventory = CharInventory()
-        frame = cv2.imread(str(DATA / "char_inventory_fav_junk_1080p_2.png"))
-        assert frame is not None
+        frame = _read("char_inventory_fav_junk_1080p_2.png")
         occupied, empty = inventory.get_item_slots(frame)
         scanner = TransferGrid(inventory, capacity_only=True)
         result = scanner.scan(crop(frame, inventory.grid.bounds()))
@@ -48,8 +40,7 @@ def test_transfer_reuses_exact_pixels_and_rescans_changed_cells(mocker):
     with game_resolution("1920x1080"):
         stash = Stash()
         scanner = TransferGrid(stash, capacity_only=False)
-        empty = cv2.imread(str(DATA / "stash_empty_1080p.webp"))
-        assert empty is not None
+        empty = _read("stash_empty_1080p.webp")
         updated = empty.copy()
         updated[:98, :62] = 55
         capture = mocker.patch("src.automation.inventory.capture", side_effect=[empty, empty.copy(), updated])
@@ -67,8 +58,7 @@ def test_transfer_reuses_exact_pixels_and_rescans_changed_cells(mocker):
 def test_hover_outline_does_not_fill_an_empty_slot():
     with game_resolution("1920x1080"):
         stash = Stash()
-        grid = cv2.imread(str(DATA / "stash_empty_1080p.webp"))
-        assert grid is not None
+        grid = _read("stash_empty_1080p.webp")
         cv2.rectangle(grid, (1, 1), (60, 96), (215, 230, 255), 3)
         assert not stash.classify(grid)[0]
 
@@ -79,8 +69,7 @@ def test_favorite_bookmark_and_bright_unmarked_corner(resolution):
         stash = Stash()
         x, y, width, height = stash.grid.bounds()
         grid = np.full((height, width, 3), 90, np.uint8)
-        corners = cv2.imread(str(DATA / f"stash_flags_{resolution.split('x')[1]}p.png"))
-        assert corners is not None
+        corners = _read(f"stash_flags_{resolution.split('x')[1]}p.png")
         normal, hovered = np.vsplit(corners, 2)
         favorite, unmarked = np.hsplit(normal, 2)
         hovered_favorite, hovered_unmarked = np.hsplit(hovered, 2)

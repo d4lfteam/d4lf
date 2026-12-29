@@ -29,7 +29,7 @@ def _open_desktop() -> Desktop:
 
 
 class CaptureWorker:
-    def __init__(self, on_idle: Callable[[], None] | None = None) -> None:
+    def __init__(self, on_idle: Callable[[], None]) -> None:
         self._on_idle = on_idle
         self._requests: SimpleQueue[tuple[WindowROI, Future[np.ndarray] | None] | None] = SimpleQueue()
         self._lock = Lock()
@@ -75,8 +75,7 @@ class CaptureWorker:
             try:
                 request = self._requests.get(timeout=IDLE_SECONDS if active else None)
             except Empty:
-                if self._on_idle is not None:
-                    self._on_idle()
+                self._on_idle()
                 if desktop is not None:
                     desktop.suspend()
                 active = False

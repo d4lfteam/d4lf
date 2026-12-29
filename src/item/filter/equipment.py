@@ -2,14 +2,14 @@ import logging
 from typing import TYPE_CHECKING
 
 from src.item import ASPECT_UPGRADES_LABEL
-from src.item.data.affix import AffixType
 from src.item.filter.matching import greater_affix_count_ok, item_power_ok, match_entry, roll_in_percent_range
-from src.item.models import FilterResult, MatchedFilter
+from src.item.models import AffixType, FilterResult, MatchedFilter
 from src.settings import AspectFilterType, UnfilteredUniquesType
 
 if TYPE_CHECKING:
-    from src.item.filter.rules import EvaluationSettings, LoadedRules
+    from src.item.filter.rules import LoadedRules
     from src.item.models import Item
+    from src.settings import GeneralModel
 
 LOGGER = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ def check_affixes(rules: LoadedRules, item: Item) -> FilterResult:
     return res
 
 
-def check_aspect_upgrades(rules: LoadedRules, settings: EvaluationSettings, item: Item) -> FilterResult:
+def check_aspect_upgrades(rules: LoadedRules, settings: GeneralModel, item: Item) -> FilterResult:
     res = FilterResult()
     if item.codex_upgrade and item.aspect and rules.aspect_upgrade_filters:
         for profile_name in rules.aspect_profiles.get(item.aspect.name, []):
@@ -58,10 +58,9 @@ def check_aspect_upgrades(rules: LoadedRules, settings: EvaluationSettings, item
     return res
 
 
-def check_global_unique_filter(rules: LoadedRules, settings: EvaluationSettings, item: Item) -> FilterResult:
+def check_global_unique_filter(rules: LoadedRules, settings: GeneralModel, item: Item) -> FilterResult:
     if not rules.global_unique_filters:
-        keep = settings.handle_uniques != UnfilteredUniquesType.junk
-        return FilterResult(keep=keep)
+        return FilterResult(keep=settings.handle_uniques != UnfilteredUniquesType.junk)
     res = FilterResult()
     if item.aspect is None:
         return res

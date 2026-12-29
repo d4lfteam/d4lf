@@ -1,56 +1,76 @@
+import json
+from pathlib import Path
+
+import pytest
+from pydantic_core import to_jsonable_python
+
 from src.game_data import ItemRarity, ItemType
 from src.item import AffixType, Aspect, Item
 from src.perception import parse_item_text
 
-
-def test_captured_tts_cases_parse_without_item_description_modules(parser_cases) -> None:
-    for input_item, expected_item in parser_cases:
-        assert parse_item_text(input_item) == expected_item
+DATA = Path(__file__).parents[1] / "data"
 
 
-LOOT_FILTER_TTS = ["SELECT ALL", "Checkbox Disabled", "Item Power Range", "Left mouse button"]
+@pytest.mark.parametrize("path", sorted(DATA.glob("parser_*.json")), ids=lambda path: path.stem)
+def test_captured_tts_cases(path: Path) -> None:
+    for case in json.loads(path.read_bytes()):
+        assert to_jsonable_python(parse_item_text(case["input"])) == case["expected"]
 
 
-def test_loot_filter_controls_do_not_raise_tts_parser_error() -> None:
-    assert parse_item_text(LOOT_FILTER_TTS) is None
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ["SELECT ALL", "Checkbox Disabled", "Item Power Range", "Left mouse button"],
+        ["FILTERS", *("Checkbox Disabled",) * 12, "Search", "Chest 7", "Consumables", "Stash", "Left mouse button"],
+    ],
+)
+def test_menu_text_is_not_an_item(lines) -> None:
+    assert parse_item_text(lines) is None
 
 
-def test_captured_filters_screen_is_not_an_item() -> None:
-    assert (
-        parse_item_text(
-            [
-                "FILTERS",
-                *("Checkbox Disabled",) * 12,
-                "Search",
-                "&lt;CC&gt; Panoramix | 70 (300)",
-                "Chest 7",
-                "Chest 6",
-                "Chest 5",
-                "Chest 4",
-                "Chest 3",
-                "Consumables",
-                "Chest 1",
-                "Consumables",
-                "Chest 3",
-                "Chest 3",
-                "Stash",
-                "Left mouse button",
-            ]
-        )
-        is None
-    )
+@pytest.mark.parametrize(
+    ("title", "metadata", "expected"),
+    [
+        ("GREATER MATERIALS CACHE", "Legendary Cache", Item(item_type=ItemType.Cache)),
+        ("MALIGNANT HEART", "Legendary Boss Key", Item(item_type=ItemType.LairBossKey)),
+        ("Compass", "Infernal Hordes Compass", Item(item_type=ItemType.Compass, rarity=ItemRarity.Common)),
+        ("WHISPERING KEY", "Opens a Silent Chest", Item(item_type=ItemType.Consumable)),
+        ("BAC", "Rare Rune of Ritual", Item(item_type=ItemType.Rune, rarity=ItemRarity.Rare)),
+        ("ELIXIR OF FORTITUDE", "Magic Elixir", Item(item_type=ItemType.Elixir, rarity=ItemRarity.Magic)),
+        ("WINGS", "Cosmetic Back Trophy", Item(item_type=ItemType.Cosmetic, cosmetic_upgrade=True)),
+    ],
+)
+def test_items_without_affixes_keep_their_original_name(title, metadata, expected) -> None:
+    item = parse_item_text([title, metadata])
+
+    assert item is not None
+    assert item == expected
+    assert item.original_name == title
 
 
-def test_parser_returns_non_equipment_items_without_image_lookup() -> None:
-    item_text = ["GREATER MATERIALS CACHE", "Legendary Cache"]
-
-    assert parse_item_text(item_text) == Item(item_type=ItemType.Cache, original_name="GREATER MATERIALS CACHE")
+def test_crafting_screen_is_not_a_sigil() -> None:
+    assert parse_item_text(["Nightmare Sigil is used to craft", "Materials"]) is None
 
 
-def test_parser_returns_boss_keys_without_image_lookup() -> None:
-    item_text = ["MALIGNANT HEART", "Legendary Boss Key"]
+def test_unknown_unique_asks_for_a_bug_report() -> None:
+    with pytest.raises(IndexError, match=r"Unrecognized unique not_in_the_catalog\..*report a bug"):
+        parse_item_text(["NOT IN THE CATALOG", "Unique Helm", "900 Item Power"])
 
-    assert parse_item_text(item_text) == Item(item_type=ItemType.LairBossKey, original_name="MALIGNANT HEART")
+
+@pytest.mark.parametrize(
+    ("title", "kind", "name_line"),
+    [("Escalation Sigil", ItemType.EscalationSigil, 3), ("Nightmare Sigil", ItemType.Sigil, 2)],
+)
+def test_sigil_without_an_affix_heading_uses_fixed_positions(title, kind, name_line, caplog) -> None:
+    lines = [title, "Dungeon", "", "", "Horadric Strongroom", "Description", "Hellbound Elites"]
+    lines[name_line] = "Beast Graveyard in Nahantu"
+
+    item = parse_item_text(lines)
+
+    assert item is not None
+    assert (item.item_type, item.name) == (kind, "beast_graveyard")
+    assert [affix.name for affix in item.affixes] == ["horadric_strongroom", "hellbound_elites"]
+    assert "Could not find string AFFIXES" in caplog.text
 
 
 def test_legendary_horadric_seal_parses_item_power_charm_slots_as_inherent() -> None:
@@ -112,13 +132,7 @@ def test_unique_helm_with_armory_loadout_has_five_affixes_and_one_aspect() -> No
     item = parse_item_text(item_text)
 
     assert item is not None
-    assert [affix.text for affix in item.affixes] == [
-        "+128 Dexterity +[100 - 121]",
-        "+1,754 Maximum Life [1,226 - 1,450]",
-        "+35 Maximum Resource [15 - 20]",
-        "+1,348 Armor [981 - 1,225]",
-        "+3,000 Armor",
-    ]
+    assert [affix.text for affix in item.affixes] == item_text[6:11]
     assert [(affix.name, affix.value, affix.min_value, affix.max_value, affix.type) for affix in item.affixes] == [
         ("dexterity", 128.0, 100.0, 121.0, AffixType.normal),
         ("maximum_life", 1754.0, 1226.0, 1450.0, AffixType.normal),
@@ -126,13 +140,7 @@ def test_unique_helm_with_armory_loadout_has_five_affixes_and_one_aspect() -> No
         ("armor", 1348.0, 981.0, 1225.0, AffixType.normal),
         ("armor", 3000.0, None, None, AffixType.greater),
     ]
-    assert item.aspect == Aspect(
-        name="godslayer_crown",
-        min_value=7.5,
-        max_value=10.0,
-        text="When you attempt to Incapacitate an enemy, you mark them and all surrounding enemies, pulling them in and dealing 7.5%[x] [7.5 - 10.0]% increased damage to them.",
-        value=7.5,
-    )
+    assert item.aspect == Aspect(name="godslayer_crown", min_value=7.5, max_value=10.0, text=item_text[11], value=7.5)
 
 
 def test_unique_grief_phase_blade_parses_as_sword() -> None:

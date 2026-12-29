@@ -14,6 +14,15 @@ from src.settings import BASE_DIR
 BASE_PATH = BASE_DIR / "tests/assets/ui"
 
 
+@pytest.fixture
+def mouse(mocker):
+    mocker.patch.object(stash_module, "is_window_foreground", return_value=True)
+    mocker.patch.object(stash_module.time, "sleep")
+    mocker.patch.object(stash_module, "window_to_monitor", side_effect=lambda p: p)
+    mocker.patch.object(stash_module, "abs_window_to_monitor", side_effect=lambda p: p)
+    return mocker.patch.object(stash_module, "Mouse")
+
+
 def test_stash_detects_open_chest() -> None:
     update_window_position(0, 0, 3440, 1440)
     image = cv2.imread(f"{BASE_PATH}/chest_open_1440p_wide.png")
@@ -46,12 +55,9 @@ def test_six_tabs_use_strict_red_thresholds_and_unequal_widths():
     assert selected_tab(strip, 6) == 5
 
 
-def test_switch_skips_selected_tab_and_waits_for_slow_render(mocker):
+def test_switch_skips_selected_tab_and_waits_for_slow_render(mocker, mouse):
     stash = Stash()
-    mocker.patch.object(stash_module, "is_window_foreground", return_value=True)
-    mouse = mocker.patch.object(stash_module, "Mouse")
     tabs = mocker.patch.object(stash, "active_tab", side_effect=[0, 0, 0, None, 1])
-    mocker.patch.object(stash_module.time, "sleep")
     assert stash.switch_to_tab(0)
     mouse.move_direct.assert_not_called()
     assert stash.switch_to_tab(1)
@@ -59,21 +65,17 @@ def test_switch_skips_selected_tab_and_waits_for_slow_render(mocker):
     assert tabs.call_count == 5
 
 
-def test_tab_timeout_prevents_work_on_previous_tab(mocker):
+def test_tab_timeout_prevents_work_on_previous_tab(mocker, mouse):
     stash = Stash()
-    mocker.patch.object(stash_module, "is_window_foreground", return_value=True)
-    mocker.patch.object(stash_module, "Mouse")
     mocker.patch.object(stash, "active_tab", return_value=0)
     clock = mocker.patch.object(stash_module, "time")
     clock.monotonic.side_effect = [0, 0.5, 2]
     assert not stash.switch_to_tab(1)
+    mouse.click.assert_called_once_with("left")
 
 
-def test_read_slot_requires_matching_fresh_messages(mocker):
+def test_read_slot_requires_matching_fresh_messages(mocker, mouse):
     stash = Stash()
-    mocker.patch.object(stash_module, "is_window_foreground", return_value=True)
-    mocker.patch.object(stash_module.time, "sleep")
-    mouse = mocker.patch.object(stash_module, "Mouse")
     mouse.at.return_value = True
     publisher = stash_module.tts_items
     slot = ItemSlot(center=(100, 200))
@@ -82,8 +84,6 @@ def test_read_slot_requires_matching_fresh_messages(mocker):
         if (x, y) == slot.center:
             publisher.publish(["HELM"])
 
-    mocker.patch.object(stash_module, "window_to_monitor", side_effect=lambda p: p)
-    mocker.patch.object(stash_module, "abs_window_to_monitor", side_effect=lambda p: p)
     mouse.move_direct.side_effect = move
     helm = Item(name="helm")
     parse = mocker.patch.object(stash_module, "parse_item_text", return_value=helm)
@@ -98,13 +98,8 @@ def test_read_slot_requires_matching_fresh_messages(mocker):
     mouse.click.assert_not_called()
 
 
-def test_missed_hover_retries_once_without_using_previous_item(mocker):
+def test_missed_hover_retries_once_without_using_previous_item(mocker, mouse):
     stash = Stash()
-    mocker.patch.object(stash_module, "is_window_foreground", return_value=True)
-    mocker.patch.object(stash_module.time, "sleep")
-    mocker.patch.object(stash_module, "abs_window_to_monitor", side_effect=lambda p: p)
-    mocker.patch.object(stash_module, "window_to_monitor", side_effect=lambda p: p)
-    mouse = mocker.patch.object(stash_module, "Mouse")
     mouse.at.return_value = True
     helm = Item(name="helm")
     wait = mocker.patch.object(stash, "_wait_for_item", side_effect=[helm, Empty, helm])

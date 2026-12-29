@@ -4,20 +4,21 @@ from typing import TYPE_CHECKING
 from src.game_data import ItemRarity, ItemType, is_sigil
 from src.item import MYTHICS_ALWAYS_KEPT_LABEL
 from src.item.filter.equipment import check_affixes, check_aspect_upgrades, check_global_unique_filter
-from src.item.filter.rules import EvaluationSettings, LoadedRules
 from src.item.filter.special import check_cosmetic, check_seal_charm_filters, check_sigil, check_tribute
 from src.item.models import FilterResult, MatchedFilter
+from src.settings import GeneralModel
 
 if TYPE_CHECKING:
+    from src.item.filter.rules import LoadedRules
     from src.item.models import Item
 
 LOGGER = logging.getLogger(__name__)
 
 
 class FilterEvaluator:
-    def __init__(self, rules: LoadedRules, evaluation_settings: EvaluationSettings | None = None) -> None:
+    def __init__(self, rules: LoadedRules, evaluation_settings: GeneralModel | None = None) -> None:
         self._rules = rules
-        self.evaluation_settings = evaluation_settings or EvaluationSettings()
+        self.evaluation_settings = evaluation_settings or GeneralModel()
 
     @property
     def rules(self) -> LoadedRules:

@@ -1,3 +1,3 @@
-from .core import Cam, WindowROI
+from .core import CAMERA, Cam, WindowROI
 
-__all__ = ["Cam", "WindowROI"]
+__all__ = ["CAMERA", "Cam", "WindowROI"]

@@ -1,14 +1,17 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
 
-from src.automation.menu import Menu
 from src.automation.mouse import Mouse
 from src.perception import capture, crop, get_center, match_grayscale_regions, to_grid, window_to_monitor
 from src.settings import get_ui_coordinates
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 FAVORITE_MIN_CENTER = 145
 FAVORITE_MIN_BLUE_EXCESS = 50
@@ -19,6 +22,11 @@ EMPTY_INTERIOR_MAX = 28
 STRIP_HEIGHT = 90
 PARALLEL_GRID_PIXELS = 1_000_000
 _BRIGHTNESS_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="Brightness")
+
+
+def named_region(name: str) -> tuple[int, int, int, int]:
+    x, y, width, height = map(int, getattr(get_ui_coordinates().roi, name))
+    return x, y, width, height
 
 
 @dataclass
@@ -35,9 +43,7 @@ class SlotGrid(Enum):
 
     def bounds(self) -> tuple[int, int, int, int]:
         rows, columns = self.value
-        roi = getattr(get_ui_coordinates().roi, f"slots_{rows}x{columns}")
-        x, y, width, height = map(int, roi)
-        return x, y, width, height
+        return named_region(f"slots_{rows}x{columns}")
 
     def rectangles(self) -> list[tuple[int, int, int, int]]:
         return to_grid(self.bounds(), *self.value)
@@ -46,7 +52,8 @@ class SlotGrid(Enum):
         return [get_center(rect) for rect in self.rectangles()]
 
 
-class Inventory(Menu):
+class Inventory:
+    menu_name: str
     grid: SlotGrid
     junk_template: str
 
@@ -61,11 +68,11 @@ class Inventory(Menu):
         *,
         capacity_only: bool = False,
         previous: np.ndarray | None = None,
-        empty_centers: set[tuple[int, int]] | None = None,
+        empty_centers: Collection[tuple[int, int]] = (),
     ) -> tuple[list[ItemSlot], list[ItemSlot]]:
         x, y, _, _ = self.grid.bounds()
         values = _brightness(grid)
-        fx, fy, fw, fh = map(int, get_ui_coordinates().roi.rel_fav_flag)
+        fx, fy, fw, fh = named_region("rel_fav_flag")
         slots: list[tuple[ItemSlot, bool]] = []
         candidates: list[ItemSlot] = []
         regions: list[np.ndarray] = []
@@ -74,12 +81,7 @@ class Inventory(Menu):
             local = (sx - x, sy - y, sw, sh)
             slot = ItemSlot(center=get_center(rect))
             region = crop(grid, local)
-            if (
-                previous is not None
-                and empty_centers is not None
-                and slot.center in empty_centers
-                and _identical(region, crop(previous, local))
-            ):
+            if previous is not None and slot.center in empty_centers and _identical(region, crop(previous, local)):
                 slots.append((slot, False))
                 continue
             value = crop(values, local)
@@ -91,21 +93,15 @@ class Inventory(Menu):
                 candidates.append(slot)
                 regions.append(region)
 
-        if candidates:
-            for slot, junk in zip(candidates, match_grayscale_regions(self.junk_template, regions, 0.65), strict=True):
-                slot.is_junk = junk
+        for slot, junk in zip(candidates, match_grayscale_regions(self.junk_template, regions, 0.65), strict=True):
+            slot.is_junk = junk
+        return (
+            [slot for slot, occupied in slots if occupied or slot.is_junk],
+            [slot for slot, occupied in slots if not occupied and not slot.is_junk],
+        )
 
-        occupied_slots = []
-        empty_slots = []
-        for slot, occupied in slots:
-            if occupied or slot.is_junk:
-                occupied_slots.append(slot)
-            else:
-                empty_slots.append(slot)
-        return occupied_slots, empty_slots
-
-    def hover_item_with_delay(self, item: ItemSlot, delay_factor: tuple[float, float] = (2, 3)) -> None:
-        Mouse.move(*window_to_monitor(item.center), randomize=15, delay_factor=delay_factor)
+    def hover_item_with_delay(self, item: ItemSlot) -> None:
+        Mouse.move(*window_to_monitor(item.center), randomize=15, delay_factor=(2, 3))
 
 
 def _has_favorite_flag(slot: np.ndarray, x: int, y: int, width: int, height: int) -> bool:

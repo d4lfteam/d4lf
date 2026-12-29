@@ -6,8 +6,7 @@ from src.perception.capture.core import Cam
 
 
 @pytest.fixture
-def camera(monkeypatch):
-    monkeypatch.setattr(Cam, "_instance", None)
+def camera():
     cam = Cam()
     yield cam
     cam._capture_worker.close()

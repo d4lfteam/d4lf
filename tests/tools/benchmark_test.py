@@ -1,7 +1,7 @@
 import pytest
 
 from src.perception import update_window_position
-from src.perception.capture import Cam
+from src.perception.capture.core import CAMERA, NO_WINDOW
 from src.tools import benchmark
 from src.tools.benchmark import Case, Timings, cases, replay
 from src.tools.replay.common import game_resolution
@@ -53,7 +53,7 @@ def test_live_benchmark_requests_fresh_frames_and_excludes_warmup(mocker) -> Non
 
 
 def test_live_startup_waits_for_1080p_coordinates(mocker, monkeypatch) -> None:
-    mocker.patch.object(Cam, "_instance", None)
+    mocker.patch.object(CAMERA, "window_roi", NO_WINDOW)
     mocker.patch.object(
         benchmark, "start_detecting_window", side_effect=lambda _: update_window_position(0, 0, 1920, 1080)
     )

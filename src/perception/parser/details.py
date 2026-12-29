@@ -1,48 +1,60 @@
 import logging
+import re
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
 import rapidfuzz
 
-from src.game_data import GameCatalog, ItemRarity, ItemType, is_armor, is_jewelry, is_weapon, keep_letters_and_spaces
+from src.game_data import (
+    GameCatalog,
+    ItemRarity,
+    ItemType,
+    is_jewelry,
+    is_seal_or_charm,
+    is_weapon,
+    keep_letters_and_spaces,
+)
 from src.item import Affix, AffixType, Aspect
 from src.perception.text import correct_name
 
 if TYPE_CHECKING:
     from src.item import Item
 
-from src.perception.parser.base import _AFFIX_RE, _AFFIX_REPLACEMENTS, _ASPECT_RE, _FOR_SECONDS_RE, _REPLACE_COMPARE_RE
+_AFFIX_RE = re.compile(
+    r"(?P<affixvalue1>[0-9]+)[^0-9]+\[(?P<minvalue1>[0-9]+) - (?P<maxvalue1>[0-9]+)]|"
+    r"(?P<affixvalue2>[0-9]+\.[0-9]+).+?\[(?P<minvalue2>[0-9]+\.[0-9]+) - (?P<maxvalue2>[0-9]+\.[0-9]+)]|"
+    r"(?P<affixvalue3>[.0-9]+)[^0-9]+\[(?P<onlyvalue>[.0-9]+)]|"
+    r".?![^\[\]]*[\[\]](?P<affixvalue4>\d+.?:\.\d+?)(?P<greateraffix1>[ ]*)|"
+    r"(?P<greateraffix2>[0-9]+[.0-9]*)(?![^\[]*\[).*",
+    re.DOTALL,
+)
+
+_ASPECT_RE = re.compile(
+    r"(?P<affixvalue>[0-9]+[.]?[0-9]*)[^0-9]+\[(?P<minvalue>[0-9]+[.]?[0-9]*)"
+    r" - (?P<maxvalue>[0-9]+[.]?[0-9]*)]"
+)
+
+_FOR_SECONDS_RE = re.compile(r"for (?P<forsecondsvalue>\d+(?:\.\d+)?) Seconds")
+
+_REPLACE_COMPARE_RE = re.compile(r"\(.*\)")
+
+_AFFIX_REPLACEMENTS = ["%", "+", ",", "[x]", "per 5 Seconds"]
 
 LOGGER = logging.getLogger(__name__)
 _RARITIES = {rarity.value: rarity for rarity in ItemRarity}
 
 
 def _get_affix_starting_location_from_tts_section(tts_section: list[str], item: Item) -> int:
-    start = 0
-
+    if is_seal_or_charm(item.item_type):
+        index = _get_index_after_item_power(tts_section, fallback=4 if item.item_type == ItemType.HoradricSeal else 3)
+        has_loadout_banner = index < len(tts_section) and "armory loadout" in tts_section[index].lower()
+        return index + 1 if has_loadout_banner else index
     if is_weapon(item.item_type):
-        start = _get_index_of_armor_dps_or_all_resist(tts_section, "damage per second") + 2
-    elif is_jewelry(item.item_type):
-        start = _get_index_of_armor_dps_or_all_resist(tts_section, "all resist")
-    elif item.item_type == ItemType.Shield:
-        start = _get_index_of_armor_dps_or_all_resist(tts_section, "armor") + 2
-    elif is_armor(item.item_type):
-        start = _get_index_of_armor_dps_or_all_resist(tts_section, "armor")
-    elif item.item_type == ItemType.HoradricSeal:
-        index = _get_index_after_item_power(tts_section, fallback=4)
-        return _skip_armory_loadout_banner(tts_section, index)
-    elif item.item_type == ItemType.Charm:
-        index = _get_index_after_item_power(tts_section, fallback=3)
-        return _skip_armory_loadout_banner(tts_section, index)
-    start += 1
-
-    return start
-
-
-def _skip_armory_loadout_banner(tts_section: list[str], index: int) -> int:
-    if index < len(tts_section) and "armory loadout" in tts_section[index].lower():
-        return index + 1
-    return index
+        return _get_index_of_armor_dps_or_all_resist(tts_section, "damage per second") + 3
+    if is_jewelry(item.item_type):
+        return _get_index_of_armor_dps_or_all_resist(tts_section, "all resist") + 1
+    armor_index = _get_index_of_armor_dps_or_all_resist(tts_section, "armor")
+    return armor_index + (3 if item.item_type == ItemType.Shield else 1)
 
 
 def _get_index_of_armor_dps_or_all_resist(tts_section: list[str], indicator: str) -> int:
@@ -63,28 +75,20 @@ def _get_index_after_item_power(tts_section: list[str], fallback: int) -> int:
     return fallback
 
 
-def _get_aspect_or_set_from_tts_section(tts_section: list[str], item: Item, start: int, num_affixes: int) -> str | None:
+def _get_aspect_or_set_from_tts_section(tts_section: list[str], item: Item, index: int) -> str:
     if item.item_type == ItemType.HoradricSeal and item.rarity == ItemRarity.Legendary:
-        return None
+        return ""
     if item.rarity in [ItemRarity.Mythic, ItemRarity.Unique, ItemRarity.Legendary]:
-        aspect_index = start + num_affixes
-        return tts_section[aspect_index]
+        return tts_section[index]
     if item.rarity == ItemRarity.Set:
-        for line in tts_section[start + num_affixes :]:
-            set_name = _get_set_from_text(line)
-            if set_name is not None:
-                return set_name
-
-    return None
+        return next((name for line in tts_section[index:] if (name := _get_set_from_text(line)) is not None), "")
+    return ""
 
 
 def _get_set_from_text(set_text: str) -> str | None:
     set_name = correct_name(set_text)
-    if set_name in GameCatalog().bad_tts_uniques:
-        set_name = GameCatalog().bad_tts_uniques[set_name]
-    if set_name in GameCatalog().set_list:
-        return set_name
-    return None
+    set_name = GameCatalog().bad_tts_uniques.get(set_name, set_name)
+    return set_name if set_name in GameCatalog().set_list else None
 
 
 def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
@@ -93,15 +97,13 @@ def _get_affix_from_text(text: str, item_type: ItemType | None = None) -> Affix:
     text = _clean_value_text(text)
 
     # A duration like "for X Seconds" can otherwise be mistaken for a Greater Affix.
-    for_seconds_matches = _FOR_SECONDS_RE.findall(text)
-    for for_seconds_match in for_seconds_matches:
-        for x in [f"for {for_seconds_match} Seconds", f"[{for_seconds_match}]"]:
-            text = text.replace(x, "")
+    for seconds in _FOR_SECONDS_RE.findall(text):
+        text = text.replace(f"for {seconds} Seconds", "").replace(f"[{seconds}]", "")
 
     last = None
     for match in _AFFIX_RE.finditer(text):
         last = match
-    if last is None and _has_numbers(text):
+    if last is None and any(char.isdigit() for char in text):
         msg = f"Could not match affix text: {text}"
         raise Exception(msg)
     if last is not None:
@@ -132,10 +134,6 @@ def _match_affix_name(label: str, names: tuple[str, ...]) -> str:
 
 def _as_float(value: str | None) -> float | None:
     return float(value) if value is not None else None
-
-
-def _has_numbers(affix_text: str) -> bool:
-    return any(char.isdigit() for char in affix_text)
 
 
 def _clean_value_text(text: str) -> str:
@@ -176,14 +174,3 @@ def _has_type_name(data: str, item_type: ItemType, *, prefix: bool = False, extr
     normalized = data.strip().casefold()
     names = GameCatalog().item_type_names(item_type) + extra
     return normalized.startswith(names) if prefix else normalized.endswith(names)
-
-
-def _is_codex_upgrade(tts_section: list[str]) -> bool:
-    return any(
-        "upgrades an aspect in the codex of power" in line.lower() or "unlocks new aspect" in line.lower()
-        for line in tts_section
-    )
-
-
-def _is_cosmetic_upgrade(tts_section: list[str]) -> bool:
-    return any("unlocks new look on salvage" in line.lower() for line in tts_section)

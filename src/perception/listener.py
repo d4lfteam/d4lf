@@ -1,16 +1,16 @@
 import logging
 import queue
 import re
+import sys
 import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+if sys.platform == "win32":
+    from src.perception.pipe import read_pipe
+
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-    from pywintypes import HANDLEType
-
-from src.perception import backend
 
 
 @dataclass
@@ -34,15 +34,11 @@ def find_item_start(data: list[str]) -> int | None:
         item = data[index]
         if "AFFIXES" in item or "SELECT ALL" in item:
             continue
-        if item.startswith(ITEM_START_PREFIXES):
-            return index
-        if item.isupper() and len(re.sub(r"[^A-Za-z]", "", item)) >= MIN_UPPERCASE_LETTER_COUNT:
+        if item.startswith(ITEM_START_PREFIXES) or (
+            item.isupper() and len(re.sub(r"[^A-Za-z]", "", item)) >= MIN_UPPERCASE_LETTER_COUNT
+        ):
             return index
     return None
-
-
-def filter_data(data: str) -> bool:
-    return "Champions who earn the favor of" in data
 
 
 def fix_data(data: str) -> str:
@@ -84,7 +80,7 @@ def find_item() -> None:
         if "gold" in lower or "experience" in lower:
             info.publish(data)
         local_cache.append(data)
-        if filter_data(data) or ("mouse button" not in lower and "action button" not in lower):
+        if "Champions who earn the favor of" in data or ("mouse button" not in lower and "action button" not in lower):
             continue
         start = find_item_start(local_cache)
         if start is not None:
@@ -98,13 +94,9 @@ def set_connected(value: bool) -> None:
     STATE.connected = value
 
 
-def create_pipe() -> HANDLEType:
-    return backend.create_pipe(LOGGER)
-
-
-def read_pipe() -> None:
-    backend.read_pipe(create_pipe, _DATA_QUEUE, LOGGER, set_connected)
-
-
 def start_connection() -> None:
-    backend.start_connection(find_item, read_pipe, LOGGER)
+    if sys.platform != "win32":
+        return
+    LOGGER.info("Starting TTS listener. Hover over an item or button to perform the TTS connection.")
+    threading.Thread(target=find_item, daemon=True).start()
+    threading.Thread(target=read_pipe, args=(_DATA_QUEUE.put, set_connected), daemon=True).start()

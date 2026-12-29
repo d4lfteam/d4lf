@@ -48,20 +48,14 @@ class SigilRules:
             ),
         }
         self._rarity_map: dict[str, str] = sigil_data["rarities"]
-        self._canonical_to_target = {
-            (target.target_type, target.name): target
-            for targets in self._targets_by_type.values()
-            for target in targets
-        }
-        self._display_to_target = {
-            (target.target_type, target.display): target
-            for targets in self._targets_by_type.values()
-            for target in targets
-        }
+        targets = [target for group in self._targets_by_type.values() for target in group]
+        self._canonical_to_target = {(target.target_type, target.name): target for target in targets}
+        self._display_to_target = {(target.target_type, target.display): target for target in targets}
 
-    @classmethod
-    def default(cls) -> SigilRules:
-        return _default_sigil_rules()
+    @staticmethod
+    @cache
+    def default() -> SigilRules:
+        return SigilRules()
 
     def targets(self, target_type: SigilRuleTargetType) -> tuple[SigilRuleTarget, ...]:
         return self._targets_by_type[target_type]
@@ -100,8 +94,3 @@ class SigilRules:
             if affix_name in self._rarity_map:
                 return ItemRarity(self._rarity_map[affix_name].lower())
         return None
-
-
-@cache
-def _default_sigil_rules() -> SigilRules:
-    return SigilRules()

@@ -1,24 +1,24 @@
-from importlib import import_module
 from threading import Event
 
 import cv2
 import numpy as np
 
+from src.perception import screenshot as screenshot_module
 from src.perception.screenshot import save_diagnostic, screenshot
 
 
-def test_screenshot_writes_the_supplied_image_without_a_timestamp(tmp_path) -> None:
-    image = np.zeros((3, 4, 3), dtype=np.uint8)
+def test_screenshot_writes_the_supplied_image(tmp_path, mocker) -> None:
+    mocker.patch.object(screenshot_module, "SCREENSHOT_DIR", tmp_path / "screenshots")
 
-    screenshot(name="tooltip", path=str(tmp_path), img=image, timestamp=False)
+    screenshot("tooltip", np.full((3, 4, 4), 7, dtype=np.uint8))
 
-    saved = cv2.imread(str(tmp_path / "tooltip.png"))
+    (path,) = (tmp_path / "screenshots").glob("tooltip_*.png")
+    saved = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
     assert saved is not None
-    assert saved.shape == image.shape
+    np.testing.assert_array_equal(saved, np.full((3, 4, 3), 7))
 
 
 def test_diagnostic_writer_bounds_pending_frames(mocker) -> None:
-    module = import_module("src.perception.screenshot")
     started, release, finished = Event(), Event(), Event()
     written = []
 
@@ -29,7 +29,7 @@ def test_diagnostic_writer_bounds_pending_frames(mocker) -> None:
         if name == "second":
             finished.set()
 
-    mocker.patch.object(module, "screenshot", side_effect=write)
+    mocker.patch.object(screenshot_module, "screenshot", side_effect=write)
     frame = np.zeros((3, 4, 3), dtype=np.uint8)
     try:
         save_diagnostic("first", frame)

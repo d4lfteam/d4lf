@@ -1,86 +1,102 @@
+from typing import TYPE_CHECKING
+
 import cv2
 import pytest
 
+if TYPE_CHECKING:
+    import numpy as np
+
 from src.automation import CharInventory, character
+from src.automation import inventory as inventory_module
 from src.perception import crop, update_window_position
 from src.settings import BASE_DIR, get_ui_coordinates
 
 BASE_PATH = BASE_DIR / "tests/assets/ui"
 
 
-def test_character_inventory_uses_character_menu_name(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "src.automation.character.get_settings", type("S", (), {"char": type("C", (), {"inventory": "i"})()})
-    )
+def test_open_uses_the_inventory_hotkey_only_while_closed(mocker) -> None:
+    mocker.patch.object(character.get_settings().char, "inventory", "i")
+    mocker.patch.object(character.time, "sleep")
+    send = mocker.patch.object(character, "send")
     inventory = CharInventory()
-    assert inventory.menu_name == "Char_Inventory"
-    assert inventory.open_hotkey == "i"
+    is_open = mocker.patch.object(inventory, "is_open", side_effect=[True, False, False, True])
+
+    assert inventory.open()
+    send.assert_not_called()
+    assert inventory.open()
+    send.assert_called_once_with("i")
+    assert is_open.call_count == 4
+
+
+def test_open_reports_a_menu_that_never_appears(mocker, caplog) -> None:
+    mocker.patch.object(character.time, "sleep")
+    mocker.patch.object(character, "send")
+    mocker.patch.object(character, "run_until_condition", return_value=(False, False))
+    inventory = CharInventory()
+    mocker.patch.object(inventory, "is_open", return_value=False)
+
+    assert not inventory.open()
+    assert "Could not find Char_Inventory after 10 seconds" in caplog.text
+
+
+def _read(name: str) -> np.ndarray:
+    image = cv2.imread(str(BASE_PATH / name))
+    assert image is not None
+    return image
 
 
 @pytest.mark.parametrize(
     ("img_res", "input_img"),
     [
-        ((1920, 1080), f"{BASE_PATH}/char_inv_open_1080p.png"),
-        ((2560, 1440), f"{BASE_PATH}/char_inv_open_1440p.png"),
-        ((3440, 1440), f"{BASE_PATH}/char_inv_open_1440p_wide.png"),
-        ((5120, 1440), f"{BASE_PATH}/char_inv_open_1440p_ultra_wide.png"),
-        ((3840, 2160), f"{BASE_PATH}/char_inv_open_2160p.png"),
+        ((1920, 1080), "char_inv_open_1080p.png"),
+        ((2560, 1440), "char_inv_open_1440p.png"),
+        ((3440, 1440), "char_inv_open_1440p_wide.png"),
+        ((5120, 1440), "char_inv_open_1440p_ultra_wide.png"),
+        ((3840, 2160), "char_inv_open_2160p.png"),
     ],
 )
 def test_character_inventory_detects_open_inventory(img_res, input_img) -> None:
     update_window_position(0, 0, *img_res)
-    image = cv2.imread(input_img)
 
-    assert CharInventory().is_open(image)
+    assert CharInventory().is_open(_read(input_img))
 
 
 @pytest.mark.parametrize(
     ("img_res", "input_img", "occupied", "junk", "fav"),
     [
-        ((1920, 1080), f"{BASE_PATH}/char_inventory_fav_junk_1080p.png", 13, 2, 7),
-        ((1920, 1080), f"{BASE_PATH}/char_inventory_fav_junk_1080p_2.png", 31, 18, 3),
-        ((3440, 1440), f"{BASE_PATH}/char_inv_open_1440p_wide.png", 12, 0, 0),
+        ((1920, 1080), "char_inventory_fav_junk_1080p.png", 13, 2, 7),
+        ((1920, 1080), "char_inventory_fav_junk_1080p_2.png", 31, 18, 3),
+        ((3440, 1440), "char_inv_open_1440p_wide.png", 12, 0, 0),
     ],
 )
 def test_character_inventory_classifies_item_slots(img_res, input_img, occupied, junk, fav) -> None:
     update_window_position(0, 0, *img_res)
-    image = cv2.imread(input_img)
-    if image is None:
-        pytest.fail(f"Unable to load test image: {input_img}")
 
-    occupied_slots, _ = CharInventory().get_item_slots(image)
+    occupied_slots, _ = CharInventory().get_item_slots(_read(input_img))
 
     assert len(occupied_slots) == occupied
     assert sum(slot.is_junk for slot in occupied_slots) == junk
     assert sum(slot.is_fav for slot in occupied_slots) == fav
 
 
-def test_live_grid_and_icon_captures_keep_window_coordinates(mocker) -> None:
+def test_live_captures_read_only_the_slot_grid_and_icon(mocker) -> None:
     update_window_position(0, 0, 1920, 1080)
-    image = cv2.imread(f"{BASE_PATH}/char_inventory_fav_junk_1080p.png")
-    assert image is not None
-    frame = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)
     inventory = CharInventory()
-    grab = mocker.patch(
-        "src.perception.capture.core.Cam.grab", side_effect=lambda *, region, **_kwargs: crop(frame, region)
-    )
-    assert inventory.get_item_slots() == inventory.get_item_slots(image)
-    assert grab.call_args.kwargs["region"] == inventory.grid.bounds()
-    image = cv2.imread(f"{BASE_PATH}/char_inv_open_1080p.png")
-    assert image is not None
+    image = _read("char_inventory_fav_junk_1080p.png")
     frame = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)
-    query = inventory.is_open_search_args
-    actual = query.detect()
-    assert actual.success
-    query.ref = actual.matches[0].name
-    assert actual.matches[0].region == query.detect(image).matches[0].region
-    assert grab.call_args.kwargs["region"] == tuple(get_ui_coordinates().roi.sort_icon)
+    grab = mocker.patch.object(inventory_module, "capture", side_effect=lambda *, region: crop(frame, region))
+    assert inventory.get_item_slots() == inventory.get_item_slots(image)
+    grab.assert_called_once_with(region=inventory.grid.bounds())
+
+    opened = cv2.cvtColor(_read("char_inv_open_1080p.png"), cv2.COLOR_BGR2BGRA)
+    grab = mocker.patch.object(character, "capture", side_effect=lambda *, region: crop(opened, region))
+    assert inventory.is_open()
+    grab.assert_called_once_with(region=tuple(get_ui_coordinates().roi.sort_icon))
 
 
 def test_open_icon_revalidates_changed_pixels(mocker) -> None:
     update_window_position(0, 0, 1920, 1080)
-    image = cv2.imread(f"{BASE_PATH}/char_inv_open_1080p.png")
-    assert image is not None
+    image = _read("char_inv_open_1080p.png")
     inventory = CharInventory()
     with_search = mocker.spy(character, "search")
     assert inventory.is_open(image)

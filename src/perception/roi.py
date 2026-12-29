@@ -3,16 +3,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    import numpy as np
-
 type Rectangle = tuple[int, int, int, int]
-
-
-def fit_roi_to_window_size(roi: Rectangle | np.ndarray, size: tuple[int, int]) -> Rectangle | None:
-    window_width, window_height = size
-    x, y, w, h = (int(value) for value in roi)
-    w, h = min(w, window_width - x), min(h, window_height - y)
-    return (x, y, w, h) if w > 0 and h > 0 else None
 
 
 def get_center(roi: tuple[int, int, int, int]) -> tuple[int, int]:

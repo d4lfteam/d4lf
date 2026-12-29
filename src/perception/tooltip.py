@@ -1,0 +1,233 @@
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import cv2
+import numpy as np
+
+from src.perception.image import crop
+from src.perception.matching import SearchConfig, TemplateMatch, get_templates, search
+from src.perception.roi import get_center, intersect
+from src.settings import get_ui_coordinates
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+
+    from src.perception.roi import Rectangle
+
+ITEM_TOP_LEFT_THRESHOLD = 0.80
+ITEM_BOTTOM_EDGE_THRESHOLD = 0.54
+SHORT_SEPARATOR_THRESHOLD = 0.85
+SHORT_SEPARATOR_TEMPLATES = tuple(
+    f"item_seperator_short_{rarity}" for rarity in ("legendary", "magic", "mythic", "rare")
+)
+
+ITEM_TOP_LEFT_TEMPLATES = (
+    "item_top_left_common",
+    "item_top_left_legendary",
+    "item_top_left_magic",
+    "item_top_left_magic_1080p_special",
+    "item_top_left_mythic",
+    "item_top_left_mythic_unique_1",
+    "item_top_left_mythic_unique_2",
+    "item_top_left_mythic_unique_3",
+    "item_top_left_mythic_unique_4",
+    "item_top_left_rare",
+    "item_top_left_set",
+    "item_top_left_unique",
+)
+
+
+@dataclass(frozen=True)
+class DescrDetection:
+    found: bool
+    cropped_descr: np.ndarray | None = None
+    crop_roi: list[int] | None = None
+    top_left_match: TemplateMatch | None = None
+    separator_match: TemplateMatch | None = None
+    bottom_match: TemplateMatch | None = None
+    failure_reason: str | None = None
+
+
+def _choose_best_match(matches: list[TemplateMatch], anchor_x: int) -> TemplateMatch:
+    return min(matches, key=lambda candidate: (abs(candidate.center[0] - anchor_x), -candidate.score))
+
+
+def _relative_search_roi(anchor: tuple[int, int]) -> Rectangle:
+    ui = get_ui_coordinates()
+    on_left = anchor[0] < ui.pos.window_dimensions[0] / 2
+    x, y, width, height = map(int, ui.roi.rel_descr_search_right if on_left else ui.roi.rel_descr_search_left)
+    return x, y, width, height
+
+
+def tooltip_region(anchor: tuple[int, int]) -> tuple[int, int, int, int]:
+    ui = get_ui_coordinates()
+    width, height = ui.pos.window_dimensions
+    x, _, search_width, _ = _relative_search_roi(anchor)
+    margin = int(ui.offsets.item_descr_width * 0.03)
+    start = anchor[0] + x
+    left = max(0, start - margin)
+    right = min(width, start + search_width + ui.offsets.item_descr_width + margin)
+    return left, 0, right - left, height
+
+
+def confirmation_crop(
+    frame: np.ndarray, second: np.ndarray, anchor: tuple[int, int], detection: DescrDetection, left: int = 0
+) -> np.ndarray | None:
+    markers = (detection.top_left_match, detection.separator_match, detection.bottom_match)
+    if (
+        frame.shape == second.shape
+        and detection.crop_roi is not None
+        and all(
+            marker is not None and np.array_equal(crop(frame, marker.region), crop(second, marker.region))
+            for marker in markers
+        )
+    ):
+        return crop(second, detection.crop_roi)
+    return find_descr_with_diagnostics(second, anchor, left=left).cropped_descr
+
+
+def _find_top_left(img: np.ndarray, anchor_x: int, relative_roi: Rectangle) -> TemplateMatch | None:
+    window_width, window_height = get_ui_coordinates().pos.window_dimensions
+    x, y, width, height = relative_roi
+    roi = intersect((x + anchor_x, y, width, height), (0, 0, window_width, window_height))
+    if roi is None:
+        return None
+    scale = window_height / 2160
+    icon = (roi[0] + int(30 * scale), int(140 * scale), int(90 * scale), int(90 * scale))
+    band = (roi[0], int(100 * scale), roi[2], int(400 * scale))
+    for area in (intersect(roi, icon), intersect(roi, band), roi):
+        if area is None:
+            continue
+        config = SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=area, mode="all")
+        if result := search(ITEM_TOP_LEFT_TEMPLATES, img, config).matches:
+            return _choose_best_match(result, anchor_x)
+    return None
+
+
+def get_separator_match_in_crop(detection: DescrDetection) -> TemplateMatch | None:
+    match = detection.separator_match
+    if match is None or detection.crop_roi is None:
+        return None
+    crop_x, crop_y, _, _ = detection.crop_roi
+    region_x, region_y, region_width, region_height = match.region
+    return TemplateMatch(
+        center=(match.center[0] - crop_x, match.center[1] - crop_y),
+        region=[region_x - crop_x, region_y - crop_y, region_width, region_height],
+        name=match.name,
+        score=match.score,
+    )
+
+
+def find_edge(
+    image: np.ndarray, refs: Sequence[str], area: Rectangle, threshold: float, *, candidates: int
+) -> TemplateMatch | None:
+    x, y, width, height = (max(0, value) for value in area)
+    patch = image[y : y + height, x : x + width]
+    if not patch.size:
+        return None
+    gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY)
+    small = None
+    for template in get_templates(refs):
+        pixels = template.img_gray
+        if pixels is None or gray.shape[0] <= pixels.shape[0] or gray.shape[1] <= pixels.shape[1]:
+            continue
+        if small is None:
+            small = cv2.resize(gray, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+        score, left, top = _refine(gray, small, pixels, candidates)
+        if score >= threshold:
+            region = (x + left, y + top, pixels.shape[1], pixels.shape[0])
+            return TemplateMatch(center=get_center(region), name=template.name, region=list(region), score=score)
+
+        # Preserve template priority when downsampling hides a thin line.
+        result = search(template.name, image, SearchConfig(roi=area, threshold=threshold, use_grayscale=True))
+        if result.success:
+            return result.matches[0]
+    return None
+
+
+def _refine(gray: np.ndarray, small: np.ndarray, pixels: np.ndarray, candidates: int) -> tuple[float, int, int]:
+    reduced = cv2.resize(pixels, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+    scores = cv2.matchTemplate(small, reduced, cv2.TM_CCOEFF_NORMED)
+    height, width = pixels.shape
+    best = (-1.0, 0, 0)
+    for _ in range(candidates):
+        _, _, _, (u, v) = cv2.minMaxLoc(scores)
+        # A second divider can outrank the header at half resolution.
+        scores[max(0, v - 4) : v + 5, :] = -1
+        left, top = max(0, 2 * u - 8), max(0, 2 * v - 5)
+        patch = gray[top : 2 * v + height + 6, left : 2 * u + width + 9]
+        _, score, _, (dx, dy) = cv2.minMaxLoc(cv2.matchTemplate(patch, pixels, cv2.TM_CCOEFF_NORMED))
+        if score > best[0]:
+            best = score, left + dx, top + dy
+    return best
+
+
+def _find_first_edge(
+    image: np.ndarray, refs: Sequence[str], areas: Iterable[Rectangle | None], threshold: float, *, candidates: int
+) -> TemplateMatch | None:
+    for area in areas:
+        if area is not None and (match := find_edge(image, refs, area, threshold, candidates=candidates)) is not None:
+            return match
+    return None
+
+
+def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int], left: int = 0) -> DescrDetection:
+    ui_coordinates = get_ui_coordinates()
+    item_descr_width = ui_coordinates.offsets.item_descr_width
+    item_descr_pad = ui_coordinates.offsets.item_descr_pad
+    window_height = ui_coordinates.pos.window_dimensions[1]
+
+    match = _find_top_left(img, anchor[0] - left, _relative_search_roi(anchor))
+    if match is None:
+        return DescrDetection(found=False, failure_reason="missing_top_left_border")
+
+    offset_top = int(window_height * 0.03)
+    roi_y = match.region[1] + offset_top
+    search_height = window_height - roi_y - offset_top
+    delta_x = int(item_descr_width * 0.03)
+    roi = (match.region[0] - delta_x, roi_y, item_descr_width + 2 * delta_x, search_height)
+
+    header = intersect(
+        roi,
+        (
+            roi[0],
+            match.region[1] + window_height * 100 // 2160,
+            window_height * 480 // 2160,
+            window_height * 550 // 2160,
+        ),
+    )
+    separator_match = _find_first_edge(
+        img, SHORT_SEPARATOR_TEMPLATES, (header, roi), SHORT_SEPARATOR_THRESHOLD, candidates=2
+    )
+    if separator_match is None:
+        return DescrDetection(found=False, top_left_match=match, failure_reason="missing_separator")
+
+    off_bottom_of_descr = ui_coordinates.offsets.item_descr_off_bottom_edge
+    lower = intersect(roi, (roi[0], window_height * 1100 // 2160, roi[2], window_height * 750 // 2160))
+    bottom_match = _find_first_edge(img, ["item_bottom_edge"], (lower, roi), ITEM_BOTTOM_EDGE_THRESHOLD, candidates=1)
+    bottom = bottom_match.center[1] if bottom_match is not None else window_height - off_bottom_of_descr
+    crop_roi = intersect(
+        (
+            match.region[0] + item_descr_pad,
+            match.region[1] + item_descr_pad,
+            item_descr_width - 2 * item_descr_pad,
+            bottom - off_bottom_of_descr - match.region[1],
+        ),
+        (0, 0, img.shape[1], img.shape[0]),
+    )
+    if crop_roi is None:
+        return DescrDetection(
+            found=False,
+            top_left_match=match,
+            separator_match=separator_match,
+            bottom_match=bottom_match,
+            failure_reason="invalid_crop",
+        )
+    return DescrDetection(
+        found=True,
+        cropped_descr=crop(img, crop_roi),
+        crop_roi=list(crop_roi),
+        top_left_match=match,
+        separator_match=separator_match,
+        bottom_match=bottom_match,
+    )

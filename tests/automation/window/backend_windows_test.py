@@ -4,7 +4,6 @@ import types
 
 import pytest
 
-from src.automation.window import core as _core
 from src.automation.window.core import WindowSpec
 
 
@@ -17,27 +16,25 @@ def test_windows_backend_lists_windows() -> None:
 
 @pytest.fixture
 def backend(monkeypatch):
-    win32gui = types.ModuleType("win32gui")
-    win32gui.__dict__["ClientToScreen"] = lambda *_: (0, 0)
-    win32gui.__dict__["PumpWaitingMessages"] = lambda: None
-    win32gui.__dict__["EnumWindows"] = lambda *_: None
-    win32gui.__dict__["GetClientRect"] = lambda *_: (0, 0, 0, 0)
-    win32gui.__dict__["GetForegroundWindow"] = lambda: 7
-    win32gui.__dict__["GetWindowText"] = lambda *_: "Diablo IV"
-
-    win32process = types.ModuleType("win32process")
-    win32process.__dict__["GetWindowThreadProcessId"] = lambda *_: (0, 0)
-
-    pywintypes = types.ModuleType("pywintypes")
-    pywintypes.__dict__["error"] = OSError
-
-    monkeypatch.setitem(sys.modules, "win32gui", win32gui)
-    monkeypatch.setitem(sys.modules, "win32process", win32process)
-    monkeypatch.setitem(sys.modules, "pywintypes", pywintypes)
+    modules = {
+        "win32gui": {
+            "ClientToScreen": lambda *_: (0, 0),
+            "PumpWaitingMessages": lambda: None,
+            "EnumWindows": lambda *_: None,
+            "GetClientRect": lambda *_: (0, 0, 0, 0),
+            "GetForegroundWindow": lambda: 7,
+            "GetWindowText": lambda *_: "Diablo IV",
+        },
+        "win32process": {"GetWindowThreadProcessId": lambda *_: (0, 0)},
+        "pywintypes": {"error": OSError},
+    }
+    for name, members in modules.items():
+        module = types.ModuleType(name)
+        module.__dict__.update(members)
+        monkeypatch.setitem(sys.modules, name, module)
     monkeypatch.delitem(sys.modules, "src.automation.window.backend_windows", raising=False)
 
     windows_backend = importlib.import_module("src.automation.window.backend_windows")
-    monkeypatch.setattr(_core, "platform_backend", windows_backend)
     yield windows_backend
     monkeypatch.delitem(sys.modules, "src.automation.window.backend_windows", raising=False)
 
@@ -55,21 +52,38 @@ def test_skips_window_with_invalid_pid_when_finding_process(backend, mocker) -> 
     assert hwnd == 2
 
 
-def test_resets_window_position_when_diablo_window_closes(backend, mocker) -> None:
+@pytest.mark.parametrize(
+    ("name", "process", "window", "process_only"),
+    [
+        ("Diablo IV", "diablo iv.exe", True, True),
+        ("Other", "diablo iv.exe", False, True),
+        ("Diablo IV", "browser.exe", False, False),
+    ],
+)
+def test_window_requires_diablo_title_and_process(backend, mocker, name, process, window, process_only) -> None:
+    mocker.patch.object(backend, "GetWindowText", return_value=name)
+    mocker.patch.object(backend.psutil, "Process").return_value.name.return_value = process
+    spec = WindowSpec("Diablo IV.exe")
+    assert backend.matches_window(spec, 1) is window
+    assert backend.matches_process(spec, 1) is process_only
+
+
+def test_untitled_game_process_is_used_without_caching_its_handle(backend, mocker) -> None:
+    mocker.patch.object(backend, "list_active_window_ids", return_value=[3])
+    mocker.patch.object(backend, "GetWindowText", return_value="")
+    mocker.patch.object(backend.psutil, "Process").return_value.name.return_value = "Diablo IV.exe"
+    spec = WindowSpec("Diablo IV.exe")
+    assert backend.get_window_spec_id(spec) == 3
+    assert spec.cached_handle is None
+
+
+@pytest.mark.parametrize("closed_during_lookup", [False, True])
+def test_resets_window_position_when_diablo_window_closes(backend, mocker, closed_during_lookup) -> None:
     reset = mocker.patch.object(backend, "reset_window_position")
-    mocker.patch.object(backend, "get_window_spec_id", return_value=None)
-
-    backend.find_and_set_window_position(WindowSpec("Diablo IV.exe"))
-
-    reset.assert_called_once_with()
-
-
-def test_resets_window_position_when_diablo_window_closes_during_geometry_lookup(backend, mocker) -> None:
-    reset = mocker.patch.object(backend, "reset_window_position")
-    mocker.patch.object(backend, "get_window_spec_id", return_value=1)
+    mocker.patch.object(backend, "get_window_spec_id", return_value=1 if closed_during_lookup else None)
     mocker.patch.object(backend, "GetClientRect", side_effect=OSError("invalid window handle"))
 
-    backend.find_and_set_window_position(WindowSpec("Diablo IV.exe"))
+    assert backend.find_and_set_window_position(WindowSpec("Diablo IV.exe")) is None
 
     reset.assert_called_once_with()
 

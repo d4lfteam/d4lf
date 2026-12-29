@@ -3,12 +3,10 @@ import sys
 from typing import TYPE_CHECKING
 
 from src.game_data import ItemRarity
-from src.item.data.affix import Affix, AffixType
-from src.item.data.aspect import Aspect  # ruff:ignore[TC001]
-from src.item.models import FilterResult, MatchedFilter
+from src.item.models import Affix, AffixType, FilterResult, MatchedFilter
 
 if TYPE_CHECKING:
-    from src.item.models import Item
+    from src.item.models import Aspect, Item
     from src.profiles import (
         AffixFilterCountModel,
         AffixFilterModel,
@@ -129,9 +127,7 @@ def missing_affix_names(expected_affixes: list[AffixFilterCountModel], item_affi
 
 
 def greater_affix_count_ok(expected_min_count: int, item_affixes: list[Affix]) -> bool:
-    return expected_min_count == 0 or expected_min_count <= len(
-        [x for x in item_affixes if x.type == AffixType.greater]
-    )
+    return expected_min_count == 0 or expected_min_count <= sum(x.type == AffixType.greater for x in item_affixes)
 
 
 def roll_in_percent_range(expected_percent: int, item_aspect_or_affix: Aspect | Affix) -> bool:
@@ -151,20 +147,11 @@ def roll_in_percent_range(expected_percent: int, item_aspect_or_affix: Aspect | 
     return (value - max_value) / (min_value - max_value) <= percent_float
 
 
-def _is_smaller_roll_better(item_aspect_or_affix: Aspect | Affix) -> bool:
-    return (
-        item_aspect_or_affix.max_value is not None
-        and item_aspect_or_affix.min_value is not None
-        and item_aspect_or_affix.max_value < item_aspect_or_affix.min_value
-    )
-
-
-def _value_threshold_ok(expected_value: float, item_aspect_or_affix: Aspect | Affix) -> bool:
-    if item_aspect_or_affix.value is None:
+def _value_threshold_ok(expected_value: float, roll: Aspect | Affix) -> bool:
+    if roll.value is None:
         return False
-    if _is_smaller_roll_better(item_aspect_or_affix):
-        return item_aspect_or_affix.value <= expected_value
-    return item_aspect_or_affix.value >= expected_value
+    smaller_is_better = roll.max_value is not None and roll.min_value is not None and roll.max_value < roll.min_value
+    return roll.value <= expected_value if smaller_is_better else roll.value >= expected_value
 
 
 def aspect_or_affix_matches(

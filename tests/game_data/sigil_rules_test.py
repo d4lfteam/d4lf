@@ -1,8 +1,7 @@
 import logging
 
 from src.game_data import ItemRarity, SigilRules
-from src.item import Item
-from src.item.data.affix import Affix
+from src.item import Affix, Item
 from src.profiles import SigilConditionModel
 
 

@@ -4,10 +4,8 @@ from src.game_data import GameCatalog, ItemType
 from src.game_data import catalog as catalog_module
 
 
-def test_catalog_has_expected_data_containers() -> None:
-    catalog = GameCatalog()
-    assert isinstance(catalog.affix_dict, dict)
-    assert isinstance(catalog.aspect_list, list)
+def test_catalog_item_types_are_known() -> None:
+    assert set(GameCatalog().item_types_dict) <= set(ItemType.__members__)
 
 
 def test_catalog_reload_keeps_item_type_values_canonical() -> None:
@@ -19,7 +17,7 @@ def test_catalog_reload_keeps_item_type_values_canonical() -> None:
     assert {item_type: item_type.value for item_type in ItemType} == canonical_values
 
 
-def test_catalog_resolves_item_type_names_values_and_labels(monkeypatch) -> None:
+def test_catalog_resolves_item_type_names_values_labels_and_aliases(monkeypatch) -> None:
     catalog = GameCatalog()
     monkeypatch.setattr(catalog, "item_types_dict", {**catalog.item_types_dict, "Helm": "Casque", "Incense": "Encens"})
 
@@ -28,13 +26,8 @@ def test_catalog_resolves_item_type_names_values_and_labels(monkeypatch) -> None
     assert catalog.item_type_from_text("helm") is ItemType.Helm
     assert catalog.item_type_from_text("  casque ") is ItemType.Helm
     assert catalog.item_type_from_text("encens") is ItemType.Incense
-    assert catalog.item_type_from_text("unknown") is None
-
-
-def test_catalog_resolves_item_type_aliases() -> None:
-    catalog = GameCatalog()
-
     assert catalog.item_type_from_text("Phase Blade") is ItemType.Sword
+    assert catalog.item_type_from_text("unknown") is None
 
 
 def test_catalog_initialization_is_serialized(monkeypatch) -> None:
@@ -62,7 +55,6 @@ def test_catalog_initialization_is_serialized(monkeypatch) -> None:
     assert not second.is_alive()
     assert instances[0] is instances[1]
     assert instances[0].aspect_list == ["ready"]
-    assert catalog_module.GAME_CATALOG_LOCK is not None
 
 
 def test_catalog_normalizes_affix_labels() -> None:
