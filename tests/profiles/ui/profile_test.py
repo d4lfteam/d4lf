@@ -153,6 +153,16 @@ def test_closing_with_unsaved_changes_asks_first(qapp, folder, messages, reply, 
     assert ("snowveiled" in (folder / "alpha.yaml").read_text(encoding="utf-8")) is saved
 
 
+def test_closing_is_refused_when_saving_fails(qapp, folder, messages, mocker) -> None:
+    tab = ProfileTab("alpha")
+    _aspects(tab).append("snowveiled")
+    messages["warning"].return_value = QMessageBox.StandardButton.Yes
+    mocker.patch.object(ProfileDocumentStore, "save_existing", side_effect=OSError("disk full"))
+
+    assert not tab.check_close_save()
+    assert _aspects(tab) == ["accelerating", "snowveiled"]
+
+
 def test_sections_load_when_selected(qapp) -> None:
     editor = ProfileEditor(LoadedProfile(Path("alpha.yaml"), ProfileModel(name="alpha")))
     assert [tab.loaded for _, tab in editor.sections] == [True] + [False] * 6

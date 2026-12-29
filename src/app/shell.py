@@ -285,8 +285,10 @@ class UnifiedMainWindow(QMainWindow):
 
     @override
     def closeEvent(self, a0: QCloseEvent | None) -> None:
-        for win in list(self._child_windows.values()):
-            win.close()
+        if not all(window.close() for window in list(self._child_windows.values())):
+            if a0 is not None:
+                a0.ignore()
+            return
         self.save_geometry()
         logging.getLogger().removeHandler(self.console_handler)
         super().closeEvent(a0)

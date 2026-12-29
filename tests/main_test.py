@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Never
 
@@ -44,3 +47,17 @@ def test_cli_settings_failure_is_logged_before_load_without_qt(monkeypatch, caps
     assert main_module.run() == 1
     assert calls == ["setup", "load"]
     assert "params.ini" in capsys.readouterr().err
+
+
+def test_broken_settings_file_shows_the_error_dialog(tmp_path) -> None:
+    (tmp_path / ".d4lf").mkdir()
+    (tmp_path / ".d4lf" / "params.ini").write_text("[general\n", encoding="utf-8")
+    script = "import src.main as main; main.show_settings_load_error = print; raise SystemExit(main.run())"
+    home = {"HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "QT_QPA_PLATFORM": "offscreen"}
+
+    result = subprocess.run(  # ruff:ignore[S603]
+        [sys.executable, "-c", script], env=os.environ | home, capture_output=True, text=True, check=False
+    )
+
+    assert result.returncode == 1, result.stderr
+    assert "Unable to load settings from" in result.stdout
