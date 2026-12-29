@@ -46,3 +46,16 @@ def test_main_status(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: st
     monkeypatch.setattr(check_lines_module, "DIRS", [tmp_path])
 
     assert main() == expected
+
+
+def test_main_reports_unreadable_files_and_checks_the_rest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "directory.py").mkdir()
+    file = _write(tmp_path, "x = 1\n" * (MAX_LINES + 1))
+    monkeypatch.setattr(check_lines_module, "DIRS", [tmp_path])
+
+    assert main() == 1
+    output = capsys.readouterr().out
+    assert "Could not read" in output
+    assert f"{file}: {MAX_LINES + 1} code lines" in output

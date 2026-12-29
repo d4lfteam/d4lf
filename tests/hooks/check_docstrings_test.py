@@ -48,3 +48,10 @@ def test_check_file_reports_invalid_syntax(tmp_path: Path, capsys: pytest.Captur
 
     assert check_file(file) == 1
     assert capsys.readouterr().out.startswith(f"{file}: invalid syntax")
+
+
+def test_check_file_reports_unreadable_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    file = tmp_path / "missing.py"
+
+    assert check_file(file) == 1
+    assert capsys.readouterr().out.startswith(f"{file}: ")

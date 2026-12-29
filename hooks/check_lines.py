@@ -45,8 +45,8 @@ def main() -> int:
         for file in directory.glob("**/*.py"):
             try:
                 lines = count_code_lines(file)
-            except (SyntaxError, tokenize.TokenError) as error:
-                print(f"Could not tokenize {file}: {error}")
+            except (OSError, SyntaxError, tokenize.TokenError) as error:
+                print(f"Could not read {file}: {error}")
                 failed = True
                 continue
             if lines > MAX_LINES:
