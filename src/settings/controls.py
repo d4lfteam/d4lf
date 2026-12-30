@@ -7,25 +7,22 @@ from PyQt6.QtCore import QCoreApplication, QSignalBlocker
 from PyQt6.QtWidgets import QCheckBox, QLineEdit, QMessageBox, QSpinBox, QWidget
 
 from src.desktop.widgets import CheckmarkCheckBox, IgnoreScrollWheelComboBox
-from src.settings import IS_FROZEN, GeneralModel, MoveItemsType
+from src.settings import IS_FROZEN, MoveItemsType, get_settings
 from src.settings.widgets import QChestTabWidget, QHotkeyWidget, SaveSetting, SegmentedControl
 
 if TYPE_CHECKING:
-    from pydantic import BaseModel
-
     from src.settings.types import SettingValue
 
 MAX_SEGMENTED_CONTROL_OPTIONS = 3
 
 
-def create_control(
-    model: BaseModel, section: str, key: str, value: SettingValue, is_hotkey: bool, save: SaveSetting
-) -> QWidget:
+def create_control(section: str, key: str, value: SettingValue, is_hotkey: bool, save: SaveSetting) -> QWidget:
     def save_value(new_value: SettingValue) -> bool:
-        return save(model, section, key, new_value)
+        return save(section, key, new_value)
 
-    if key == "check_chest_tabs" and isinstance(model, GeneralModel):
-        return QChestTabWidget(model, save_value)
+    if key == "check_chest_tabs":
+        # A reload replaces the settings models, so look up the tab count each time.
+        return QChestTabWidget(lambda: get_settings().general.max_stash_tabs, cast("list[int]", value), save_value)
     if key == "max_stash_tabs":
         return SegmentedControl({"6": "6", "7": "7"}, value, save_value)
     if key in {"move_to_inv_item_type", "move_to_stash_item_type"}:
@@ -59,13 +56,17 @@ def create_control(
 
 
 def reset_control(control: QWidget, value: SettingValue) -> None:
+    with QSignalBlocker(control):
+        _show_value(control, value)
+
+
+def _show_value(control: QWidget, value: SettingValue) -> None:
     if isinstance(control, QChestTabWidget):
         control.reset_values(cast("list[int]", value))
     elif isinstance(control, SegmentedControl):
         control.reset_values(value)
     elif isinstance(control, IgnoreScrollWheelComboBox):
-        with QSignalBlocker(control):
-            control.setCurrentText(str(value))
+        control.setCurrentText(str(value))
     elif isinstance(control, QCheckBox):
         control.setChecked(cast("bool", value))
     elif isinstance(control, QSpinBox):

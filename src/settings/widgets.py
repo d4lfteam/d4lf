@@ -10,10 +10,8 @@ from src.settings.binding import canonicalize_hotkey
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from pydantic import BaseModel
     from PyQt6.QtGui import QKeyEvent
 
-    from src.settings import GeneralModel
     from src.settings.types import SettingValue
 
 MODIFIERS = (
@@ -23,7 +21,7 @@ MODIFIERS = (
     ("cmd", Qt.KeyboardModifier.MetaModifier, Qt.Key.Key_Meta),
 )
 
-type SaveSetting = Callable[[BaseModel, str, str, SettingValue], bool]
+type SaveSetting = Callable[[str, str, SettingValue], bool]
 
 
 class SegmentedControl(QWidget):
@@ -66,21 +64,21 @@ class SegmentedControl(QWidget):
 
 
 class QChestTabWidget(QWidget):
-    def __init__(self, model: GeneralModel, save: Callable[[str], bool]) -> None:
+    def __init__(self, tab_count: Callable[[], int], selected: list[int], save: Callable[[str], bool]) -> None:
         super().__init__()
-        self.model = model
+        self._tab_count = tab_count
         self._save = save
         self.all_checkboxes: list[CheckmarkCheckBox] = []
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
-        self.reset_values(model.check_chest_tabs)
+        self.reset_values(selected)
 
     def reset_values(self, chest_tab_config: list[int]) -> None:
         while self.all_checkboxes:
             cb = self.all_checkboxes.pop()
             self._layout.removeWidget(cb)
             cb.deleteLater()
-        for x in range(self.model.max_stash_tabs):
+        for x in range(self._tab_count()):
             stash_checkbox = CheckmarkCheckBox(self)
             stash_checkbox.setText(str(x + 1))
             self.all_checkboxes.append(stash_checkbox)

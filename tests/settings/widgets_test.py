@@ -1,4 +1,4 @@
-from src.settings import GeneralModel, MoveItemsType
+from src.settings import MoveItemsType
 from src.settings.widgets import QChestTabWidget, SegmentedControl
 
 
@@ -9,8 +9,7 @@ def test_chest_tab_widget_saves_checked_tabs(qapp) -> None:
         saved.append(value)
         return True
 
-    model = GeneralModel(max_stash_tabs=6, check_chest_tabs=[0])
-    widget = QChestTabWidget(model, save)
+    widget = QChestTabWidget(lambda: 6, [0], save)
     assert len(widget.all_checkboxes) == 6
 
     widget.all_checkboxes[2].setChecked(True)

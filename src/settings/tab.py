@@ -1,8 +1,9 @@
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -24,8 +25,6 @@ from src.settings.controls import create_control, prompt_restart, reset_control
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-    from pydantic import BaseModel
 
     from src.settings.types import SettingValue
     from src.type_aliases import JsonObject
@@ -53,11 +52,14 @@ class SettingRow:
 
 
 class ConfigTab(QWidget):
+    settings_changed = pyqtSignal(frozenset)
+
     def __init__(self, theme_changed_callback: Callable[[], None] | None = None) -> None:
         super().__init__()
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.theme_changed_callback = theme_changed_callback
         self._settings = get_settings()
+        self._saving = False
         self.rows: dict[tuple[str, str], SettingRow] = {}
         self._group_boxes: dict[str, QGroupBox] = {}
         self._pages: dict[str, QVBoxLayout] = {}
@@ -101,6 +103,23 @@ class ConfigTab(QWidget):
         action_hbox.addWidget(reset_button)
         action_hbox.addStretch()
         layout.addWidget(action_bar)
+        # Another thread can reload the settings, so the signal moves the update to the GUI thread.
+        listener = self.settings_changed.emit
+        self.settings_changed.connect(self._show_changed_settings)
+        self._settings.register_change_listener(listener)
+        self.destroyed.connect(partial(self._settings.unregister_change_listener, listener))
+
+    def _show_changed_settings(self, changed_keys: frozenset[str]) -> None:
+        if self._saving:
+            return
+        if "general.max_stash_tabs" in changed_keys:
+            changed_keys |= {"general.check_chest_tabs"}
+        models = self._settings.section_models
+        for changed in changed_keys:
+            section, key = changed.split(".", 1)
+            self._reset_control(section, key, getattr(models[section], key))
+        if self.theme_changed_callback and changed_keys & {f"general.{key}" for key in THEME_KEYS}:
+            self.theme_changed_callback()
 
     def _build_sections(self) -> None:
         categories_map = {}
@@ -113,7 +132,7 @@ class ConfigTab(QWidget):
                 if meta.get(HIDE_FROM_GUI_KEY):
                     continue
                 cat = meta[CATEGORY_KEY]
-                categories_map.setdefault(cat, []).append((model, section, key, val, meta))
+                categories_map.setdefault(cat, []).append((section, key, val, meta))
         for cat_name in SettingsCategory:
             settings_list = categories_map.get(cat_name)
             if not settings_list:
@@ -123,8 +142,8 @@ class ConfigTab(QWidget):
             grid = QGridLayout(gb)
             grid.setColumnStretch(0, 1)
             grid.setColumnStretch(2, 1)
-            for model, section, key, val, meta in settings_list:
-                self._add_setting_row(grid, gb, model, section, key, val, meta)
+            for section, key, val, meta in settings_list:
+                self._add_setting_row(grid, gb, section, key, val, meta)
             layout.addWidget(gb)
             self._group_boxes[cat_name] = gb
 
@@ -143,14 +162,7 @@ class ConfigTab(QWidget):
         return layout
 
     def _add_setting_row(
-        self,
-        grid: QGridLayout,
-        group: QGroupBox,
-        model: BaseModel,
-        section: str,
-        key: str,
-        val: SettingValue,
-        meta: JsonObject,
+        self, grid: QGridLayout, group: QGroupBox, section: str, key: str, val: SettingValue, meta: JsonObject
     ) -> None:
         title = str(meta["title"])
         description = str(meta["description"])
@@ -166,7 +178,7 @@ class ConfigTab(QWidget):
         desc_lbl.setWordWrap(True)
         label_vbox.addWidget(title_lbl)
         label_vbox.addWidget(desc_lbl)
-        control = create_control(model, section, key, val, bool(meta.get(IS_HOTKEY_KEY)), self.save)
+        control = create_control(section, key, val, bool(meta.get(IS_HOTKEY_KEY)), self.save)
         if key.startswith("filter_"):
             control.setToolTip(description)
         row = grid.rowCount()
@@ -174,7 +186,8 @@ class ConfigTab(QWidget):
         grid.addWidget(control, row, 2, Qt.AlignmentFlag.AlignTop)
         self.rows[section, key] = SettingRow(section, key, title, description, label_container, control, group)
 
-    def save(self, model: BaseModel, section: str, key: str, value: SettingValue) -> bool:
+    def save(self, section: str, key: str, value: SettingValue) -> bool:
+        model = self._settings.section_models[section]
         previous = getattr(model, key)
         values = model.model_dump(mode="python")
         values[key] = value
@@ -189,7 +202,11 @@ class ConfigTab(QWidget):
                 f"\n\n{error}",
             )
             return False
-        self._settings.save_value(section, key, value)
+        self._saving = True
+        try:
+            self._settings.save_value(section, key, value)
+        finally:
+            self._saving = False
         if str(previous) == str(value):
             return True
         if key == "max_stash_tabs" and isinstance(model, GeneralModel):
@@ -228,8 +245,8 @@ class ConfigTab(QWidget):
             gb.setVisible(any(not row.label.isHidden() for row in self.rows.values() if row.group is gb))
 
     def show_tab(self) -> None:
-        for section, model in self._settings.section_models.items():
-            self._reset_section(model, section)
+        for section in self._settings.section_models:
+            self._reset_section(section)
 
     def reset_button_click(self) -> None:
         current_item = self.nav_list.currentItem()
@@ -264,15 +281,14 @@ class ConfigTab(QWidget):
 
     def _reset_current_category(self, category_name: str) -> None:
         group = self._group_boxes[category_name]
-        models = self._settings.section_models
         sections: set[str] = set()
         for row in self.rows.values():
             if row.group is group:
                 self._settings.reset_field(row.section, row.key)
                 sections.add(row.section)
         for section in sections:
-            self._reset_section(models[section], section)
+            self._reset_section(section)
 
-    def _reset_section(self, model: BaseModel, section: str) -> None:
-        for key, value in model:
+    def _reset_section(self, section: str) -> None:
+        for key, value in self._settings.section_models[section]:
             self._reset_control(section, key, value)
