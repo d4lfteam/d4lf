@@ -5,7 +5,7 @@ import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import count
-from typing import TYPE_CHECKING, cast, override
+from typing import TYPE_CHECKING, TextIO, cast, override
 
 import yaml
 from pydantic import ValidationError
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from src.type_aliases import YamlScalar, YamlValue
 
 LOGGER = logging.getLogger(__name__)
+NEW_PROFILE_EXCLUDE = {"name", "Sigils"}
 
 if TYPE_CHECKING or not yaml.__with_libyaml__:
     from yaml import SafeDumper, SafeLoader
@@ -94,14 +95,24 @@ class ProfileDocumentStore:
 
     def load(self, path: pathlib.Path | str) -> LoadedProfile:
         profile_path = pathlib.Path(path)
-        profile_name = profile_path.stem.replace("_", " ")
+        with profile_path.open(encoding="utf-8") as file:
+            return LoadedProfile(path=profile_path, profile=self._parse(profile_path, file))
+
+    def validate_new(self, *, file_name: str, profile: ProfileModel) -> None:
+        save_path = self._new_profile_path(file_name)
+        self._parse(save_path, to_yaml_str(profile, exclude_defaults=not self.full_dump, exclude=NEW_PROFILE_EXCLUDE))
+
+    def _new_profile_path(self, file_name: str) -> pathlib.Path:
+        return self.profiles_dir / f"{normalize_profile_file_name(file_name)}.yaml"
+
+    @staticmethod
+    def _parse(profile_path: pathlib.Path, source: TextIO | str) -> ProfileModel:
         try:
-            with profile_path.open(encoding="utf-8") as f:
-                loader = UniqueKeyLoader(f)
-                try:
-                    config = loader.get_single_data()
-                finally:
-                    loader.dispose()
+            loader = UniqueKeyLoader(source)
+            try:
+                config = loader.get_single_data()
+            finally:
+                loader.dispose()
         except yaml.YAMLError as exc:
             msg = f"Error in the YAML file {profile_path}: {exc}"
             raise ProfileYamlError(msg) from exc
@@ -114,11 +125,9 @@ class ProfileDocumentStore:
             raise ProfileValidationError(msg)
 
         try:
-            profile = ProfileModel(name=profile_name, **config)
+            return ProfileModel(name=profile_path.stem.replace("_", " "), **config)
         except ValidationError as exc:
             raise _profile_validation_error(profile_path, exc) from exc
-
-        return LoadedProfile(path=profile_path, profile=profile)
 
     def save_existing(
         self, *, loaded: LoadedProfile, profile: ProfileModel, source: str, backup_original: bool = False
@@ -132,10 +141,12 @@ class ProfileDocumentStore:
         return self._write_profile(save_path=save_path, profile=profile, source=source, exclude={"name"})
 
     def save_new(self, *, file_name: str, profile: ProfileModel, source: str, overwrite: bool = True) -> SavedProfile:
-        normalized_file_name = normalize_profile_file_name(file_name)
-        save_path = self.profiles_dir / f"{normalized_file_name}.yaml"
         return self._write_profile(
-            save_path=save_path, profile=profile, source=source, exclude={"name", "Sigils"}, overwrite=overwrite
+            save_path=self._new_profile_path(file_name),
+            profile=profile,
+            source=source,
+            exclude=NEW_PROFILE_EXCLUDE,
+            overwrite=overwrite,
         )
 
     def _write_profile(

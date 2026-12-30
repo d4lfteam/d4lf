@@ -2,16 +2,27 @@ import dataclasses
 import logging
 from typing import TYPE_CHECKING
 
-from src.importing import ImportRequest, ImportResult, assemble_profile_file_name
+from src.importing import ImportRequest, ImportResult, ImportSourceError, assemble_profile_file_name
 from src.importing.filters import named_filters
 from src.importing.paragon import build_paragon_profile_payload
 from src.importing.profiles import add_to_profiles
-from src.profiles import CharmFilterModel, ItemFilterModel, ProfileDocumentStore, ProfileModel, SealFilterModel
+from src.profiles import (
+    CharmFilterModel,
+    ItemFilterModel,
+    ProfileDocumentError,
+    ProfileDocumentStore,
+    ProfileModel,
+    SealFilterModel,
+)
 
 if TYPE_CHECKING:
     from src.type_aliases import JsonObject
 
 LOGGER = logging.getLogger(__name__)
+
+
+class InvalidImportError(ImportSourceError):
+    pass
 
 
 @dataclasses.dataclass(slots=True)
@@ -38,8 +49,7 @@ class ExtractedBuild:
 
 def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -> ImportResult:
     options = request.options
-    saved_file_names: list[str] = []
-    profiles: list[ProfileModel] = []
+    profiles: dict[str, ProfileModel] = {}
     overwrite = not any(variant.omitted_unknown_unique for variant in build.variants)
 
     for index, variant in enumerate(build.variants):
@@ -67,7 +77,7 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
             )
             file_name = base_file_name
             suffix = 2
-            while file_name in saved_file_names:
+            while file_name in profiles:
                 file_name = f"{base_file_name}_{suffix}"
                 suffix += 1
 
@@ -85,11 +95,21 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
                     variant.name or build.build_header or build.class_name,
                 )
 
-        saved = ProfileDocumentStore.default().save_new(
-            file_name=file_name, profile=profile, source=source_url, overwrite=overwrite
-        )
-        saved_file_names.append(saved.file_name)
-        profiles.append(profile)
+        profiles[file_name] = profile
+
+    store = ProfileDocumentStore.default()
+    # Check the whole batch before the first write, so a bad variant leaves existing profiles alone.
+    for file_name, profile in profiles.items():
+        try:
+            store.validate_new(file_name=file_name, profile=profile)
+        except ProfileDocumentError as error:
+            message = f"Nothing was imported because {file_name} would not load. Please report this build. {error}"
+            LOGGER.error(message)
+            raise InvalidImportError(message) from error
+    saved_file_names = [
+        store.save_new(file_name=file_name, profile=profile, source=source_url, overwrite=overwrite).file_name
+        for file_name, profile in profiles.items()
+    ]
 
     if options.add_to_profiles:
         for saved_file_name in saved_file_names:
@@ -99,6 +119,6 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
     return ImportResult(
         source_name=build.source_name,
         selected_variant=build.variants[0].name,
-        profile=profiles[0],
+        profile=next(iter(profiles.values())),
         saved_file_names=tuple(saved_file_names),
     )
