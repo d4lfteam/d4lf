@@ -21,7 +21,7 @@ def mouse(mocker):
         mocker.patch.object(module, "is_window_foreground", return_value=True)
         mocker.patch.object(module, "window_to_monitor", side_effect=lambda p: p)
     mocker.patch.object(stash_module.time, "sleep")
-    mocker.patch.object(stash_module, "abs_window_to_monitor", side_effect=lambda p: p)
+    mocker.patch.object(inventory_module, "abs_window_to_monitor", side_effect=lambda p: p)
     mouse = mocker.patch.object(stash_module, "Mouse")
     mocker.patch.object(inventory_module, "Mouse", mouse)
     mouse.get_position.return_value = 100, 200
@@ -82,7 +82,7 @@ def test_tab_timeout_prevents_work_on_previous_tab(mocker, mouse):
 def test_read_slot_requires_matching_fresh_messages(mocker, mouse):
     stash = Stash()
     mouse.at.return_value = True
-    publisher = stash_module.tts_items
+    publisher = inventory_module.tts_items
     slot = ItemSlot(center=(100, 200))
 
     def move(x, y):
@@ -91,7 +91,7 @@ def test_read_slot_requires_matching_fresh_messages(mocker, mouse):
 
     mouse.move_direct.side_effect = move
     helm = Item(name="helm")
-    parse = mocker.patch.object(stash_module, "parse_item_text", return_value=helm)
+    parse = mocker.patch.object(inventory_module, "parse_item_text", return_value=helm)
     assert stash.read_slot(slot) == helm
     assert parse.call_count == 2
     parse.side_effect = [helm, Item(name="boots")]
