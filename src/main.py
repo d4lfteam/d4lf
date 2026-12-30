@@ -68,8 +68,12 @@ def hide_console() -> None:
 
 
 def _configure_logging(*, stdout: bool, buffer_startup: bool = False) -> None:
-    src.logger.setup(log_level="DEBUG", enable_stdout=stdout, buffer_startup=buffer_startup)
-    src.logger.apply_settings(get_settings().advanced_options)
+    src.logger.setup(enable_stdout=False, buffer_startup=buffer_startup)
+    # A settings error goes to the log file with its traceback. The console only gets the short message from run().
+    advanced_options = get_settings().advanced_options
+    if stdout:
+        src.logger.add_console()
+    src.logger.apply_settings(advanced_options)
 
 
 def run() -> int:

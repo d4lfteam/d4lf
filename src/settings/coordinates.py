@@ -5,12 +5,10 @@ import cv2
 import numpy as np
 
 from src.settings.constants import BASE_DIR
-from src.settings.loader import IniConfigLoader
 from src.settings.models.ui import UiOffsetsModel, UiPosModel, UiRoiModel
 from src.settings.types import Template
 
 LOGGER = logging.getLogger("d4lf")
-TAB_SLOTS_COORDS = {6: np.array([300, 284, 800, 102]), 7: np.array([240, 292, 930, 106])}
 
 POSITIONS = (
     (3840, 2160),
@@ -59,7 +57,8 @@ POSITIONS = (
         slots_5x10=np.array([92, 538, 1224, 972]),
         sort_icon=np.array([2440, 1332, 126, 124]),
         stash_menu_icon=np.array([592, 144, 218, 96]),
-        tab_slots=TAB_SLOTS_COORDS[IniConfigLoader().general.max_stash_tabs],
+        tab_slots_6=np.array([300, 284, 800, 102]),
+        tab_slots_7=np.array([240, 292, 930, 106]),
     ),
 )
 

@@ -171,9 +171,9 @@ class ProfileTab(QWidget):
         self.model_editor = ProfileEditor(loaded_profile)
         self.scrollable_layout.addWidget(self.model_editor)
 
-    def save_yaml(self) -> None:
+    def save_yaml(self) -> bool:
         if self.model_editor is None:
-            return
+            return False
         loaded_profile = self.model_editor.loaded_profile
         model = self.model_editor.get_current_model()
         try:
@@ -181,18 +181,19 @@ class ProfileTab(QWidget):
             coerced = validated_model != model
             if coerced and not self._confirm_coerced_save():
                 QMessageBox.information(self, "Info", "Profile not saved.")
-                return
+                return False
             self.session.save(loaded_profile, validated_model)
         # An exception escaping a Qt slot aborts the app and would lose the unsaved edits.
         except Exception as error:
             LOGGER.exception("Failed to save profile")
             QMessageBox.critical(self, "Error", f"Failed to save profile: {error}")
-            return
+            return False
         QMessageBox.information(self, "Info", f"Profile saved successfully to {loaded_profile.path.name}")
         if coerced:
             self._set_model_editor(LoadedProfile(path=loaded_profile.path, profile=validated_model))
         else:
             self.model_editor.mark_saved()
+        return True
 
     def _confirm_coerced_save(self) -> bool:
         reply = QMessageBox.warning(
@@ -213,5 +214,5 @@ class ProfileTab(QWidget):
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel,
         )
         if reply == QMessageBox.StandardButton.Yes:
-            self.save_yaml()
+            return self.save_yaml()
         return reply != QMessageBox.StandardButton.Cancel
