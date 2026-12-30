@@ -63,7 +63,7 @@ def expected_feedback(category: str, index: int) -> list[tuple[str, str]] | None
     colors = get_filter_colors()
     matched = colors.matched
     match category, index:
-        case "equipment", 1 | 2 | 18:
+        case "equipment", 1 | 2 | 18 | 28 | 29:
             return [("Mythics always kept", matched)]
         case "equipment", 3 | 9 | 10 | 12 | 16 | 19 | 24:
             return [("profile.Armor", matched), ("  - maximum_life", matched)]
