@@ -39,8 +39,10 @@ def window(qapp: QApplication) -> _Window:
 
 @pytest.fixture
 def dashboard(window: _Window, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ActivityLogWidget:
-    monkeypatch.setattr(get_settings(), "user_dir", tmp_path)
-    monkeypatch.setattr(get_settings(), "_change_listeners", [])
+    settings = get_settings()
+    monkeypatch.setattr(settings, "user_dir", tmp_path)
+    monkeypatch.setattr(settings, "_change_listeners", [])
+    settings.load(notify=False)
     dashboard = ActivityLogWidget(cast("UnifiedMainWindow", window))
     window.setCentralWidget(dashboard)
     window.resize(1000, 800)
@@ -64,6 +66,16 @@ def test_hotkeys_refresh_when_advanced_settings_change(
     assert "CTRL+F1" not in _badges(dashboard)
     dashboard._on_config_changed(["advanced_options.run_vision_mode"])
     assert "CTRL+F1" in _badges(dashboard)
+
+
+def test_settings_changed_before_startup_show_the_new_hotkeys(window, tmp_path, monkeypatch) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "user_dir", tmp_path)
+    monkeypatch.setattr(settings, "_change_listeners", [])
+    settings.load(notify=False)
+    (tmp_path / "params.ini").write_text("[advanced_options]\nrun_vision_mode = ctrl+f9\n", encoding="utf-8")
+
+    assert "CTRL+F9" in _badges(ActivityLogWidget(window))
 
 
 def test_collapsed_log_can_be_restored(qapp: QApplication, dashboard: ActivityLogWidget) -> None:
