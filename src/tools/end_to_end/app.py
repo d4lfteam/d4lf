@@ -16,6 +16,7 @@ from src.settings import BASE_DIR, get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Generator
+    from types import TracebackType
 
     from src.settings import VisionModeType
 
@@ -84,7 +85,9 @@ class App:
     def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_: object) -> None:
+    def __exit__(
+        self, _type: type[BaseException] | None, _error: BaseException | None, _traceback: TracebackType | None
+    ) -> None:
         # The exit hotkey also kills other D4LF Python processes, including this benchmark.
         self.process.kill()
         self._launcher.wait(timeout=10)

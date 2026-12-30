@@ -46,7 +46,7 @@ Three mythic items are left out of the timings. The measured version could not r
 
 ## Run it again
 
-Stand next to the stash, open it and keep at least nine inventory slots free. Close D4LF first, since only one instance can receive the game's text. The hover tab should be full so that moved junk returns to the same slots.
+Stand next to the stash, open it and keep at least nine inventory slots free. Carry only favorites, otherwise the benchmark refuses to start. Close D4LF first, since only one instance can receive the game's text. The hover tab should be full so that moved junk returns to the same slots.
 
 ```powershell
 uv run python -m src.tools.end_to_end --filter-tabs 1 2 --tab 2 --rounds 3 --launches 5 --output e2e.json

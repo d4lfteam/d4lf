@@ -12,7 +12,7 @@ from functools import partial
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from src.settings import VisionModeType
 from src.tools.end_to_end.app import READY, App, write_config
@@ -28,6 +28,24 @@ IDLE_SECONDS = 20
 HIGHLIGHT_PASSES = 2
 FILTER_TIMEOUT = 180
 TRANSFER_TIMEOUT = 30
+
+
+class Summary(TypedDict):
+    samples: int
+    median: float
+    p95: float
+    min: float
+    max: float
+
+
+class Report(TypedDict):
+    items: dict[int, dict[str, int]]
+    feedback: dict[str, int]
+    times: dict[str, Summary]
+    marked: list[int]
+    missed: dict[str, list[int]]
+    usage: dict[str, list[Usage]]
+    samples: dict[str, list[float]]
 
 
 def pause(seconds: float) -> None:
@@ -50,9 +68,13 @@ class Benchmark:
         self.feedback: dict[Point, str] = {}
         self.marked: list[int] = []
         self.game = Game()
+        self.carried = self.game.marks(self.game.inventory)
+        if set(self.carried.values()) - {"favorite"}:
+            # The filter would mark other gear, and moving junk back could store gear that was already carried.
+            msg = "Carry only favorites in the inventory before benchmarking"
+            raise RuntimeError(msg)
         self.original = {number: self.game.open_tab(number) for number in sorted({*filter_tabs, tab})}
         self.items = self.original[tab]
-        self.carried = self.game.marks(self.game.inventory)
 
     @contextmanager
     def launch(self, home: Path) -> Generator[App]:
@@ -121,6 +143,9 @@ class Benchmark:
     def fast(self, app: App) -> None:
         matches = [slot for slot, seen in self.feedback.items() if seen in {"match", "codex upgrade"}]
         others = [slot for slot, seen in self.feedback.items() if seen not in {"match", "codex upgrade"}]
+        if not matches or not others:
+            print("Skipping Fast Vision: the hover tab needs matching and other items", flush=True)
+            return
         for sample in range(self.rounds + 1):
             print(f"Fast Vision pass {sample}", flush=True)
             with app.measure() as usage:
@@ -210,7 +235,7 @@ class Benchmark:
                         self.transfer(app)
         self.check_unchanged()
 
-    def report(self) -> dict[str, object]:
+    def report(self) -> Report:
         return {
             "items": {tab: count(marks) for tab, marks in self.original.items()},
             "feedback": count(self.feedback),
@@ -224,9 +249,9 @@ class Benchmark:
                 }
                 for name, values in self.times.items()
             },
-            "marked items after each filter run": self.marked,
+            "marked": self.marked,
             "missed": self.missed,
-            "usage": {name: [asdict(usage) for usage in values] for name, values in self.usage.items()},
+            "usage": self.usage,
             "samples": self.times,
         }
 
@@ -251,7 +276,7 @@ def main() -> None:
     try:
         benchmark.run(args.launches)
     finally:
-        args.output.write_text(json.dumps(benchmark.report(), indent=2) + "\n", encoding="utf-8")
+        args.output.write_text(json.dumps(benchmark.report(), indent=2, default=asdict) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
