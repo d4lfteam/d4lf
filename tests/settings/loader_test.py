@@ -98,6 +98,27 @@ def test_unknown_keys_are_ignored_and_left_in_the_file(loader, params) -> None:
     assert "[removed_section]\nkey = 1" in config_text
 
 
+def test_unknown_key_with_a_percent_sign_survives_load_reload_and_save(loader, params) -> None:
+    params.write_text(f"{VISION_OFF}removed_setting = 95%\n", encoding="utf-8")
+    loader.load()
+    assert loader.general.run_vision_mode_on_startup is False
+
+    params.write_text("[general]\nremoved_setting = 95%\nprofiles = alpha\n", encoding="utf-8")
+    assert loader.general.profiles == ["alpha"]
+    loader.save_value("general", "profiles", "beta")
+
+    assert "removed_setting = 95%" in params.read_text(encoding="utf-8")
+    loader.load()
+    assert loader.general.profiles == ["beta"]
+
+
+def test_recognized_keys_are_still_validated_beside_unknown_ones(loader, params) -> None:
+    params.write_text("[general]\nremoved_setting = 95%\nmax_stash_tabs = 5\n", encoding="utf-8")
+
+    with pytest.raises(SettingsLoadError, match="max_stash_tabs"):
+        loader.load()
+
+
 def test_property_access_reloads_external_changes_and_notifies(loader, params, changes) -> None:
     params.write_text(VISION_OFF, encoding="utf-8")
 

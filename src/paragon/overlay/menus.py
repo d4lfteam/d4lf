@@ -2,7 +2,7 @@ import tkinter as tk
 from itertools import groupby
 from typing import TYPE_CHECKING
 
-from src.desktop.overlay import CARD_BG, GOLD, MUTED, TEXT, create_popup
+from src.desktop import CARD_BG, GOLD, MUTED, TEXT, create_popup
 from src.paragon.overlay.widgets import SELECT_BG, TkOption, create_button, create_label, create_scroll_area
 from src.settings import BASE_DIR
 

@@ -20,7 +20,6 @@ class ActivityLogWidget(QWidget):
     def __init__(self, main_window: UnifiedMainWindow) -> None:
         super().__init__(main_window)
         self._config = get_settings()
-        self._config.register_change_listener(self._on_config_changed)
         self.setAcceptDrops(True)
 
         self.profiles = ProfileList(main_window.open_profile_editor)
@@ -74,6 +73,8 @@ class ActivityLogWidget(QWidget):
         layout.addWidget(self._splitter, stretch=1)
         layout.addWidget(self._show_log_button)
         layout.addLayout(actions)
+        # Building the controls can reload the settings, and the listener needs all of them.
+        self._config.register_change_listener(self._on_config_changed)
 
     def _create_hotkeys(self) -> QWidget:
         hotkeys = QWidget()

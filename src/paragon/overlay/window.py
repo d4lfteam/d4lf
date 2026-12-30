@@ -5,8 +5,20 @@ import threading
 import tkinter as tk
 from typing import TYPE_CHECKING, ClassVar
 
-from src.desktop import call_on_ui_thread, get_root, post_to_ui_thread
-from src.desktop.overlay import BLUE, CARD_BG, GOLD, GREEN, MUTED, TEXT, TRANSPARENT_KEY, OverlayWindow, is_descendant
+from src.desktop import (
+    BLUE,
+    CARD_BG,
+    GOLD,
+    GREEN,
+    MUTED,
+    TEXT,
+    TRANSPARENT_KEY,
+    OverlayWindow,
+    call_on_ui_thread,
+    get_root,
+    is_descendant,
+    post_to_ui_thread,
+)
 from src.paragon.overlay.data import (
     Build,
     OverlaySettings,
