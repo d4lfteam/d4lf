@@ -1,74 +1,35 @@
-import logging
-import threading
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
 
-import httpx2
-
-from src.overlay.settings import save_settings
-
-if TYPE_CHECKING:
-    from src.overlay.settings import InfoSettings
-
-LOGGER = logging.getLogger(__name__)
-
-# Diablo 4 Helltides cycle every hour: 55 minutes active, 5 minutes break.
-HELLTIDE_INTERVAL = timedelta(hours=1)
-HELLTIDE_DURATION = timedelta(minutes=55)
-WB_INTERVAL = timedelta(hours=3.5)
-LEGION_INTERVAL = timedelta(minutes=25)
+# Events run on fixed clocks, so the start of any past event predicts all later ones.
+WORLD_BOSS_REFERENCE = datetime(2026, 12, 1, 19, 30, tzinfo=UTC)
+WORLD_BOSS_INTERVAL = timedelta(hours=3.5)
 LEGION_REFERENCE = datetime(2024, 1, 1, tzinfo=UTC)
+LEGION_INTERVAL = timedelta(minutes=25)
+# Base game Helltides start every hour on the hour, Nahantu/Skovos ones every other hour on the half hour.
+HELLTIDE_REFERENCE = datetime(2024, 1, 1, tzinfo=UTC)
+HELLTIDE_INTERVAL = timedelta(hours=1)
+EXPANSION_HELLTIDE_REFERENCE = datetime(2026, 12, 1, 17, 30, tzinfo=UTC)
+EXPANSION_HELLTIDE_INTERVAL = timedelta(hours=2)
+HELLTIDE_DURATION = timedelta(minutes=55)
 
 
-def _until_next(reference: datetime, interval: timedelta, now: datetime) -> timedelta:
-    return reference - now if reference > now else interval - (now - reference) % interval
+def until_world_boss(now: datetime) -> timedelta:
+    return WORLD_BOSS_INTERVAL - (now - WORLD_BOSS_REFERENCE) % WORLD_BOSS_INTERVAL
 
 
-class EventSchedule:
-    def __init__(self, settings: InfoSettings) -> None:
-        self._settings = settings
-        self._legion = LEGION_REFERENCE
-        self._helltide: datetime | None = None
+def until_legion(now: datetime) -> timedelta:
+    return LEGION_INTERVAL - (now - LEGION_REFERENCE) % LEGION_INTERVAL
 
-    def refresh(self) -> None:
-        threading.Thread(target=self.fetch, daemon=True).start()
 
-    def fetch(self) -> None:
-        try:
-            with httpx2.Client(timeout=10) as client:
-                response = client.get("https://helltides.com/api/schedule")
-            response.raise_for_status()
-            data = response.json()
-            now = datetime.now(UTC)
+def _until_change(reference: datetime, interval: timedelta, now: datetime) -> tuple[timedelta, bool]:
+    elapsed = (now - reference) % interval
+    active = elapsed < HELLTIDE_DURATION
+    return (HELLTIDE_DURATION if active else interval) - elapsed, active
 
-            world_bosses = [(datetime.fromisoformat(wb["startTime"]), wb["boss"]) for wb in data.get("world_boss", [])]
-            if upcoming := [wb for wb in world_bosses if wb[0] > now]:
-                self._settings.wb_reference, boss = min(upcoming)
-                save_settings(self._settings, "wb_reference")
-                LOGGER.info(f"Auto-synced World Boss: {boss} at {self._settings.wb_reference}")
 
-            legions = [datetime.fromisoformat(legion["startTime"]) for legion in data.get("legion", [])]
-            if upcoming_legion := min((start for start in legions if start > now), default=None):
-                self._legion = upcoming_legion
-                LOGGER.info(f"Auto-synced Legion: {upcoming_legion}")
+def helltide(now: datetime) -> tuple[timedelta, bool]:
+    return _until_change(HELLTIDE_REFERENCE, HELLTIDE_INTERVAL, now)
 
-            helltides = [datetime.fromisoformat(ht["startTime"]) for ht in data.get("helltide", [])]
-            if latest_start := max((dt for dt in helltides if dt <= now), default=None) or min(helltides, default=None):
-                self._helltide = latest_start
-                LOGGER.info(f"Auto-synced Helltide: {latest_start}")
-        except (httpx2.HTTPError, KeyError, TypeError, ValueError) as e:
-            LOGGER.error(f"Failed to auto-sync from helltides.com: {e}")
 
-    def world_boss(self, now: datetime) -> timedelta:
-        return _until_next(self._settings.wb_reference, WB_INTERVAL, now)
-
-    def legion(self, now: datetime) -> timedelta:
-        return _until_next(self._legion if self._legion > now else LEGION_REFERENCE, LEGION_INTERVAL, now)
-
-    def helltide(self, now: datetime) -> tuple[timedelta, bool]:
-        start = self._helltide or now.replace(minute=0, second=0, microsecond=0)
-        if start > now:
-            return start - now, False
-        elapsed = (now - start) % HELLTIDE_INTERVAL
-        active = elapsed < HELLTIDE_DURATION
-        return (HELLTIDE_DURATION if active else HELLTIDE_INTERVAL) - elapsed, active
+def expansion_helltide(now: datetime) -> tuple[timedelta, bool]:
+    return _until_change(EXPANSION_HELLTIDE_REFERENCE, EXPANSION_HELLTIDE_INTERVAL, now)

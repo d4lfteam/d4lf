@@ -7,7 +7,6 @@ from src.desktop.overlay import GREEN, MUTED, TEXT
 from src.loot import get_filter_colors
 from src.overlay import menu as menu_module
 from src.overlay.menu import FONT_CHOICES
-from src.overlay.schedule import EventSchedule
 from src.overlay.settings import load_settings
 from tests.conftest import button, click, press_escape, widgets
 
@@ -89,13 +88,9 @@ def test_radio_choices_are_saved_and_reopen_the_menu(overlay: BossTimerOverlay) 
     assert overlay.font.cget("family") == load_settings().font_family == "Arial"
 
 
-def test_appearance_actions_reopen_the_menu_at_the_same_position(
-    overlay: BossTimerOverlay, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    refreshed: list[bool] = []
-    monkeypatch.setattr(EventSchedule, "refresh", lambda _: refreshed.append(True))
+def test_appearance_actions_reopen_the_menu_at_the_same_position(overlay: BossTimerOverlay) -> None:
     click(overlay, "Orientation: Horizontal", "Increase Size (+)", "Increase Size (+)", "Decrease Size (-)")
-    click(overlay, "Lock Position", "Refresh Timers Now")
+    click(overlay, "Lock Position")
 
     saved = load_settings()
     assert (saved.orientation, saved.font_size, saved.locked) == ("vertical", 16, True)
@@ -104,7 +99,6 @@ def test_appearance_actions_reopen_the_menu_at_the_same_position(
     assert "Orientation: Vertical" in _texts(_menus(overlay)[0])
     assert _menus(overlay)[0].winfo_x() == 320
     assert button(overlay, "Lock Position").cget("fg") == get_filter_colors().matched
-    assert refreshed == [True]
 
 
 def test_exp_bar_position_can_be_picked_and_reset(overlay: BossTimerOverlay, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -62,7 +62,6 @@ class SettingsMenu:
         self._button(popup, "Decrease Size (-)", self._reopen_after(lambda: self._change_size(-2)), font=plain)
         self._submenu(popup, "Font", self._build_fonts)
         _separator(popup)
-        self._button(popup, "Refresh Timers Now", self._reopen_after(overlay.schedule.refresh), font=plain)
         lock_fg = self._matched if settings.locked else TEXT
         self._button(popup, "Lock Position", self._reopen_after(self._toggle_lock), font=plain, fg=lock_fg)
         self._button(popup, "Close Overlay", overlay.destroy, font=plain)

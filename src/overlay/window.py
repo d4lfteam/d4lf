@@ -18,7 +18,7 @@ from src.desktop import (
 )
 from src.loot import get_filter_colors
 from src.overlay.menu import SettingsMenu
-from src.overlay.schedule import EventSchedule
+from src.overlay.schedule import expansion_helltide, helltide, until_legion, until_world_boss
 from src.overlay.settings import InfoSettings, load_settings, save_settings
 from src.overlay.statistics import SessionStats, StatsSnapshot
 from src.overlay.tracking import InventoryExpTracker
@@ -65,7 +65,6 @@ class BossTimerOverlay(OverlayWindow):
     def __init__(self, parent: tk.Misc) -> None:
         super().__init__(parent, "D4LF Boss Timer")
         self.settings = settings = load_settings()
-        self.schedule = EventSchedule(settings)
         self.font = Font(self, family=settings.font_family, size=settings.font_size, weight="bold")
         self._stats = stats = SessionStats()
         self._gold_initialized = settings.capture_gold_stats and stats.last_gold is not None
@@ -85,7 +84,6 @@ class BossTimerOverlay(OverlayWindow):
 
         self._update_timers()
         stats.subscribe(self._publish_stats)
-        self.schedule.refresh()
 
     @override
     def destroy(self) -> None:
@@ -106,6 +104,7 @@ class BossTimerOverlay(OverlayWindow):
         self._world_boss = _Row(frame, self.font, wb_fg, ("World Boss:", "--:--:--"))
         self._legion = _Row(frame, self.font, exp_fg, ("Legion:", "--:--:--"))
         self._helltide = _Row(frame, self.font, helltide_fg, ("Helltide:", "--:--:--"))
+        self._expansion_helltide = _Row(frame, self.font, helltide_fg, ("Nahantu/Skovos Helltide:", "--:--:--"))
         gold_values = ("Pending", f"{self._stats.total_gold:,}") if self.settings.capture_gold_stats else ("0", "0")
         exp_values = ("Pending", f"{self._stats.total_exp:,}") if self.settings.capture_exp_stats else ("0", "0")
         self._gold = _Row(frame, self.font, gold_fg, ("GPH:", gold_values[0]), ("Gained:", gold_values[1]))
@@ -128,6 +127,7 @@ class BossTimerOverlay(OverlayWindow):
             (self._world_boss, [settings.show_wb]),
             (self._legion, [settings.show_legion]),
             (self._helltide, [settings.show_ht]),
+            (self._expansion_helltide, [settings.show_ht]),
             (self._gold, [gold and settings.show_gph, gold and settings.show_total_gold]),
             (self._exp, [exp and settings.show_eph, exp and settings.show_total_exp]),
             (self._level, [exp and settings.show_t2l, exp and settings.show_next_scan]),
@@ -195,10 +195,13 @@ class BossTimerOverlay(OverlayWindow):
         now = datetime.now(UTC)
         self._flash_toggle = not self._flash_toggle
         matched = get_filter_colors().matched
-        helltide, active = self.schedule.helltide(now)
-        self._show_timer(self._world_boss, self.schedule.world_boss(now), matched)
-        self._show_timer(self._legion, self.schedule.legion(now), matched)
-        self._show_timer(self._helltide, helltide, PROGRESS_YELLOW if active else matched, 300 if active else 60)
+        self._show_timer(self._world_boss, until_world_boss(now), matched)
+        self._show_timer(self._legion, until_legion(now), matched)
+        for row, (remaining, active) in (
+            (self._helltide, helltide(now)),
+            (self._expansion_helltide, expansion_helltide(now)),
+        ):
+            self._show_timer(row, remaining, PROGRESS_YELLOW if active else matched, 300 if active else 60)
         self._level.values[1].config(text=self._next_scan_text())
         self._timer_id = self.after(250, self._update_timers)
 

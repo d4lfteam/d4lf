@@ -119,9 +119,9 @@ board lines; the position is saved. Use borderless windowed mode if the overlay 
 ![Vertical info panel](assets/readme/infopanel_vert.png)
 ![Horizontal info panel](assets/readme/infopanel_hort.png)
 
-Toggle with F6 (Settings > Hotkeys). It shows World Boss, Legion, and Helltide timers synced from
-[helltides.com](https://helltides.com) and session gold and experience rates. Drag to move it; right-click for
-options such as locking, layout, size, font, and which stats to track.
+Toggle with F6 (Settings > Hotkeys). It shows World Boss, Legion, and Helltide timers calculated from their fixed
+in-game schedules, including the second Helltide in Nahantu/Skovos, and session gold and experience rates. Drag to move
+it; right-click for options such as locking, layout, size, font, and which stats to track.
 
 Gold and experience are read through TTS. Gold tracking starts when you open the inventory. Experience tracking starts
 when you hover the experience bar, or automatically on inventory open if enabled, using the bar position set under
