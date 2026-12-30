@@ -303,3 +303,17 @@ def test_import_maps_talisman_charms_and_seal(page, profile_store) -> None:
     assert seal.rarities == [ItemRarity.Legendary]
     assert [affix.name for affix in seal.affix_pool[0].count] == ["damage"]
     assert not second.seals
+
+
+@pytest.mark.parametrize(("rarity", "expected"), [("", []), ("rare", [[ItemRarity.Rare]])])
+def test_charm_without_any_criteria_is_skipped(page, profile_store, rarity, expected) -> None:
+    page.catalog["items"] = [
+        _item("item-chest", "Chest", "legendary", "Chest Armor"),
+        _item("item-charm", "Fer of the Unreleased Set", rarity, "Charm", "Talisman_Charm.itm"),
+    ]
+    gear = [_gear_piece("chest", "item-chest", "affix-armor")]
+    talisman = {"charms": ["Talisman_Charm"], "charmAffixes": [[]], "charmAffixValues": [[]], "charmAffixGreater": [[]]}
+    page.show("barbarian", {"gear": gear, "talisman": talisman})
+
+    charms = [charm for group in page.run().profile.charms for charm in group.root.values()]
+    assert [charm.rarities for charm in charms] == expected

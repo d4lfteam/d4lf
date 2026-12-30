@@ -1,7 +1,7 @@
 import tkinter as tk
 from typing import TYPE_CHECKING
 
-from src.desktop.overlay import TRANSPARENT_KEY
+from src.desktop import TRANSPARENT_KEY
 from src.paragon.transform import GRID
 
 if TYPE_CHECKING:

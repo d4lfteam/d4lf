@@ -42,6 +42,10 @@ def _warn_duplicate(parent: QWidget, list_name: str) -> None:
     QMessageBox.warning(parent, "Warning", f"Sigil already exist in {list_name}. You can modify the existing one.")
 
 
+def _rules(sigils: SigilFilterModel, list_name: SigilList) -> list[SigilConditionModel]:
+    return sigils.whitelist if list_name == "whitelist" else sigils.blacklist
+
+
 class CreateSigil(QDialog):
     def __init__(self, sigils: SigilFilterModel) -> None:
         super().__init__()
@@ -78,17 +82,16 @@ class CreateSigil(QDialog):
     def target(self) -> SigilRuleTarget:
         return SigilRules.default().target(self.name_input.currentText(), target_type=self._kind, display=True)
 
-    def rules(self) -> list[SigilConditionModel] | None:
+    def list_name(self) -> SigilList | None:
         # The type field accepts free text, so it may name neither list.
-        return {"whitelist": self._sigils.whitelist, "blacklist": self._sigils.blacklist}.get(
-            self.type_input.currentText()
-        )
+        names: dict[str, SigilList] = {"whitelist": "whitelist", "blacklist": "blacklist"}
+        return names.get(self.type_input.currentText())
 
     @override
     def accept(self) -> None:
-        name = self.target().name
-        if any(rule.name == name for rule in self.rules() or []):
-            _warn_duplicate(self, self.type_input.currentText())
+        name, list_name = self.target().name, self.list_name()
+        if list_name is not None and any(rule.name == name for rule in _rules(self._sigils, list_name)):
+            _warn_duplicate(self, list_name)
             return
         super().accept()
 
@@ -221,11 +224,8 @@ class SigilsTab(QWidget):
             container.first_expansion.connect(partial(self._populate, list_name))
             main_layout.addWidget(container)
 
-    def _rules(self, list_name: SigilList) -> list[SigilConditionModel]:
-        return self.sigil_model.whitelist if list_name == "whitelist" else self.sigil_model.blacklist
-
     def _populate(self, list_name: SigilList) -> None:
-        for rule in self._rules(list_name):
+        for rule in _rules(self.sigil_model, list_name):
             self._add_widget(list_name, rule)
 
     def _add_widget(self, list_name: SigilList, rule: SigilConditionModel) -> None:
@@ -237,17 +237,16 @@ class SigilsTab(QWidget):
         dialog = CreateSigil(self.sigil_model)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        rules = dialog.rules()
-        if rules is None:
+        list_name = dialog.list_name()
+        if list_name is None:
             return
         rule = SigilConditionModel(name=dialog.target().name)
-        rules.append(rule)
-        list_name: SigilList = "whitelist" if rules is self.sigil_model.whitelist else "blacklist"
+        _rules(self.sigil_model, list_name).append(rule)
         if self.containers[list_name].populated:
             self._add_widget(list_name, rule)
 
     def remove_sigil(self, list_name: SigilList) -> None:
-        rules = self._rules(list_name)
+        rules = _rules(self.sigil_model, list_name)
         kind = list_name.title()
         entries = [(SigilRules.default().target(rule.name).display, rule.name) for rule in rules]
         to_delete = select_to_delete(None, f"Delete {kind} Sigil", kind, "Select Sigils to delete:", entries)
@@ -260,6 +259,8 @@ class SigilsTab(QWidget):
         self.sigil_model.priority = SigilPriority(self.priority_combobox.currentText())
 
     def _revert_duplicate(self, list_name: SigilList, widget: SigilWidget) -> None:
-        if any(rule is not widget.sigil and rule.name == widget.sigil.name for rule in self._rules(list_name)):
+        if any(
+            rule is not widget.sigil and rule.name == widget.sigil.name for rule in _rules(self.sigil_model, list_name)
+        ):
             _warn_duplicate(self, list_name)
             widget.revert_rename()
