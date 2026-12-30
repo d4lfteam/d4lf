@@ -1209,7 +1209,7 @@
             ],
             "is_ancestral": true,
             "is_in_shop": false,
-            "item_type": "sword",
+            "item_type": "two-handed sword",
             "name": "the_grandfather",
             "original_name": "THE GRANDFATHER",
             "power": 900,
@@ -1781,6 +1781,173 @@
             "Requires Level 70Druid. Only",
             "Sell Value: 5,915 Gold",
             "Durability: 100/100",
+            "Right mouse button"
+        ]
+    },
+    {
+        "expected": {
+            "affixes": [
+                {
+                    "max_value": null,
+                    "min_value": null,
+                    "name": "maximum_resource",
+                    "text": "+27 Maximum Resource (+27)",
+                    "type": 1,
+                    "value": 27.0
+                },
+                {
+                    "max_value": 1500.0,
+                    "min_value": 1500.0,
+                    "name": "armor",
+                    "text": "+1,875 Armor [1,500] (+1,875)",
+                    "type": 3,
+                    "value": 1875.0
+                },
+                {
+                    "max_value": 2000.0,
+                    "min_value": 2000.0,
+                    "name": "maximum_life",
+                    "text": "+2,500 Maximum Life [2,000] (+2,021)",
+                    "type": 3,
+                    "value": 2500.0
+                },
+                {
+                    "max_value": 10.0,
+                    "min_value": 10.0,
+                    "name": "cooldown_reduction",
+                    "text": "17.5% Cooldown Reduction [10.0]% (+17.5%)",
+                    "type": 3,
+                    "value": 17.5
+                },
+                {
+                    "max_value": 1500.0,
+                    "min_value": 1000.0,
+                    "name": "maximum_life",
+                    "text": "+1,771 Maximum Life [1,000 - 1,500]",
+                    "type": 3,
+                    "value": 1771.0
+                }
+            ],
+            "aspect": {
+                "max_value": null,
+                "min_value": null,
+                "name": "harlequin_crest",
+                "text": "Gain +6 Rank to all Skills.",
+                "value": 6.0
+            },
+            "codex_upgrade": false,
+            "cosmetic_upgrade": false,
+            "inherent": [],
+            "is_ancestral": true,
+            "is_in_shop": false,
+            "item_type": "helm",
+            "name": "harlequin_crest",
+            "original_name": "HARLEQUIN CREST",
+            "power": 900,
+            "rarity": "mythic",
+            "seasonal_attribute": null,
+            "set": null
+        },
+        "input": [
+            "HARLEQUIN CREST",
+            "Ancestral Mythic Helm",
+            "900 Item Power",
+            "25 ( +25) Quality",
+            "2,004 Armor (+11.1% Toughness)",
+            "+27 Maximum Resource (+27)",
+            "+1,875 Armor [1,500] (+1,875)",
+            "+2,500 Maximum Life [2,000] (+2,021)",
+            "17.5% Cooldown Reduction [10.0]% (+17.5%)",
+            "+1,771 Maximum Life [1,000 - 1,500]",
+            "Gain +6 Rank to all Skills.",
+            "Empty Socket",
+            "Empty Socket",
+            "Properties lost when equipped:",
+            "+25.0% Lucky Hit Chance",
+            "+4 to Core Skills",
+            "+15.0% Critical Strike Chance",
+            "+25% Movement Speed",
+            "Mythic Power",
+            "This headdress was once worn by an assassin disguised as a court mage. Her treachery was unveiled, but not before she used its magic to curse the kings entire lineage.. - The Fall of House Aston",
+            "Requires Level 35. Account Bound. Unique Equipped",
+            "Sell Value: 115,350 Gold",
+            "Durability: 50/100. Tempers: 0/4",
+            "Right mouse button"
+        ]
+    },
+    {
+        "expected": {
+            "affixes": [
+                {
+                    "max_value": 15.0,
+                    "min_value": 15.0,
+                    "name": "attack_speed",
+                    "text": "+15.0% Attack Speed [15.0]% (-3.8%)",
+                    "type": 3,
+                    "value": 15.0
+                },
+                {
+                    "max_value": 12.0,
+                    "min_value": 12.0,
+                    "name": "critical_strike_chance",
+                    "text": "+12.0% Critical Strike Chance [12.0]% (-12.0%)",
+                    "type": 3,
+                    "value": 12.0
+                },
+                {
+                    "max_value": 12.5,
+                    "min_value": 12.5,
+                    "name": "lucky_hit_chance",
+                    "text": "+12.5% Lucky Hit Chance [12.5]% (-3.1%)",
+                    "type": 3,
+                    "value": 12.5
+                },
+                {
+                    "max_value": 2.0,
+                    "min_value": 2.0,
+                    "name": "to_core_skills",
+                    "text": "+2 to Core Skills [2] (-1)",
+                    "type": 3,
+                    "value": 2.0
+                }
+            ],
+            "aspect": {
+                "max_value": null,
+                "min_value": null,
+                "name": "ring_of_starless_skies",
+                "text": "Spending your Primary Resource reduces the Resource cost of your Skills and increases your damage by 10%[x] for 3 seconds, up to 50%[x].",
+                "value": 10.0
+            },
+            "codex_upgrade": false,
+            "cosmetic_upgrade": false,
+            "inherent": [],
+            "is_ancestral": true,
+            "is_in_shop": false,
+            "item_type": "ring",
+            "name": "ring_of_starless_skies",
+            "original_name": "RING OF STARLESS SKIES",
+            "power": 900,
+            "rarity": "mythic",
+            "seasonal_attribute": null,
+            "set": null
+        },
+        "input": [
+            "RING OF STARLESS SKIES",
+            "Ancestral Mythic Ring",
+            "900 Item Power",
+            "173 All Resist (-5.5% Toughness)",
+            "+15.0% Attack Speed [15.0]% (-3.8%)",
+            "+12.0% Critical Strike Chance [12.0]% (-12.0%)",
+            "+12.5% Lucky Hit Chance [12.5]% (-3.1%)",
+            "+2 to Core Skills [2] (-1)",
+            "Spending your Primary Resource reduces the Resource cost of your Skills and increases your damage by 10%[x] for 3 seconds, up to 50%[x].",
+            "Properties lost when equipped:",
+            "7.2% Cooldown Reduction",
+            "Socket (1)",
+            "Yours is the power to pluck the stars from the heavens with the ease of a child gathering fruit from the bough.. - Unknown",
+            "Requires Level 70. Account Bound. Unique Equipped",
+            "Sell Value: 127,181 Gold",
+            "Tempers: 3/3",
             "Right mouse button"
         ]
     }

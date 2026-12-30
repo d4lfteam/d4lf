@@ -211,9 +211,12 @@ def _create_base_item_from_tts(tts_item: list[str]) -> Item | None:
     description = _REPLACE_COMPARE_RE.sub("", lowered.replace("ancestral", "").replace("bloodied", "")).strip()
     words = description.split(" ")
     item.rarity = _get_item_rarity(words[0])
-    # Mythic items read "Mythic Unique Helm" while common ones start with their type.
-    type_index = {ItemRarity.Mythic: 2, ItemRarity.Common: 0}.get(item.rarity, 1)
-    item.item_type = GameCatalog().item_type_from_text(" ".join(words[type_index:]))
+    # Mythic items read "Mythic Helm" or "Mythic Unique Helm" while common ones start with their type.
+    type_index = 0 if item.rarity == ItemRarity.Common else 1
+    type_text = " ".join(words[type_index:])
+    if item.rarity == ItemRarity.Mythic:
+        type_text = type_text.removeprefix("unique ")
+    item.item_type = GameCatalog().item_type_from_text(type_text)
     name = correct_name(title)
     item.name = GameCatalog().bad_tts_uniques.get(name, name)
     for line in tts_item:
