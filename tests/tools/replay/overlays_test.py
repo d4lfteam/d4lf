@@ -1,12 +1,7 @@
-import sys
-
-import pytest
-
 from src.tools.replay.common import Timings
 from src.tools.replay.overlays import replay_overlays
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="Requires a desktop Tk session")
 def test_hidden_overlays_draw_each_round():
     times = Timings()
     replay_overlays(2, times)
