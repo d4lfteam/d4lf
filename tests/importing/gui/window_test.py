@@ -4,8 +4,10 @@ import pytest
 from PyQt6.QtCore import QSettings
 
 from src.importing import FilenamePart, ImportRequest, ImportResult, ImportSession, VariantMetadata
+from src.importing.filters import create_charm_filter
 from src.importing.gui import window as window_module
 from src.importing.web import validated_url
+from src.item import Affix, AffixType
 from src.profiles import ProfileModel
 
 if TYPE_CHECKING:
@@ -45,6 +47,13 @@ def test_importer_window_shows_invalid_url_hint(window) -> None:
     validated_url(ImportRequest("https://maxroll.gg/d4/tierlists"), "https://maxroll.gg/d4/planner/", hint="a planner")
 
     assert "Invalid url, please use a planner" in window.log_output.toPlainText()
+
+
+def test_importer_window_shows_reduced_greater_affixes(window) -> None:
+    names = ["strength", "maximum_life", "thorns", "armor", "all_stats"]
+    create_charm_filter([Affix(name=name, type=AffixType.greater) for name in names], require_gas=True)
+
+    assert "The build wants 5 greater affixes" in window.log_output.toPlainText()
 
 
 def test_generate_requires_url_and_filename_parts_or_custom_name(window) -> None:

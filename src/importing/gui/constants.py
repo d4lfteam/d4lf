@@ -29,6 +29,7 @@ IMPORTER_WINDOW_LOGGERS = (
     "src.importing.d4builds",
     "src.importing.d4guides",
     "src.importing.infinitybuilds",
+    "src.importing.filters",
     "src.importing.gui.support",
     "src.importing.pipeline",
     "src.importing.web.validation",

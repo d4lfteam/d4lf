@@ -3,7 +3,7 @@ import logging
 import pytest
 
 from src import automation
-from src.automation import CharInventory, ItemSlot, SlotGrid, Stash, character
+from src.automation import CharInventory, ItemSlot, SlotGrid, Stash
 from src.automation import inventory as inventory_module
 from src.automation import mouse as mouse_module
 from src.game_data import ItemRarity, ItemType
@@ -161,6 +161,7 @@ class FakeGame:
     def __init__(self) -> None:
         self.foreground = True
         self.speaks = True
+        self.late_text: list[str] = []
         self.position = 0, 0
         self.events: list[str] = []
         self.lose_focus_after: tuple[str, int] | None = None
@@ -176,7 +177,7 @@ class FakeGame:
         self.position = x, y
         self.record("move")
         if self.speaks and any(max(abs(x - left), abs(y - top)) <= 15 for left, top in self.centers):
-            tts_items.publish(["RING"])
+            tts_items.publish([self.late_text.pop() if self.late_text else "RING"])
 
 
 @pytest.fixture
@@ -191,8 +192,7 @@ def game(mocker) -> FakeGame:
     mocker.patch.object(colors, "press", side_effect=fake.record)
     mocker.patch.object(colors, "release", side_effect=lambda key: fake.events.append(f"release {key}"))
     mocker.patch.object(loot_filter.time, "sleep")
-    mocker.patch.object(character, "HOVER_TIMEOUT", 0)
-    mocker.patch.object(character, "parse_item_text", return_value=_item(ItemRarity.Rare, ItemType.Ring))
+    mocker.patch.object(inventory_module, "parse_item_text", side_effect=lambda lines: Item(name=lines[0]))
     mocker.patch.object(get_settings().general, "mark_as_favorite", True)
     mocker.patch.object(Stash, "is_open", return_value=False)
     mocker.patch.object(CharInventory, "is_open", return_value=True)
@@ -275,6 +275,15 @@ def test_items_without_new_text_are_skipped(game, should_keep) -> None:
 
     should_keep.assert_not_called()
     assert "space" not in game.events
+
+
+def test_late_text_of_another_item_is_not_used(game, should_keep, caplog) -> None:
+    game.late_text = ["AMULET"]
+
+    run_loot_filter()
+
+    assert [call.args[0].name for call in should_keep.call_args_list] == ["RING", "RING"]
+    assert "Skipping an item" in caplog.text
 
 
 def test_focus_loss_during_a_status_reset_stops_repeated_keys(game, mocker) -> None:
