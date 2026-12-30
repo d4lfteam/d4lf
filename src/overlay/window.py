@@ -5,8 +5,17 @@ from datetime import UTC, datetime, timedelta
 from tkinter.font import Font
 from typing import ClassVar, Literal, override
 
-from src.desktop import call_on_ui_thread, get_root, post_to_ui_thread
-from src.desktop.overlay import BLUE, CARD_BG, GOLD, TEXT, OverlayWindow, is_descendant
+from src.desktop import (
+    BLUE,
+    CARD_BG,
+    GOLD,
+    TEXT,
+    OverlayWindow,
+    call_on_ui_thread,
+    get_root,
+    is_descendant,
+    post_to_ui_thread,
+)
 from src.loot import get_filter_colors
 from src.overlay.menu import SettingsMenu
 from src.overlay.schedule import EventSchedule
