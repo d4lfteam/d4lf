@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from src.automation import mouse
 from src.automation.mouse import Mouse, bezier_points, ease_out_quad, human_curve
 
 if TYPE_CHECKING:
@@ -43,3 +44,21 @@ def test_absolute_mouse_uses_the_virtual_desktop(mocker):
     assert event.dwFlags & 0x4000
     assert event.dx * 5760 // 65536 - 1920 == -1200
     assert event.dy * 2360 // 65536 - 200 == 0
+
+
+@pytest.mark.parametrize(
+    ("positions", "sent"),
+    [([(300, 400)], 1), ([(10, 10), (300, 400)], 2), ([(10, 10)] * 3, 3), ([(50, 60)], 1)],
+    ids=["arrived", "dropped once", "always dropped", "moved by the user"],
+)
+def test_move_direct_resends_only_dropped_moves(mocker, positions, sent):
+    current = [(10, 10)]
+    remaining = iter(positions)
+
+    def move(_x, _y):
+        current[0] = next(remaining)
+
+    mocker.patch.object(Mouse, "get_position", side_effect=lambda: current[0])
+    injected = mocker.patch.object(mouse, "_move_mouse_abs", side_effect=move)
+    Mouse.move_direct(300, 400)
+    assert injected.call_args_list == [mocker.call(300, 400)] * sent
