@@ -8,7 +8,7 @@ LEGION_INTERVAL = timedelta(minutes=25)
 # Base game Helltides start every hour on the hour, Nahantu/Skovos ones every other hour on the half hour.
 HELLTIDE_REFERENCE = datetime(2024, 1, 1, tzinfo=UTC)
 HELLTIDE_INTERVAL = timedelta(hours=1)
-EXPANSION_HELLTIDE_REFERENCE = datetime(2026, 12, 1, 17, 30, tzinfo=UTC)
+EXPANSION_HELLTIDE_REFERENCE = datetime(2026, 12, 30, 10, 30, tzinfo=UTC)
 EXPANSION_HELLTIDE_INTERVAL = timedelta(hours=2)
 HELLTIDE_DURATION = timedelta(minutes=55)
 

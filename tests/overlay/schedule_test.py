@@ -33,7 +33,7 @@ def test_helltide_alternates_between_active_and_break(time: str, minutes: int, a
 
 @pytest.mark.parametrize(
     ("time", "minutes", "active"),
-    [("17:30", 55, True), ("18:24", 1, True), ("18:25", 65, False), ("18:30", 60, False), ("19:30", 55, True)],
+    [("10:30", 55, True), ("11:24", 1, True), ("11:25", 65, False), ("11:30", 60, False), ("12:30", 55, True)],
 )
 def test_expansion_helltide_runs_every_other_hour(time: str, minutes: int, active: bool) -> None:
     now = datetime.fromisoformat(f"2026-12-30T{time}Z")

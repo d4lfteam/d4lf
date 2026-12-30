@@ -104,7 +104,7 @@ class BossTimerOverlay(OverlayWindow):
         self._world_boss = _Row(frame, self.font, wb_fg, ("World Boss:", "--:--:--"))
         self._legion = _Row(frame, self.font, exp_fg, ("Legion:", "--:--:--"))
         self._helltide = _Row(frame, self.font, helltide_fg, ("Helltide:", "--:--:--"))
-        self._expansion_helltide = _Row(frame, self.font, helltide_fg, ("Nahantu/Skovos Helltide:", "--:--:--"))
+        self._expansion_helltide = _Row(frame, self.font, helltide_fg, ("DLC Helltide:", "--:--:--"))
         gold_values = ("Pending", f"{self._stats.total_gold:,}") if self.settings.capture_gold_stats else ("0", "0")
         exp_values = ("Pending", f"{self._stats.total_exp:,}") if self.settings.capture_exp_stats else ("0", "0")
         self._gold = _Row(frame, self.font, gold_fg, ("GPH:", gold_values[0]), ("Gained:", gold_values[1]))
