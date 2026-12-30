@@ -103,6 +103,21 @@ def test_read_slot_requires_matching_fresh_messages(mocker, mouse):
     mouse.click.assert_not_called()
 
 
+def test_read_slot_leaves_the_pointer_alone_when_focus_is_lost_while_parsing(mocker, mouse):
+    mouse.move_direct.side_effect = lambda *_: inventory_module.tts_items.publish(["RING"])
+
+    def parse(_):
+        mocker.patch.object(inventory_module, "is_window_foreground", return_value=False)
+        return Item(name="ring")
+
+    mocker.patch.object(inventory_module, "parse_item_text", side_effect=parse)
+
+    with pytest.raises(InterruptedError):
+        Stash().read_slot(ItemSlot(center=(100, 200)))
+
+    mouse.move_direct.assert_called_once_with(100, 200)
+
+
 def test_missed_hover_retries_once_without_using_previous_item(mocker, mouse):
     stash = Stash()
     mouse.at.return_value = True
