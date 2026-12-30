@@ -7,6 +7,7 @@ from selenium.common.exceptions import TimeoutException
 from src.game_data import GameCatalog, ItemRarity, ItemType
 from src.importing.contracts import ImportRequest, ImportResult, ImportSourceError, VariantMetadata
 from src.importing.filters import (
+    aspect_upgrade_name,
     create_charm_filter,
     create_item_affix_pool,
     create_seal_filter,
@@ -20,7 +21,6 @@ from src.importing.infinitybuilds.extraction import (
     _extract_build_data,
     _extract_build_title,
     _gear_variants,
-    _normalize_aspect_name,
     _resolve_gear_data,
     _variant_gear,
 )
@@ -155,7 +155,7 @@ def _add_gear_piece(variant: Variant, piece: GearPiece, resolved: ResolvedGearDa
 
     aspect_name = resolved.aspects.get(_canonical_catalog_id(piece.get("aspectId", "")), {}).get("label", "")
     if aspect_name and rarity == "legendary" and options.import_aspect_upgrades:
-        normalized_aspect_name = _normalize_aspect_name(aspect_name)
+        normalized_aspect_name = aspect_upgrade_name(aspect_name)
         if normalized_aspect_name in GameCatalog().aspect_list:
             variant.aspect_upgrade_filters.append(normalized_aspect_name)
         else:

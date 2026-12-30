@@ -4,6 +4,7 @@ from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
 from src.importing.d2core.catalog import build_affixes
 from src.importing.d2core.errors import EQUIPMENT_JOIN, OPTIONAL_ENTRY_JOIN
 from src.importing.filters import (
+    aspect_upgrade_name,
     create_item_affix_pool,
     fix_offhand_type,
     match_to_enum,
@@ -54,7 +55,7 @@ def normalize_equipment(
         variant.affix_filter_name_hints.append(weapon_slot_name_hint(item_filter, slot))
         if aspects is not None and item.has_base_aspect:
             aspect = aspects.get(item.key)
-            name = correct_name(aspect.name) if aspect is not None else ""
+            name = aspect_upgrade_name(aspect.name) if aspect is not None else ""
             if name in GameCatalog().aspect_list and name not in variant.aspect_upgrade_filters:
                 variant.aspect_upgrade_filters.append(name)
             else:

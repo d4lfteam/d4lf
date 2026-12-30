@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from itertools import zip_longest
 from typing import TYPE_CHECKING, Literal, cast
 from urllib.parse import urlencode
 
@@ -8,7 +9,7 @@ from src.importing.filters import affix_dict_for_item_type
 from src.importing.infinitybuilds.models import ResolvedGearData
 from src.importing.web import get_json_in_browser
 from src.item import Affix, AffixType
-from src.perception import clean_str, closest_match, correct_name
+from src.perception import clean_str, closest_match
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -31,6 +32,7 @@ TOOLS_API_BASE_URL = "https://tools.infinitybuilds.gg/api/games/diablo4/build-da
 SCRIPT_XPATH = "//script"
 NEXT_F_PUSH_REGEX = re.compile(r'^self\.__next_f\.push\(\[(?:\d+),(".*")\]\)\s*;?$', re.DOTALL)
 CATALOG_ID_INSTANCE_PREFIX = re.compile(r"^(item|aspect)-\d+-")
+MARKUP_REGEX = re.compile(r"\{.*?\}|\[.*?\]")
 VARIANTS_KEY = '"variants":['
 
 
@@ -60,27 +62,33 @@ def _gear_variants(build_data: BuildData) -> list[tuple[str, VariantData]]:
     return [(str(variant.get("id") or index), variant) for index, variant in enumerate(variants)]
 
 
+def _talisman_affixes(
+    ids: Sequence[str | None], values: Sequence[float | None], greater: Sequence[bool | None]
+) -> list[RawAffix]:
+    # The site leaves out trailing values and greater flags that were never set.
+    return [
+        {"affixId": affix_id, "value": value or 0, "greater": is_greater is True}
+        for affix_id, value, is_greater in zip_longest(ids, values, greater)
+        if affix_id is not None
+    ]
+
+
 def _variant_gear(variant: VariantData) -> list[GearPiece]:
     talisman = variant.get("talisman")
     gear = list(variant["gear"])
     if not isinstance(talisman, dict):
         return gear
     if (seal := talisman.get("seal")) is not None:
-        gear.append({"slot": "seal", "itemId": seal})
+        affixes = _talisman_affixes(
+            talisman.get("sealAffixes", []), talisman.get("sealAffixValues", []), talisman.get("sealAffixGreater", [])
+        )
+        gear.append({"slot": "seal", "itemId": seal, "affixes": affixes})
     for index, charm_id in enumerate(talisman.get("charms", [])):
         if charm_id is None:
             continue
-        rows = zip(
-            talisman["charmAffixes"][index],
-            talisman["charmAffixValues"][index],
-            talisman["charmAffixGreater"][index],
-            strict=True,
+        affixes = _talisman_affixes(
+            talisman["charmAffixes"][index], talisman["charmAffixValues"][index], talisman["charmAffixGreater"][index]
         )
-        affixes: list[RawAffix] = [
-            {"affixId": affix_id, "value": value or 0, "greater": greater is True}
-            for affix_id, value, greater in rows
-            if affix_id is not None
-        ]
         gear.append({"slot": f"charm{index + 1}", "itemId": charm_id, "affixes": affixes})
     return gear
 
@@ -113,10 +121,6 @@ def _resolve_gear_data(driver: WebDriver, class_name: str, gear: Sequence[GearPi
     )
 
 
-def _normalize_aspect_name(name: str) -> str:
-    return correct_name(name.lower().replace("aspect", "").strip()) or ""
-
-
 def _convert_raw_to_affixes(
     raw_affixes: Sequence[RawAffix],
     resolved_affixes: Mapping[str, CatalogAffix],
@@ -133,7 +137,9 @@ def _convert_raw_to_affixes(
         if resolved_affix is None or not (label := resolved_affix.get("label", "")):
             LOGGER.error(f"Couldn't resolve {affix_id=}")
             continue
-        matched_name = closest_match(clean_str(label), affix_dict)
+        # The label of a set-specific seal affix leaves out the set, which our affix names start with.
+        text = resolved_affix["resolvedDescription"] if "-sealaffix-set-" in affix_id else label
+        matched_name = closest_match(clean_str(MARKUP_REGEX.sub("", text)), affix_dict)
         if matched_name is None:
             LOGGER.error(f"Couldn't match {label=}")
             continue

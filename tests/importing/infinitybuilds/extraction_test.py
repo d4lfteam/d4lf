@@ -2,13 +2,12 @@ import json
 from typing import TYPE_CHECKING
 
 import lxml.html
-import pytest
 
+from src.game_data import ItemType
 from src.importing.infinitybuilds.extraction import (
     _convert_raw_to_affixes,
     _extract_build_data,
     _extract_build_title,
-    _normalize_aspect_name,
     _resolve_gear_data,
     _variant_gear,
 )
@@ -48,6 +47,9 @@ def test_variant_gear_includes_talismans() -> None:
             "gear": [helm],
             "talisman": {
                 "seal": "item-1128-seal",
+                "sealAffixes": [None, "affix-damage", "affix-armor", None],
+                "sealAffixValues": [None, 5, None, None],
+                "sealAffixGreater": [None, True],
                 "charms": [None, "Talisman_Charm_Set_Barb_01_03"],
                 "charmAffixes": [["unused"], ["affix-all-stats", None]],
                 "charmAffixValues": [[None], [100, None]],
@@ -58,7 +60,14 @@ def test_variant_gear_includes_talismans() -> None:
 
     assert gear == [
         helm,
-        {"slot": "seal", "itemId": "item-1128-seal"},
+        {
+            "slot": "seal",
+            "itemId": "item-1128-seal",
+            "affixes": [
+                {"affixId": "affix-damage", "value": 5, "greater": True},
+                {"affixId": "affix-armor", "value": 0, "greater": False},
+            ],
+        },
         {
             "slot": "charm2",
             "itemId": "Talisman_Charm_Set_Barb_01_03",
@@ -66,18 +75,6 @@ def test_variant_gear_includes_talismans() -> None:
         },
     ]
     assert _variant_gear({"gear": [helm], "talisman": "$undefined"}) == [helm]
-
-
-@pytest.mark.parametrize(
-    ("name", "expected"),
-    [
-        ("Edgemaster's Aspect", "edgemasters"),
-        ("Aspect of Channeling", "of_channeling"),
-        ("Crushing Aspect", "crushing"),
-    ],
-)
-def test_normalize_aspect_name_strips_the_word_aspect(name: str, expected: str) -> None:
-    assert _normalize_aspect_name(name) == expected
 
 
 def test_convert_raw_to_affixes_skips_tempered_and_marks_maximum_rolls_as_greater(caplog) -> None:
@@ -104,6 +101,18 @@ def test_convert_raw_to_affixes_skips_tempered_and_marks_maximum_rolls_as_greate
         ("maximum_life", AffixType.greater),
     ]
     assert caplog.messages == ["Couldn't resolve affix_id='unresolved'"]
+
+
+def test_set_specific_seal_affixes_are_matched_with_their_set() -> None:
+    affix_id = "affix-talisman-sealaffix-set-sorcerer-03-lightningdamage"
+    description = "{c_set}Cain's Wild Lighting{/c}:\n+{c_number}[x7% - x10%]{/c} {c_important}Lightning{/c} Damage"
+    catalog: dict[str, CatalogAffix] = {
+        affix_id: {"id": affix_id, "label": "Lightning Damage", "resolvedDescription": description}
+    }
+
+    [affix] = _convert_raw_to_affixes([{"affixId": affix_id}], catalog, item_type=ItemType.HoradricSeal)
+
+    assert affix.name == "cains_wild_lightning_lightning_damage"
 
 
 def test_resolve_gear_data_queries_unique_sorted_ids_and_indexes_source_ids(mocker) -> None:

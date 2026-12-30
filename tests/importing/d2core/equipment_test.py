@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from src.game_data import WEAPON_TYPES, GameCatalog, ItemType
+from src.game_data import WEAPON_TYPES, ItemType
 from src.importing import ImportOptions
 from src.importing.d2core.catalog import CatalogRecord, by_key
 from src.importing.d2core.equipment import _item_types, normalize_equipment
@@ -103,11 +103,10 @@ def test_rare_item_is_kept_when_all_affix_joins_fail() -> None:
 
 
 def test_aspect_upgrades_join_the_catalog() -> None:
-    aspect = GameCatalog().aspect_list[0]
     item: JsonObject = {"type": "legendary", "itemType": "Helm", "key": "aspect"}
 
-    variant, warnings = _normalize(item, aspects=_records({"key": "aspect", "name": aspect.title()}))
-    assert variant.aspect_upgrade_filters == [aspect]
+    variant, warnings = _normalize(item, aspects=_records({"key": "aspect", "name": "Aspect of Might"}))
+    assert variant.aspect_upgrade_filters == ["of_might"]
     assert not warnings
 
     variant, warnings = _normalize(item, aspects={})
