@@ -2,8 +2,7 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-import re
-import sys
+import _tkinter
 import tkinter as tk
 import typing
 
@@ -11,24 +10,12 @@ import pytest
 lazy from PyQt6.QtWidgets import QApplication
 
 from src.settings import BrowserType, get_settings
+from tests.fake_tk import FakeTcl
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterator
 
     from pytest_mock import MockerFixture
-
-if sys.platform == "darwin":
-    import AppKit
-    import objc
-
-    # Tk turns each test process into a foreground app that takes focus and shows up in the app switcher.
-    class NSApplication(objc.Category(AppKit.NSApplication)):
-        def setActivationPolicy_(self, _policy: int) -> bool:  # ruff:ignore[N802]
-            return True
-
-        def activateIgnoringOtherApps_(self, _ignore: bool) -> None:  # ruff:ignore[N802]
-            pass
-
 
 IN_GITHUB_ACTIONS = os.getenv("GITHUB_ACTIONS") == "true"
 SELENIUM_TESTS = {
@@ -75,33 +62,20 @@ def click(root: tk.Misc, *texts: str) -> None:
 
 
 def press_escape(window: tk.Toplevel) -> None:
-    # Tk drops generated key events without keyboard focus, so run the bound script directly.
-    script = re.sub(r"%\S", "0", window.bind("<Escape>"))
-    window.tk.eval(f"foreach _ 0 {{{script}}}")
+    window.event_generate("<Escape>")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def fake_tcl() -> Iterator[None]:
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(_tkinter, "create", lambda *_: FakeTcl())
+        yield
 
 
 @pytest.fixture
-def tk_root(monkeypatch: pytest.MonkeyPatch) -> Iterator[tk.Tk]:
-    try:
-        root = tk.Tk()
-    except tk.TclError:
-        pytest.skip("Requires a desktop session")
+def tk_root() -> Iterator[tk.Tk]:
+    root = tk.Tk()
     root.withdraw()
-    set_attributes = tk.Wm.wm_attributes
-    create_toplevel = tk.Toplevel.__init__
-
-    def create_hidden(window: tk.Toplevel, master: tk.Misc) -> None:
-        create_toplevel(window, master)
-        set_attributes(window, "-alpha", 0)
-
-    def attributes(window: tk.Wm, option: str, value: float | str) -> None:
-        # Keep test windows invisible. Only Windows supports a transparent color.
-        if option != "-transparentcolor":
-            set_attributes(window, option, 0 if option == "-alpha" else value)
-
-    monkeypatch.setattr(tk.Toplevel, "__init__", create_hidden)
-    monkeypatch.setattr(tk.Wm, "attributes", attributes)
-    monkeypatch.setattr(tk.Misc, "focus_force", tk.Misc.focus_set)
     yield root
     root.destroy()
 

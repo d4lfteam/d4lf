@@ -64,6 +64,17 @@ def open_overlay(
     monkeypatch.setattr(
         ctypes, "windll", SimpleNamespace(user32=SimpleNamespace(GetDpiForWindow=lambda _: 144)), raising=False
     )
+    monkeypatch.setattr(
+        window,
+        "win32gui",
+        SimpleNamespace(
+            GetAncestor=lambda *_: 0,
+            GetWindowLong=lambda *_: 0,
+            SetWindowLong=lambda *_: None,
+            SetWindowPos=lambda *_: None,
+        ),
+        raising=False,
+    )
     monkeypatch.setattr(window, "post_to_ui_thread", lambda callback: callback())
     monkeypatch.setattr(get_settings().general, "colorblind_mode", False)
 

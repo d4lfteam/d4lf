@@ -1,4 +1,3 @@
-import sys
 import threading
 import time
 import tkinter as tk
@@ -36,7 +35,6 @@ def test_overlay_can_be_reopened_but_never_opens_twice(show_overlay: ShowOverlay
     assert is_open()
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="Tk only runs outside the main thread on Windows")
 def test_concurrent_open_requests_only_create_one_instance(monkeypatch: pytest.MonkeyPatch) -> None:
     created: list[tk.Misc] = []
 

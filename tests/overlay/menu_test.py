@@ -18,10 +18,8 @@ if TYPE_CHECKING:
 
 
 @pytest.fixture
-def overlay(show_overlay: Callable[[], BossTimerOverlay], monkeypatch: pytest.MonkeyPatch) -> BossTimerOverlay:
+def overlay(show_overlay: Callable[[], BossTimerOverlay]) -> BossTimerOverlay:
     overlay = show_overlay()
-    # Windows of parallel test processes can take the focus, which closes the menu.
-    monkeypatch.setattr(overlay, "focus_get", lambda: next(iter(_menus(overlay)), None))
     overlay.event_generate("<Button-3>", x=1, y=1, rootx=320, rooty=240)
     overlay.update()
     return overlay
