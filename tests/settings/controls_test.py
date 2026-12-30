@@ -18,14 +18,14 @@ class _Model(BaseModel):
 def test_controls_save_edits_and_show_reset_values(qapp) -> None:
     saved: list[tuple[str, SettingValue]] = []
 
-    def save(_model: BaseModel, _section: str, key: str, value: SettingValue) -> bool:
+    def save(_section: str, key: str, value: SettingValue) -> bool:
         saved.append((key, value))
         return True
 
     model = _Model()
-    checkbox = create_control(model, "s", "enabled", model.enabled, False, save)
-    spin_box = create_control(model, "s", "count", model.count, False, save)
-    line_edit = create_control(model, "s", "name", model.name, False, save)
+    checkbox = create_control("s", "enabled", model.enabled, False, save)
+    spin_box = create_control("s", "count", model.count, False, save)
+    line_edit = create_control("s", "name", model.name, False, save)
     assert isinstance(checkbox, QCheckBox)
     assert isinstance(spin_box, QSpinBox)
     assert isinstance(line_edit, QLineEdit)
