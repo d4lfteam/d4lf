@@ -148,3 +148,31 @@ def test_bottom_edge_returns_full_resolution_region(resolution, fallback, mocker
         assert match.region == [31, 27, width, height]
         blank = np.zeros_like(frame)
         assert tooltip.find_edge(blank, [ref], (0, 0, width + 30, height + 40), 0.9, candidates=1) is None
+
+
+@pytest.mark.parametrize("resolution", ["1920x1080", "2560x1440", "3440x1440", "3840x2160"])
+@pytest.mark.parametrize("shift", [0, 5, 13])
+def test_bottom_edge_search_skips_lookalikes_at_every_resolution(resolution, shift):
+    with game_resolution(resolution):
+        pixels = get_ui_coordinates().templates["item_bottom_edge"].img_bgr
+        assert pixels is not None
+        height, width = pixels.shape[:2]
+        frame = np.zeros((6 * height + 200, width + 80, 4), np.uint8)
+        area = (10, 8, width + 60, frame.shape[0] - 16)
+        assert tooltip._find_bottom_edge(frame, area) is None
+
+        left, top = 10 + shift, 4 * height + 60 + shift
+        frame[top : top + height, left : left + width, :3] = pixels
+        frame[top + 60 : top + 60 + height, left : left + width, :3] = pixels
+        match = tooltip._find_bottom_edge(frame, area)
+        assert match is not None
+        assert match.region == [left, top, width, height]
+
+        # Only the sampled columns of this lookalike match, so the check of all pixels has to reject it.
+        step = int(resolution.split("x")[1]) // 135
+        decoy = np.random.default_rng(0).integers(0, 256, pixels.shape, np.uint8)
+        decoy[:, ::step] = pixels[:, ::step]
+        frame[20 : 20 + height, 10 : 10 + width, :3] = decoy
+        match = tooltip._find_bottom_edge(frame, area)
+        assert match is not None
+        assert match.region == [left, top, width, height]
