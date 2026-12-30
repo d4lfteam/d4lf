@@ -16,14 +16,12 @@ from src.settings.models.core import (
     _IniBaseModel,
     _setting,
 )
-from src.settings.types import SettingInput  # ruff:ignore[TC001]
+from src.settings.types import SettingValue  # ruff:ignore[TC001]
 
 FILTER_OVERRIDE_DESCRIPTION = (
     "When disabled, all {category} are skipped, including Mythic items. When enabled, Mythic items are always kept."
 )
 
-VALID_MAX_STASH_TABS_MIN = 6
-VALID_MAX_STASH_TABS_MAX = 7
 OVERLAY_FONT_SIZE_MIN = 10
 OVERLAY_FONT_SIZE_MAX = 20
 
@@ -151,7 +149,7 @@ class GeneralModel(_IniBaseModel):
 
     @field_validator("check_chest_tabs", mode="before")
     @classmethod
-    def check_chest_tabs_index(cls, v: SettingInput) -> SettingInput:
+    def check_chest_tabs_index(cls, v: SettingValue) -> SettingValue:
         if isinstance(v, str):
             return [int(x) - 1 for x in v.split(",") if x.strip()]
         return v
@@ -168,7 +166,7 @@ class GeneralModel(_IniBaseModel):
     @field_validator("max_stash_tabs")
     @classmethod
     def check_max_stash_tabs(cls, v: int) -> int:
-        if not VALID_MAX_STASH_TABS_MIN <= v <= VALID_MAX_STASH_TABS_MAX:
+        if v not in {6, 7}:
             msg = "must be 6 or 7"
             raise ValueError(msg)
         return v

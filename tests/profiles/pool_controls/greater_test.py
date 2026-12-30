@@ -7,7 +7,7 @@ def _config(*want_greater: bool) -> CharmFilterModel:
     return CharmFilterModel(affix_pool=[AffixFilterCountModel(count=affixes, min_count=1, max_count=3)])
 
 
-def test_shows_marked_count_and_writes_min_greater_to_config(qapp, mock_ini_loader) -> None:
+def test_shows_marked_count_and_writes_min_greater_to_config(qapp) -> None:
     config = _config(True, True)
     controls = GreaterAffixControls(config, "charm_build")
 
@@ -16,7 +16,7 @@ def test_shows_marked_count_and_writes_min_greater_to_config(qapp, mock_ini_load
     assert config.min_greater_affix_count == 3
 
 
-def test_auto_sync_follows_marked_affixes_and_persists(qapp, mock_ini_loader, fake_settings) -> None:
+def test_auto_sync_follows_marked_affixes_and_persists(qapp, fake_settings) -> None:
     config = _config(True, False)
     controls = GreaterAffixControls(config, "charm_build")
 
@@ -34,7 +34,7 @@ def test_auto_sync_follows_marked_affixes_and_persists(qapp, mock_ini_loader, fa
     assert not GreaterAffixControls(config, "seal_build").auto_sync_checkbox.isChecked()
 
 
-def test_set_min_greater_skips_auto_synced_controls(qapp, mock_ini_loader) -> None:
+def test_set_min_greater_skips_auto_synced_controls(qapp) -> None:
     config = _config(False)
     controls = GreaterAffixControls(config, "charm_build")
 

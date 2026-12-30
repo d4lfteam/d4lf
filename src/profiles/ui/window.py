@@ -1,4 +1,3 @@
-import logging
 from typing import override
 
 from PyQt6.QtCore import QPoint, QSettings, QSize, Qt, QTimer
@@ -6,9 +5,7 @@ from PyQt6.QtGui import QCloseEvent, QIcon
 from PyQt6.QtWidgets import QMainWindow
 
 from src.desktop import ICON_PATH
-from src.profiles.editor.profile.tab import ProfileTab
-
-LOGGER = logging.getLogger(__name__)
+from src.profiles.ui.profile import ProfileTab
 
 
 class ProfileEditorWindow(QMainWindow):
@@ -21,9 +18,7 @@ class ProfileEditorWindow(QMainWindow):
         self._closing = False
         self.profile_tab: ProfileTab | None = None
 
-        if ICON_PATH.exists():
-            self.setWindowIcon(QIcon(str(ICON_PATH)))
-
+        self.setWindowIcon(QIcon(str(ICON_PATH)))
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, on=True)
         self.setWindowTitle("Profile Editor")
 

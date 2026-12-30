@@ -1,4 +1,5 @@
 import logging
+import re
 import sys
 import threading
 from io import StringIO
@@ -137,21 +138,17 @@ def _record() -> logging.LogRecord:
     )
 
 
-def test_default_gui_log_formatter_hides_technical_information_and_timestamp() -> None:
-    assert create_formatter(technical=False, timestamp=False).format(_record()) == "item marked junk"
-
-
-def test_technical_gui_log_formatter_restores_technical_information() -> None:
-    formatted = create_formatter(technical=True, timestamp=False).format(_record())
-
-    assert formatted.endswith(" | INFO | src.item.filter.engine:1 | item marked junk")
-
-
-def test_timestamp_gui_log_formatter_restores_timestamp() -> None:
-    formatted = create_formatter(technical=False, timestamp=True).format(_record())
-
-    assert formatted.endswith(" | item marked junk")
-    assert formatted != "item marked junk"
+@pytest.mark.parametrize(
+    ("technical", "timestamp", "pattern"),
+    [
+        (False, False, r"item marked junk"),
+        (True, False, r"\S+ \| INFO \| src\.item\.filter\.engine:1 \| item marked junk"),
+        (False, True, r"[\d-]+ [\d:,]+ \| item marked junk"),
+    ],
+)
+def test_gui_log_formatter_shows_requested_details(technical: bool, timestamp: bool, pattern: str) -> None:
+    formatted = create_formatter(technical=technical, timestamp=timestamp).format(_record())
+    assert re.fullmatch(pattern, formatted)
 
 
 def test_startup_log_buffer_captures_and_consumes_records(isolated_root_logger, monkeypatch, tmp_path) -> None:

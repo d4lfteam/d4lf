@@ -1,39 +1,39 @@
-from typing import TYPE_CHECKING
+from functools import partial
+from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
-    QCheckBox,
-    QComboBox,
-    QCompleter,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QPushButton,
-    QSizePolicy,
-    QWidget,
-)
+from PyQt6.QtWidgets import QComboBox, QCompleter, QHBoxLayout, QLabel, QListWidget, QPushButton, QSpinBox, QWidget
 
 from src.desktop.widgets import IgnoreScrollWheelComboBox
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
-
-def create_readonly_line_edit() -> QLineEdit:
-    line_edit = QLineEdit()
-    line_edit.setReadOnly(True)
-    line_edit.setMinimumWidth(360)
-    line_edit.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-    return line_edit
+    from pydantic import BaseModel
+    from PyQt6.QtGui import QWheelEvent
 
 
-def create_auto_sync_checkbox() -> QCheckBox:
-    checkbox = QCheckBox("Auto Sync")
-    checkbox.setToolTip(
-        "When checked: Min Greater Affixes automatically matches the number of affixes marked as 'want greater'\n"
-        "When unchecked: You can manually set Min Greater Affixes to any value"
-    )
-    return checkbox
+class IgnoreScrollWheelSpinBox(QSpinBox):
+    def __init__(self, maximum: int, value: int) -> None:
+        super().__init__()
+        self.setMaximum(maximum)
+        self.setValue(value)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    @override
+    def wheelEvent(self, e: QWheelEvent | None) -> None:
+        if self.hasFocus():
+            super().wheelEvent(e)
+        elif e is not None:
+            e.ignore()
+
+
+def threshold_input(model: BaseModel, field: str, maximum: int, width: int = 150) -> IgnoreScrollWheelSpinBox:
+    # An unlimited maxCount exceeds the range Qt accepts.
+    spin = IgnoreScrollWheelSpinBox(maximum, min(getattr(model, field), maximum))
+    spin.setMaximumWidth(width)
+    spin.valueChanged.connect(partial(setattr, model, field))
+    return spin
 
 
 def refresh_widget_style(widget: QWidget) -> None:
@@ -50,15 +50,29 @@ def header_label(text: str) -> QLabel:
     return label
 
 
-def create_picker_row(line_edit: QLineEdit, on_edit: Callable[[], None]) -> QHBoxLayout:
+def header_row(*columns: tuple[int, str]) -> QHBoxLayout:
     layout = QHBoxLayout()
-    layout.addWidget(line_edit)
-    edit_button = QPushButton("...")
-    edit_button.setMaximumWidth(40)
-    edit_button.clicked.connect(on_edit)
-    layout.addWidget(edit_button)
-    layout.addStretch()
+    layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
+    for spacing, title in columns:
+        layout.addSpacing(spacing)
+        layout.addWidget(header_label(title))
     return layout
+
+
+def button_row(*buttons: tuple[str, Callable[[], None]]) -> QHBoxLayout:
+    layout = QHBoxLayout()
+    for text, handler in buttons:
+        button = QPushButton(text)
+        button.clicked.connect(handler)
+        layout.addWidget(button)
+    return layout
+
+
+def take_selected_rows(list_widget: QListWidget) -> list[int]:
+    rows = sorted((list_widget.row(item) for item in list_widget.selectedItems()), reverse=True)
+    for row in rows:
+        list_widget.takeItem(row)
+    return rows
 
 
 def searchable_combo(items: Iterable[str] = (), *, match_contains: bool = False) -> IgnoreScrollWheelComboBox:

@@ -1,34 +1,33 @@
 import configparser
 import logging
 import threading
-from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from src.settings.constants import PARAMS_INI
-from src.settings.errors import ConfigLoadErrorListener, SettingsLoadError, log_load_error, make_cleanup_record
+from src.settings.constants import BASE_DIR, PARAMS_INI
 from src.settings.models import SECTION_MODELS, AdvancedOptionsModel, CharModel, GeneralModel, SectionModel
 from src.settings.reload_groups import MANUAL_RESTART_SETTING_KEYS
 from src.singleton import singleton
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from src.settings.types import SettingValue
 
 type StateSnapshot = dict[str, SettingValue]
 LOGGER = logging.getLogger(__name__)
-ConfigChangeListener = Callable[[frozenset[str]], None]
 
 
-def _section_values(parser: configparser.ConfigParser, section: str) -> dict[str, str]:
-    return dict(parser[section]) if section in parser else {}
+class SettingsLoadError(RuntimeError):
+    def __init__(self, config_path: Path, error: Exception) -> None:
+        self.config_path = config_path
+        self.log_path = BASE_DIR / "logs"
+        self.original = error
+        super().__init__(f"Unable to load settings from {config_path}: {error}")
 
 
-def _changed_keys(previous_snapshot: StateSnapshot, current_snapshot: StateSnapshot) -> set[str]:
-    return {
-        key
-        for key in previous_snapshot.keys() | current_snapshot.keys()
-        if previous_snapshot.get(key) != current_snapshot.get(key)
-    }
+type ConfigChangeListener = Callable[[frozenset[str]], None]
+type ConfigLoadErrorListener = Callable[[SettingsLoadError], None]
 
 
 def _ini_value(value: SettingValue) -> str:
@@ -45,15 +44,13 @@ class _IniConfigLoader:
     def __init__(self) -> None:
         self._models: dict[str, SectionModel] = {}
         self._parser = configparser.ConfigParser()
-        self._user_dir = Path.home() / ".d4lf"
-        self._user_dir.mkdir(parents=True, exist_ok=True)
+        self.user_dir = Path.home() / ".d4lf"
+        self.user_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._change_listeners: list[ConfigChangeListener] = []
         self._load_error_listeners: list[ConfigLoadErrorListener] = []
         self._last_config_signature: tuple[int, int] | None = None
         self._state_snapshot: StateSnapshot = {}
-        self._deferred_cleanup_log_records: list[logging.LogRecord] = []
-        self._defer_cleanup_log_records = True
         self.load(notify=False)
 
     def _config_path(self) -> Path:
@@ -74,38 +71,11 @@ class _IniConfigLoader:
             for section_name, model in self._models.items()
             for key, value in model.model_dump(mode="python").items()
         }
-        return _changed_keys(previous, self._state_snapshot)
+        return {key for key, value in self._state_snapshot.items() if previous.get(key) != value}
 
     def _write_parser(self) -> None:
         with self._config_path().open("w", encoding="utf-8") as config_file:
             self._parser.write(config_file)
-
-    def _remove_defunct_entries(self, parser: configparser.ConfigParser) -> bool:
-        cleaned = False
-        for section, model in SECTION_MODELS.items():
-            if section not in parser:
-                continue
-            for key in list(parser[section]):
-                if key in model.model_fields:
-                    continue
-                self._log_cleanup("Deprecated key=%s found in [%s]. Removing it from %s.", (key, section, PARAMS_INI))
-                parser.remove_option(section, key)
-                cleaned = True
-        return cleaned
-
-    def _log_cleanup(self, message: str, args: tuple[SettingValue, ...]) -> None:
-        record = make_cleanup_record(LOGGER, message, args)
-        if self._defer_cleanup_log_records:
-            self._deferred_cleanup_log_records.append(record)
-        if LOGGER.isEnabledFor(logging.WARNING):
-            LOGGER.handle(record)
-
-    def consume_deferred_cleanup_log_records(self) -> list[logging.LogRecord]:
-        with self._lock:
-            records = self._deferred_cleanup_log_records.copy()
-            self._deferred_cleanup_log_records.clear()
-            self._defer_cleanup_log_records = False
-            return records
 
     def _publish_changes(self, changed_keys: set[str]) -> None:
         if not changed_keys:
@@ -138,20 +108,21 @@ class _IniConfigLoader:
                 parser = configparser.ConfigParser()
                 with config_path.open(encoding="utf-8") as config_file:
                     parser.read_file(config_file)
-                cleanup_needed = self._remove_defunct_entries(parser)
                 models = {
-                    section: model(**_section_values(parser, section)) for section, model in SECTION_MODELS.items()
+                    section: model(
+                        # Unknown keys can hold text that ConfigParser fails to interpolate.
+                        **{key: parser[section][key] for key in model.model_fields if parser.has_option(section, key)}
+                    )
+                    for section, model in SECTION_MODELS.items()
                 }
             except (OSError, ValueError, configparser.Error) as error:
                 wrapped = SettingsLoadError(config_path, error)
-                log_load_error(wrapped)
+                LOGGER.error("Failed to load settings from %s", config_path, exc_info=error)
                 for listener in list(self._load_error_listeners):
                     listener(wrapped)
                 raise wrapped from error
             self._parser = parser
             self._models = models
-            if cleanup_needed:
-                self._write_parser()
             changed_keys = self._update_snapshot()
         if notify:
             self._publish_changes(changed_keys)
@@ -185,10 +156,6 @@ class _IniConfigLoader:
     def section_models(self) -> dict[str, SectionModel]:
         self.reload_if_changed()
         return self._models
-
-    @property
-    def user_dir(self) -> Path:
-        return self._user_dir
 
     def reset_field(self, section: str, key: str) -> None:
         field = SECTION_MODELS[section].model_fields[key]

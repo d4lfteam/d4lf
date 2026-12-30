@@ -1,14 +1,14 @@
+from functools import partial
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QSettings
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSpinBox, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QSpinBox, QWidget
 
-from src.profiles.editor.helpers import create_auto_sync_checkbox, refresh_widget_style
+from src.profiles.editor import refresh_widget_style
+from src.profiles.validation import MAX_GREATER_AFFIX_COUNT
 
 if TYPE_CHECKING:
     from src.profiles import CharmFilterModel, ItemFilterModel, SealFilterModel
-
-MAX_GREATER_AFFIXES = 4
 
 
 def _count_text(count: int) -> str:
@@ -20,19 +20,14 @@ def _count_text(count: int) -> str:
 
 
 class GreaterAffixControls(QWidget):
-    def __init__(
-        self,
-        config: ItemFilterModel | CharmFilterModel | SealFilterModel,
-        settings_key: str,
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
+    def __init__(self, config: ItemFilterModel | CharmFilterModel | SealFilterModel, settings_key: str) -> None:
+        super().__init__()
         self._config = config
         self._settings = QSettings("d4lf", "profile_editor")
         self._settings_key = f"auto_sync_ga_{settings_key}"
 
         self.min_greater = QSpinBox()
-        self.min_greater.setRange(0, MAX_GREATER_AFFIXES)
+        self.min_greater.setRange(0, MAX_GREATER_AFFIX_COUNT)
         self.min_greater.setValue(config.min_greater_affix_count)
         self.min_greater.setMaximumWidth(80)
         self.min_greater.setToolTip(
@@ -40,9 +35,13 @@ class GreaterAffixControls(QWidget):
             "0 = Accept items even without GAs (for leveling)\n"
             "1-4 = At least this many checked affixes must be GA"
         )
-        self.min_greater.valueChanged.connect(self._store_min_greater)
+        self.min_greater.valueChanged.connect(partial(setattr, config, "min_greater_affix_count"))
 
-        self.auto_sync_checkbox = create_auto_sync_checkbox()
+        self.auto_sync_checkbox = QCheckBox("Auto Sync")
+        self.auto_sync_checkbox.setToolTip(
+            "When checked: Min Greater Affixes automatically matches the number of affixes marked as 'want greater'\n"
+            "When unchecked: You can manually set Min Greater Affixes to any value"
+        )
         self.auto_sync_checkbox.setChecked(self._settings.value(self._settings_key, defaultValue=False, type=bool))
         self.auto_sync_checkbox.toggled.connect(self._toggle_auto_sync)
 
@@ -70,9 +69,6 @@ class GreaterAffixControls(QWidget):
 
     def _count_greater(self) -> int:
         return sum(affix.want_greater for pool in self._config.affix_pool for affix in pool.count)
-
-    def _store_min_greater(self, value: int) -> None:
-        self._config.min_greater_affix_count = value
 
     def _toggle_auto_sync(self, checked: bool) -> None:
         self._settings.setValue(self._settings_key, checked)

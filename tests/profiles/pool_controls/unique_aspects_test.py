@@ -1,39 +1,43 @@
-from src.game_data import GameCatalog
 from src.profiles import AspectUniqueFilterModel, CharmFilterModel, ItemFilterModel, SealFilterModel
-from src.profiles.pool_controls import UniqueAspectSection
+from src.profiles.pool_controls import UniqueAspectSection, UniqueAspectWidget
 
 
-def test_loads_existing_aspects_on_first_expansion(qapp, mock_ini_loader) -> None:
-    aspect_name = next(iter(GameCatalog().aspect_unique_dict))
-    config = ItemFilterModel(unique_aspect=[AspectUniqueFilterModel(name=aspect_name)])
-    section = UniqueAspectSection(config)
+def test_existing_aspects_load_on_first_expansion_and_rename_the_title(qapp) -> None:
+    config = ItemFilterModel(unique_aspect=[AspectUniqueFilterModel(name="ancients_oath")])
+    section = UniqueAspectSection(config, "affix")
 
-    assert section.header.name == f"Unique Aspects - {aspect_name}"
+    assert section.title == "Unique Aspects - ancients_oath"
     assert section.aspect_list.count() == 0
     section.expand()
-    assert section.aspect_list.count() == 1
+    widget = section.aspect_list.itemWidget(section.aspect_list.item(0))
+    assert isinstance(widget, UniqueAspectWidget)
+
+    widget.name_combo.setCurrentText("fractured_winterglass")
+    widget.name_combo.setCurrentText("unknown")
+
+    assert config.unique_aspect[0].name == "fractured_winterglass"
+    assert section.title == "Unique Aspects - fractured_winterglass"
 
 
-def test_add_uses_prefix_and_remove_updates_config(qapp, mock_ini_loader) -> None:
+def test_add_uses_prefix_and_remove_updates_config(qapp, click) -> None:
     config = SealFilterModel()
-    section = UniqueAspectSection(config, aspect_prefix="seal_of")
+    section = UniqueAspectSection(config, "seal")
 
-    section.add_aspect()
-    assert len(config.unique_aspect) == 1
-    assert config.unique_aspect[0].name.startswith("seal_of")
-    assert section.header.name == f"Unique Aspects - {config.unique_aspect[0].name}"
+    click(section, "Add Unique Aspect")
+    (aspect,) = config.unique_aspect
+    assert aspect.name.startswith("seal_of")
+    assert section.title == f"Unique Aspects - {aspect.name}"
 
     section.aspect_list.setCurrentRow(0)
-    section.remove_selected_aspects()
+    click(section, "Remove Unique Aspect")
     assert config.unique_aspect == []
-    assert section.header.name == "Unique Aspects - None"
+    assert section.title == "Unique Aspects - None"
 
 
-def test_add_is_blocked_for_charms_with_sets(qapp, mock_ini_loader, mocker) -> None:
-    warning = mocker.patch("src.profiles.pool_controls.unique_aspects.QMessageBox.warning")
+def test_add_is_blocked_for_charms_with_sets(qapp, warning) -> None:
     config = CharmFilterModel(set=["sescherons_fury"])
 
-    UniqueAspectSection(config, aspect_prefix="charm_of").add_aspect()
+    UniqueAspectSection(config, "charm").add_aspect()
 
     assert warning.called
     assert config.unique_aspect == []

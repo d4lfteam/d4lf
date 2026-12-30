@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, cast, override
 
 import yaml
 from pydantic import ValidationError
-from yaml import MappingNode, MarkedYAMLError, ScalarNode, SequenceNode
+from yaml import MappingNode, MarkedYAMLError
 
 from src import __version__
 from src.profiles.profile import ProfileModel
@@ -17,12 +17,10 @@ from src.settings import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from typing import Literal
 
     from src.type_aliases import YamlScalar, YamlValue
 
 LOGGER = logging.getLogger(__name__)
-
 
 if TYPE_CHECKING or not yaml.__with_libyaml__:
     from yaml import SafeDumper, SafeLoader
@@ -41,7 +39,7 @@ class _ProfileDumper(SafeDumper):
     ) -> MappingNode:
         node = cast("MappingNode", super().represent_mapping(tag, mapping, flow_style))
         for key, value in node.value:
-            if isinstance(key, ScalarNode) and key.value == "aspect_upgrades" and isinstance(value, SequenceNode):
+            if key.value == "aspect_upgrades":
                 value.flow_style = False
         return node
 
@@ -68,10 +66,6 @@ class ProfileYamlError(ProfileDocumentError):
     pass
 
 
-class EmptyProfileError(ProfileDocumentError):
-    pass
-
-
 class ProfileValidationError(ProfileDocumentError):
     pass
 
@@ -79,7 +73,6 @@ class ProfileValidationError(ProfileDocumentError):
 @dataclass(frozen=True)
 class LoadedProfile:
     path: pathlib.Path
-    name: str
     profile: ProfileModel
 
 
@@ -115,7 +108,7 @@ class ProfileDocumentStore:
 
         if config is None:
             msg = f"Empty YAML file {profile_path}, please remove it"
-            raise EmptyProfileError(msg)
+            raise ProfileYamlError(msg)
         if not isinstance(config, dict):
             msg = f"Profile document must be a YAML mapping: {profile_path}"
             raise ProfileValidationError(msg)
@@ -125,7 +118,7 @@ class ProfileDocumentStore:
         except ValidationError as exc:
             raise _profile_validation_error(profile_path, exc) from exc
 
-        return LoadedProfile(path=profile_path, name=profile_name, profile=profile)
+        return LoadedProfile(path=profile_path, profile=profile)
 
     def save_existing(
         self, *, loaded: LoadedProfile, profile: ProfileModel, source: str, backup_original: bool = False
@@ -150,19 +143,15 @@ class ProfileDocumentStore:
     ) -> SavedProfile:
         save_path.parent.mkdir(parents=True, exist_ok=True)
         contents = to_yaml_str(profile, exclude_defaults=not self.full_dump, exclude=exclude)
-        mode: Literal["w", "x"] = "w" if overwrite else "x"
         candidate = save_path
         suffixes = count(2)
-        while True:
+        while not overwrite:
             try:
-                file = candidate.open(mode, encoding="utf-8")
-            except FileExistsError:
-                if overwrite:
-                    raise
-                candidate = save_path.with_stem(f"{save_path.stem}_{next(suffixes)}")
-            else:
+                candidate.touch(exist_ok=False)
                 break
-        with file:
+            except FileExistsError:
+                candidate = save_path.with_stem(f"{save_path.stem}_{next(suffixes)}")
+        with candidate.open("w", encoding="utf-8") as file:
             file.write(f"# {source}\n")
             file.write(f"# {datetime.now(tz=UTC).strftime('%Y-%m-%d %H:%M:%S')} (v{__version__})\n")
             file.write(contents)

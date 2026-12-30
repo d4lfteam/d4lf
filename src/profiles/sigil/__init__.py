@@ -1,5 +1,0 @@
-from src.profiles.sigil.dialogs import CreateSigil
-from src.profiles.sigil.tab import SIGILS_TABNAME, SigilsTab
-from src.profiles.sigil.widgets import ConditionWidget, SigilWidget
-
-__all__ = ["SIGILS_TABNAME", "ConditionWidget", "CreateSigil", "SigilWidget", "SigilsTab"]

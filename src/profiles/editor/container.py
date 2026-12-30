@@ -6,15 +6,10 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QSpacerItem, QStac
 
 
 class Header(QWidget):
-    first_expansion = pyqtSignal()
+    clicked = pyqtSignal()
 
-    def __init__(self, name: str, content_widget: QWidget) -> None:
+    def __init__(self, name: str) -> None:
         super().__init__()
-        self.content = content_widget
-        self.name = name
-        self.expand_ico = ">"
-        self.collapse_ico = "v"
-        self._is_first_expansion = True
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         stacked = QStackedLayout(self)
@@ -24,45 +19,27 @@ class Header(QWidget):
 
         widget = QWidget()
         layout = QHBoxLayout(widget)
+        layout.setContentsMargins(11, 0, 11, 0)
 
-        self.icon = QLabel()
-        self.icon.setText(self.expand_ico)
+        self.icon = QLabel(">")
         self.icon.setStyleSheet("QLabel { font-weight: bold; font-size: 20px; color: #ffffff }")
         layout.addWidget(self.icon)
-        layout.setContentsMargins(11, 0, 11, 0)
 
         font = QFont()
         font.setBold(True)
         self.label = QLabel(name)
         self.label.setStyleSheet("QLabel { margin-top: 5px; }")
         self.label.setFont(font)
-
         layout.addWidget(self.label)
         layout.addItem(QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding))
 
         stacked.addWidget(widget)
         stacked.addWidget(background)
         background.setMinimumHeight(int(layout.sizeHint().height() * 1.5))
-        self.collapse()
 
     @override
     def mousePressEvent(self, a0: QMouseEvent | None) -> None:
-        self.expand() if not self.content.isVisible() else self.collapse()
-
-    def expand(self) -> None:
-        if self._is_first_expansion:
-            self.first_expansion.emit()
-            self._is_first_expansion = False
-        self.content.setVisible(True)
-        self.icon.setText(self.collapse_ico)
-
-    def collapse(self) -> None:
-        self.content.setVisible(False)
-        self.icon.setText(self.expand_ico)
-
-    def set_name(self, name: str) -> None:
-        self.name = name
-        self.label.setText(name)
+        self.clicked.emit()
 
 
 class Container(QWidget):
@@ -70,11 +47,13 @@ class Container(QWidget):
 
     def __init__(self, name: str, color_background: bool = False) -> None:
         super().__init__()
+        self.populated = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
 
         self.content_widget = QWidget()
+        self.content_layout = QVBoxLayout(self.content_widget)
         if color_background:
             self.content_widget.setStyleSheet(
                 ".QWidget{background-color: rgb(73, 73, 73); "
@@ -82,9 +61,30 @@ class Container(QWidget):
                 ".QLabel{background-color: rgb(73, 73, 73)}"
             )
 
-        self.header = Header(name, self.content_widget)
-        layout.addWidget(self.header)
+        self._header = Header(name)
+        self._header.clicked.connect(self._toggle)
+        layout.addWidget(self._header)
         layout.addWidget(self.content_widget)
-        self.header.first_expansion.connect(self.first_expansion)
-        self.collapse = self.header.collapse
-        self.expand = self.header.expand
+        self.collapse()
+
+    @property
+    def title(self) -> str:
+        return self._header.label.text()
+
+    @title.setter
+    def title(self, title: str) -> None:
+        self._header.label.setText(title)
+
+    def _toggle(self) -> None:
+        self.collapse() if self.content_widget.isVisible() else self.expand()
+
+    def expand(self) -> None:
+        if not self.populated:
+            self.first_expansion.emit()
+            self.populated = True
+        self.content_widget.setVisible(True)
+        self._header.icon.setText("v")
+
+    def collapse(self) -> None:
+        self.content_widget.setVisible(False)
+        self._header.icon.setText(">")

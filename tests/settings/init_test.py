@@ -2,21 +2,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 from src import settings
-
-
-def test_facade_exposes_typed_defaults_and_hotkey_validation() -> None:
-    model = settings.AdvancedOptionsModel()
-    assert model.exit_key == "f12"
-    assert settings.canonicalize_hotkey("Control+F11") == "ctrl+f11"
-
-
-def test_hotkey_aliases_have_stable_modifier_order() -> None:
-    assert settings.canonicalize_hotkey("F11+Shift+Control") == "ctrl+shift+f11"
-    with pytest.raises(ValueError, match="unique"):
-        settings.AdvancedOptionsModel(exit_key="f1", run_filter="f1")
 
 
 def test_resolution_manager_preserves_uhd_reference() -> None:

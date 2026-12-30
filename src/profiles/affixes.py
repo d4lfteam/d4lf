@@ -1,16 +1,13 @@
 import sys
 from typing import ClassVar, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from src.game_data import GameCatalog
-from src.profiles.validation import GreaterAffixCount, NonNegativeInt, Percent  # ruff:ignore[TC001]
-
-AFFIX_LIST_MAX_LENGTH = 2
+from src.profiles.validation import GreaterAffixCount, NonNegativeInt, Percent, ProfileSectionModel
 
 
-class _ThresholdFilterModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
+class _ThresholdFilterModel(ProfileSectionModel):
     percent_field: ClassVar[str]
     name: str
     value: float | None = None
@@ -23,12 +20,11 @@ class _ThresholdFilterModel(BaseModel):
         if isinstance(data, str):
             return {"name": data}
         if isinstance(data, list):
-            if not data or len(data) > AFFIX_LIST_MAX_LENGTH:
+            fields = ("name", "value")
+            if not data or len(data) > len(fields):
                 msg = "list cannot be empty or larger than 2 items"
                 raise ValueError(msg)
-            if len(data) == 1:
-                return {"name": data[0]}
-            return {"name": data[0], "value": data[1]}
+            return dict(zip(fields, data, strict=False))
         msg = "must be str or list"
         raise ValueError(msg)
 
@@ -57,19 +53,14 @@ class AffixFilterModel(_ThresholdFilterModel):
     @classmethod
     def name_must_exist(cls, name: str) -> str:
         catalog = GameCatalog()
-        if (
-            name not in catalog.affix_dict
-            and name not in catalog.charm_affix_dict
-            and name not in catalog.seal_affix_dict
-        ):
+        if not any(name in names for names in (catalog.affix_dict, catalog.charm_affix_dict, catalog.seal_affix_dict)):
             msg = f"affix {name} does not exist"
             raise ValueError(msg)
         return name
 
 
-class AffixFilterCountModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
-    count: list[AffixFilterModel] = []
+class AffixFilterCountModel(ProfileSectionModel):
+    count: list[AffixFilterModel] = Field(default=[])
     max_count: NonNegativeInt = Field(default=sys.maxsize, alias="maxCount")
     min_count: NonNegativeInt = Field(default=0, alias="minCount")
 
@@ -103,8 +94,7 @@ class AspectUniqueFilterModel(_ThresholdFilterModel):
         return name
 
 
-class GlobalUniqueModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", validate_by_name=True, validate_by_alias=True)
+class GlobalUniqueModel(ProfileSectionModel):
     profile_alias: str = Field(default="", alias="profileAlias")
     min_greater_affix_count: GreaterAffixCount = Field(default=0, alias="minGreaterAffixCount")
     min_percent_of_aspect: Percent = Field(default=0, alias="minPercentOfAspect")
