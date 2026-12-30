@@ -152,6 +152,7 @@ class Inventory:
         first = self._hover_text(target)
         if first is None:
             return None
+        self.require_slot(slot)
         # TTS carries no slot id. Require a second matching hover after leaving the grid.
         Mouse.move_direct(*abs_window_to_monitor((0, 0)))
         time.sleep(0.02)
