@@ -1,6 +1,6 @@
 import logging
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import cv2
 
@@ -12,6 +12,8 @@ from src.settings.hotkeys import send
 if TYPE_CHECKING:
     import numpy as np
 
+    from src.automation.inventory import ItemSlot
+    from src.item import Item
     from src.settings import Template
 
 LOGGER = logging.getLogger(__name__)
@@ -24,6 +26,7 @@ class CharInventory(Inventory):
     junk_template = "junk_inv"
 
     def __init__(self) -> None:
+        super().__init__()
         self._icon: tuple[dict[str, Template], list[int], np.ndarray] | None = None
 
     def open(self) -> bool:
@@ -32,12 +35,23 @@ class CharInventory(Inventory):
             return True
         hotkey = get_settings().char.inventory
         LOGGER.debug(f"Opening {self.menu_name} using hotkey {hotkey}")
+        self.require_foreground()
         send(hotkey)
         _, success = run_until_condition(self.is_open, bool, OPEN_TIMEOUT)
         if not success:
             LOGGER.warning(f"Could not find {self.menu_name} after {OPEN_TIMEOUT} seconds")
         time.sleep(1)  # Items fade in after the menu opens.
         return success
+
+    @override
+    def read_slot(self, slot: ItemSlot) -> Item | None:
+        try:
+            return super().read_slot(slot)
+        except InterruptedError:
+            # The pointer is still on the item, so only its text is missing.
+            self.require_slot(slot)
+            LOGGER.warning("Skipping an item because its text could not be confirmed")
+            return None
 
     def is_open(self, img: np.ndarray | None = None) -> bool:
         templates = get_ui_coordinates().templates

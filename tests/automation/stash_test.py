@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from src.automation import ItemSlot, Stash
+from src.automation import inventory as inventory_module
 from src.automation import stash as stash_module
 from src.automation.stash import selected_tab
 from src.item import Item
@@ -16,11 +17,15 @@ BASE_PATH = BASE_DIR / "tests/assets/ui"
 
 @pytest.fixture
 def mouse(mocker):
-    mocker.patch.object(stash_module, "is_window_foreground", return_value=True)
+    for module in (inventory_module, stash_module):
+        mocker.patch.object(module, "is_window_foreground", return_value=True)
+        mocker.patch.object(module, "window_to_monitor", side_effect=lambda p: p)
     mocker.patch.object(stash_module.time, "sleep")
-    mocker.patch.object(stash_module, "window_to_monitor", side_effect=lambda p: p)
-    mocker.patch.object(stash_module, "abs_window_to_monitor", side_effect=lambda p: p)
-    return mocker.patch.object(stash_module, "Mouse")
+    mocker.patch.object(inventory_module, "abs_window_to_monitor", side_effect=lambda p: p)
+    mouse = mocker.patch.object(stash_module, "Mouse")
+    mocker.patch.object(inventory_module, "Mouse", mouse)
+    mouse.get_position.return_value = 100, 200
+    return mouse
 
 
 def test_stash_detects_open_chest() -> None:
@@ -77,7 +82,7 @@ def test_tab_timeout_prevents_work_on_previous_tab(mocker, mouse):
 def test_read_slot_requires_matching_fresh_messages(mocker, mouse):
     stash = Stash()
     mouse.at.return_value = True
-    publisher = stash_module.tts_items
+    publisher = inventory_module.tts_items
     slot = ItemSlot(center=(100, 200))
 
     def move(x, y):
@@ -86,7 +91,7 @@ def test_read_slot_requires_matching_fresh_messages(mocker, mouse):
 
     mouse.move_direct.side_effect = move
     helm = Item(name="helm")
-    parse = mocker.patch.object(stash_module, "parse_item_text", return_value=helm)
+    parse = mocker.patch.object(inventory_module, "parse_item_text", return_value=helm)
     assert stash.read_slot(slot) == helm
     assert parse.call_count == 2
     parse.side_effect = [helm, Item(name="boots")]
@@ -96,6 +101,21 @@ def test_read_slot_requires_matching_fresh_messages(mocker, mouse):
     with pytest.raises(InterruptedError):
         stash.read_slot(slot)
     mouse.click.assert_not_called()
+
+
+def test_read_slot_leaves_the_pointer_alone_when_focus_is_lost_while_parsing(mocker, mouse):
+    mouse.move_direct.side_effect = lambda *_: inventory_module.tts_items.publish(["RING"])
+
+    def parse(_):
+        mocker.patch.object(inventory_module, "is_window_foreground", return_value=False)
+        return Item(name="ring")
+
+    mocker.patch.object(inventory_module, "parse_item_text", side_effect=parse)
+
+    with pytest.raises(InterruptedError):
+        Stash().read_slot(ItemSlot(center=(100, 200)))
+
+    mouse.move_direct.assert_called_once_with(100, 200)
 
 
 def test_missed_hover_retries_once_without_using_previous_item(mocker, mouse):

@@ -17,6 +17,7 @@ BASE_PATH = BASE_DIR / "tests/assets/ui"
 def test_open_uses_the_inventory_hotkey_only_while_closed(mocker) -> None:
     mocker.patch.object(character.get_settings().char, "inventory", "i")
     mocker.patch.object(character.time, "sleep")
+    mocker.patch.object(inventory_module, "is_window_foreground", return_value=True)
     send = mocker.patch.object(character, "send")
     inventory = CharInventory()
     is_open = mocker.patch.object(inventory, "is_open", side_effect=[True, False, False, True])
@@ -30,6 +31,7 @@ def test_open_uses_the_inventory_hotkey_only_while_closed(mocker) -> None:
 
 def test_open_reports_a_menu_that_never_appears(mocker, caplog) -> None:
     mocker.patch.object(character.time, "sleep")
+    mocker.patch.object(inventory_module, "is_window_foreground", return_value=True)
     mocker.patch.object(character, "send")
     mocker.patch.object(character, "run_until_condition", return_value=(False, False))
     inventory = CharInventory()

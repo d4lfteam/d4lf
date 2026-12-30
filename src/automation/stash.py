@@ -1,32 +1,18 @@
 import logging
 import time
-from queue import Empty, Queue
 from typing import TYPE_CHECKING
 
 import cv2
 
 from src.automation.inventory import Inventory, SlotGrid, named_region
 from src.automation.mouse import Mouse
-from src.automation.window import WindowSpec, is_window_foreground
-from src.perception import (
-    SearchConfig,
-    abs_window_to_monitor,
-    capture,
-    crop,
-    get_center,
-    parse_item_text,
-    search,
-    to_grid,
-    tts_items,
-    window_to_monitor,
-)
+from src.automation.window import is_window_foreground
+from src.perception import SearchConfig, capture, crop, get_center, search, to_grid, window_to_monitor
 from src.settings import get_settings
 
 if TYPE_CHECKING:
     import numpy as np
 
-    from src.automation.inventory import ItemSlot
-    from src.item import Item
 
 LOGGER = logging.getLogger(__name__)
 MIN_RED_SHARE = 0.30
@@ -55,7 +41,7 @@ class Stash(Inventory):
     junk_template = "junk_stash"
 
     def __init__(self) -> None:
-        self.window = WindowSpec(get_settings().advanced_options.process_name)
+        super().__init__()
         self._header: tuple[str, tuple[int, int, int, int]] | None = None
 
     def is_open(self, img: np.ndarray | None = None) -> bool:
@@ -85,50 +71,6 @@ class Stash(Inventory):
         if not self._matches_header(crop(panel, (left - x, 0, width, height))):
             return None
         return selected_tab(panel[-h:], tab_count)
-
-    def read_slot(self, slot: ItemSlot) -> Item | None:
-        target = window_to_monitor(slot.center)
-        first = self._hover_text(target)
-        if first is None:
-            return None
-        # TTS carries no slot id. Require a second matching hover after leaving the grid.
-        Mouse.move_direct(*abs_window_to_monitor((0, 0)))
-        time.sleep(0.02)
-        second = self._hover_text(target)
-        if second != first or not self.at_slot(slot):
-            raise InterruptedError
-        return second
-
-    def at_slot(self, slot: ItemSlot) -> bool:
-        return is_window_foreground(self.window) and Mouse.at(*window_to_monitor(slot.center))
-
-    def _hover_text(self, target: np.ndarray) -> Item | None:
-        try:
-            return self._wait_for_item(target, 0.12)
-        except Empty:
-            # The game can miss a short excursion outside the grid at low frame rates.
-            if not is_window_foreground(self.window) or not Mouse.at(*target):
-                raise InterruptedError from None
-            Mouse.move_direct(*abs_window_to_monitor((0, 0)))
-            time.sleep(0.08)
-            try:
-                return self._wait_for_item(target, 0.8)
-            except Empty as exc:
-                raise InterruptedError from exc
-
-    def _wait_for_item(self, target: np.ndarray, timeout: float) -> Item | None:
-        messages: Queue[list[str]] = Queue()
-        if not is_window_foreground(self.window):
-            raise InterruptedError
-        tts_items.subscribe(messages.put)
-        try:
-            Mouse.move_direct(*target)
-            lines = messages.get(timeout=timeout)
-        finally:
-            tts_items.unsubscribe(messages.put)
-        if not messages.empty() or not is_window_foreground(self.window) or not Mouse.at(*target):
-            raise InterruptedError
-        return parse_item_text(lines)
 
     def switch_to_tab(self, tab_idx: int) -> bool:
         if not is_window_foreground(self.window):
