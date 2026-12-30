@@ -1,6 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+rem Windows PowerShell cannot load its own modules with the PSModulePath inherited from PowerShell 7.
+set "PSModulePath="
 
 net session >nul 2>&1
 if %errorlevel% neq 0 (
