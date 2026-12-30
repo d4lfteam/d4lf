@@ -131,11 +131,13 @@ def _filter_open_containers(force_refresh: ItemRefreshType, no_match_action: str
     if stash.is_open():
         for tab in get_settings().general.check_chest_tabs:
             if not stash.switch_to_tab(tab):
+                LOGGER.warning("Stopped before stash tab %s because the active tab could not be confirmed", tab + 1)
                 return
             time.sleep(0.3)
             check_items(stash, force_refresh, stash_is_open=True)
-        inv.park_pointer()
-        time.sleep(0.3)
+            # The tooltip of the last item can cover the stash tabs.
+            inv.park_pointer()
+            time.sleep(0.3)
         check_items(inv, force_refresh, stash_is_open=True)
     else:
         if not inv.open():
