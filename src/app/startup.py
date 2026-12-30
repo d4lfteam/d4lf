@@ -46,13 +46,16 @@ def check_for_proper_tts_configuration() -> None:
     else:
         LOGGER.debug(f"TTS DLL found at {tts_dll}")
         try:
-            env = {**os.environ, "D4LF_TTS_DLL": str(tts_dll)}
+            # Windows PowerShell can't load its own modules with the PSModulePath inherited from PowerShell 7.
+            env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
+            env["D4LF_TTS_DLL"] = str(tts_dll)
             powershell_exe = Path(os.environ["WINDIR"]) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
             # The executable is under WINDIR, and the PowerShell command and arguments are fixed.
             status = subprocess.run(  # noqa: S603
-                [str(powershell_exe), "-Command", "(Get-AuthenticodeSignature $env:D4LF_TTS_DLL).Status"],
+                [str(powershell_exe), "-NoProfile", "-Command", "(Get-AuthenticodeSignature $env:D4LF_TTS_DLL).Status"],
                 capture_output=True,
                 text=True,
+                errors="replace",
                 check=True,
                 env=env,
             ).stdout.strip()
