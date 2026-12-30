@@ -21,6 +21,7 @@ _DISTORTION_MEAN = 1
 _DISTORTION_STDEV = 1
 _DISTORTION_FREQUENCY = 0.4
 _MAX_CURSOR_ERROR = 5
+_MOVE_ATTEMPTS = 3
 
 # SendInput-based absolute mouse move so Diablo 4's DirectInput/Raw Input pipeline
 # detects the cursor travel (SetCursorPos alone is not seen by the game).
@@ -105,7 +106,12 @@ def human_curve(from_point: Point, to_point: Point, offset_boundary: int, target
 class Mouse:
     @staticmethod
     def move_direct(x: int, y: int) -> None:
-        _move_mouse_abs(int(x), int(y))
+        start = Mouse.get_position()
+        for _ in range(_MOVE_ATTEMPTS):
+            _move_mouse_abs(int(x), int(y))
+            # Windows occasionally drops an injected move. A pointer that moved elsewhere belongs to the user.
+            if Mouse.at(x, y) or Mouse.get_position() != start:
+                return
 
     @staticmethod
     def at(x: int, y: int) -> bool:
