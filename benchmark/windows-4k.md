@@ -42,7 +42,7 @@ Peak RAM is the highest working set, sampled every 50 ms. The start row shows th
 - Default settings with `tests/assets/benchmark/profile.yaml` as the only profile. Only junk is moved between stash and inventory.
 - Stash tab 1 held 19 items and tab 2 held 50, 34 of them boss materials and consumables. The inventory held 3 favorites, which the filter skips.
 
-Three mythic items produced no highlight in any pass. The game describes them as "Ancestral Mythic Helm" or similar, and D4LF does not read that wording yet. They are left out of the timings, as is one Fast Vision hover whose text did not appear within two seconds.
+Three mythic items are left out of the timings. The measured version could not read mythics announced as "Ancestral Mythic Helm" or similar, so they got no highlight and the filter skipped them. [#1106](https://github.com/d4lfteam/d4lf/pull/1106) fixes this. One Fast Vision hover is also left out because its text did not appear within two seconds.
 
 ## Run it again
 
