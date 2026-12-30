@@ -21,8 +21,10 @@ from src.profiles.paragon import ParagonBoardModel, ParagonPayloadModel
 from src.profiles.profile import ProfileModel
 from src.profiles.session import ProfileCatalog, ProfileSession
 from src.profiles.sigils import SigilConditionModel, SigilFilterModel, SigilPriority, TributeFilterModel
+from src.profiles.validation import MAX_GREATER_AFFIX_COUNT
 
 __all__ = [
+    "MAX_GREATER_AFFIX_COUNT",
     "AffixFilterCountModel",
     "AffixFilterModel",
     "AspectUniqueFilterModel",

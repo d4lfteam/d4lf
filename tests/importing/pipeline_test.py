@@ -1,9 +1,9 @@
 import pytest
 
 from src.game_data import ItemType
-from src.importing import FilenamePart, ImportOptions, ImportRequest
+from src.importing import FilenamePart, ImportOptions, ImportRequest, ImportSourceError
 from src.importing.pipeline import ExtractedBuild, Variant, save_build
-from src.profiles import CharmFilterModel, ItemFilterModel, SealFilterModel
+from src.profiles import CharmFilterModel, ItemFilterModel, ProfileDocumentStore, SealFilterModel
 
 URL = "https://example.invalid/build"
 
@@ -89,3 +89,22 @@ def test_run_only_saves_enabled_categories_for_each_variant(profile_store, charm
 
     profiles = [call.kwargs["profile"] for call in profile_store.save_new.call_args_list]
     assert [(bool(profile.charms), bool(profile.seals)) for profile in profiles] == [(charms, seals)] * 2
+
+
+def test_invalid_variant_stops_the_batch_before_any_file_changes(mock_ini_loader, mocker, tmp_path, caplog) -> None:
+    store = ProfileDocumentStore(profiles_dir=tmp_path, full_dump=False)
+    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=store)
+    add_to_profiles = mocker.patch("src.importing.pipeline.add_to_profiles")
+    existing = tmp_path / "build_1.yaml"
+    existing.write_text("AspectUpgrades: [accelerating]\n", encoding="utf-8")
+    invalid = _variant("Broken")
+    invalid.affix_filters[0].min_greater_affix_count = 5
+
+    with pytest.raises(ImportSourceError, match=r"Nothing was imported because build_2 would not load"):
+        _save(_variant("Valid"), invalid, custom_file_name="build", add_to_profiles=True)
+
+    assert [path.name for path in tmp_path.iterdir()] == ["build_1.yaml"]
+    assert existing.read_text(encoding="utf-8") == "AspectUpgrades: [accelerating]\n"
+    add_to_profiles.assert_not_called()
+    [error] = [record.message for record in caplog.records if record.levelname == "ERROR"]
+    assert "Ring.min_greater_affix_count" in error

@@ -152,7 +152,9 @@ class ImporterWindow(QMainWindow):
             "Include GAs", "import_greater_affixes", "Import greater affix tags from the build."
         )
         self.require_all_gas_checkbox = option(
-            "Require all GAs", "require_all_greater_affixes", "Require all tagged greater affixes to match."
+            "Require all GAs",
+            "require_all_greater_affixes",
+            "Require all tagged greater affixes to match, up to the four an item can drop with.",
         )
         self.export_paragon_checkbox = option(
             "Import Paragon", "export_paragon", "Import boards for the Paragon overlay."

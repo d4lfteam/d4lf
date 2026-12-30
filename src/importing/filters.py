@@ -10,6 +10,7 @@ from src.game_data import WEAPON_TYPES, GameCatalog, ItemRarity, ItemType
 from src.item import Affix, AffixType
 from src.perception import closest_match, correct_name
 from src.profiles import (
+    MAX_GREATER_AFFIX_COUNT,
     AffixFilterCountModel,
     AffixFilterModel,
     AspectUniqueFilterModel,
@@ -86,9 +87,20 @@ def aspect_upgrade_name(name: str) -> str:
 
 
 def update_mingreateraffixcount(item_filter: ItemFilterModel, require_gas: bool) -> None:
-    item_filter.min_greater_affix_count = (
-        sum(affix.want_greater for affix in item_filter.affix_pool[0].count) if require_gas else 0
-    )
+    wanted = sum(affix.want_greater for affix in item_filter.affix_pool[0].count)
+    item_filter.min_greater_affix_count = _required_greater_affixes(wanted) if require_gas else 0
+
+
+def _required_greater_affixes(wanted: int) -> int:
+    # Crafting can add a fifth greater affix, but no dropped item has more than four.
+    if wanted > MAX_GREATER_AFFIX_COUNT:
+        LOGGER.warning(
+            "The build wants %s greater affixes on one item. Dropped items have at most %s, so any %s of them are required.",
+            wanted,
+            MAX_GREATER_AFFIX_COUNT,
+            MAX_GREATER_AFFIX_COUNT,
+        )
+    return min(wanted, MAX_GREATER_AFFIX_COUNT)
 
 
 def affix_dict_for_item_type(item_type: ItemType | None) -> dict[str, str]:
@@ -155,7 +167,7 @@ def _fill_seal_charm_filter[FilterModelT: (CharmFilterModel, SealFilterModel)](
     result.affix_pool = create_item_affix_pool(affixes, unique_like=True)
     result.unique_aspect = [AspectUniqueFilterModel(name=unique_name)] if unique_name is not None else []
     if require_gas:
-        result.min_greater_affix_count = sum(a.type == AffixType.greater for a in affixes)
+        result.min_greater_affix_count = _required_greater_affixes(sum(a.type == AffixType.greater for a in affixes))
     return result
 
 

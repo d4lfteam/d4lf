@@ -233,6 +233,9 @@ applies when `minGreaterAffixCount` is above 0:
 - If it is higher, all matched `want_greater` affixes must be greater; flagged affixes may still be absent if
   `minCount` allows it.
 
+Dropped items have at most four greater affixes; only crafting adds a fifth. If a build marks five, "Require all GAs" in
+the importer sets `minGreaterAffixCount: 4`, so any four of the five must be greater.
+
 ```yaml
 Affixes:
   # movement_speed or maximum_life must be greater; a greater strength does not count

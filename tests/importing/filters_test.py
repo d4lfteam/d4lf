@@ -8,9 +8,11 @@ from src.importing.filters import (
     is_unique_like_rarity,
     match_affix_name,
     named_filters,
+    update_mingreateraffixcount,
     weapon_slot_name_hint,
 )
 from src.item import Affix, AffixType
+from src.item.filter.matching import match_affixes_count
 from src.profiles import CharmFilterModel, ItemFilterModel
 
 
@@ -97,3 +99,23 @@ def test_match_affix_name_prefers_guessed_set_for_seals(
 )
 def test_aspect_upgrade_name_strips_the_word_aspect(name: str, expected: str) -> None:
     assert aspect_upgrade_name(name) == expected
+
+
+GLOVES = [
+    Affix(name=name, type=AffixType.greater)
+    for name in ("critical_strike_chance", "strength", "to_whirlwind", "maximum_life", "attack_speed")
+]
+
+
+@pytest.mark.parametrize(("wanted", "required"), [(3, 3), (4, 4), (5, 4)])
+def test_required_greater_affixes_stay_within_what_an_item_can_drop_with(wanted: int, required: int) -> None:
+    item_filter = ItemFilterModel(affix_pool=create_item_affix_pool(GLOVES[:wanted], unique_like=True))
+
+    update_mingreateraffixcount(item_filter, require_gas=True)
+
+    assert item_filter.min_greater_affix_count == required
+    assert sum(affix.want_greater for affix in item_filter.affix_pool[0].count) == wanted
+    dropped = [*GLOVES[:required], *(Affix(name=affix.name) for affix in GLOVES[required:])]
+    assert match_affixes_count(item_filter.affix_pool, dropped, required)
+    weaker = [Affix(name=GLOVES[0].name), *dropped[1:]]
+    assert not match_affixes_count(item_filter.affix_pool, weaker, required)
