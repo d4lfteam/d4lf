@@ -1,12 +1,11 @@
 import json
-import typing
-from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from selenium.webdriver.support.wait import WebDriverWait
 
-from src.game_data import GameCatalog, ItemType
-from src.importing import FilenamePart, ImportOptions, ImportRequest
+from src.game_data import ItemRarity, ItemType
+from src.importing import ImportOptions, ImportRequest, ImportSourceError
 from src.importing.infinitybuilds import (
     InfinityBuildsError,
     InfinityBuildsParagonCatalog,
@@ -15,85 +14,74 @@ from src.importing.infinitybuilds import (
 )
 from src.profiles import ProfileDocumentStore
 
-if typing.TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+if TYPE_CHECKING:
+    from pathlib import Path
+    from unittest.mock import Mock
 
-    from pytest_mock import MockerFixture
-    from selenium.webdriver.remote.webelement import WebElement
+    from src.importing import ImportResult
+    from src.type_aliases import JsonObject, JsonValue
 
-    from src.type_aliases import JsonValue
-
-
-class _ImportDriver:
-    page_source: str
-
-    def __init__(self, page_source: str) -> None:
-        self.page_source = page_source
-
-    def get(self, _url: str) -> None:
-        return None
-
-    def find_element(self, *_args, **_kwargs) -> WebElement:
-        return typing.cast("WebElement", object())
-
-    def quit(self) -> None:
-        return None
+URL = "https://infinitybuilds.gg/en/builds/example"
 
 
-def _request(
-    *,
-    url: str,
-    import_charms: bool = True,
-    import_seals: bool = True,
-    custom_file_name: str | None = None,
-    export_paragon: bool = False,
-    filename_parts: tuple[FilenamePart, ...] = (FilenamePart.SOURCE, FilenamePart.VARIANT),
-    multi_build: bool = False,
-) -> ImportRequest:
-    return ImportRequest(
-        url=url,
-        options=ImportOptions(
-            import_aspect_upgrades=True,
-            import_charms=import_charms,
-            import_seals=import_seals,
-            import_greater_affixes=True,
-            require_greater_affixes=False,
-            add_to_profiles=False,
-            custom_file_name=custom_file_name,
-            filename_parts=filename_parts,
-            export_paragon=export_paragon,
-            multi_build=multi_build,
-        ),
-    )
+def _gear_piece(slot: str, item_id: str, *affix_ids: str, **fields: JsonValue) -> JsonObject:
+    affixes: list[JsonObject] = [{"affixId": affix_id, "value": 100} for affix_id in affix_ids]
+    return {"slot": slot, "itemId": item_id, "affixes": affixes} | fields
 
 
-def _gear_piece(slot: str, item_id: str, affix_ids: list[str]) -> dict[str, JsonValue]:
-    return {
-        "kind": "custom_legendary",
-        "slot": slot,
-        "itemId": item_id,
-        "affixes": [{"affixId": value} for value in affix_ids],
-    }
+def _item(item_id: str, label: str, rarity: str, slot: str, source_id: str = "") -> JsonObject:
+    return {"id": item_id, "sourceId": source_id or f"{label}.itm", "label": label, "rarity": rarity, "slot": slot}
 
 
-def _page_source(class_id: str, variants: Sequence[Mapping[str, JsonValue]]) -> str:
-    payload = json.dumps({"classId": class_id, "variants": variants}, separators=(",", ":"))
-    chunk = f"self.__next_f.push([1,{json.dumps(payload)}])"
-    return f"<html><script>{chunk}</script></html>"
-
-
-def test_fetch_variants_assigns_fallback_ids_after_skipping_empty_variants(mocker) -> None:
-    driver = _ImportDriver(
-        _page_source(
-            "barbarian",
-            [{"name": "Empty", "gear": []}, {"name": "Unnamed", "gear": [_gear_piece("chest", "item-chest-1", [])]}],
+class Page:
+    def __init__(self, mocker) -> None:
+        self.driver = mocker.Mock()
+        self.catalog: dict[str, list[JsonObject]] = {
+            "items": [],
+            "aspects": [],
+            "affixes": [
+                {"id": "affix-armor", "label": "Armor"},
+                {"id": "affix-damage", "label": "Damage"},
+                {"id": "affix-strength", "label": "Strength"},
+            ],
+        }
+        self.get_json: Mock = mocker.patch(
+            "src.importing.infinitybuilds.extraction.get_json_in_browser",
+            return_value={"dataset": {"gear": self.catalog}},
         )
-    )
+        mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=self.driver)
 
-    mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
-    variants = fetch_variants_infinitybuilds(ImportRequest("https://infinitybuilds.gg/en/builds/barbarian-example"))
+    def show(self, class_id: str, *variants: JsonObject) -> None:
+        payload = json.dumps({"classId": class_id, "variants": variants}, separators=(",", ":"))
+        script = f"self.__next_f.push([1,{json.dumps(payload)}])"
+        self.driver.page_source = f"<html><title>Title | InfinityBuilds</title><script>{script}</script></html>"
 
-    assert [(variant.id, variant.name) for variant in variants] == [("0", "Unnamed")]
+    def run(self, options: ImportOptions | None = None) -> ImportResult:
+        result = import_infinitybuilds(
+            ImportRequest(URL, options=options or ImportOptions(import_greater_affixes=True))
+        )
+        assert result is not None
+        return result
+
+
+@pytest.fixture
+def page(mock_ini_loader, mocker) -> Page:
+    return Page(mocker)
+
+
+def test_foreign_urls_are_rejected(page) -> None:
+    request = ImportRequest("https://example.invalid/build")
+
+    assert import_infinitybuilds(request) is None
+    assert fetch_variants_infinitybuilds(request) == []
+
+
+def test_fetch_variants_assigns_fallback_ids_after_skipping_empty_variants(page) -> None:
+    page.show("barbarian", {"name": "Empty", "gear": []}, {"name": "Unnamed", "gear": [_gear_piece("chest", "item-1")]})
+
+    assert [(variant.id, variant.name) for variant in fetch_variants_infinitybuilds(ImportRequest(URL))] == [
+        ("0", "Unnamed")
+    ]
 
 
 @pytest.mark.parametrize("importer", [fetch_variants_infinitybuilds, import_infinitybuilds])
@@ -105,233 +93,223 @@ def test_fetch_variants_assigns_fallback_ids_after_skipping_empty_variants(mocke
             "Cloudflare blocked access to InfinityBuilds",
         ),
         (
-            (
-                "<html><head><title>Just a moment...</title></head><body>"
-                '<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></body></html>'
-            ),
+            "<title>Just a moment...</title><script src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'></script>",
             "InfinityBuilds stayed on a Cloudflare security check",
         ),
     ],
 )
-def test_infinitybuilds_reports_cloudflare_access_failures(importer, page_source, message, mocker) -> None:
-    mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=_ImportDriver(page_source))
+def test_cloudflare_access_failures_are_reported(page, importer, page_source, message, mocker) -> None:
+    page.driver.page_source = page_source
     mocker.patch("src.importing.web.WebDriverWait", side_effect=lambda driver, _timeout: WebDriverWait(driver, 0))
 
+    with pytest.raises(ImportSourceError, match=message):
+        importer(ImportRequest(URL))
+
+
+@pytest.mark.parametrize(
+    ("class_id", "gear", "message"),
+    [("barbarian", [], "No gear found"), ("", [_gear_piece("chest", "item-1")], "No class name found")],
+)
+def test_incomplete_builds_are_reported(page, class_id: str, gear: list[JsonObject], message: str) -> None:
+    page.show(class_id, {"gear": gear})
+
     with pytest.raises(InfinityBuildsError, match=message):
-        importer(ImportRequest("https://infinitybuilds.gg/en/builds/barbarian-example"))
+        page.run()
 
 
-def test_import_infinitybuilds_saves_one_profile_per_variant_and_resolves_gear_once(
-    mock_ini_loader, mocker: MockerFixture
-) -> None:
-    GameCatalog()
-    variants = [
-        {
-            "id": "v-1",
-            "name": "Variant One",
-            "gear": [_gear_piece("chest", "item-chest-1", ["affix-armor"])],
-            "paragon": {"slots": [], "glyphs": {}, "activeNodes": ["paragon-board::paragon-unknown-99::0"]},
-        },
-        {"id": "v-2", "name": "Variant Two", "gear": [_gear_piece("chest", "item-chest-2", ["affix-armor"])]},
-    ]
-    driver = _ImportDriver(_page_source("barbarian", variants))
-    response = {
-        "dataset": {
-            "gear": {
-                "items": [
-                    {"id": "item-chest-1", "label": "Item One", "rarity": "legendary", "slot": "Chest Armor"},
-                    {"id": "item-chest-2", "label": "Item Two", "rarity": "legendary", "slot": "Chest Armor"},
-                ],
-                "aspects": [],
-                "affixes": [{"id": "affix-armor", "label": "Armor", "greaterAffixEligible": False}],
-            }
-        }
-    }
-    get_json_in_browser = mocker.patch(
-        "src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response
+def test_pages_without_build_data_are_reported(page) -> None:
+    page.driver.page_source = "<html><script>classId variants</script></html>"
+
+    assert fetch_variants_infinitybuilds(ImportRequest(URL)) == []
+    with pytest.raises(InfinityBuildsError, match="No build data found"):
+        page.run()
+
+
+def test_import_continues_without_paragon_catalog_and_unusable_gear(page, profile_store, mocker, caplog) -> None:
+    mocker.patch(
+        "src.importing.infinitybuilds.adapter.fetch_infinitybuilds_paragon_catalog", side_effect=ConnectionError
     )
+    page.catalog["items"] = [
+        _item("item-ring", "Ring", "legendary", "Ring"),
+        _item("item-new", "New", "legendary", "New Slot"),
+    ]
+    page.catalog["aspects"] = [{"id": "aspect-new", "label": "Aspect of the Unreleased"}]
+    page.show(
+        "rogue",
+        {
+            "gear": [
+                _gear_piece("helm", "item-missing"),
+                _gear_piece("ring1", "item-ring", aspectId="aspect-new"),
+                _gear_piece("new", "item-new", "affix-armor"),
+            ]
+        },
+    )
+
+    [entry] = page.run(ImportOptions(export_paragon=True)).profile.affixes
+
+    assert entry.root["Item"].item_type == []
+    for message in (
+        "skipping paragon export",
+        "Skipping helm because no item name was resolved",
+        "'Aspect of the Unreleased' that is not in our aspect data",
+        "Skipping ring1 because it had no supported affixes",
+        "Couldn't match item_type for slot 'New Slot'",
+    ):
+        assert message in caplog.text
+
+
+def test_import_saves_one_profile_per_variant_and_resolves_gear_once(page, profile_store, mocker) -> None:
     mocker.patch(
         "src.importing.infinitybuilds.adapter.fetch_infinitybuilds_paragon_catalog",
         return_value=InfinityBuildsParagonCatalog(board_labels={}, glyph_labels={}),
     )
-    profile_store = mocker.Mock()
-    profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
-    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
-    mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
-    result = import_infinitybuilds(
-        _request(url="https://infinitybuilds.gg/en/builds/barbarian-example", export_paragon=True)
+    page.catalog["items"] = [
+        _item("item-chest-1", "Item One", "legendary", "Chest Armor"),
+        _item("item-chest-2", "Item Two", "legendary", "Chest Armor"),
+    ]
+    page.show(
+        "barbarian",
+        {
+            "id": "v-1",
+            "name": "One",
+            "gear": [_gear_piece("chest", "item-chest-1", "affix-armor")],
+            "paragon": {"activeNodes": ["paragon-board::paragon-unknown-99::0"]},
+        },
+        {"id": "v-2", "name": "Two", "gear": [_gear_piece("chest", "item-chest-2", "affix-armor")]},
     )
-    assert result is not None
+
+    result = page.run(ImportOptions(export_paragon=True))
+
     assert result.source_name == "infinitybuilds"
-    assert result.selected_variant == "Variant One"
-    assert result.saved_file_names == ("infinitybuilds_variant_one", "infinitybuilds_variant_two")
+    assert result.selected_variant == "One"
+    assert result.saved_file_names == ("infinitybuilds_barbarian_title_one", "infinitybuilds_barbarian_title_two")
     assert result.paragon is not None
-    assert get_json_in_browser.call_count == 1
-    assert "itemIds=item-chest-1%2Citem-chest-2" in get_json_in_browser.call_args[0][1]
+    page.get_json.assert_called_once()
+    assert "itemIds=item-chest-1%2Citem-chest-2" in page.get_json.call_args.args[1]
     assert profile_store.save_new.call_count == 2
 
 
-def test_import_infinitybuilds_skips_runeword_unique_aspect_but_keeps_supported_affixes(
-    mock_ini_loader, mocker: MockerFixture, caplog
-) -> None:
-    GameCatalog()
-    variants = [
-        {
-            "id": "v-1",
-            "name": "Rain of Arrows",
-            "gear": [
-                _gear_piece("mainhand", "item-runeword-spirit-dagger-itm", ["affix-damage", "affix-unsupported"]),
-                _gear_piece("helm", "item-unique-helm", []),
-            ],
-        }
+def test_import_maps_gear_and_aspect_upgrades(page, profile_store) -> None:
+    page.catalog["items"] = [
+        _item("item-chest", "Warlord Leg Plates", "legendary", "Chest Armor"),
+        _item("item-helm-unique", "Tuskhelm of Joritz the Mighty", "unique", "Helm"),
+        _item("item-tome", "Tome", "mythic", "Tome (Off-Hand)"),
     ]
-    driver = _ImportDriver(_page_source("rogue", variants))
-    response = {
-        "dataset": {
-            "gear": {
-                "items": [
-                    {"id": "item-runeword-spirit-dagger-itm", "label": "Spirit", "rarity": "unique", "slot": "Dagger"},
-                    {"id": "item-unique-helm", "label": "Doombringer", "rarity": "unique", "slot": "Helm"},
-                ],
-                "aspects": [],
-                "affixes": [{"id": "affix-damage", "label": "Damage", "greaterAffixEligible": False}],
-            }
-        }
-    }
-    mocker.patch("src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response)
-    profile_store = mocker.Mock()
-    profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
-    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
-
-    with caplog.at_level("WARNING", logger="src.importing.infinitybuilds.adapter"):
-        mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
-        result = import_infinitybuilds(
-            _request(url="https://infinitybuilds.gg/en/builds/virgories-rain-of-arrows-s15-rogue-LnwzHMu4qg")
-        )
-
-    assert result is not None
-    filters = {next(iter(entry.root)): next(iter(entry.root.values())) for entry in result.profile.affixes}
-    runeword_filter = filters["Dagger"]
-    assert runeword_filter.unique_aspect == []
-    assert runeword_filter.affix_pool[0].count[0].name == "damage"
-    assert filters["Helm"].unique_aspect[0].name == "doombringer"
-    assert "runeword" in caplog.text.lower()
-
-
-def test_import_infinitybuilds_skips_unknown_unique_aspect_but_keeps_supported_affixes(
-    mock_ini_loader, mocker: MockerFixture, caplog, tmp_path, unknown_unique_catalog
-) -> None:
-    GameCatalog()
-    variants = [
+    page.catalog["aspects"] = [{"id": "aspect-channeling", "label": "Aspect of Channeling"}]
+    page.show(
+        "sorcerer",
         {
-            "id": "v-1",
-            "name": "Leveling",
+            "name": "Main",
             "gear": [
-                _gear_piece("helm", "item-unknown-unique-helm", ["affix-damage"]),
-                _gear_piece("ring2", "item-known-unique-ring", []),
+                _gear_piece("chest", "item-chest", "affix-strength", "affix-armor", aspectId="aspect-12-channeling"),
+                _gear_piece("helm", "item-helm-unique"),
+                _gear_piece("offhand", "item-tome", "affix-armor"),
             ],
-        }
-    ]
-    driver = _ImportDriver(_page_source("necromancer", variants))
-    mocker.patch("src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=unknown_unique_catalog)
-    profile_store = ProfileDocumentStore(profiles_dir=tmp_path, full_dump=False)
+        },
+    )
+
+    profile = page.run().profile
+
+    assert profile.aspect_upgrades == ["of_channeling"]
+    filters = {name: item_filter for entry in profile.affixes for name, item_filter in entry.root.items()}
+    assert filters.keys() == {"ChestArmor", "Helm", "Tome"}
+    assert [affix.name for affix in filters["ChestArmor"].affix_pool[0].count] == ["armor", "strength"]
+    assert filters["Helm"].unique_aspect[0].name == "tuskhelm_of_joritz_the_mighty"
+    assert filters["Helm"].affix_pool == []
+    assert filters["Tome"].item_type == [ItemType.Tome]
+
+
+def test_import_keeps_supported_affixes_of_runewords(page, profile_store, caplog) -> None:
+    page.catalog["items"] = [_item("item-runeword-spirit-dagger-itm", "Spirit", "unique", "Dagger")]
+    page.show(
+        "rogue",
+        {"gear": [_gear_piece("mainhand", "item-runeword-spirit-dagger-itm", "affix-damage", "affix-unsupported")]},
+    )
+
+    [entry] = page.run().profile.affixes
+
+    assert entry.root["Dagger"].unique_aspect == []
+    assert [affix.name for affix in entry.root["Dagger"].affix_pool[0].count] == ["damage"]
+    assert "Skipping unsupported runeword unique aspect" in caplog.text
+
+
+def test_import_with_unknown_unique_does_not_overwrite_an_existing_profile(
+    page, mocker, caplog, tmp_path: Path
+) -> None:
+    store = ProfileDocumentStore(profiles_dir=tmp_path, full_dump=False)
+    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=store)
     original_profile = tmp_path / "Cow_King.yaml"
     original_contents = "AspectUpgrades: [accelerating]\n"
     original_profile.write_text(original_contents, encoding="utf-8")
-    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
+    page.catalog["items"] = [
+        _item("item-unknown-helm", "Mythic Helm Of The Unreleased Season", "mythic", "Helm"),
+        _item("item-known-ring", "Stone of Jordan", "unique", "Ring"),
+    ]
+    page.show(
+        "necromancer",
+        {"gear": [_gear_piece("helm", "item-unknown-helm", "affix-damage"), _gear_piece("ring2", "item-known-ring")]},
+    )
 
-    with caplog.at_level("WARNING", logger="src.importing.infinitybuilds.adapter"):
-        mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
-        result = import_infinitybuilds(
-            _request(url="https://infinitybuilds.gg/en/builds/necromancer-cow-king-build", custom_file_name="Cow King")
-        )
+    result = page.run(ImportOptions(custom_file_name="Cow King"))
 
-    assert result is not None
     assert result.saved_file_name == "Cow_King_2"
     assert original_profile.read_text(encoding="utf-8") == original_contents
-    assert profile_store.load(tmp_path / "Cow_King_2.yaml").profile.affixes == result.profile.affixes
-    filters = {next(iter(entry.root)): next(iter(entry.root.values())) for entry in result.profile.affixes}
-    unknown_filter = filters["Helm"]
-    assert unknown_filter.unique_aspect == []
-    assert unknown_filter.affix_pool[0].count[0].name == "damage"
-    known_uniques = [unique.name for item_filter in filters.values() for unique in item_filter.unique_aspect]
-    assert known_uniques == ["stone_of_jordan"]
-    assert "unknown unique aspect" in caplog.text.lower()
+    assert store.load(tmp_path / "Cow_King_2.yaml").profile.affixes == result.profile.affixes
+    filters = {name: item_filter for entry in result.profile.affixes for name, item_filter in entry.root.items()}
+    assert filters["Helm"].unique_aspect == []
+    assert filters["Helm"].affix_pool[0].count[0].name == "damage"
+    assert filters["Ring"].unique_aspect[0].name == "stone_of_jordan"
+    assert "Unknown unique aspect" in caplog.text
 
 
-def test_import_infinitybuilds_imports_talisman_charms_and_seal(
-    mock_ini_loader, mocker: MockerFixture, talisman_catalog
-) -> None:
-    GameCatalog()
-    variants = [
+def test_import_maps_talisman_charms_and_seal(page, profile_store) -> None:
+    page.catalog["items"] = [
+        _item("item-chest", "Chest", "legendary", "Chest Armor"),
+        _item("item-charm-set", "Mlor of Sescheron's Fury", "normal", "Charm", "Talisman_Charm_Set_Barb_01_03.itm"),
+        _item("item-charm-unique", "Endurant Faith", "unique", "Charm", "Talisman_Charm_Unique_Gloves.itm"),
+        _item("item-seal", "Legendary Horadric Seal", "legendary", "Horadric Seal"),
+        _item("item-seal-normal", "Horadric Seal", "normal", "Horadric Seal"),
+    ]
+    page.catalog["affixes"].append({"id": "affix-all-stats", "label": "All Stats"})
+    gear = [_gear_piece("chest", "item-chest", "affix-armor")]
+    page.show(
+        "barbarian",
         {
-            "id": "v-1",
-            "name": "Main",
-            "gear": [_gear_piece("chest", "item-chest", ["affix-armor"])],
+            "gear": gear,
             "talisman": {
-                "seal": "item-1128-talisman-seal-qst-skovos-atanos-mephisto-itm",
-                "charms": ["Talisman_Charm_Set_Barb_01_03", "Talisman_Charm_Unique_S05_BSK_Gloves_Unique_Generic_001"],
-                "charmAffixes": [["affix-charm-all-stats", None], [None, None]],
+                "seal": "item-1128-seal",
+                "charms": ["Talisman_Charm_Set_Barb_01_03", "Talisman_Charm_Unique_Gloves"],
+                "charmAffixes": [["affix-all-stats", None], [None, None]],
                 "charmAffixValues": [[100, None], [None, None]],
-                "charmAffixGreater": [[False, None], [None, None]],
+                "charmAffixGreater": [[True, None], [None, None]],
             },
         },
-        {
-            "id": "v-2",
-            "name": "Leveling",
-            "gear": [_gear_piece("chest", "item-chest", ["affix-armor"])],
-            "talisman": "$undefined",
-        },
-    ]
-    driver = _ImportDriver(_page_source("barbarian", variants))
-    get_json_in_browser = mocker.patch(
-        "src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=talisman_catalog
+        {"gear": gear, "talisman": {"seal": "item-seal-normal"}},
     )
-    profile_store = mocker.Mock()
-    profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
-    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
 
-    mocker.patch("src.importing.web.setup_undetected_webdriver", return_value=driver)
-    result = import_infinitybuilds(_request(url="https://infinitybuilds.gg/en/builds/barbarian-example"))
+    page.run()
 
-    assert result is not None
-    profile = result.profile
-    charms = [charm for group in profile.charms for charm in group.root.values()]
-    assert {charm.set[0] for charm in charms if charm.set} == {"sescherons_fury"}
-    assert {charm.unique_aspect[0].name for charm in charms if charm.unique_aspect} == {"endurant_faith"}
+    first, second = (call.kwargs["profile"] for call in profile_store.save_new.call_args_list)
+    charms = [charm for group in first.charms for charm in group.root.values()]
     set_charm = next(charm for charm in charms if charm.set)
-    assert set_charm.affix_pool[0].count[0].name == "all_stats"
-    assert [rarity.value for rarity in set_charm.rarities] == ["common"]
-    seals = [seal for group in profile.seals for seal in group.root.values()]
-    assert len(seals) == 1
-    assert [rarity.value for rarity in seals[0].rarities] == ["legendary"]
-    called_url = get_json_in_browser.call_args.args[1]
-    assert "Talisman_Charm_Set_Barb_01_03" in called_url
-    assert "item-talisman-seal-qst-skovos-atanos-mephisto-itm" in called_url
+    assert set_charm.set == ["sescherons_fury"]
+    assert [(affix.name, affix.want_greater) for affix in set_charm.affix_pool[0].count] == [("all_stats", True)]
+    assert set_charm.rarities == [ItemRarity.Common]
+    assert [charm.unique_aspect[0].name for charm in charms if charm.unique_aspect] == ["endurant_faith"]
+    [seal] = [seal for group in first.seals for seal in group.root.values()]
+    assert seal.rarities == [ItemRarity.Legendary]
+    assert not second.seals
 
 
-def test_import_infinitybuilds_matches_item_type_for_qualified_slot(mock_ini_loader, mocker: MockerFixture) -> None:
-    GameCatalog()
-    variants = [{"id": "v-1", "name": "Tome", "gear": [_gear_piece("offhand", "item-tome", ["affix-armor"])]}]
-    response = {
-        "dataset": {
-            "gear": {
-                "items": [{"id": "item-tome", "label": "Tome", "rarity": "legendary", "slot": "Tome (Off-Hand)"}],
-                "aspects": [],
-                "affixes": [{"id": "affix-armor", "label": "Armor", "greaterAffixEligible": False}],
-            }
-        }
-    }
-    mocker.patch("src.importing.infinitybuilds.extraction.get_json_in_browser", return_value=response)
-    profile_store = mocker.Mock()
-    profile_store.save_new.side_effect = lambda **kwargs: SimpleNamespace(file_name=kwargs["file_name"])
-    mocker.patch("src.profiles.ProfileDocumentStore.default", return_value=profile_store)
-    mocker.patch(
-        "src.importing.web.setup_undetected_webdriver", return_value=_ImportDriver(_page_source("sorcerer", variants))
-    )
+@pytest.mark.parametrize(("rarity", "expected"), [("", []), ("rare", [[ItemRarity.Rare]])])
+def test_charm_without_any_criteria_is_skipped(page, profile_store, rarity, expected) -> None:
+    page.catalog["items"] = [
+        _item("item-chest", "Chest", "legendary", "Chest Armor"),
+        _item("item-charm", "Fer of the Unreleased Set", rarity, "Charm", "Talisman_Charm.itm"),
+    ]
+    gear = [_gear_piece("chest", "item-chest", "affix-armor")]
+    talisman = {"charms": ["Talisman_Charm"], "charmAffixes": [[]], "charmAffixValues": [[]], "charmAffixGreater": [[]]}
+    page.show("barbarian", {"gear": gear, "talisman": talisman})
 
-    result = import_infinitybuilds(_request(url="https://infinitybuilds.gg/en/builds/sorcerer-example"))
-
-    assert result is not None
-    [item_filter] = [next(iter(entry.root.values())) for entry in result.profile.affixes]
-    assert item_filter.item_type == [ItemType.Tome]
+    charms = [charm for group in page.run().profile.charms for charm in group.root.values()]
+    assert [charm.rarities for charm in charms] == expected

@@ -1,47 +1,47 @@
-from typing import TYPE_CHECKING, TypedDict, cast
+import re
+from typing import TYPE_CHECKING
 
-from src.importing.paragon import maxroll_board_slug, maxroll_glyph_slug
-from src.paragon import NODES_LEN
-from src.paragon import rotation_info_quarter_turn as _rotation_info_quarter_turn
-from src.paragon import transform_flat_index as _transform_flat_index
+from src.paragon import NODES_LEN, rotation_info_quarter_turn, slugify, transform_flat_index
 
 if TYPE_CHECKING:
+    from src.importing.maxroll.models import GameData, GameName, PlannerProfile
     from src.type_aliases import JsonObject
 
 
-class _Board(TypedDict, total=False):
-    id: str
-    glyph: str
-    rotation: int
-    nodes: dict[str, int]
+def _class_slug(board_id: str) -> str:
+    match = re.match(r"^Paragon_([A-Za-z]+)_\d+$", board_id)
+    return slugify(match[1]) if match else ""
 
 
-class _StepData(TypedDict):
-    boards: list[_Board]
+def _board_slug(board_id: str, boards: dict[str, GameName]) -> str:
+    class_slug = _class_slug(board_id)
+    if class_slug and board_id in boards:
+        return f"{class_slug}-{slugify(boards[board_id]['name'])}"
+    return slugify(board_id)
 
 
-class _Step(TypedDict):
-    data: _StepData | list[_Board]
+def _glyph_slug(glyph_id: str, board_id: str, glyphs: dict[str, GameName]) -> str:
+    name = slugify(glyphs[glyph_id]["name"] if glyph_id in glyphs else glyph_id)
+    class_slug = _class_slug(board_id)
+    return f"{class_slug}-{name}" if class_slug else name
 
 
-def extract_maxroll_paragon_steps(active_profile: JsonObject, mapping_data: JsonObject) -> list[list[JsonObject]]:
-    steps = cast("dict[str, list[_Step]]", active_profile.get("paragon", {})).get("steps", [])
-    board_data = cast("JsonObject", mapping_data.get("paragonBoards", {}))
-    glyph_data = cast("JsonObject", mapping_data.get("paragonGlyphs", {}))
+def extract_maxroll_paragon_steps(profile: PlannerProfile, game_data: GameData) -> list[list[JsonObject]]:
+    board_data = game_data.get("paragonBoards", {})
+    glyph_data = game_data.get("paragonGlyphs", {})
     steps_out: list[list[JsonObject]] = []
-    for step in steps:
+    for step in profile.get("paragon", {}).get("steps", []):
         boards_out: list[JsonObject] = []
-        data = step["data"]
-        for board in data if isinstance(data, list) else data["boards"]:
+        for board in step["data"]["boards"]:
             board_id, glyph_id, rotation = board["id"], board.get("glyph", ""), board.get("rotation", 0)
             nodes = [False] * NODES_LEN
             for loc in board.get("nodes", {}):
-                nodes[_transform_flat_index(loc=int(loc), rotation=rotation)] = True
+                nodes[transform_flat_index(loc=int(loc), rotation=rotation)] = True
             boards_out.append(
                 {
-                    "Name": maxroll_board_slug(board_id, board_data),
-                    "Glyph": maxroll_glyph_slug(glyph_id, board_id, glyph_data) if glyph_id else "",
-                    "Rotation": _rotation_info_quarter_turn(rotation),
+                    "Name": _board_slug(board_id, board_data),
+                    "Glyph": _glyph_slug(glyph_id, board_id, glyph_data) if glyph_id else "",
+                    "Rotation": rotation_info_quarter_turn(rotation),
                     "Nodes": nodes,
                     "BoardId": board_id,
                     "GlyphId": glyph_id,

@@ -1,11 +1,6 @@
 import lxml.html
 
-from src.importing import ImportSourceError
-from src.importing.d4builds import metadata as d4builds_metadata
-
-
-def test_d4builds_errors_are_import_source_errors() -> None:
-    assert issubclass(d4builds_metadata.D4BuildsError, ImportSourceError)
+from src.importing.d4builds.metadata import BuildPage, read_build_page
 
 
 def test_extract_build_metadata_from_planner_header() -> None:
@@ -34,11 +29,8 @@ def test_extract_build_metadata_from_planner_header() -> None:
         </div>
     """)
 
-    assert d4builds_metadata._extract_build_metadata(data) == (
-        "Necromancer",
-        "Rob's Golem Minion Necro (S4) Pit 142+",
-        "4",
-        "Standard Build",
+    assert read_build_page(data) == BuildPage(
+        data, "Necromancer", "Rob's Golem Minion Necro (S4) Pit 142+", "4", "Standard Build"
     )
 
 
@@ -59,33 +51,10 @@ def test_extract_build_metadata_prefers_description_for_guides() -> None:
                 </div>
             </div>
           </div>
+          <div>Season 10 appears later in the page and should be ignored.</div>
         </div>
     """)
 
-    assert d4builds_metadata._extract_build_metadata(data) == (
-        "Paladin",
-        "Rob's Cpt. America (S12)",
-        "12",
-        "Pit Push (Glasscannon)",
+    assert read_build_page(data) == BuildPage(
+        data, "Paladin", "Rob's Cpt. America (S12)", "12", "Pit Push (Glasscannon)"
     )
-
-
-def test_extract_d4builds_season_number_from_gear_dropdown() -> None:
-    data = lxml.html.fromstring("""
-        <div class="builder">
-            <div class="builder__gear">
-                <div class="builder__dropdown__wrapper">
-                    <div class="dropdown">
-                        <div class="dropdown__button">Season 12</div>
-                    </div>
-                </div>
-                <div class="builder__gear__items season_12">
-                    <div>Gear</div>
-                </div>
-            </div>
-            <div>Active Runes</div>
-            <div>Season 10 appears later in the page and should be ignored.</div>
-        </div>
-    """)
-
-    assert d4builds_metadata._extract_d4builds_season_number(data) == "12"

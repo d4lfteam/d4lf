@@ -10,6 +10,7 @@ from src.automation.loot_mover import State
 from src.importing import ImportOptions, ImportRequest
 from src.importing.d2core import D2CoreImportSource
 from src.importing.d2core.browser import BrowserSnapshot
+from src.importing.d2core.planner import PlannerBuild
 from src.importing.d4builds import extraction
 from src.importing.d4guides.paragon import paragon_steps
 from src.importing.infinitybuilds import InfinityBuildsParagonCatalog, extract_infinitybuilds_paragon_steps
@@ -150,8 +151,7 @@ def replay_decisions(
 def replay_import(store: ProfileDocumentStore, sample: Timings) -> None:
     data = BASE_DIR / "tests/importing/d2core/data"
     snapshot = BrowserSnapshot(
-        response_body=json.loads((data / "planner_2268.json").read_bytes()),
-        catalog_url="https://cloudstorage.d2core.com/data/d4/fixture/affix_enUS.json",
+        build=PlannerBuild.model_validate_json((data / "planner_2268.json").read_bytes()), catalog_version="fixture"
     )
     catalogs = cast("dict[str, JsonValue]", json.loads((data / "catalogs.json").read_bytes()))
 

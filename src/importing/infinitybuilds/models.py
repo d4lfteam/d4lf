@@ -2,20 +2,18 @@ from dataclasses import dataclass
 from typing import TypedDict
 
 
-class _RawAffix(TypedDict, total=False):
+class RawAffix(TypedDict, total=False):
     affixId: str
     tempered: bool
-    swapped: bool
     greater: bool
     value: int | float
 
 
-class _GearPiece(TypedDict, total=False):
-    kind: str
+class GearPiece(TypedDict, total=False):
     itemId: str
     aspectId: str
     slot: str
-    affixes: list[_RawAffix]
+    affixes: list[RawAffix]
 
 
 class RawTalisman(TypedDict, total=False):
@@ -37,24 +35,25 @@ class ParagonData(TypedDict, total=False):
     glyphs: dict[str, str | None]
 
 
-class _VariantData(TypedDict, total=False):
+class VariantData(TypedDict, total=False):
     id: str
     name: str
-    gear: list[_GearPiece]
+    gear: list[GearPiece]
     paragon: ParagonData
-    talisman: list[_GearPiece]
+    # The page emits the string "$undefined" for a build without talismans.
+    talisman: RawTalisman | str
 
 
 class BuildData(TypedDict):
     classId: str
-    variants: list[_VariantData]
+    variants: list[VariantData]
 
 
 class _ValueRange(TypedDict, total=False):
     max: int | float
 
 
-class _CatalogItem(TypedDict, total=False):
+class CatalogItem(TypedDict, total=False):
     id: str
     sourceId: str
     label: str
@@ -62,12 +61,12 @@ class _CatalogItem(TypedDict, total=False):
     slot: str
 
 
-class _CatalogAspect(TypedDict, total=False):
+class CatalogAspect(TypedDict, total=False):
     id: str
     label: str
 
 
-class _CatalogAffix(TypedDict, total=False):
+class CatalogAffix(TypedDict, total=False):
     id: str
     label: str
     greaterAffixEligible: bool
@@ -75,13 +74,13 @@ class _CatalogAffix(TypedDict, total=False):
 
 
 class GearCatalog(TypedDict, total=False):
-    items: list[_CatalogItem]
-    aspects: list[_CatalogAspect]
-    affixes: list[_CatalogAffix]
+    items: list[CatalogItem]
+    aspects: list[CatalogAspect]
+    affixes: list[CatalogAffix]
 
 
 @dataclass
-class _ResolvedGearData:
-    items: dict[str, _CatalogItem]
-    aspects: dict[str, _CatalogAspect]
-    affixes: dict[str, _CatalogAffix]
+class ResolvedGearData:
+    items: dict[str, CatalogItem]
+    aspects: dict[str, CatalogAspect]
+    affixes: dict[str, CatalogAffix]

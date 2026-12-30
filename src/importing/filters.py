@@ -1,6 +1,7 @@
 import logging
 from enum import Enum
 from functools import cache
+from itertools import zip_longest
 from typing import TYPE_CHECKING, cast
 
 import rapidfuzz
@@ -118,9 +119,7 @@ def match_affix_name(stat_clean: str, item_type: ItemType | None, guessed_set_na
 
 
 def is_unique_like_rarity(rarity: ItemRarity | str | None) -> bool:
-    if isinstance(rarity, ItemRarity):
-        return rarity in (ItemRarity.Unique, ItemRarity.Mythic)
-    return str(rarity).strip().casefold() in {"unique", "mythic"}
+    return rarity in {ItemRarity.Unique, ItemRarity.Mythic, "unique", "mythic"}
 
 
 def create_item_affix_pool(affixes: list[Affix], unique_like: bool) -> list[AffixFilterCountModel]:
@@ -138,10 +137,7 @@ def create_charm_filter(
     affixes: list[Affix], require_gas: bool, unique_name: str | None = None, set_name: str | None = None
 ) -> CharmFilterModel:
     return _fill_seal_charm_filter(
-        CharmFilterModel(set=[set_name] if set_name is not None and set_name != "" else []),
-        affixes,
-        require_gas,
-        unique_name,
+        CharmFilterModel(set=[set_name] if set_name is not None else []), affixes, require_gas, unique_name
     )
 
 
@@ -153,9 +149,7 @@ def _fill_seal_charm_filter[FilterModelT: (CharmFilterModel, SealFilterModel)](
     result: FilterModelT, affixes: list[Affix], require_gas: bool, unique_name: str | None
 ) -> FilterModelT:
     result.affix_pool = create_item_affix_pool(affixes, unique_like=True)
-    result.unique_aspect = (
-        [AspectUniqueFilterModel(name=unique_name)] if unique_name is not None and unique_name != "" else []
-    )
+    result.unique_aspect = [AspectUniqueFilterModel(name=unique_name)] if unique_name is not None else []
     if require_gas:
         result.min_greater_affix_count = sum(a.type == AffixType.greater for a in affixes)
     return result
@@ -165,44 +159,35 @@ def weapon_slot_name_hint(item_filter: ItemFilterModel, slot: str) -> str | None
     return slot if item_filter.item_type == WEAPON_TYPES else None
 
 
-def deduplicate_filters[FilterModelT: ItemFilterModel | CharmFilterModel | SealFilterModel](
-    filters: Sequence[FilterModelT], name_hints: Sequence[str | None] | None = None
+def named_filters[FilterModelT: ItemFilterModel | CharmFilterModel | SealFilterModel](
+    filters: Sequence[FilterModelT], name_hints: Sequence[str | None] = ()
 ) -> list[dict[str, FilterModelT]]:
-    groups: list[tuple[str, FilterModelT, int]] = []
-    for i, filter_spec in enumerate(filters):
-        for idx, (base_name, existing_model, count) in enumerate(groups):
-            if filter_spec == existing_model:
-                groups[idx] = (base_name, existing_model, count + 1)
-                break
-        else:
-            if isinstance(filter_spec, ItemFilterModel):
-                hint = name_hints[i] if name_hints is not None else None
-                base_name = (
-                    hint
-                    if hint is not None and hint != "" and filter_spec.item_type == WEAPON_TYPES
-                    else (filter_spec.item_type[0].name if filter_spec.item_type else "Item")
-                )
-            else:
-                base_name = "Charm" if isinstance(filter_spec, CharmFilterModel) else "HoradricSeal"
-            groups.append((base_name, filter_spec, 1))
-    result: list[dict[str, FilterModelT]] = []
-    used_names: set[str] = set()
-    for base_name, model, count in groups:
+    models: list[FilterModelT] = []
+    base_names: list[str] = []
+    counts: list[int] = []
+    for model, hint in zip_longest(filters, name_hints):
+        if model in models:
+            counts[models.index(model)] += 1
+            continue
+        models.append(model)
+        base_names.append(hint or _filter_name(model))
+        counts.append(1)
+    result: dict[str, FilterModelT] = {}
+    for base_name, model, count in zip(base_names, models, counts, strict=True):
         quantity = f"(x{count})" if count > 1 else ""
         key = base_name + quantity
         suffix = 2
-        while key in used_names:
+        while key in result:
             key = f"{base_name}{suffix}{quantity}"
             suffix += 1
-        used_names.add(key)
-        result.append({key: model})
-    return result
+        result[key] = model
+    return [{key: result[key]} for key in sorted(result, key=str.casefold)]
 
 
-def sort_profile_filters[FilterModelT: ItemFilterModel | CharmFilterModel | SealFilterModel](
-    filters: list[dict[str, FilterModelT]],
-) -> list[dict[str, FilterModelT]]:
-    return sorted(filters, key=lambda entry: next(iter(entry)).casefold())
+def _filter_name(model: ItemFilterModel | CharmFilterModel | SealFilterModel) -> str:
+    if isinstance(model, ItemFilterModel):
+        return model.item_type[0].name if model.item_type else "Item"
+    return "Charm" if isinstance(model, CharmFilterModel) else "HoradricSeal"
 
 
 def _enum_key(value: str) -> str:

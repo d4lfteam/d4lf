@@ -1,38 +1,42 @@
-from typing import TYPE_CHECKING
+from typing import cast
 
-import pytest
-
-from src.importing.d2core.catalog import CatalogStore
+from src.importing.d2core.catalog import ParagonCatalog
 from src.importing.d2core.paragon import normalize_paragon
-
-if TYPE_CHECKING:
-    from src.type_aliases import JsonObject, JsonValue
+from src.importing.d2core.planner import PlannerVariant
 
 
-def _normalize_single_board(rotate: JsonValue) -> JsonObject:
-    catalogs = CatalogStore(version="test")
-    catalogs.data["paragon"] = {"Barbarian": {"board": {"b": {"name": "Start", "data": ["n,x"]}}, "glyph": {}}}
-    raw_variant: JsonObject = {"paragon": {"b": {"data": ["0_0_n"], "rotate": rotate}}}
-    [[board]] = normalize_paragon(
-        raw_variant, class_name="Barbarian", variant_name="v", catalogs=catalogs, warn=lambda *_args: None
+def test_paragon_joins_boards_nodes_and_glyphs_in_index_order() -> None:
+    planned = PlannerVariant.model_validate(
+        {
+            "paragon": {
+                "second": {"index": 2, "rotate": 1, "data": ["0_0_node", "0_1_old_node"], "glyph": {"0_0": "glyph"}},
+                "first": {"index": 1, "data": ["0_1_other"], "glyph": {"0_0": "gone"}},
+                "deleted": {"deleted": True},
+                "missing": {"index": 3},
+            }
+        }
     )
-    return board
+    catalog = ParagonCatalog.model_validate(
+        {
+            "board": {
+                "first": {"name": "Start", "data": ["node,other"]},
+                "second": {"name": "Next Board", "data": ["node,other"]},
+            },
+            "glyph": {"glyph": {"name": "Exploit"}},
+        }
+    )
+    warnings: list[tuple[str, str, str]] = []
 
+    [[first, second]] = normalize_paragon(
+        planned, class_name="Barbarian", catalog=catalog, warn=lambda *warning: warnings.append(warning)
+    )
 
-@pytest.mark.parametrize("rotate", [-1.5, 1.5, 0.5])
-def test_fractional_rotation_is_treated_as_unrotated(rotate: float) -> None:
-    board = _normalize_single_board(rotate)
-
-    assert board["Rotation"] == "0°"
-    nodes = board["Nodes"]
-    assert isinstance(nodes, list)
-    assert nodes[0] is True
-
-
-def test_integral_rotation_is_applied() -> None:
-    board = _normalize_single_board(1)
-
-    assert board["Rotation"] == "90°"
-    nodes = board["Nodes"]
-    assert isinstance(nodes, list)
-    assert nodes[20] is True
+    assert (first["Name"], first["Rotation"]) == ("barbarian-start", "0°")
+    assert (first["GlyphId"], first["Glyph"]) == ("gone", "")
+    assert (second["Name"], second["Rotation"]) == ("barbarian-next-board", "90°")
+    assert (second["GlyphId"], second["Glyph"]) == ("glyph", "barbarian-exploit")
+    allocated = [
+        [index for index, node in enumerate(cast("list[bool]", board["Nodes"])) if node] for board in (first, second)
+    ]
+    assert allocated == [[1], [20]]
+    assert warnings == [("D2C-W120", "paragon", "old_node"), ("D2C-W120", "paragon", "missing")]

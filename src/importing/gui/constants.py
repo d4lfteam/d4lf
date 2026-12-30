@@ -3,9 +3,9 @@ from src.importing.contracts import FilenamePart
 INSTRUCTIONS_TEXT = (
     "You can link either the build guide or a direct link to the specific planner.\n\n"
     "https://maxroll.gg/d4/build-guides/tornado-druid-guide\n"
-    "or\nhttps://maxroll.gg/d4/planner/cm6pf0xa#5\n"
+    "or\nhttps://maxroll.gg/d4/planner/n42m2s0u#3\n"
     "or\nhttps://d4builds.gg/builds/ef414fbd-81cd-49d1-9c8d-4938b278e2ee\n"
-    "or\nhttps://mobalytics.gg/diablo-4/builds/barbarian/bash\n"
+    "or\nhttps://mobalytics.gg/diablo-4/builds/rogue-death-trap\n"
     "or\nhttps://infinitybuilds.gg/en/builds/barbarian-fL8P6vVSqI\n\n"
     "or\nhttps://d4guides.gg/en/build/necromancer-golem\n\n"
     "D4Guides requires Google Chrome to be installed when Import Seals or Import Charms is enabled, "

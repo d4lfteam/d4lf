@@ -3,7 +3,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from src.importing import ImportRequest, ImportResult, assemble_profile_file_name
-from src.importing.filters import deduplicate_filters, sort_profile_filters
+from src.importing.filters import named_filters
 from src.importing.paragon import build_paragon_profile_payload
 from src.importing.profiles import add_to_profiles
 from src.profiles import CharmFilterModel, ItemFilterModel, ProfileDocumentStore, ProfileModel, SealFilterModel
@@ -36,28 +36,18 @@ class ExtractedBuild:
     variants: list[Variant] = dataclasses.field(default_factory=list)
 
 
-def _enabled_category_filters[FilterModelT: (CharmFilterModel, SealFilterModel)](
-    filters: list[FilterModelT], enabled: bool
-) -> list[dict[str, FilterModelT]]:
-    return sort_profile_filters(deduplicate_filters(filters)) if enabled else []
-
-
 def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -> ImportResult:
     options = request.options
     saved_file_names: list[str] = []
-    used_file_names: set[str] = set()
-    selected_profile = ProfileModel(name="imported profile")
-    selected_variant = ""
+    profiles: list[ProfileModel] = []
     overwrite = not any(variant.omitted_unknown_unique for variant in build.variants)
 
     for index, variant in enumerate(build.variants):
         profile = ProfileModel(
             name="imported profile",
-            Affixes=sort_profile_filters(
-                deduplicate_filters(variant.affix_filters, name_hints=variant.affix_filter_name_hints or None)
-            ),
-            Charms=_enabled_category_filters(variant.charm_filters, options.import_charms),
-            Seals=_enabled_category_filters(variant.seal_filters, options.import_seals),
+            Affixes=named_filters(variant.affix_filters, variant.affix_filter_name_hints),
+            Charms=named_filters(variant.charm_filters) if options.import_charms else [],
+            Seals=named_filters(variant.seal_filters) if options.import_seals else [],
         )
         if options.import_aspect_upgrades and variant.aspect_upgrade_filters:
             profile.aspect_upgrades = variant.aspect_upgrade_filters
@@ -77,7 +67,7 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
             )
             file_name = base_file_name
             suffix = 2
-            while file_name in used_file_names:
+            while file_name in saved_file_names:
                 file_name = f"{base_file_name}_{suffix}"
                 suffix += 1
 
@@ -95,16 +85,11 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
                     variant.name or build.build_header or build.class_name,
                 )
 
-        corrected_file_name = (
-            ProfileDocumentStore.default()
-            .save_new(file_name=file_name, profile=profile, source=source_url, overwrite=overwrite)
-            .file_name
+        saved = ProfileDocumentStore.default().save_new(
+            file_name=file_name, profile=profile, source=source_url, overwrite=overwrite
         )
-        saved_file_names.append(corrected_file_name)
-        used_file_names.add(corrected_file_name)
-        if index == 0:
-            selected_profile = profile
-            selected_variant = variant.name
+        saved_file_names.append(saved.file_name)
+        profiles.append(profile)
 
     if options.add_to_profiles:
         for saved_file_name in saved_file_names:
@@ -113,7 +98,7 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
     LOGGER.info("Finished")
     return ImportResult(
         source_name=build.source_name,
-        selected_variant=selected_variant,
-        profile=selected_profile,
+        selected_variant=build.variants[0].name,
+        profile=profiles[0],
         saved_file_names=tuple(saved_file_names),
     )

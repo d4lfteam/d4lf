@@ -5,8 +5,7 @@ from typing import TYPE_CHECKING, Literal, cast
 from urllib.parse import urlencode
 
 from src.importing.filters import affix_dict_for_item_type
-from src.importing.infinitybuilds._talisman import _catalog_items_by_id, _parse_talisman_gear
-from src.importing.infinitybuilds.models import _ResolvedGearData
+from src.importing.infinitybuilds.models import ResolvedGearData
 from src.importing.web import get_json_in_browser
 from src.item import Affix, AffixType
 from src.perception import clean_str, closest_match, correct_name
@@ -20,14 +19,12 @@ if TYPE_CHECKING:
     from src.game_data import ItemType
     from src.importing.infinitybuilds.models import (
         BuildData,
+        CatalogAffix,
         GearCatalog,
-        RawTalisman,
-        _CatalogAffix,
-        _GearPiece,
-        _RawAffix,
-        _VariantData,
+        GearPiece,
+        RawAffix,
+        VariantData,
     )
-    from src.type_aliases import JsonObject
 
 LOGGER = logging.getLogger(__name__)
 TOOLS_API_BASE_URL = "https://tools.infinitybuilds.gg/api/games/diablo4/build-data"
@@ -54,32 +51,49 @@ def _extract_build_data(raw_html_data: lxml.html.HtmlElement) -> BuildData | Non
             continue
         variants, _ = json.JSONDecoder().raw_decode(content, key_idx + len(VARIANTS_KEY) - 1)
         class_id_match = re.search(r'"classId":"([a-z]+)"', content)
-        return {
-            "classId": class_id_match.group(1) if class_id_match else "",
-            "variants": [_parse_variant_data(variant) for variant in variants],
-        }
+        return {"classId": class_id_match.group(1) if class_id_match else "", "variants": variants}
     return None
 
 
-def _parse_variant_data(variant: JsonObject) -> _VariantData:
-    parsed = cast("_VariantData", variant)
-    # The build page emits the $undefined marker for fields the build doesn't use, e.g. "talisman":"$undefined".
-    if isinstance(talisman := variant.get("talisman"), dict):
-        parsed["talisman"] = _parse_talisman_gear(cast("RawTalisman", talisman))
-    else:
-        parsed["talisman"] = []
-    return parsed
+def _gear_variants(build_data: BuildData) -> list[tuple[str, VariantData]]:
+    variants = [variant for variant in build_data["variants"] if variant.get("gear", [])]
+    return [(str(variant.get("id") or index), variant) for index, variant in enumerate(variants)]
+
+
+def _variant_gear(variant: VariantData) -> list[GearPiece]:
+    talisman = variant.get("talisman")
+    gear = list(variant["gear"])
+    if not isinstance(talisman, dict):
+        return gear
+    if (seal := talisman.get("seal")) is not None:
+        gear.append({"slot": "seal", "itemId": seal})
+    for index, charm_id in enumerate(talisman.get("charms", [])):
+        if charm_id is None:
+            continue
+        rows = zip(
+            talisman["charmAffixes"][index],
+            talisman["charmAffixValues"][index],
+            talisman["charmAffixGreater"][index],
+            strict=True,
+        )
+        affixes: list[RawAffix] = [
+            {"affixId": affix_id, "value": value or 0, "greater": greater is True}
+            for affix_id, value, greater in rows
+            if affix_id is not None
+        ]
+        gear.append({"slot": f"charm{index + 1}", "itemId": charm_id, "affixes": affixes})
+    return gear
 
 
 def _canonical_catalog_id(raw_id: str) -> str:
     return CATALOG_ID_INSTANCE_PREFIX.sub(r"\1-", raw_id)
 
 
-def _catalog_ids(gear: Sequence[_GearPiece], key: Literal["itemId", "aspectId"]) -> str:
+def _catalog_ids(gear: Sequence[GearPiece], key: Literal["itemId", "aspectId"]) -> str:
     return ",".join(sorted({_canonical_catalog_id(piece[key]) for piece in gear if key in piece}))
 
 
-def _resolve_gear_data(driver: WebDriver, class_name: str, gear: Sequence[_GearPiece]) -> _ResolvedGearData:
+def _resolve_gear_data(driver: WebDriver, class_name: str, gear: Sequence[GearPiece]) -> ResolvedGearData:
     ids = {
         "itemIds": _catalog_ids(gear, "itemId"),
         "aspectIds": _catalog_ids(gear, "aspectId"),
@@ -88,8 +102,12 @@ def _resolve_gear_data(driver: WebDriver, class_name: str, gear: Sequence[_GearP
     params = {"classId": class_name, "mode": "view", "shape": "2", "locale": "en"} | {k: v for k, v in ids.items() if v}
     response = get_json_in_browser(driver, f"{TOOLS_API_BASE_URL}?{urlencode(params)}")
     catalog = cast("dict[str, dict[str, GearCatalog]]", response)["dataset"]["gear"]
-    return _ResolvedGearData(
-        items=_catalog_items_by_id(catalog.get("items", [])),
+    items = catalog.get("items", [])
+    # Charms refer to their item by source ID.
+    items_by_id = {item["sourceId"].removesuffix(".itm"): item for item in items if "sourceId" in item}
+    items_by_id |= {item["id"]: item for item in items}
+    return ResolvedGearData(
+        items=items_by_id,
         aspects={aspect["id"]: aspect for aspect in catalog.get("aspects", [])},
         affixes={affix["id"]: affix for affix in catalog.get("affixes", [])},
     )
@@ -100,8 +118,8 @@ def _normalize_aspect_name(name: str) -> str:
 
 
 def _convert_raw_to_affixes(
-    raw_affixes: Sequence[_RawAffix],
-    resolved_affixes: Mapping[str, _CatalogAffix],
+    raw_affixes: Sequence[RawAffix],
+    resolved_affixes: Mapping[str, CatalogAffix],
     import_greater_affixes: bool = False,
     item_type: ItemType | None = None,
 ) -> list[Affix]:

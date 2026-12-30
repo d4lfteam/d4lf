@@ -2,12 +2,13 @@ import logging
 import re
 from typing import TYPE_CHECKING
 
-import lxml.html
 from lxml import etree
+from lxml.html import fromstring, tostring
 from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
 
 from src.game_data import GameCatalog, ItemType
+from src.importing.contracts import ImportSourceError
 from src.importing.conversion import as_string_keyed_mapping as _as_mapping
 from src.importing.conversion import as_text as _as_text
 from src.importing.filters import fix_weapon_type, match_affix_name
@@ -18,8 +19,8 @@ from src.perception import clean_str, correct_name
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from lxml.html import HtmlElement
     from selenium.webdriver.remote.webdriver import WebDriver
-    from selenium.webdriver.remote.webelement import WebElement
 
     from src.type_aliases import JsonValue
 
@@ -41,13 +42,12 @@ PAGE_DIAGNOSTIC_MARKERS = (
 )
 
 
-def _corrections(input_str: str) -> str:
-    if input_str.lower() == "max life":
-        return "maximum life"
-    return input_str
+class MobalyticsError(ImportSourceError):
+    pass
 
 
-def _log_mobalytics_page_diagnostics(driver: WebDriver, page_source: str, script_count: int) -> None:
+def _log_mobalytics_page_diagnostics(driver: WebDriver, page: HtmlElement) -> None:
+    page_source = str(tostring(page, encoding="unicode"))
     page_source_casefold = page_source.casefold()
     matched_markers = [marker for marker in PAGE_DIAGNOSTIC_MARKERS if marker.casefold() in page_source_casefold]
     LOGGER.debug(
@@ -55,7 +55,7 @@ def _log_mobalytics_page_diagnostics(driver: WebDriver, page_source: str, script
         driver.current_url,
         driver.title,
         len(page_source),
-        script_count,
+        len(page.findall(".//script")),
         ", ".join(matched_markers) or "none",
     )
 
@@ -71,31 +71,24 @@ def _humanize_mobalytics_slot(slot_type: str) -> str:
     return slot_type.replace("-", " ").capitalize()
 
 
-def _get_weapon_slot_trigger(driver: WebDriver, slot_type: str) -> WebElement | None:
+def _get_weapon_type_from_slot_tooltip(driver: WebDriver, slot_type: str) -> ItemType | None:
     # Mobalytics hashes class names but derives slot titles from gameSlotSlug.
     slot_title = _humanize_mobalytics_slot(slot_type)
     try:
-        return driver.find_element(By.XPATH, f"//span[@title='{slot_title}']/ancestor::div[@data-tippy-delegate-id][1]")
+        trigger = driver.find_element(
+            By.XPATH, f"//span[@title='{slot_title}']/ancestor::div[@data-tippy-delegate-id][1]"
+        )
     except NoSuchElementException:
         return None
-
-
-def _get_weapon_type_from_slot_tooltip(driver: WebDriver, slot_type: str) -> ItemType | None:
     # Only unique and mythic tooltips reveal the weapon type.
-    trigger = _get_weapon_slot_trigger(driver=driver, slot_type=slot_type)
-    if trigger is None:
-        return None
     tooltip_html = hover_and_get_tooltip_html(
         driver=driver, element=trigger, tooltip_css=ITEM_TOOLTIP_CSS, warn_on_timeout=False
     )
-    if not tooltip_html:
-        return None
-    tooltip = lxml.html.fromstring(tooltip_html, parser=lxml.html.HTMLParser())
-    type_nodes = tooltip.findall(".//p")
+    type_nodes = fromstring(tooltip_html or "<div></div>").findall(".//p")
     if len(type_nodes) < MIN_TYPE_NODE_COUNT:
         return None
     type_text = etree.tostring(type_nodes[1], method="text", encoding="unicode")
-    return fix_weapon_type(input_str=" ".join(type_text.split()))
+    return fix_weapon_type(" ".join(type_text.split()))
 
 
 def _get_legendary_aspect(name: str) -> str:
@@ -113,10 +106,7 @@ def _extract_mobalytics_charm_set_name(item: Mapping[str, JsonValue]) -> str | N
     match = CHARM_ICON_SET_SLUG_REGEX.search(icon_url)
     if not match:
         return None
-    set_candidate = correct_name(match.group("slug").replace("-", " "))
-    if set_candidate in GameCatalog().set_list:
-        return set_candidate
-    compact_candidate = set_candidate.replace("_", "").replace("-", "")
+    compact_candidate = correct_name(match["slug"]).replace("_", "").replace("-", "")
     return next(
         (
             set_name
@@ -135,7 +125,8 @@ def _convert_raw_to_affixes(
 ) -> list[Affix]:
     result = []
     for stat in raw_stats:
-        stat_clean = clean_str(_corrections(input_str=str(stat["id"]).replace("-", " ")))
+        text = str(stat["id"]).replace("-", " ")
+        stat_clean = clean_str("maximum life" if text.lower() == "max life" else text)
         matched_name = match_affix_name(stat_clean, item_type, guessed_set_name)
         if matched_name is None:
             LOGGER.error(f"Couldn't match {stat=}")

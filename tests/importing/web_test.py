@@ -23,17 +23,10 @@ def test_get_json_in_browser_retries_until_ok_and_parses_body(mocker) -> None:
     assert driver.execute_async_script.call_args.args[1] == "https://example.test/api"
 
 
-def test_get_json_in_browser_raises_after_exhausting_retries(mocker) -> None:
+@pytest.mark.parametrize("outcome", [TimeoutException, [403, ""]])
+def test_get_json_in_browser_raises_after_exhausting_retries(mocker, outcome) -> None:
     driver = mocker.Mock()
-    driver.execute_async_script.return_value = [403, ""]
-
-    with pytest.raises(ConnectionError):
-        get_json_in_browser(driver, "https://example.test/api")
-
-
-def test_get_json_in_browser_raises_connection_error_when_script_times_out(mocker) -> None:
-    driver = mocker.Mock()
-    driver.execute_async_script.side_effect = TimeoutException
+    driver.execute_async_script.side_effect = [outcome] * 3
 
     with pytest.raises(ConnectionError):
         get_json_in_browser(driver, "https://example.test/api")
@@ -96,12 +89,9 @@ def test_validated_url_accepts_any_matching_base_url() -> None:
 
 
 def test_validated_url_logs_hint_and_rejects_foreign_url(caplog) -> None:
-    with caplog.at_level("ERROR"):
-        assert (
-            validated_url(ImportRequest("https://example.invalid/x"), "https://d4builds.gg/", hint="a d4builds url")
-            is None
-        )
+    request = ImportRequest("https://example.invalid/x")
 
+    assert validated_url(request, "https://d4builds.gg/", hint="a d4builds url") is None
     assert "Invalid url, please use a d4builds url" in caplog.text
 
 

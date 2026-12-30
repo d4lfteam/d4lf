@@ -1,21 +1,6 @@
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from src import importing
-from src.importing import FilenamePart, assemble_profile_file_name
-
-
-def test_filename_assembly_preserves_selected_order_and_title_cleanup() -> None:
-    assert (
-        assemble_profile_file_name(
-            source_name="maxroll",
-            class_name="Spiritborn",
-            season_number="Season 12",
-            build_header="S12 Touch of Death - Maxroll",
-            variant_name="Pit Push",
-            filename_parts=(FilenamePart.SOURCE, FilenamePart.BUILD_TITLE, FilenamePart.VARIANT),
-        )
-        == "maxroll_touch_of_death_pit_push"
-    )
 
 
 class ImporterWindowStub(QObject):
@@ -35,16 +20,9 @@ def test_create_importer_window_connects_import_completed_callback(monkeypatch) 
     monkeypatch.setattr(importing, "ImporterWindow", ImporterWindowStub)
     recorder = CompletionRecorder()
 
-    window = importing.create_importer_window(on_import_completed=recorder.record)
-    window.import_completed.emit()
+    connected = importing.create_importer_window(on_import_completed=recorder.record)
+    unconnected = importing.create_importer_window()
+    connected.import_completed.emit()
+    unconnected.import_completed.emit()
 
     assert recorder.calls == 1
-
-
-def test_create_importer_window_without_callback_still_creates_window(monkeypatch) -> None:
-    monkeypatch.setattr(importing, "ImporterWindow", ImporterWindowStub)
-
-    window = importing.create_importer_window()
-
-    assert isinstance(window, ImporterWindowStub)
-    window.import_completed.emit()

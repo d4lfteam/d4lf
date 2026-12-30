@@ -1,7 +1,6 @@
 import re
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Protocol, runtime_checkable
 
 from src.profiles import ParagonPayloadModel, ProfileModel, normalize_profile_file_name
 
@@ -74,39 +73,6 @@ class VariantMetadata:
     name: str
 
 
-class ImportSource(Protocol):
-    @property
-    def name(self) -> str: ...
-
-    def fetch_variants(self, request: ImportRequest, /) -> list[VariantMetadata]: ...
-
-    def import_build(self, request: ImportRequest) -> ImportResult: ...
-
-
-@runtime_checkable
-class ClosableImportSource(Protocol):
-    def close(self) -> None: ...
-
-
-@dataclass(slots=True, eq=False)
-class ImportSession:
-    _source: ImportSource
-    closed: bool = field(default=False, init=False)
-
-    def fetch_variants(self, request: ImportRequest) -> list[VariantMetadata]:
-        return self._source.fetch_variants(request)
-
-    def import_build(self, request: ImportRequest) -> ImportResult:
-        return self._source.import_build(request)
-
-    def close(self) -> None:
-        if self.closed:
-            return
-        self.closed = True
-        if isinstance(self._source, ClosableImportSource):
-            self._source.close()
-
-
 def assemble_profile_file_name(
     *,
     source_name: str,
@@ -129,28 +95,12 @@ def assemble_profile_file_name(
     return normalize_profile_file_name(name) or "imported"
 
 
-_SOURCE_TITLE_SUFFIXES = {
-    "d4builds": ("D4Builds", "D4 Builds"),
-    "d4guides": ("D4Guides", "D4 Guides"),
-    "infinitybuilds": ("InfinityBuilds", "Infinity Builds"),
-    "maxroll": ("Maxroll",),
-    "mobalytics": ("Mobalytics",),
-}
-
-
 def _clean_build_header(source_name: str, build_header: str, season_number: str) -> str:
     clean = _normalize_name_part(build_header)
-    if not clean:
-        return ""
-    for label in _SOURCE_TITLE_SUFFIXES.get(source_name, (source_name.title(),)):
-        for separator in (" - ", " | ", " · "):
-            if clean.endswith(f"{separator}{label.casefold()}"):
-                clean = clean.removesuffix(f"{separator}{label.casefold()}")
-                break
-    if re.search(r"\d+", season_number):
-        clean = re.sub(r"^\s*(?:S\d+|Season\s+\d+)\b", "", clean, count=1, flags=re.IGNORECASE)
-        clean = re.sub(r"\(\s*(?:S\d+|Season\s+\d+)\s*\)", "", clean, flags=re.IGNORECASE)
-        clean = re.sub(r"\b(?:S\d+|Season\s+\d+)\b", "", clean, flags=re.IGNORECASE)
+    if (titled := re.fullmatch(r"(.*) [-|·] (.*)", clean)) and titled[2].replace(" ", "") == source_name:
+        clean = titled[1]
+    if re.search(r"\d", season_number):
+        clean = re.sub(r"\(\s*(?:s|season )\d+\s*\)|\b(?:s|season )\d+\b", "", clean)
     return _normalize_name_part(clean)
 
 

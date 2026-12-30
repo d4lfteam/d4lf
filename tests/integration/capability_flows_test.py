@@ -1,37 +1,21 @@
-from dataclasses import dataclass
-
-from src import importing, paragon, perception
+from src import paragon, perception
 from src.game_data import ItemType
 from src.item.filter import Filter
 from src.profiles import ProfileDocumentStore, ProfileModel
 
 
-def test_imported_profile_round_trips_typed_paragon_and_transforms_board(tmp_path) -> None:
+def test_saved_profile_round_trips_typed_paragon_and_transforms_board(tmp_path) -> None:
     payload = {
         "Name": "Imported build",
         "Source": "fixture",
         "ParagonBoardsList": [[{"Name": "Start", "Rotation": 90, "Nodes": [False] * 441}]],
     }
 
-    @dataclass
-    class FakeSource:
-        name: str = "fixture"
-
-        def fetch_variants(self, request) -> list[importing.VariantMetadata]:
-            return []
-
-        def import_build(self, request, selected_variant_ids=None):
-            return importing.ImportResult(
-                source_name=self.name,
-                selected_variant="default",
-                profile=ProfileModel(name="imported", Paragon=payload),
-            )
-
-    result = importing.import_build(
-        importing.ImportRequest("fixture://build"), session=importing.ImportSession(FakeSource())
-    )
     store = ProfileDocumentStore(tmp_path / "profiles", full_dump=False)
-    saved = store.save_new(file_name="imported", profile=result.profile, source=result.source_name)
+    saved = store.save_new(
+        file_name="imported", profile=ProfileModel(name="imported", Paragon=payload), source="fixture"
+    )
+    assert "Paragon:" in saved.path.read_text(encoding="utf-8")
     loaded = store.load(saved.path).profile
 
     assert loaded.paragon is not None
