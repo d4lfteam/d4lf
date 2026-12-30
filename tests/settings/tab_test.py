@@ -99,6 +99,8 @@ def test_changing_theme_setting_notifies_callback(qapp, isolated_ini_loader) -> 
     assert calls == []
     config_tab.save("general", "colorblind_mode", "True")
     assert calls == [None]
+    config_tab._perform_global_reset()
+    assert calls == [None, None]
     config_tab.close()
 
 
