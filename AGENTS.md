@@ -20,7 +20,7 @@ The main UI is PyQt6. In-game overlays are tkinter windows rendered above the ga
   `src/desktop/` hosts the tkinter thread shared by loot, Paragon (`src/paragon/`) and info (`src/overlay/`) overlays.
 - `src/settings/` owns `params.ini`, coordinates, and template scaling. `src/game_data/` reads the
   [generated catalog](assets/lang/enUS/How%20to%20add%20to%20these%20files.md). Screenshot replay tools live in
-  `src/tools/replay/`.
+  `src/tools/replay/`. `src/tools/end_to_end/` drives the running game for the [benchmark](benchmark/windows-4k.md).
 
 ## Conventions
 
