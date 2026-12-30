@@ -115,18 +115,22 @@ def setup(
     logger.addHandler(rotating_handler)
 
     if enable_stdout:
-        stream_handler = logging.StreamHandler(stream=sys.stdout)
-        stream_handler.set_name("D4LF_CONSOLE")
-        stream_handler.setLevel(log_level.upper())
-        stream_handler.setFormatter(
-            create_formatter(colored=_console_supports_color(), technical=technical, timestamp=timestamp)
-        )
-        logger.addHandler(stream_handler)
+        add_console(log_level, technical=technical, timestamp=timestamp)
 
     logger.setLevel("DEBUG")
 
     LOGGER.info(f"Running version v{__version__}")
     clean_up_old_log_files()
+
+
+def add_console(log_level: str = "DEBUG", *, technical: bool = False, timestamp: bool = False) -> None:
+    stream_handler = logging.StreamHandler(stream=sys.stdout)
+    stream_handler.set_name("D4LF_CONSOLE")
+    stream_handler.setLevel(log_level.upper())
+    stream_handler.setFormatter(
+        create_formatter(colored=_console_supports_color(), technical=technical, timestamp=timestamp)
+    )
+    logging.getLogger().addHandler(stream_handler)
 
 
 def consume_startup_log_records() -> list[logging.LogRecord]:
