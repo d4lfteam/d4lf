@@ -2,7 +2,7 @@ import logging
 import tkinter as tk
 from typing import TYPE_CHECKING
 
-from src.desktop.overlay import CARD_BG, GOLD, GREEN, MUTED, TEXT, create_popup
+from src.desktop import CARD_BG, GOLD, GREEN, MUTED, TEXT, create_popup
 from src.loot import get_filter_colors
 from src.perception import monitor_to_window
 

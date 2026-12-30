@@ -1,7 +1,7 @@
 import tkinter as tk
 from typing import TYPE_CHECKING
 
-from src.desktop.overlay import CARD_BG, GOLD, TEXT
+from src.desktop import CARD_BG, GOLD, TEXT
 
 if TYPE_CHECKING:
     from collections.abc import Callable
