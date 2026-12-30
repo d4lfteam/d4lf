@@ -1,14 +1,14 @@
 import re
-import threading
 import time
-from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from src.overlay.settings import InfoSettings, capture_revision, load_settings, save_settings
 from src.perception import tts_info
 from src.singleton import singleton
 
-StatsListener = Callable[["StatsSnapshot"], None]
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 GOLD_VERIFICATIONS_REQUIRED = 3
 LARGE_GOLD_THRESHOLD = 10_000_000
@@ -23,32 +23,10 @@ class StatsSnapshot:
     t2l: str | None = None
 
 
-_LISTENER_LOCK = threading.RLock()
-_LISTENERS: list[StatsListener] = []
-
-
-def subscribe_stats(listener: StatsListener) -> None:
-    with _LISTENER_LOCK:
-        if listener not in _LISTENERS:
-            _LISTENERS.append(listener)
-
-
-def unsubscribe_stats(listener: StatsListener) -> None:
-    with _LISTENER_LOCK:
-        if listener in _LISTENERS:
-            _LISTENERS.remove(listener)
-
-
-def _notify(snapshot: StatsSnapshot) -> None:
-    with _LISTENER_LOCK:
-        listeners = tuple(_LISTENERS)
-    for listener in listeners:
-        listener(snapshot)
-
-
 class _SessionStats:
     def __init__(self) -> None:
-        self.start_time: float | None = None
+        self._listener: Callable[[StatsSnapshot], None] = lambda _: None
+        self.start_time = 0.0
         self._capture_revision = capture_revision()
         persisted = self._capture_settings = load_settings()
         self.total_gold: int = persisted.session_total_gold
@@ -59,7 +37,8 @@ class _SessionStats:
         self.last_exp: int | None = None
         self.max_exp: int | None = None
 
-    def subscribe(self) -> None:
+    def subscribe(self, listener: Callable[[StatsSnapshot], None]) -> None:
+        self._listener = listener
         tts_info.subscribe(self.on_info_stat)
 
     def unsubscribe(self) -> None:
@@ -71,22 +50,20 @@ class _SessionStats:
         self.gold_verify_count = 0
         self.last_gold = None
         self._persist()
-        _notify(StatsSnapshot(gph=0, total_gained=0))
+        self._listener(StatsSnapshot(gph=0, total_gained=0))
 
     def reset_exp(self) -> None:
         self.total_exp = 0
         self.last_exp = None
         self.max_exp = None
         self._persist()
-        _notify(StatsSnapshot(eph=0, total_exp=0, t2l="-"))
+        self._listener(StatsSnapshot(eph=0, total_exp=0, t2l="-"))
 
     def _persist(self) -> None:
         totals = InfoSettings(session_total_gold=self.total_gold, session_total_exp=self.total_exp)
         save_settings(totals, "session_total_gold", "session_total_exp")
 
     def _rate(self, total: int) -> int:
-        if self.start_time is None:
-            self.start_time = time.time()
         elapsed = (time.time() - self.start_time) / 3600
         return int(total / elapsed) if elapsed > 1 / 60 else 0
 
@@ -109,7 +86,7 @@ class _SessionStats:
             if self.last_gold is None:
                 self.last_gold = value
                 self.start_time = self.start_time or time.time()
-                _notify(StatsSnapshot(total_gained=self.total_gold))
+                self._listener(StatsSnapshot(total_gained=self.total_gold))
                 return
             if value == self.last_gold:
                 self.pending_gold = None
@@ -128,7 +105,7 @@ class _SessionStats:
                 self.pending_gold = None
                 self.gold_verify_count = 0
                 self._persist()
-                _notify(StatsSnapshot(gph=self._rate(self.total_gold), total_gained=self.total_gold))
+                self._listener(StatsSnapshot(gph=self._rate(self.total_gold), total_gained=self.total_gold))
             return
         if not config.capture_exp_stats:
             return
@@ -139,7 +116,7 @@ class _SessionStats:
         if self.last_exp is None:
             self.last_exp, self.max_exp = value, maximum
             self.start_time = self.start_time or time.time()
-            _notify(StatsSnapshot(total_exp=self.total_exp, t2l="-"))
+            self._listener(StatsSnapshot(total_exp=self.total_exp, t2l="-"))
             return
         self.total_exp += max(0, value - self.last_exp)
         self.last_exp, self.max_exp = value, maximum or self.max_exp
@@ -149,7 +126,7 @@ class _SessionStats:
             hours = max(0, self.max_exp - value) / eph
             t2l = f"{int(hours * 60)}m" if hours < 1 else f"{int(hours)}h {int(hours % 1 * 60)}m"
         self._persist()
-        _notify(StatsSnapshot(eph=eph, total_exp=self.total_exp, t2l=t2l))
+        self._listener(StatsSnapshot(eph=eph, total_exp=self.total_exp, t2l=t2l))
 
 
 SessionStats = singleton(_SessionStats)

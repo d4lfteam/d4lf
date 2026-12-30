@@ -3,12 +3,12 @@ import time
 from typing import TYPE_CHECKING
 
 import src.perception
-from src.automation import Stash, click_pointer
+from src.automation import CharInventory, Stash, click_pointer, move_pointer
 from src.game_data import ItemRarity, ItemType, is_sigil
 from src.item import ASPECT_UPGRADES_LABEL, AffixType
 from src.item.filter import Filter
 from src.loot.colors import drop_item_from_inventory, is_ignored_item, mark_as_favorite, mark_as_junk, reset_item_status
-from src.perception import capture, save_diagnostic
+from src.perception import abs_window_to_monitor, capture, save_diagnostic
 from src.settings import ItemRefreshType, UnfilteredUniquesType, get_settings
 
 if TYPE_CHECKING:
@@ -24,12 +24,7 @@ def check_items(
 ) -> bool:
     occupied, _ = inv.get_item_slots()
 
-    def _handle_no_match() -> None:
-        if no_match_action == "drop" and not stash_is_open:
-            drop_item_from_inventory()
-        else:
-            mark_as_junk()
-
+    handle_no_match = drop_item_from_inventory if no_match_action == "drop" else mark_as_junk
     if force_refresh in {ItemRefreshType.force_with_filter, ItemRefreshType.force_without_filter}:
         reset_item_status(occupied, inv)
         occupied, _ = inv.get_item_slots()
@@ -53,7 +48,7 @@ def check_items(
             else:
                 inv.hover_item_with_delay(item)
                 time.sleep(0.1)
-                item_descr = src.perception.read_latest_item()
+                item_descr = src.perception.parse_item_text(src.perception.latest_item_lines())
         except InterruptedError:
             LOGGER.warning("Stopping stash scan because hover could not be confirmed")
             return False
@@ -91,7 +86,7 @@ def check_items(
 
         if item_descr.rarity == ItemRarity.Unique and item_descr.item_type != ItemType.Tribute:
             if not res.keep:
-                _handle_no_match()
+                handle_no_match()
             elif len(res.matched) == 1 and res.matched[0].profile.lower() == "cosmetics":
                 LOGGER.info("Ignoring unique because it matches no filters and is a cosmetic upgrade.")
             elif any(match.aspect_match for match in res.matched) and get_settings().general.mark_as_favorite:
@@ -103,7 +98,7 @@ def check_items(
             if get_settings().general.do_not_junk_ancestral_legendaries and item_descr.is_ancestral:
                 LOGGER.info("Skipping marking as junk because it is an ancestral legendary.")
             else:
-                _handle_no_match()
+                handle_no_match()
         elif (
             matched_any_affixes
             or matched_profile_legendary_aspect
@@ -122,3 +117,29 @@ def check_items(
             f"{num_of_items_with_all_ga} out of {num_of_affixed_items_checked} non-junk rarity items checked had all greater affixes. You are either exceptionally lucky or have not enabled Advanced Tooltip Information in Options > Gameplay"
         )
     return True
+
+
+def run_loot_filter(force_refresh: ItemRefreshType = ItemRefreshType.no_refresh, no_match_action: str = "junk") -> None:
+    LOGGER.info("Running loot filter")
+    move_pointer(*abs_window_to_monitor((0, 0)))
+    inv = CharInventory()
+    stash = Stash()
+
+    if stash.is_open():
+        for tab in get_settings().general.check_chest_tabs:
+            if not stash.switch_to_tab(tab):
+                return
+            time.sleep(0.3)
+            if not check_items(stash, force_refresh, stash_is_open=True):
+                return
+        move_pointer(*abs_window_to_monitor((0, 0)))
+        time.sleep(0.3)
+        check_items(inv, force_refresh, stash_is_open=True)
+    else:
+        if not inv.open():
+            save_diagnostic("inventory_not_open", img=capture())
+            LOGGER.error("Inventory did not open up")
+            return
+        check_items(inv, force_refresh, no_match_action=no_match_action)
+    move_pointer(*abs_window_to_monitor((0, 0)))
+    LOGGER.info("Loot filter done")

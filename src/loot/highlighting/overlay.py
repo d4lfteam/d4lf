@@ -10,14 +10,12 @@ from src.item import ASPECT_UPGRADES_LABEL, SeasonalAttribute
 from src.loot.colors import get_filter_colors, reset_canvas, visible_missing_affixes
 from src.loot.highlighting.pipeline import FilterOutcome, RenderCommand
 from src.loot.highlighting.worker import HighlightingWorker
-from src.loot.vision_mode import VisionMode
+from src.loot.vision_mode import VisionMode, create_on_ui_thread
 from src.settings import get_settings, get_ui_coordinates
 
 if TYPE_CHECKING:
-    import numpy as np
-
     from src.item import FilterResult, Item
-    from src.loot.highlighting.pipeline import ItemRoi, Point
+    from src.loot.highlighting.pipeline import ItemRoi
     from src.perception import LocatorResult
 
 LOGGER = logging.getLogger(__name__)
@@ -74,21 +72,15 @@ def outline_geometry(item_roi: ItemRoi) -> tuple[int, int, int, int, int]:
 
 
 class HighlightingVisionMode(VisionMode[OverlayCommand]):
-    def __init__(
-        self,
-        root: tk.Toplevel,
-        canvas: tk.Canvas,
-        thick: int,
-        screen_offset: Point,
-        possible_centers: np.ndarray,
-        possible_vendor_centers: np.ndarray,
-    ) -> None:
+    def __init__(self, root: tk.Toplevel, canvas: tk.Canvas) -> None:
         super().__init__(root, canvas)
         root.geometry("0x0+0+0")
-        self.thick = thick
-        self.screen_offset = screen_offset
         self.current_item: Item | None = None
-        self.worker = HighlightingWorker(self, possible_centers, possible_vendor_centers)
+        self.worker = HighlightingWorker(self)
+
+    @property
+    def thick(self) -> int:
+        return int(get_ui_coordinates().resolution[1] * 0.0047)
 
     def clear(self) -> Event:
         done = Event()
@@ -97,10 +89,6 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
 
     @override
     def on_tts(self, lines: list[str]) -> None:
-        window = src.perception.game_window_roi()
-        if window["height"]:
-            self.screen_offset = window["left"], window["top"]
-            self.thick = int(window["height"] * 0.0047)
         self.worker.on_tts(lines)
 
     @override
@@ -133,7 +121,8 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
         elif evaluation.outcome is FilterOutcome.CODEX_UPGRADE:
             self._draw_codex_upgrade(w, h, evaluation.filter_result)
 
-        self.root.geometry(f"{w}x{h}+{x + self.screen_offset[0]}+{y + self.screen_offset[1]}")
+        window = src.perception.game_window_roi()
+        self.root.geometry(f"{w}x{h}+{x + window['left']}+{y + window['top']}")
         self.root.update_idletasks()
         self.root.update()
 
@@ -180,3 +169,7 @@ class HighlightingVisionMode(VisionMode[OverlayCommand]):
                 self.canvas.create_rectangle(
                     x, start * step, x + thick * 2, end * step, fill=color, outline="", stipple=stipple
                 )
+
+
+def create_highlighting_vision_mode() -> HighlightingVisionMode:
+    return create_on_ui_thread(HighlightingVisionMode)

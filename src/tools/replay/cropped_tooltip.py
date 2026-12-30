@@ -1,27 +1,37 @@
-import logging
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+import cv2
 
 from src.game_data import ItemType
 from src.item import Affix, Item
 from src.perception import locate_affix_markers_with_diagnostics
+from src.settings import get_ui_coordinates
 from src.tools.replay.common import (
+    LOGGER,
+    draw_failure,
+    draw_legend,
+    draw_match,
+    draw_text,
     game_resolution,
     load_replay_image,
-    parse_resolution,
+    log_match,
     raise_configuration_error,
     run_replay_main,
     save_replay_output,
 )
-from src.tools.replay.diagnostics import _log_diagnostics
-from src.tools.replay.rendering import _annotate
 
 if TYPE_CHECKING:
     import numpy as np
 
-LOGGER = logging.getLogger("d4lf")
+    from src.perception import DiagnosticLocatorResult, LocatedMarker
 
+RAW_MATCH_COLOR = (128, 128, 128)
+REJECTED_MATCH_COLOR = (0, 165, 255)
+ACCEPTED_MATCH_COLOR = (255, 255, 0)
+FINAL_MARKER_COLOR = (93, 252, 35)
 _MARKER_THICKNESS_RATIO = 0.0047
 
 
@@ -29,16 +39,9 @@ _MARKER_THICKNESS_RATIO = 0.0047
 class ReplayConfig:
     aspect_matched: bool
     game_resolution: str
-    image_path: Path | str
+    image_path: Path
     item: Item
     matched_row_indices: list[int]
-
-
-@dataclass(frozen=True)
-class ReplayResult:
-    failure_reason: str | None
-    output_path: Path
-    reliable: bool
 
 
 # Replace these values with the cropped tooltip and the Item captured from production.
@@ -59,63 +62,97 @@ REPLAY_CONFIG = ReplayConfig(
 )
 
 
-def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:
-    image_path, image = load_replay_image(config.image_path, label="Tooltip image")
+def _log_markers(stage: str, markers: list[LocatedMarker]) -> None:
+    for marker in markers:
+        LOGGER.info(
+            "%s: kind=%s index=%d center=%s confidence=%.4f",
+            stage,
+            marker.kind,
+            marker.index,
+            marker.center,
+            marker.confidence,
+        )
 
-    parse_resolution(config.game_resolution)
+
+def _annotate(image: np.ndarray, located: DiagnosticLocatorResult, marker_size: int) -> np.ndarray:
+    annotated = image.copy()
+    diagnostics = located.diagnostics
+    for stage, match in (("separator", diagnostics.separator), ("long_separator", diagnostics.long_separator)):
+        log_match(stage, match)
+        draw_match(annotated, stage, match, ACCEPTED_MATCH_COLOR, 2)
+    for kind, trace in (("affix", diagnostics.affix_bullets), ("aspect", diagnostics.aspect_bullets)):
+        if trace is None:
+            LOGGER.info("%s_bullets: unavailable", kind)
+            continue
+        for stage, matches, color in (
+            ("raw", trace.raw, RAW_MATCH_COLOR),
+            ("rejected_outliers", trace.rejected_outliers, REJECTED_MATCH_COLOR),
+            ("rejected_duplicates", trace.rejected_duplicates, REJECTED_MATCH_COLOR),
+            ("accepted", trace.accepted, ACCEPTED_MATCH_COLOR),
+        ):
+            LOGGER.info("%s_bullets.%s: count=%d", kind, stage, len(matches))
+            for match in matches:
+                log_match(f"{kind}_bullets.{stage}", match)
+                draw_match(annotated, f"{kind} {stage}", match, color, 2)
+    _log_markers("all_markers", diagnostics.all_markers or [])
+    _log_markers("Selected marker", diagnostics.selected_markers)
+    _log_markers("Final marker", located.result.markers)
+    draw_legend(
+        annotated,
+        "Template matching replay",
+        [
+            (RAW_MATCH_COLOR, "Raw matches"),
+            (REJECTED_MATCH_COLOR, "Rejected matches"),
+            (ACCEPTED_MATCH_COLOR, "Accepted template regions"),
+            (FINAL_MARKER_COLOR, "Final production markers"),
+        ],
+        min_width=280,
+        width_ratio=0.7,
+    )
+
+    half_size = max(1, marker_size // 2)
+    for marker in located.result.markers:
+        x, y = marker.center
+        cv2.rectangle(annotated, (x - half_size, y - half_size), (x + half_size, y + half_size), FINAL_MARKER_COLOR, -1)
+        label_position = (max(0, x + half_size + 4), max(15, y))
+        draw_text(annotated, f"{marker.kind}[{marker.index}]", label_position, FINAL_MARKER_COLOR, 1)
+    if not located.result.reliable:
+        draw_failure(annotated, diagnostics.failure_reason)
+    return annotated
+
+
+def run_replay(config: ReplayConfig, *, display: bool = True) -> bool:
+    image = load_replay_image(config.image_path, label="Tooltip image")
     if config.aspect_matched and config.item.aspect is None:
         raise_configuration_error("Aspect-matched was requested, but the item has no aspect.")
-
-    row_count = len(config.item.inherent) + len(config.item.affixes)
+    rows = config.item.inherent + config.item.affixes
     indices = config.matched_row_indices
     if len(indices) != len(set(indices)):
         raise_configuration_error("Matched row indices contain a duplicate.")
-    if any(index < 0 or index >= row_count for index in indices):
-        raise_configuration_error(f"Matched row index is out of range; item has {row_count} inherent and affix rows.")
-    return image_path, image
-
-
-def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
-    image_path, image = validate_replay_config(config)
-    output_path = image_path.with_name(f"{image_path.stem}_template_matches.png")
-    rows = config.item.inherent + config.item.affixes
-    matched_affixes = [rows[index] for index in config.matched_row_indices]
-    width, height = parse_resolution(config.game_resolution)
-    LOGGER.info(
-        "Replay inputs: image=%s resolution=%sx%s matched_row_indices=%s aspect_matched=%s item=%s",
-        image_path,
-        width,
-        height,
-        config.matched_row_indices,
-        config.aspect_matched,
-        config.item,
-    )
+    if any(index not in range(len(rows)) for index in indices):
+        raise_configuration_error(f"Matched row index is out of range; item has {len(rows)} inherent and affix rows.")
+    LOGGER.info("Replay inputs: %s", config)
 
     with game_resolution(config.game_resolution):
-        diagnostic_result = locate_affix_markers_with_diagnostics(
-            tooltip_image=image, item=config.item, matched_affixes=matched_affixes, aspect_matched=config.aspect_matched
+        located = locate_affix_markers_with_diagnostics(
+            tooltip_image=image,
+            item=config.item,
+            matched_affixes=[rows[index] for index in indices],
+            aspect_matched=config.aspect_matched,
         )
-
-    _log_diagnostics(diagnostic_result)
+        marker_size = int(get_ui_coordinates().resolution[1] * _MARKER_THICKNESS_RATIO) * 3
+    annotated = _annotate(image, located, marker_size)
     LOGGER.info(
-        "Replay reliability: reliable=%s failure_reason=%s",
-        diagnostic_result.result.reliable,
-        diagnostic_result.diagnostics.failure_reason,
+        "Replay reliability: reliable=%s failure_reason=%s", located.result.reliable, located.diagnostics.failure_reason
     )
-    marker_size = int(int(height * _MARKER_THICKNESS_RATIO) * 3)
-    annotated = _annotate(image, diagnostic_result, marker_size)
-    LOGGER.info("Replay output: %s", output_path)
-    save_replay_output(output_path, annotated, window_name="D4LF cropped tooltip replay", display=display)
-    return ReplayResult(
-        output_path=output_path,
-        reliable=diagnostic_result.result.reliable,
-        failure_reason=diagnostic_result.diagnostics.failure_reason,
+    save_replay_output(
+        config.image_path.with_name(f"{config.image_path.stem}_template_matches.png"),
+        annotated,
+        window_name="D4LF cropped tooltip replay",
+        display=display,
     )
-
-
-def main() -> int:
-    return run_replay_main(lambda: run_replay(REPLAY_CONFIG).reliable)
+    return located.result.reliable
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run_replay_main(partial(run_replay, REPLAY_CONFIG)))

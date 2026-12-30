@@ -1,5 +1,4 @@
 import json
-from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, cast
@@ -27,12 +26,13 @@ from src.perception import parse_item_text
 from src.perception.listener import find_item_start, fix_data
 from src.profiles import ProfileDocumentStore
 from src.settings import BASE_DIR, MoveItemsType
+from src.tools.replay.common import reject
 lazy from src.type_aliases import JsonValue
 
 if TYPE_CHECKING:
     from src.item import FilterResult, Item
     from src.profiles import ProfileModel
-    from src.tools.benchmark import Timings
+    from src.tools.replay.common import Timings
 
 
 def evaluator(profile: ProfileModel) -> FilterEvaluator:
@@ -54,8 +54,7 @@ def evaluator(profile: ProfileModel) -> FilterEvaluator:
 def clean_item(lines: list[str]) -> list[str]:
     cleaned = [fix_data(line) for line in lines]
     if find_item_start(cleaned) != 0:
-        msg = "TTS item boundary changed"
-        raise ValueError(msg)
+        reject("TTS item boundary changed")
     return cleaned
 
 
@@ -93,18 +92,16 @@ def replay_features(rounds: int, times: Timings) -> None:
         path = Path(directory) / "profile.yaml"
         path.write_bytes((BASE_DIR / "tests/assets/benchmark/profile.yaml").read_bytes())
         original = store.load(path).profile
-        for iteration in range(rounds + 1):
-            sample = times if iteration else type(times)()
+        for sample in times.rounds(rounds):
             replay_import(store, sample)
             replay_planners(sample)
             replay_stats(sample)
             replay_transfer(sample)
-            loaded = sample.measure("profile_load", lambda: store.load(path))
+            loaded = sample.measure("profile_load", store.load, path)
             if loaded.profile != original:
-                msg = "Profile changed during YAML round trip"
-                raise ValueError(msg)
+                reject("Profile changed during YAML round trip")
             sample.measure(
-                "profile_save", partial(store.save_existing, loaded=loaded, profile=loaded.profile, source="benchmark")
+                "profile_save", store.save_existing, loaded=loaded, profile=loaded.profile, source="benchmark"
             )
             engine = evaluator(loaded.profile)
             style = FeedbackStyle.current()
@@ -112,25 +109,22 @@ def replay_features(rounds: int, times: Timings) -> None:
             decisions = []
             outputs = []
             for category, index, lines, expected in inputs:
-                cleaned = sample.measure("tts_cleanup", partial(clean_item, lines))
-                item = sample.measure(f"parse_{category}", partial(parse_item_text, cleaned))
+                cleaned = sample.measure("tts_cleanup", clean_item, lines)
+                item = sample.measure(f"parse_{category}", parse_item_text, cleaned)
                 if item is None or to_jsonable_python(item) != expected:
-                    msg = f"Unexpected parsed item for {category}[{index}]: {item}"
-                    raise ValueError(msg)
-                result = sample.measure(f"filter_{category}", partial(engine.should_keep, item))
-                feedback = sample.measure("fast_feedback", partial(fast_feedback, item, result, style))
+                    reject(f"Unexpected parsed item for {category}[{index}]: {item}")
+                result = sample.measure(f"filter_{category}", engine.should_keep, item)
+                feedback = sample.measure("fast_feedback", fast_feedback, item, result, style)
                 messages.append(cleaned)
                 decisions.append((item, result))
                 outputs.append(feedback)
                 expected_lines = expected_feedback(category, index)
                 if result.skipped or result.keep != (expected_lines is not None) or feedback != expected_lines:
-                    msg = f"Unexpected filter result for {category}[{index}]: {result}, feedback={feedback}"
-                    raise ValueError(msg)
+                    reject(f"Unexpected filter result for {category}[{index}]: {result}, feedback={feedback}")
             replay_decisions(engine, messages, decisions, outputs, sample)
-            grid = sample.measure("paragon", lambda: nodes_to_grid(nodes, 1))
+            grid = sample.measure("paragon", nodes_to_grid, nodes, 1)
             if grid != [list(row) for row in zip(*nodes_to_grid(nodes), strict=True)][::-1]:
-                msg = "Incorrect board rotation"
-                raise ValueError(msg)
+                reject("Incorrect board rotation")
 
 
 def replay_decisions(
@@ -150,8 +144,7 @@ def replay_decisions(
     expected = [(item, None if is_ignored_item(item) else result) for item, result in decisions]
     feedback = sample.measure("fast_feedback_batch", batch)
     if cold[::2] != expected or cold[1::2] != expected or warm != expected or feedback != outputs:
-        msg = "Repeated TTS decisions or batch feedback changed"
-        raise ValueError(msg)
+        reject("Repeated TTS decisions or batch feedback changed")
 
 
 def replay_import(store: ProfileDocumentStore, sample: Timings) -> None:
@@ -168,10 +161,9 @@ def replay_import(store: ProfileDocumentStore, sample: Timings) -> None:
     source = D2CoreImportSource(snapshot=snapshot, catalog_fetcher=fetch)
     request = ImportRequest("https://d2core.com/d4/planner?bd=2268", options=ImportOptions(custom_file_name="fixture"))
     with patch.object(ProfileDocumentStore, "default", lambda: store):
-        result = sample.measure("d2core_import", partial(source.import_build, request))
+        result = sample.measure("d2core_import", source.import_build, request)
     if not result.profile.affixes:
-        msg = "Missing imported equipment"
-        raise ValueError(msg)
+        reject("Missing imported equipment")
 
 
 def replay_stats(sample: Timings) -> None:
@@ -184,11 +176,10 @@ def replay_stats(sample: Timings) -> None:
         stats.on_info_stat("1,000 Gold")
         stats.on_info_stat("Experience: 10 / 500")
         for _ in range(statistics.GOLD_VERIFICATIONS_REQUIRED):
-            sample.measure("gold", partial(stats.on_info_stat, "1,500 Gold"))
-        sample.measure("experience", partial(stats.on_info_stat, "Experience: 60 / 500"))
+            sample.measure("gold", stats.on_info_stat, "1,500 Gold")
+        sample.measure("experience", stats.on_info_stat, "Experience: 60 / 500")
         if (stats.total_gold, stats.total_exp) != (500, 50):
-            msg = "Unexpected session totals"
-            raise ValueError(msg)
+            reject("Unexpected session totals")
 
 
 def replay_transfer(sample: Timings) -> None:
@@ -197,15 +188,14 @@ def replay_transfer(sample: Timings) -> None:
     empty = {(i, 1) for i in range(10)}
     before = State(source, empty)
     after = State({p: m for p, m in source.items() if p not in targets}, {(8, 1), (9, 1)})
-    if sample.measure("transfer_verify", partial(before.moved, after, targets)) != set(targets):
-        msg = "Incorrect transfer result"
-        raise ValueError(msg)
+    if sample.measure("transfer_verify", before.moved, after, targets) != set(targets):
+        reject("Incorrect transfer result")
 
 
 def replay_planners(sample: Timings) -> None:
-    maxroll = sample.measure(
-        "maxroll_board",
-        lambda: extract_maxroll_paragon_steps(
+    infinity_board = "paragon-board::paragon-barb-10"
+    boards = {
+        "maxroll_board": lambda: extract_maxroll_paragon_steps(
             {
                 "paragon": {
                     "steps": [
@@ -215,17 +205,11 @@ def replay_planners(sample: Timings) -> None:
             },
             {},
         ),
-    )
-    guides = sample.measure(
-        "d4guides_board",
-        lambda: paragon_steps(
+        "d4guides_board": lambda: paragon_steps(
             [{"boardName": "Cult Leader", "rotation": 90, "glyphName": "Exploit", "allocatedNodes": ["0,5"]}],
             "Necromancer",
         ),
-    )
-    mobalytics = sample.measure(
-        "mobalytics_board",
-        lambda: extract_mobalytics_paragon_steps(
+        "mobalytics_board": lambda: extract_mobalytics_paragon_steps(
             {
                 "boards": [
                     {"board": {"slug": "rogue-starter-board"}, "glyph": {"slug": "rogue-versatility"}, "rotation": 0}
@@ -233,25 +217,23 @@ def replay_planners(sample: Timings) -> None:
                 "nodes": [{"slug": "rogue-starter-board-x11-y14"}],
             }
         ),
-    )
-    key = "paragon-board::paragon-barb-10"
-    catalog = InfinityBuildsParagonCatalog(board_labels={key: "Force of Nature"}, glyph_labels={})
-    infinity = sample.measure(
-        "infinitybuilds_board",
-        lambda: extract_infinitybuilds_paragon_steps(
-            {"slots": [{"boardId": key, "rotation": 1}], "glyphs": {}, "activeNodes": [f"{key}::5"]},
-            catalog,
+        "infinitybuilds_board": lambda: extract_infinitybuilds_paragon_steps(
+            {
+                "slots": [{"boardId": infinity_board, "rotation": 1}],
+                "glyphs": {},
+                "activeNodes": [f"{infinity_board}::5"],
+            },
+            InfinityBuildsParagonCatalog(board_labels={infinity_board: "Force of Nature"}, glyph_labels={}),
             "barbarian",
         ),
-    )
-    for steps in (maxroll, guides, mobalytics, infinity):
+    }
+    for name, extract in boards.items():
+        steps = sample.measure(name, extract)
         if not steps or len(steps[0]) != 1 or not any(cast("list[bool]", steps[0][0]["Nodes"])):
-            msg = "Expected a board with allocated nodes"
-            raise ValueError(msg)
+            reject(f"Expected a board with allocated nodes from {name}")
     html = '<div class="seal__tooltip"><h2 class="seal__tooltip__name">Seal</h2><ul class="seal__tooltip__values"><li class="seal__tooltip__value"><span class="seal__tooltip__value__text">Attack Speed</span></li></ul></div>'
     seal = sample.measure(
-        "d4builds_seal", lambda: extraction._create_seal_filter_from_tooltip_html(tooltip_html=html, require_gas=False)
+        "d4builds_seal", extraction._create_seal_filter_from_tooltip_html, tooltip_html=html, require_gas=False
     )
     if seal is None:
-        msg = "Expected a seal filter"
-        raise ValueError(msg)
+        reject("Expected a seal filter")

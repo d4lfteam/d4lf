@@ -51,7 +51,9 @@ class CancellationRequestedError(Exception):
     pass
 
 
-def check_for_thread_cancellation(cancel_event: Event) -> None:
+def check_for_thread_cancellation(cancel_event: Event, delay: float = 0) -> None:
+    if delay:
+        cancel_event.wait(delay)
     if cancel_event.is_set():
         raise CancellationRequestedError
 
@@ -133,13 +135,11 @@ def slot_centers() -> tuple[np.ndarray, np.ndarray]:
 
 
 class HighlightingWorker:
-    def __init__(
-        self, overlay: HighlightingVisionMode, possible_centers: np.ndarray, possible_vendor_centers: np.ndarray
-    ) -> None:
+    def __init__(self, overlay: HighlightingVisionMode) -> None:
         self._last: _LastTooltip | None = None
         self._overlay = overlay
         self._resolution = get_ui_coordinates().resolution
-        self._possible_centers, self._possible_vendor_centers = possible_centers, possible_vendor_centers
+        self._possible_centers, self._possible_vendor_centers = slot_centers()
         self._evaluation = _Task()
         self._watcher = _Task()
 
@@ -148,9 +148,9 @@ class HighlightingWorker:
         self._watcher.stop()
         self._last = None
 
-    def on_tts(self, _: list[str]) -> None:
+    def on_tts(self, lines: list[str]) -> None:
         try:
-            item_descr = src.perception.read_latest_item()
+            item_descr = src.perception.parse_item_text(lines)
         except Exception:
             save_diagnostic("tts_error", img=capture())
             LOGGER.exception(f"Error in TTS read_descr. {src.perception.latest_item_lines()=}")
@@ -173,7 +173,6 @@ class HighlightingWorker:
         # Wait for two matching captures to avoid reading the tooltip during its fade-in.
         try:
             for _ in range(_MAX_CONFIRMATION_ATTEMPTS):
-                check_for_thread_cancellation(cancel_event)
                 if self._resolution != get_ui_coordinates().resolution:
                     self._possible_centers, self._possible_vendor_centers = slot_centers()
                     self._resolution = get_ui_coordinates().resolution
@@ -200,12 +199,10 @@ class HighlightingWorker:
                     previous = None
                 if detection.cropped_descr is None or detection.crop_roi is None:
                     clear_done = self._overlay.clear()
-                    check_for_thread_cancellation(cancel_event)
-                    cancel_event.wait(0.15)
+                    check_for_thread_cancellation(cancel_event, 0.15)
                     continue
 
-                cancel_event.wait(_FRAME_RETRY_DELAY_SECONDS)
-                check_for_thread_cancellation(cancel_event)
+                check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
                 if strip != tooltip_region(item_center):
                     continue
                 second = capture(force_new=True, region=strip)
@@ -248,7 +245,6 @@ class HighlightingWorker:
             self._watch_tooltip(item_center, presence)
             return
 
-        check_for_thread_cancellation(cancel_event)
         if item_descr != self._overlay.current_item:
             return
         evaluation = classify_filter_outcome(Filter().should_keep(item_descr))
@@ -257,13 +253,14 @@ class HighlightingWorker:
 
         locator_result = None
         if evaluation.outcome is FilterOutcome.MATCH and not is_sigil(item_descr.item_type):
+            matched = evaluation.filter_result.matched
 
             def locate(detection: DescrDetection, tooltip_image: np.ndarray) -> LocatorResult:
                 return locate_affix_markers(
                     tooltip_image=tooltip_image,
                     item=item_descr,
-                    matched_affixes=list(evaluation.matched_affixes),
-                    aspect_matched=evaluation.aspect_matched,
+                    matched_affixes=matched[0].matched_affixes if matched else [],
+                    aspect_matched=any(match.aspect_match for match in matched),
                     short_separator_match=get_separator_match_in_crop(detection),
                 )
 
@@ -276,8 +273,7 @@ class HighlightingWorker:
                     last.markers = (item_descr, evaluation, locator_result)
             if not locator_result.reliable:
                 # Bullet templates may still be fading after the tooltip is confirmed.
-                cancel_event.wait(_FRAME_RETRY_DELAY_SECONDS)
-                check_for_thread_cancellation(cancel_event)
+                check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
                 retry_detection = find_descr_with_diagnostics(
                     capture(region=presence.strip), item_center, presence.strip[0]
                 )

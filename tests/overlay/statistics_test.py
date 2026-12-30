@@ -3,19 +3,20 @@ from dataclasses import replace
 
 from src.overlay import statistics as _statistics
 from src.overlay.settings import InfoSettings
-from src.overlay.statistics import StatsSnapshot, subscribe_stats, unsubscribe_stats
+from src.overlay.statistics import StatsSnapshot
+from src.perception import tts_info
 
 
 def test_statistics_publishes_a_snapshot_without_lifecycle(monkeypatch) -> None:
     monkeypatch.setattr(_statistics, "load_settings", lambda: InfoSettings(capture_exp_stats=True))
     stats = _statistics._SessionStats()
     received: list[StatsSnapshot] = []
-    subscribe_stats(received.append)
-
+    stats.subscribe(received.append)
     try:
-        stats.on_info_stat("Level 10 Experience: 100 / 500")
+        tts_info.publish("Level 10 Experience: 100 / 500")
     finally:
-        unsubscribe_stats(received.append)
+        stats.unsubscribe()
+    tts_info.publish("Level 10 Experience: 200 / 500")
 
     assert received == [StatsSnapshot(total_exp=0, t2l="-")]
 
@@ -24,7 +25,6 @@ def test_experience_increments_and_reset_clears_session(monkeypatch) -> None:
     monkeypatch.setattr(_statistics, "load_settings", lambda: InfoSettings(capture_exp_stats=True))
     monkeypatch.setattr(_statistics, "save_settings", lambda *_args: None)
     stats = _statistics._SessionStats()
-    monkeypatch.setattr(_statistics, "_notify", lambda _: None)
     stats.on_info_stat("Level 10 Experience: 100 / 500")
     stats.start_time = time.time() - 3600
     stats.on_info_stat("Level 10 Experience: 250 / 500")
@@ -38,7 +38,6 @@ def test_gold_updates_only_after_three_monotonic_observations(monkeypatch) -> No
     monkeypatch.setattr(_statistics, "load_settings", lambda: InfoSettings(capture_gold_stats=True))
     monkeypatch.setattr(_statistics, "save_settings", lambda *_args: None)
     stats = _statistics._SessionStats()
-    monkeypatch.setattr(_statistics, "_notify", lambda _: None)
 
     stats.on_info_stat("1,000 Gold")
     stats.on_info_stat("1,100 Gold")
@@ -60,9 +59,8 @@ def test_verified_totals_are_saved_and_restored_without_qsettings(monkeypatch) -
     monkeypatch.setattr(_statistics, "load_settings", lambda: replace(stored))
     monkeypatch.setattr(_statistics, "save_settings", save_settings)
     notifications: list[StatsSnapshot] = []
-    monkeypatch.setattr(_statistics, "_notify", notifications.append)
-
     stats = _statistics._SessionStats()
+    stats._listener = notifications.append
     stats.on_info_stat("1,000 Gold")
     stats.on_info_stat("1,100 Gold")
     stats.on_info_stat("1,100 Gold")

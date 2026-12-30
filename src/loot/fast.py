@@ -101,7 +101,9 @@ class FastVisionMode(VisionMode[FastVisionTask]):
 
     @override
     def draw(self, command: FastVisionTask) -> None:
-        if command[0] == "text":
+        if command[0] == "clear":
+            self.clear_textbox()
+        else:
             window = src.perception.game_window_roi()
             geometry = f"{window['width']}x{window['height']}+{window['left']}+{window['top']}"
             if window["width"] and geometry != self._geometry:
@@ -113,8 +115,6 @@ class FastVisionMode(VisionMode[FastVisionTask]):
                 return
             self.insert_colored_lines(command[1])
             self._last_draw = key
-        if command[0] == "clear":
-            self.clear_textbox()
 
     def insert_colored_lines(self, lines: list[ColoredLine]) -> None:
         textbox, font = self._prepare_textbox()
@@ -142,12 +142,6 @@ class FastVisionMode(VisionMode[FastVisionTask]):
 
         self.clear_timer_id = self.root.after(5000, self.clear_textbox)
 
-    def request_clear(self) -> None:
-        self.submit(("clear",))
-
-    def request_draw(self, lines: list[ColoredLine]) -> None:
-        self.submit(("text", lines))
-
     @override
     def on_tts(self, lines: list[str]) -> None:
         try:
@@ -160,10 +154,7 @@ class FastVisionMode(VisionMode[FastVisionTask]):
             if item_descr is None:
                 return
             feedback = None if result is None else fast_feedback(item_descr, result, decisions.style)
-            if feedback is None:
-                self.request_clear()
-            else:
-                self.request_draw(feedback)
+            self.submit(("clear",) if feedback is None else ("text", feedback))
         except Exception:
             save_diagnostic("tts_error", img=capture())
             LOGGER.exception(f"Error in vision mode. {src.perception.latest_item_lines()=}")
@@ -172,7 +163,7 @@ class FastVisionMode(VisionMode[FastVisionTask]):
     def on_stop(self) -> None:
         get_settings().unregister_change_listener(self._invalidate)
         self._decisions = None
-        self.request_clear()
+        self.submit(("clear",))
 
 
 def create_fast_vision_mode() -> FastVisionMode:
@@ -180,10 +171,8 @@ def create_fast_vision_mode() -> FastVisionMode:
 
 
 def create_match_text(
-    matches: Iterable[MatchedFilter], color: str, missing_color: str, missing_limit: int | None = None
+    matches: Iterable[MatchedFilter], color: str, missing_color: str, missing_limit: int
 ) -> list[ColoredLine]:
-    if missing_limit is None:
-        missing_limit = get_settings().advanced_options.max_missing_affixes_shown
     result: list[ColoredLine] = []
     for match in matches:
         result.append((match.profile, color))
@@ -196,13 +185,10 @@ def create_match_text(
     return result
 
 
-def fast_feedback(
-    item_descr: Item, filter_result: FilterResult, style: FeedbackStyle | None = None
-) -> list[ColoredLine] | None:
+def fast_feedback(item_descr: Item, filter_result: FilterResult, style: FeedbackStyle) -> list[ColoredLine] | None:
     if filter_result.skipped or not filter_result.keep:
         return None
 
-    style = style or FeedbackStyle.current()
     colors = style.colors
     if not filter_result.matched:
         if item_descr.rarity == ItemRarity.Unique:

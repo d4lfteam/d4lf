@@ -1,181 +1,131 @@
 import typing
 
-import numpy as np
+import pytest
 
 if typing.TYPE_CHECKING:
-    from pytest_mock import MockerFixture, MockType
+    from pytest_mock import MockerFixture
 
 from src.item import ASPECT_UPGRADES_LABEL, Affix, FilterResult, Item, MatchedFilter, SeasonalAttribute
+from src.loot.colors import FILTER_COLORS_DEFAULT
+from src.loot.highlighting import overlay as overlay_module
 from src.loot.highlighting.overlay import HighlightingVisionMode, draw_text
 from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
 from src.perception import LocatedMarker, LocatorResult
 from src.settings import get_settings
+from src.tools.replay.common import game_resolution
 
 ITEM = Item(name="helm")
+ROI = (10, 20, 100, 200)
+COLORS = FILTER_COLORS_DEFAULT
 
 
-def _overlay(root: MockType, canvas: MockType, item: Item | None = ITEM) -> HighlightingVisionMode:
-    overlay = HighlightingVisionMode(root, canvas, 4, (0, 0), np.array([[0, 0]]), np.array([[0, 0]]))
-    overlay.current_item = item
+@pytest.fixture(autouse=True)
+def text(mocker: MockerFixture):
+    mocker.patch.object(get_settings().advanced_options, "max_missing_affixes_shown", 10)
+    mocker.patch.object(
+        overlay_module.src.perception,
+        "game_window_roi",
+        return_value={"left": -2100, "top": 65, "width": 1920, "height": 1080},
+    )
+    with game_resolution("1920x1080"):
+        yield mocker.patch.object(overlay_module, "draw_text", side_effect=lambda *args: args[3] - 1)
+
+
+@pytest.fixture
+def overlay(mocker: MockerFixture) -> HighlightingVisionMode:
+    root = mocker.Mock()
+    overlay = HighlightingVisionMode(root, mocker.Mock())
+    root.geometry.assert_called_once_with("0x0+0+0")
+    overlay.current_item = ITEM
     return overlay
 
 
-def test_match_command_places_reliable_affix_markers(monkeypatch, mocker: MockerFixture) -> None:
-    monkeypatch.setattr("src.loot.highlighting.overlay.draw_text", lambda *_args: 1)
-    root, canvas = mocker.Mock(), mocker.Mock()
-    overlay = _overlay(root, canvas)
-
+def test_match_draws_markers_and_missing_affixes_under_their_profile(overlay, text) -> None:
+    matched = [
+        MatchedFilter("Build.Helm", [Affix(name="armor")], missing_affixes=["maximum_life", "dexterity"]),
+        MatchedFilter("Other.Helm", [Affix(name="armor")], set_match=True),
+    ]
     overlay.draw(
         RenderCommand(
             ITEM,
-            (10, 20, 100, 200),
-            FilterEvaluation(FilterOutcome.MATCH, FilterResult(keep=True, matched=[MatchedFilter("Build")])),
+            ROI,
+            FilterEvaluation(FilterOutcome.MATCH, FilterResult(keep=True, matched=matched)),
             LocatorResult([LocatedMarker("affix", 0, (30, 40), 0.99)], reliable=True),
         )
     )
 
-    canvas.create_rectangle.assert_any_call(34, 44, 46, 56, fill="#23fc5d")
-    root.geometry.assert_called_with("120x250+0+10")
-
-
-def test_match_command_shows_missing_affixes_in_one_line_under_their_profile(
-    monkeypatch, mocker: MockerFixture
-) -> None:
-    mocker.patch.object(get_settings().advanced_options, "max_missing_affixes_shown", 10)
-    drawn: list[tuple[str, str]] = []
-
-    def _record_text(_canvas: MockType, text: str, color: str, text_y: int, _center: int) -> int:
-        drawn.append((text, color))
-        return text_y - 1
-
-    monkeypatch.setattr("src.loot.highlighting.overlay.draw_text", _record_text)
-    root, canvas = mocker.Mock(), mocker.Mock()
-    overlay = _overlay(root, canvas)
-
-    overlay.draw(
-        RenderCommand(
-            ITEM,
-            (10, 20, 100, 200),
-            FilterEvaluation(
-                FilterOutcome.MATCH,
-                FilterResult(
-                    keep=True,
-                    matched=[
-                        MatchedFilter(
-                            "Build.Helm", [Affix(name="armor")], missing_affixes=["maximum_life", "dexterity"]
-                        ),
-                        MatchedFilter("Other.Helm", [Affix(name="armor")]),
-                    ],
-                ),
-            ),
-        )
-    )
-
-    assert list(reversed(drawn)) == [
-        ("Build.Helm", "#23fc5d"),
-        ("missing: maximum_life, dexterity", "#8b2e2e"),
-        ("Other.Helm", "#23fc5d"),
+    overlay.canvas.create_rectangle.assert_any_call(32, 42, 47, 57, fill=COLORS.matched)
+    overlay.root.geometry.assert_called_with("120x250+-2100+75")
+    assert [call.args[1:3] for call in reversed(text.call_args_list)] == [
+        ("Build.Helm", COLORS.matched),
+        ("missing: maximum_life, dexterity", COLORS.missing),
+        ("Other.Helm (incl. Set)", COLORS.matched),
     ]
 
 
-def test_ignored_sanctified_item_is_outlined_with_unsupported_note(monkeypatch, mocker: MockerFixture) -> None:
-    drawn: list[str] = []
-    monkeypatch.setattr("src.loot.highlighting.overlay.draw_text", lambda _canvas, text, *_args: drawn.append(text))
-    item = Item(name="helm", seasonal_attribute=SeasonalAttribute.sanctified)
+@pytest.mark.parametrize(
+    ("evaluation", "attribute", "color", "labels"),
+    [
+        (None, None, COLORS.unhandled, []),
+        (None, SeasonalAttribute.sanctified, COLORS.unhandled, ["Sanctified (Not Supported)"]),
+        (FilterEvaluation(FilterOutcome.NO_MATCH, FilterResult()), None, COLORS.no_match, []),
+        (
+            FilterEvaluation(
+                FilterOutcome.CODEX_UPGRADE, FilterResult(keep=True, matched=[MatchedFilter(ASPECT_UPGRADES_LABEL)])
+            ),
+            None,
+            COLORS.codex_upgrade,
+            ["Codex Upgrade"],
+        ),
+        (
+            FilterEvaluation(
+                FilterOutcome.CODEX_UPGRADE, FilterResult(keep=True, matched=[MatchedFilter("Build.AspectUpgrades")])
+            ),
+            None,
+            COLORS.codex_upgrade,
+            ["Build.AspectUpgrades"],
+        ),
+    ],
+)
+def test_outcome_sets_border_color_and_label(overlay, text, evaluation, attribute, color, labels) -> None:
+    item = overlay.current_item = Item(name="helm", seasonal_attribute=attribute)
 
-    _overlay(mocker.Mock(), mocker.Mock(), item).draw(RenderCommand(item, (0, 0, 10, 10)))
+    overlay.draw(RenderCommand(item, ROI, evaluation))
 
-    assert drawn == ["Sanctified (Not Supported)"]
-
-
-def test_no_match_command_draws_no_match_border(mocker: MockerFixture) -> None:
-    mocker.patch.object(get_settings().general, "colorblind_mode", False)
-    canvas = mocker.Mock()
-    overlay = _overlay(mocker.Mock(), canvas)
-    evaluation = FilterEvaluation(FilterOutcome.NO_MATCH, FilterResult(keep=False, matched=[]))
-
-    overlay.draw(RenderCommand(ITEM, (10, 20, 100, 200), evaluation))
-
-    canvas.create_rectangle.assert_any_call(0, 0, 120, 8, outline="", fill="#fc2323")
-
-
-def test_codex_upgrade_command_draws_upgrade_border_and_label(mocker: MockerFixture) -> None:
-    mocker.patch.object(get_settings().general, "colorblind_mode", False)
-    render_text = mocker.patch("src.loot.highlighting.overlay.draw_text")
-    canvas = mocker.Mock()
-    overlay = _overlay(mocker.Mock(), canvas)
-    result = FilterResult(keep=True, matched=[MatchedFilter(ASPECT_UPGRADES_LABEL, aspect_match=True)])
-    evaluation = FilterEvaluation(FilterOutcome.CODEX_UPGRADE, result)
-
-    overlay.draw(RenderCommand(ITEM, (10, 20, 100, 200), evaluation))
-
-    canvas.create_rectangle.assert_any_call(0, 0, 120, 8, outline="", fill="#fca503")
-    render_text.assert_called_once_with(canvas, "Codex Upgrade", "#fca503", 250, 60)
+    overlay.canvas.create_rectangle.assert_any_call(0, 0, 120, 10, outline="", fill=color)
+    assert [call.args[1:] for call in text.call_args_list] == [(label, color, 250, 60) for label in labels]
 
 
-def test_command_for_stale_item_is_skipped(monkeypatch, mocker: MockerFixture) -> None:
-    reset_canvas = mocker.Mock()
-    monkeypatch.setattr("src.loot.highlighting.overlay.reset_canvas", reset_canvas)
-    root, canvas = mocker.Mock(), mocker.Mock()
-    overlay = _overlay(root, canvas, Item(name="boots"))
+def test_command_for_stale_item_is_skipped(overlay) -> None:
+    overlay.current_item = Item(name="boots")
 
-    overlay.draw(RenderCommand(ITEM, (0, 0, 10, 10), FilterEvaluation(FilterOutcome.NO_MATCH, FilterResult(False, []))))
+    overlay.draw(RenderCommand(ITEM, ROI, FilterEvaluation(FilterOutcome.NO_MATCH, FilterResult())))
 
-    reset_canvas.assert_not_called()
-    canvas.create_rectangle.assert_not_called()
+    overlay.canvas.delete.assert_not_called()
+    overlay.canvas.create_rectangle.assert_not_called()
 
 
-def test_clear_sets_done_event_once_canvas_is_cleared(monkeypatch, mocker: MockerFixture) -> None:
-    reset_canvas = mocker.Mock()
-    monkeypatch.setattr("src.loot.highlighting.overlay.reset_canvas", reset_canvas)
-    root, canvas = mocker.Mock(), mocker.Mock()
-    overlay = _overlay(root, canvas)
+def test_stop_clears_canvas_and_worker(overlay, mocker: MockerFixture) -> None:
+    stop = mocker.patch.object(overlay.worker, "stop")
+    overlay.on_stop()
+    stop.assert_called_once_with()
 
     done = overlay.clear()
     assert not done.is_set()
     overlay.draw_from_queue()
-
-    reset_canvas.assert_called_once_with(root, canvas)
+    assert overlay.canvas.delete.call_args_list == [mocker.call("all")] * 2
     assert done.is_set()
 
 
-def test_on_tts_delegates_to_worker(mocker: MockerFixture) -> None:
-    overlay = _overlay(mocker.Mock(), mocker.Mock())
-    overlay.worker = mocker.Mock()
-
+def test_on_tts_delegates_to_worker(overlay, mocker: MockerFixture) -> None:
+    on_tts = mocker.patch.object(overlay.worker, "on_tts")
     overlay.on_tts(["line"])
-
-    overlay.worker.on_tts.assert_called_once_with(["line"])
-
-
-def test_on_stop_clears_overlay_and_stops_worker(monkeypatch, mocker: MockerFixture) -> None:
-    overlay = _overlay(mocker.Mock(), mocker.Mock())
-    overlay.worker = mocker.Mock()
-    clear = mocker.Mock()
-    monkeypatch.setattr(overlay, "clear", clear)
-
-    overlay.on_stop()
-
-    clear.assert_called_once_with()
-    overlay.worker.stop.assert_called_once_with()
+    on_tts.assert_called_once_with(["line"])
 
 
-def test_overlay_window_starts_hidden(mocker: MockerFixture) -> None:
-    root = mocker.Mock()
-
-    HighlightingVisionMode(root, mocker.Mock(), 4, (0, 0), np.array([[0, 0]]), np.array([[0, 0]]))
-
-    root.geometry.assert_called_once_with("0x0+0+0")
-
-
-def test_draw_text_positions_background_and_next_label_from_rendered_bounds(monkeypatch, mocker: MockerFixture) -> None:
-    font = mocker.Mock()
+def test_draw_text_positions_background_and_next_label_from_rendered_bounds(mocker: MockerFixture) -> None:
+    font = mocker.patch.object(overlay_module, "Font").return_value
     font.measure.side_effect = lambda text: 9 * len(text)
-    monkeypatch.setattr("src.loot.highlighting.overlay.Font", mocker.Mock(return_value=font))
-    monkeypatch.setattr(
-        "src.loot.highlighting.overlay.get_ui_coordinates",
-        mocker.Mock(return_value=mocker.Mock(pos=mocker.Mock(window_dimensions=(1920, 1080)))),
-    )
     canvas = mocker.Mock()
     canvas.create_text.return_value = "text"
     canvas.create_rectangle.return_value = "background"
@@ -191,10 +141,9 @@ def test_draw_text_positions_background_and_next_label_from_rendered_bounds(monk
     assert next_text_y == 400
 
 
-def test_signal_bands_preserve_stipple_boundaries(mocker: MockerFixture) -> None:
-    canvas = mocker.Mock()
-    _overlay(mocker.Mock(), canvas)._draw_signal_rect(500, "green")
-    bars = canvas.create_rectangle.call_args_list[1:]
+def test_signal_bands_preserve_stipple_boundaries(overlay) -> None:
+    overlay._draw_signal_rect(500, "green")
+    bars = overlay.canvas.create_rectangle.call_args_list[1:]
     assert len(bars) == 8
     assert [(call.args[1], call.args[3], call.kwargs["stipple"]) for call in bars[::2]] == [
         (0, 152, ""),
@@ -202,14 +151,3 @@ def test_signal_bands_preserve_stipple_boundaries(mocker: MockerFixture) -> None
         (162, 182, "gray50"),
         (182, 200, "gray12"),
     ]
-
-
-def test_highlighting_tracks_window_movement_and_resize(mocker):
-    overlay = _overlay(mocker.Mock(), mocker.Mock())
-    mocker.patch.object(overlay.worker, "on_tts")
-    mocker.patch(
-        "src.perception.game_window_roi", return_value={"left": -2100, "top": 65, "width": 1920, "height": 1080}
-    )
-    overlay.on_tts(["line"])
-    assert overlay.screen_offset == (-2100, 65)
-    assert overlay.thick == 5

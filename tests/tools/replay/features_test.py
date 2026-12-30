@@ -2,8 +2,8 @@ import socket
 
 import pytest
 
-from src.tools.benchmark import Timings
 from src.tools.replay import features
+from src.tools.replay.common import Timings
 from src.tools.replay.features import replay_features
 
 

@@ -1,31 +1,28 @@
 import time
 import typing
 from threading import Event, Thread
-from types import SimpleNamespace
 from typing import override
 
 import numpy as np
 import pytest
 
 if typing.TYPE_CHECKING:
-    from pytest_mock import MockerFixture
+    from pytest_mock import MockerFixture, MockType
 
 import src.loot.highlighting.worker as worker_module
 import src.perception
 from src.automation import SlotGrid
-from src.game_data import ItemRarity, ItemType
-from src.item import FilterResult, Item, MatchedFilter
+from src.game_data import ItemType
+from src.item import Affix, FilterResult, Item, MatchedFilter
 from src.loot.highlighting.overlay import ClearCommand, HighlightingVisionMode, OverlayCommand
 from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
-from src.loot.highlighting.worker import CancellationRequestedError, HighlightingWorker, check_for_thread_cancellation
-from src.perception import DescrDetection, LocatorResult, TemplateMatch
-
-CENTERS = np.array([[0, 0]])
+from src.loot.highlighting.worker import CancellationRequestedError
+from src.perception import DescrDetection, LocatedMarker, LocatorResult, TemplateMatch
 
 
 class _RecordingOverlay(HighlightingVisionMode):
     def __init__(self, item: Item | None, mocker: MockerFixture) -> None:
-        super().__init__(mocker.Mock(), mocker.Mock(), 4, (0, 0), CENTERS, CENTERS)
+        super().__init__(mocker.Mock(), mocker.Mock())
         self.current_item = item
         self.drawn: list[OverlayCommand] = []
 
@@ -49,20 +46,33 @@ class _RecordingOverlay(HighlightingVisionMode):
         Thread(target=drain, daemon=True).start()
 
 
-def test_cancellation_check_raises_for_set_event() -> None:
-    event = Event()
-    event.set()
-    with pytest.raises(CancellationRequestedError):
-        check_for_thread_cancellation(event)
+@pytest.fixture
+def overlay(mocker: MockerFixture) -> _RecordingOverlay:
+    return _RecordingOverlay(Item(name="helm", item_type=ItemType.Helm), mocker)
 
 
-def test_unparsed_tts_keeps_existing_item_overlay(monkeypatch, mocker: MockerFixture) -> None:
-    item = Item(name="gohrs_devastating_grips")
-    overlay = _RecordingOverlay(item, mocker)
-    monkeypatch.setattr(worker_module, "capture", mocker.Mock())
-    monkeypatch.setattr(src.perception, "read_latest_item", lambda: None)
+@pytest.fixture
+def pointer(mocker: MockerFixture) -> MockType:
+    mocker.patch.object(worker_module, "monitor_to_window", side_effect=lambda position: position)
+    return mocker.patch.object(worker_module, "pointer_position", return_value=(0, 0))
 
-    HighlightingWorker(overlay, CENTERS, CENTERS).on_tts([])
+
+@pytest.fixture
+def cleared(overlay, mocker: MockerFixture) -> None:
+    done = Event()
+    done.set()
+    mocker.patch.object(overlay, "clear", return_value=done)
+
+
+def _patch(mocker: MockerFixture, name: str, **kwargs) -> MockType:
+    return mocker.patch.object(worker_module, name, **kwargs)
+
+
+def test_unparsed_tts_keeps_existing_item_overlay(overlay, mocker: MockerFixture) -> None:
+    item = overlay.current_item
+    mocker.patch.object(src.perception, "parse_item_text", return_value=None)
+
+    overlay.worker.on_tts([])
     overlay.drain()
 
     assert overlay.current_item is item
@@ -70,58 +80,48 @@ def test_unparsed_tts_keeps_existing_item_overlay(monkeypatch, mocker: MockerFix
 
 
 @pytest.mark.parametrize(
-    ("filter_result", "should_queue_match"),
-    [(FilterResult(False, [], skipped=True), False), (FilterResult(True, [MatchedFilter("Mythic Sigil")]), True)],
+    ("item_type", "result", "outcome"),
+    [
+        (ItemType.Sigil, FilterResult(skipped=True), []),
+        (ItemType.Sigil, FilterResult(True, [MatchedFilter("Mythic Sigil")]), [FilterOutcome.MATCH]),
+        (ItemType.Helm, FilterResult(False), [FilterOutcome.NO_MATCH]),
+        (ItemType.Gem, None, [None]),
+    ],
 )
-def test_filter_result_submits_only_normal_highlighting_results(
-    monkeypatch, filter_result, should_queue_match, mocker: MockerFixture
-) -> None:
-    item = Item(name="helm", item_type=ItemType.Sigil, rarity=ItemRarity.Mythic if should_queue_match else None)
-    overlay = _RecordingOverlay(item, mocker)
-    cleared = Event()
-    cleared.set()
-    monkeypatch.setattr(overlay, "clear", lambda: cleared)
-
+@pytest.mark.usefixtures("pointer", "cleared")
+def test_only_unskipped_items_are_drawn(overlay, mocker: MockerFixture, item_type, result, outcome) -> None:
+    item = overlay.current_item = Item(name="item", item_type=item_type)
     frame = np.zeros((10, 10, 3), dtype=np.uint8)
-    detection = DescrDetection(found=True, cropped_descr=frame, crop_roi=[0, 0, 10, 10])
-    monkeypatch.setattr(worker_module, "pointer_position", lambda: (0, 0))
-    monkeypatch.setattr(worker_module, "monitor_to_window", lambda position: position)
-    monkeypatch.setattr(worker_module, "capture", lambda *_args, **_kwargs: frame)
-    monkeypatch.setattr(worker_module, "find_descr_with_diagnostics", lambda *_args: detection)
-    monkeypatch.setattr(worker_module, "confirmation_crop", lambda *_args: frame)
-    monkeypatch.setattr(worker_module, "compare_histograms", lambda *_args: 1.0)
-    monkeypatch.setattr(worker_module, "is_ignored_item", lambda _item: False)
-    monkeypatch.setattr(worker_module, "Filter", lambda: SimpleNamespace(should_keep=lambda _item: filter_result))
-    monkeypatch.setattr(worker_module, "Thread", lambda *_args, **_kwargs: SimpleNamespace(start=lambda: None))
+    _patch(mocker, "capture", return_value=frame)
+    _patch(mocker, "find_descr_with_diagnostics", return_value=DescrDetection(True, frame, [0, 0, 10, 10]))
+    _patch(mocker, "confirmation_crop", return_value=frame)
+    _patch(mocker, "Filter").return_value.should_keep.return_value = result
+    _patch(mocker, "Thread")
 
-    HighlightingWorker(overlay, CENTERS, CENTERS).evaluate_item_and_queue_draw(item, Event())
+    overlay.worker.evaluate_item_and_queue_draw(item, Event())
     overlay.drain()
 
-    assert [type(command) for command in overlay.drawn] == ([RenderCommand] if should_queue_match else [])
+    assert [command.evaluation and command.evaluation.outcome for command in overlay.drawn] == outcome
 
 
-def _stop_at_detection(monkeypatch, overlay: _RecordingOverlay) -> list[list[str]]:
-    drawn_at_detection: list[list[str]] = []
-    monkeypatch.setattr(worker_module, "pointer_position", lambda: (0, 0))
-    monkeypatch.setattr(worker_module, "monitor_to_window", lambda position: position)
-    monkeypatch.setattr(worker_module, "capture", lambda *_args, **_kwargs: np.zeros((10, 10, 4), np.uint8))
+@pytest.fixture
+def drawn_at_detection(overlay, pointer, mocker: MockerFixture) -> list[list[str]]:
+    drawn: list[list[str]] = []
+    _patch(mocker, "capture", return_value=np.zeros((10, 10, 4), np.uint8))
 
-    def find_descr_stub(*_args):
-        drawn_at_detection.append([type(command).__name__ for command in overlay.drawn])
+    def detect(*_args):
+        drawn.append([type(command).__name__ for command in overlay.drawn])
         raise CancellationRequestedError
 
-    monkeypatch.setattr(worker_module, "find_descr_with_diagnostics", find_descr_stub)
-    return drawn_at_detection
+    _patch(mocker, "find_descr_with_diagnostics", side_effect=detect)
+    return drawn
 
 
-def test_detection_waits_for_own_clear_behind_pending_match_draw(monkeypatch, mocker: MockerFixture) -> None:
-    item = Item(name="helm")
-    overlay = _RecordingOverlay(item, mocker)
-    overlay.submit(RenderCommand(item, (0, 0, 10, 10), FilterEvaluation(FilterOutcome.MATCH, FilterResult(True, []))))
-    drawn_at_detection = _stop_at_detection(monkeypatch, overlay)
-    worker = HighlightingWorker(overlay, CENTERS, CENTERS)
+def test_detection_waits_for_own_clear_behind_pending_match_draw(overlay, drawn_at_detection) -> None:
+    item = overlay.current_item
+    overlay.submit(RenderCommand(item, (0, 0, 10, 10), FilterEvaluation(FilterOutcome.MATCH, FilterResult(True))))
 
-    thread = Thread(target=worker.evaluate_item_and_queue_draw, args=(item, Event()), daemon=True)
+    thread = Thread(target=overlay.worker.evaluate_item_and_queue_draw, args=(item, Event()), daemon=True)
     thread.start()
     overlay.drain_later(0.2)
     thread.join(timeout=2)
@@ -130,12 +130,9 @@ def test_detection_waits_for_own_clear_behind_pending_match_draw(monkeypatch, mo
     assert drawn_at_detection == [["RenderCommand", "ClearCommand"]]
 
 
-def test_cancellation_ends_thread_waiting_for_clear(monkeypatch, mocker: MockerFixture) -> None:
-    item = Item(name="helm")
-    overlay = _RecordingOverlay(item, mocker)
-    drawn_at_detection = _stop_at_detection(monkeypatch, overlay)
-    worker = HighlightingWorker(overlay, CENTERS, CENTERS)
-    monkeypatch.setattr(src.perception, "read_latest_item", lambda: item)
+def test_cancellation_ends_thread_waiting_for_clear(overlay, drawn_at_detection, mocker: MockerFixture) -> None:
+    mocker.patch.object(src.perception, "parse_item_text", return_value=overlay.current_item)
+    worker = overlay.worker
     worker.on_tts([])
     thread = worker._evaluation.thread
     assert thread is not None
@@ -151,7 +148,7 @@ def test_cancellation_ends_thread_waiting_for_clear(monkeypatch, mocker: MockerF
     assert drawn_at_detection == []
 
 
-def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(mocker: MockerFixture) -> None:
+def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(overlay, mocker: MockerFixture) -> None:
     frame = np.zeros((100, 100, 3), dtype=np.uint8)
     detection = DescrDetection(
         found=True,
@@ -159,7 +156,7 @@ def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(m
         separator_match=TemplateMatch(center=(10, 20), name="separator", region=[0, 18, 20, 4], score=1.0),
     )
     strip = (320, 0, 100, 100)
-    mocker.patch.object(worker_module, "tooltip_region", return_value=strip)
+    _patch(mocker, "tooltip_region", return_value=strip)
     presence = worker_module._TooltipPresence(frame, detection, strip)
     changed_background = frame.copy()
     changed_background[90, 90] = 255
@@ -167,133 +164,143 @@ def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(m
     moved_tooltip[5, 5] = 255
     gone = moved_tooltip.copy()
     gone[20, 10] = 255
-    capture = mocker.patch.object(
-        worker_module,
+    capture = _patch(
+        mocker,
         "capture",
         side_effect=[frame, changed_background, moved_tooltip, moved_tooltip, moved_tooltip, gone, gone],
     )
-    detect = mocker.patch.object(
-        worker_module, "find_descr_with_diagnostics", side_effect=[detection, DescrDetection(found=False)]
-    )
-    overlay = _RecordingOverlay(None, mocker)
+    detect = _patch(mocker, "find_descr_with_diagnostics", side_effect=[detection, DescrDetection(found=False)])
     clear = mocker.spy(overlay, "clear")
     cancel = Event()
     mocker.patch.object(cancel, "wait", return_value=False)
     anchor = (10, 10)
 
-    HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(anchor, presence, cancel)
+    overlay.worker.check_for_item_still_selected(anchor, presence, cancel)
 
     assert capture.call_count == 7
     assert capture.call_args_list[0].kwargs["region"] == (320, 0, 20, 22)
     assert capture.call_args_list[-1].kwargs["region"] == strip
-    assert [
-        call.args[0] is expected for call, expected in zip(detect.call_args_list, (moved_tooltip, gone), strict=True)
-    ] == [True, True]
-    assert all(call.args[1] == anchor for call in detect.call_args_list)
+    first, second = detect.call_args_list
+    assert first.args[0] is moved_tooltip
+    assert second.args[0] is gone
+    assert first.args[1] == second.args[1] == anchor
     clear.assert_called_once()
 
 
-def test_missing_tooltip_retry_waits_on_cancellation(mocker: MockerFixture) -> None:
-    item = Item(name="helm")
-    overlay = _RecordingOverlay(item, mocker)
-    cleared = Event()
-    cleared.set()
-    mocker.patch.object(overlay, "clear", return_value=cleared)
-    mocker.patch.object(worker_module, "pointer_position", return_value=(0, 0))
-    mocker.patch.object(worker_module, "monitor_to_window", return_value=(0, 0))
-    mocker.patch.object(worker_module, "capture")
-    detect = mocker.patch.object(worker_module, "find_descr_with_diagnostics", return_value=DescrDetection(found=False))
+@pytest.mark.usefixtures("pointer", "cleared")
+def test_missing_tooltip_retry_waits_on_cancellation(overlay, mocker: MockerFixture) -> None:
+    _patch(mocker, "capture")
+    detect = _patch(mocker, "find_descr_with_diagnostics", return_value=DescrDetection(found=False))
     cancel = Event()
     wait = mocker.patch.object(cancel, "wait", side_effect=lambda _: cancel.set())
 
-    HighlightingWorker(overlay, CENTERS, CENTERS).evaluate_item_and_queue_draw(item, cancel)
+    overlay.worker.evaluate_item_and_queue_draw(overlay.current_item, cancel)
 
     wait.assert_called_once()
     detect.assert_called_once()
 
 
-def test_repeat_tooltip_verifies_fresh_frame_and_rechecks_changed_matches(mocker: MockerFixture) -> None:
-    item = Item(name="helm", item_type=ItemType.Helm)
-    overlay = _RecordingOverlay(item, mocker)
-    cleared = Event()
-    cleared.set()
-    mocker.patch.object(overlay, "clear", return_value=cleared)
-    mocker.patch.object(worker_module, "pointer_position", return_value=(0, 0))
-    mocker.patch.object(worker_module, "monitor_to_window", return_value=(0, 0))
-    mocker.patch.object(worker_module, "Thread")
+@pytest.mark.usefixtures("pointer", "cleared")
+def test_repeat_tooltip_verifies_fresh_frame_and_rechecks_changed_matches(overlay, mocker: MockerFixture) -> None:
+    _patch(mocker, "Thread")
     frame = np.zeros((10, 10, 4), np.uint8)
-    capture = mocker.patch.object(worker_module, "capture", side_effect=lambda **_: frame.copy())
-    detect = mocker.patch.object(
-        worker_module, "find_descr_with_diagnostics", return_value=DescrDetection(True, frame, [0, 0, 10, 10])
-    )
-    confirm = mocker.patch.object(worker_module, "confirmation_crop", return_value=frame)
-    locate = mocker.patch.object(worker_module, "locate_affix_markers", return_value=LocatorResult([], True))
-    result = mocker.patch.object(worker_module, "Filter").return_value.should_keep
+    capture = _patch(mocker, "capture", side_effect=lambda **_: frame.copy())
+    detect = _patch(mocker, "find_descr_with_diagnostics", return_value=DescrDetection(True, frame, [0, 0, 10, 10]))
+    confirm = _patch(mocker, "confirmation_crop", return_value=frame)
+    locate = _patch(mocker, "locate_affix_markers", return_value=LocatorResult([], True))
+    result = _patch(mocker, "Filter").return_value.should_keep
     result.return_value = FilterResult(True, [MatchedFilter("A")])
-    worker = HighlightingWorker(overlay, CENTERS, CENTERS)
-    for _ in range(2):
-        worker.evaluate_item_and_queue_draw(item, Event())
+    worker = overlay.worker
+
+    def hover() -> None:
+        worker.evaluate_item_and_queue_draw(overlay.current_item, Event())
+
+    hover()
+    hover()
     assert capture.call_count == 4
     assert confirm.call_count == 2
     assert result.call_count == 2
     assert detect.call_count == locate.call_count == 1
     result.return_value = FilterResult(True, [MatchedFilter("B")])
-    worker.evaluate_item_and_queue_draw(item, Event())
+    hover()
     assert locate.call_count == 2
     frame[0, 0, 0] = 255
-    worker.evaluate_item_and_queue_draw(item, Event())
+    hover()
     assert detect.call_count == 2
     assert locate.call_count == 3
     worker.stop()
     assert worker._last is None
 
 
-def test_pointer_departure_clears_without_another_screen_read(mocker):
-    center, adjacent, *_ = SlotGrid.STASH.centers()
-    mocker.patch.object(worker_module, "monitor_to_window", side_effect=lambda p: p)
-    position = mocker.patch.object(
-        worker_module, "pointer_position", side_effect=[center, (center[0] + 3, center[1]), adjacent]
+@pytest.mark.usefixtures("pointer", "cleared")
+def test_unreliable_markers_are_located_again_in_a_new_frame(overlay, mocker: MockerFixture) -> None:
+    affix = Affix(name="armor")
+    first, second = np.zeros((10, 10, 4), np.uint8), np.ones((8, 8, 4), np.uint8)
+    _patch(mocker, "Thread")
+    _patch(mocker, "tooltip_region", return_value=(100, 0, 50, 50))
+    _patch(mocker, "capture", return_value=first)
+    _patch(
+        mocker,
+        "find_descr_with_diagnostics",
+        side_effect=[DescrDetection(True, first, [1, 2, 10, 10]), DescrDetection(True, second, [3, 4, 8, 8])],
     )
+    _patch(mocker, "confirmation_crop", return_value=first)
+    located = LocatorResult([LocatedMarker("affix", 0, (1, 1), 1.0)], reliable=True)
+    locate = _patch(mocker, "locate_affix_markers", side_effect=[LocatorResult([], reliable=False), located])
+    match = MatchedFilter("A", [affix], aspect_match=True)
+    _patch(mocker, "Filter").return_value.should_keep.return_value = FilterResult(True, [match])
+
+    overlay.worker.evaluate_item_and_queue_draw(overlay.current_item, Event())
+    overlay.drain()
+
+    initial, retried = locate.call_args_list
+    assert initial.kwargs["tooltip_image"] is first
+    assert retried.kwargs["tooltip_image"] is second
+    assert locate.call_args.kwargs["matched_affixes"] == [affix]
+    assert locate.call_args.kwargs["aspect_matched"]
+    (command,) = overlay.drawn
+    assert command.item_roi == (103, 4, 8, 8)
+    assert command.locator_result is located
+
+
+@pytest.fixture
+def presence(mocker: MockerFixture):
     presence = mocker.Mock()
     presence.is_visible.return_value = False
-    overlay = _RecordingOverlay(None, mocker)
+    return presence
+
+
+def test_pointer_departure_clears_without_another_screen_read(overlay, pointer, presence, mocker):
+    center, adjacent, *_ = SlotGrid.STASH.centers()
+    pointer.side_effect = [center, (center[0] + 3, center[1]), adjacent]
     clear = mocker.spy(overlay, "clear")
-    HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(center, presence, Event())
+    overlay.worker.check_for_item_still_selected(center, presence, Event())
     clear.assert_called_once()
-    assert position.call_count == 3
+    assert pointer.call_count == 3
     presence.is_visible.assert_not_called()
 
 
 @pytest.mark.parametrize("cancelled", [False, True])
-def test_stationary_pointer_still_checks_for_a_closed_menu_unless_cancelled(mocker, cancelled):
-    center = SlotGrid.CHARACTER.centers()[0]
-    mocker.patch.object(worker_module, "monitor_to_window", side_effect=lambda p: p)
-    mocker.patch.object(worker_module, "pointer_position", return_value=center)
-    mocker.patch.object(worker_module, "monotonic", side_effect=[0, 0, 0.16])
+def test_stationary_pointer_still_checks_for_a_closed_menu_unless_cancelled(
+    overlay, pointer, presence, mocker, cancelled
+):
+    center = pointer.return_value = SlotGrid.CHARACTER.centers()[0]
+    _patch(mocker, "monotonic", side_effect=[0, 0, 0.16])
     cancel = Event()
-    mocker.patch.object(worker_module, "sleep", side_effect=lambda _: cancel.set() if cancelled else None)
-    presence = mocker.Mock()
-    presence.is_visible.return_value = False
-    overlay = _RecordingOverlay(None, mocker)
+    _patch(mocker, "sleep", side_effect=lambda _: cancel.set() if cancelled else None)
     clear = mocker.spy(overlay, "clear")
-    HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(center, presence, cancel)
-    if cancelled:
-        presence.is_visible.assert_not_called()
-        clear.assert_not_called()
-    else:
-        presence.is_visible.assert_called_once_with(center)
-        clear.assert_called_once()
+    overlay.worker.check_for_item_still_selected(center, presence, cancel)
+    assert presence.is_visible.call_args_list == ([] if cancelled else [mocker.call(center)])
+    assert clear.call_count == int(not cancelled)
 
 
-def test_vendor_hover_uses_tooltip_visibility_across_the_whole_row(mocker):
+def test_vendor_hover_uses_tooltip_visibility_across_the_whole_row(overlay, pointer, presence, mocker):
     center = SlotGrid.VENDOR.centers()[0]
-    mocker.patch.object(worker_module, "pointer_position", return_value=(center[0] // 2, center[1]))
-    presence = mocker.Mock()
+    pointer.return_value = (center[0] // 2, center[1])
     presence.is_visible.side_effect = [True, False]
-    overlay = _RecordingOverlay(None, mocker)
     clear = mocker.spy(overlay, "clear")
     cancel = Event()
     mocker.patch.object(cancel, "wait", return_value=False)
-    HighlightingWorker(overlay, CENTERS, CENTERS).check_for_item_still_selected(center, presence, cancel)
+    overlay.worker.check_for_item_still_selected(center, presence, cancel)
     assert presence.is_visible.call_count == 2
     clear.assert_called_once()

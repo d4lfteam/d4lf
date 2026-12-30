@@ -1,5 +1,5 @@
-import logging
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -7,11 +7,14 @@ import cv2
 
 from src.perception import DescrDetection, find_descr_with_diagnostics
 from src.tools.replay.common import (
+    LOGGER,
+    draw_failure,
     draw_legend,
-    font_scale,
+    draw_match,
+    draw_region,
     game_resolution,
     load_replay_image,
-    parse_resolution,
+    log_match,
     run_replay_main,
     save_replay_output,
     write_image,
@@ -20,34 +23,18 @@ from src.tools.replay.common import (
 if TYPE_CHECKING:
     import numpy as np
 
-    from src.perception import TemplateMatch
-
-
-LOGGER = logging.getLogger("d4lf")
-
 RAW_MATCH_COLOR = (128, 128, 128)
 SEPARATOR_MATCH_COLOR = (255, 255, 0)
 BOTTOM_MATCH_COLOR = (255, 0, 255)
 CROP_COLOR = (0, 255, 0)
 ANCHOR_COLOR = (0, 255, 255)
-TEXT_COLOR = (255, 255, 255)
-FAILURE_COLOR = (0, 0, 255)
-WINDOW_NAME = "D4LF full screenshot replay"
 
 
 @dataclass
 class ReplayConfig:
     game_resolution: str
-    image_path: Path | str
+    image_path: Path
     item_anchor: tuple[int, int]
-
-
-@dataclass(frozen=True)
-class ReplayResult:
-    crop_path: Path | None
-    failure_reason: str | None
-    found: bool
-    output_path: Path
 
 
 # Replace these values with a full game screenshot and the hovered item's center.
@@ -57,130 +44,59 @@ REPLAY_CONFIG = ReplayConfig(
 )
 
 
-def validate_replay_config(config: ReplayConfig) -> tuple[Path, np.ndarray]:
-    image_path, image = load_replay_image(config.image_path, label="Full screenshot image")
-    parse_resolution(config.game_resolution)
-    return image_path, image
-
-
-def _log_match(stage: str, match: TemplateMatch | None) -> None:
-    if match is None:
-        LOGGER.info("%s: unavailable", stage)
-        return
-    LOGGER.info(
-        "%s: template=%s center=%s region=%s score=%.4f", stage, match.name, match.center, match.region, match.score
-    )
-
-
-def _log_detection(detection: DescrDetection) -> None:
-    _log_match("top_left", detection.top_left_match)
-    _log_match("separator", detection.separator_match)
-    _log_match("bottom", detection.bottom_match)
-    LOGGER.info(
-        "crop: roi=%s shape=%s",
-        detection.crop_roi,
-        None if detection.cropped_descr is None else detection.cropped_descr.shape,
-    )
-    LOGGER.info("Full replay detection: found=%s failure_reason=%s", detection.found, detection.failure_reason)
-
-
-def _draw_match(image: np.ndarray, label: str, match: TemplateMatch, color: tuple[int, int, int]) -> None:
-    x, y, width, height = match.region
-    cv2.rectangle(image, (x, y), (x + width, y + height), color, 3)
-    cv2.putText(
-        image,
-        f"{label}: {match.name} ({match.score:.2f})",
-        (max(0, x), max(18, y - 6)),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        font_scale(image),
-        color,
-        2,
-        cv2.LINE_AA,
-    )
-
-
-def _draw_legend(image: np.ndarray) -> None:
-    entries = [
-        (RAW_MATCH_COLOR, "Detected rarity border"),
-        (SEPARATOR_MATCH_COLOR, "Detected short separator"),
-        (BOTTOM_MATCH_COLOR, "Detected bottom edge"),
-        (CROP_COLOR, "Cropped tooltip saved"),
-        (ANCHOR_COLOR, "Configured item anchor"),
-    ]
-    draw_legend(image, "Full screenshot replay", entries, min_width=390, width_ratio=0.55)
-
-
 def _annotate(image: np.ndarray, detection: DescrDetection, anchor: tuple[int, int]) -> np.ndarray:
     annotated = image.copy()
-    if detection.top_left_match is not None:
-        _draw_match(annotated, "top_left", detection.top_left_match, RAW_MATCH_COLOR)
-    if detection.separator_match is not None:
-        _draw_match(annotated, "separator", detection.separator_match, SEPARATOR_MATCH_COLOR)
-    if detection.bottom_match is not None:
-        _draw_match(annotated, "bottom", detection.bottom_match, BOTTOM_MATCH_COLOR)
-
+    for stage, match, color in (
+        ("top_left", detection.top_left_match, RAW_MATCH_COLOR),
+        ("separator", detection.separator_match, SEPARATOR_MATCH_COLOR),
+        ("bottom", detection.bottom_match, BOTTOM_MATCH_COLOR),
+    ):
+        log_match(stage, match)
+        draw_match(annotated, stage, match, color)
     if detection.crop_roi is not None:
-        x, y, width, height = detection.crop_roi
-        cv2.rectangle(annotated, (x, y), (x + width, y + height), CROP_COLOR, 4)
-        cv2.putText(
-            annotated,
-            "cropped tooltip region",
-            (max(0, x), max(18, y - 8)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            font_scale(annotated),
-            CROP_COLOR,
-            2,
-            cv2.LINE_AA,
-        )
-
+        draw_region(annotated, detection.crop_roi, "cropped tooltip region", CROP_COLOR, 4)
     cv2.drawMarker(annotated, anchor, ANCHOR_COLOR, cv2.MARKER_CROSS, 36, 3)
     if not detection.found:
-        reason = detection.failure_reason or "unknown failure"
-        cv2.rectangle(annotated, (0, 0), (annotated.shape[1] - 1, 40), FAILURE_COLOR, -1)
-        cv2.putText(
-            annotated,
-            f"FAILURE: {reason.replace('_', ' ')}",
-            (8, 29),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            font_scale(annotated),
-            TEXT_COLOR,
-            2,
-            cv2.LINE_AA,
-        )
-    _draw_legend(annotated)
+        draw_failure(annotated, detection.failure_reason)
+    draw_legend(
+        annotated,
+        "Full screenshot replay",
+        [
+            (RAW_MATCH_COLOR, "Detected rarity border"),
+            (SEPARATOR_MATCH_COLOR, "Detected short separator"),
+            (BOTTOM_MATCH_COLOR, "Detected bottom edge"),
+            (CROP_COLOR, "Cropped tooltip saved"),
+            (ANCHOR_COLOR, "Configured item anchor"),
+        ],
+        min_width=390,
+        width_ratio=0.55,
+    )
     return annotated
 
 
-def run_replay(config: ReplayConfig, *, display: bool = True) -> ReplayResult:
-    image_path, image = validate_replay_config(config)
-    output_path = image_path.with_name(f"{image_path.stem}_full_template_matches.png")
-    crop_path = image_path.with_name(f"{image_path.stem}_cropped.png")
-    width, height = parse_resolution(config.game_resolution)
-    LOGGER.info(
-        "Full replay inputs: image=%s resolution=%sx%s item_anchor=%s", image_path, width, height, config.item_anchor
-    )
-
+def run_replay(config: ReplayConfig, *, display: bool = True) -> bool:
+    image = load_replay_image(config.image_path, label="Full screenshot image")
+    LOGGER.info("Full replay inputs: %s", config)
     with game_resolution(config.game_resolution):
         detection = find_descr_with_diagnostics(image, config.item_anchor)
-    _log_detection(detection)
     annotated = _annotate(image, detection, config.item_anchor)
-
-    found = detection.cropped_descr is not None
-    if detection.cropped_descr is not None:
-        write_image(crop_path, detection.cropped_descr)
-    LOGGER.info("Full replay output: %s", output_path)
-    save_replay_output(output_path, annotated, window_name=WINDOW_NAME, display=display)
-    return ReplayResult(
-        output_path=output_path,
-        crop_path=crop_path if found else None,
-        found=found,
-        failure_reason=detection.failure_reason,
+    LOGGER.info(
+        "Full replay detection: found=%s failure_reason=%s crop_roi=%s",
+        detection.found,
+        detection.failure_reason,
+        detection.crop_roi,
     )
-
-
-def main() -> int:
-    return run_replay_main(lambda: run_replay(REPLAY_CONFIG).found)
+    stem = config.image_path.stem
+    if detection.cropped_descr is not None:
+        write_image(config.image_path.with_name(f"{stem}_cropped.png"), detection.cropped_descr)
+    save_replay_output(
+        config.image_path.with_name(f"{stem}_full_template_matches.png"),
+        annotated,
+        window_name="D4LF full screenshot replay",
+        display=display,
+    )
+    return detection.found
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run_replay_main(partial(run_replay, REPLAY_CONFIG)))

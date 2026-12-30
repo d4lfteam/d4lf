@@ -1,34 +1,59 @@
-from src.paragon.overlay.controller import ParagonOverlay
-from src.paragon.overlay.grid import OverlayGridMixin
+import tkinter as tk
+from typing import TYPE_CHECKING
+
+import pytest
+
+from src.paragon import NODES_LEN
+from src.paragon.overlay.data import OverlaySettings, compact_view, full_view
+from src.paragon.overlay.grid import ParagonGrid
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
-def test_grid_drag_translates_canvas_and_hit_bounds(mocker) -> None:
-    grid = object.__new__(ParagonOverlay)
-    grid._cfg = mocker.Mock()
-    grid.canvas = canvas = mocker.Mock()
-    grid._dragging_grid = True
-    grid._cfg.is_collapsed = False
-    grid._drag_start_grid = (20, 40)
-    grid._drag_start_xy = (100, 100)
-    grid.grid_x, grid.grid_y = 22, 43
-    grid._border_rect = (20, 41, 500, 521)
-    event = mocker.Mock(x_root=105, y_root=99)
-    OverlayGridMixin._on_grid_drag_move(grid, event)
-    canvas.move.assert_called_once_with("all", 3, -4)
-    assert grid._border_rect == (23, 37, 503, 517)
-    assert (grid.grid_x, grid.grid_y) == (25, 39)
-    canvas.delete.assert_not_called()
+@pytest.fixture
+def grid(tk_root: tk.Tk, settings_path: Path) -> ParagonGrid:
+    grid = ParagonGrid(tk.Toplevel(tk_root), OverlaySettings(full_view(50, 60, 1), compact_view(1)), frame_width=6)
+    grid.redraw([index in {0, 22} for index in range(NODES_LEN)], "#123456")
+    # Tk drops pointer events for unmapped widgets.
+    grid.config(width=600, height=600)
+    grid.pack()
+    grid.update()
+    return grid
 
 
-def test_nudge_translates_grid_and_persists_position(mocker) -> None:
-    grid = object.__new__(ParagonOverlay)
-    grid._cfg = mocker.Mock(grid_locked=False, is_collapsed=True)
-    grid.canvas = canvas = mocker.Mock()
-    grid.grid_x_collapsed, grid.grid_y_collapsed = 4, 6
-    grid._border_rect = (2, 4, 102, 104)
-    save = mocker.patch.object(grid, "_persist_state", create=True)
-    grid._move_grid(-1, 0)
-    assert (grid.grid_x_collapsed, grid.grid_y_collapsed) == (3, 6)
-    assert grid._border_rect == (1, 4, 101, 104)
-    canvas.move.assert_called_once_with("all", -1, 0)
-    save.assert_called_once_with()
+def _drag(grid: ParagonGrid, x: int, y: int) -> None:
+    grid.event_generate("<ButtonPress-1>", x=x, y=y, rootx=x, rooty=y)
+    grid.event_generate("<B1-Motion>", x=x + 5, y=y - 3, rootx=x + 5, rooty=y - 3)
+    grid.event_generate("<B1-Motion>", x=x + 7, y=y - 1, rootx=x + 7, rooty=y - 1)
+    grid.event_generate("<ButtonRelease-1>")
+
+
+def test_redraw_outlines_active_nodes(grid: ParagonGrid) -> None:
+    corners = [grid.coords(item) for item in grid.find_all()]
+    # Lines have a constant coordinate; the frame and nodes do not.
+    frame, *nodes = [box for box in corners if box[0] != box[2] and box[1] != box[3]]
+
+    assert frame == [44, 54, 560, 570]
+    assert nodes == [[56, 66, 68, 78], [80, 90, 92, 102]]
+
+
+@pytest.mark.parametrize(("x", "y"), [(44, 300), (560, 570), (57, 200), (32, 42)])
+def test_dragging_the_frame_moves_and_saves_the_grid(grid: ParagonGrid, settings_path: Path, x: int, y: int) -> None:
+    _drag(grid, x, y)
+
+    assert grid.coords(grid.find_all()[0]) == [51, 53, 567, 569]
+    assert (grid._settings.full.x, grid._settings.full.y) == (57, 59)
+    assert not grid.dragging
+    assert settings_path.exists()
+
+
+@pytest.mark.parametrize(("x", "y", "locked"), [(300, 300, False), (10, 300, False), (44, 300, True)])
+def test_drag_ignores_the_inside_the_outside_and_a_locked_grid(
+    grid: ParagonGrid, settings_path: Path, x: int, y: int, locked: bool
+) -> None:
+    grid._settings.grid_locked = locked
+    _drag(grid, x, y)
+
+    assert (grid._settings.full.x, grid._settings.full.y) == (50, 60)
+    assert not settings_path.exists()

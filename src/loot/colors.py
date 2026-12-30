@@ -41,18 +41,15 @@ def visible_missing_affixes(missing_affixes: list[str]) -> list[str]:
 
 
 def is_ignored_item(item_descr: Item) -> bool:
-    if is_consumable(item_descr.item_type) or is_non_sigil_mapping(item_descr.item_type):
-        return True
-    if item_descr.item_type == ItemType.EscalationSigil and get_settings().general.ignore_escalation_sigils:
-        return True
-    if is_socketable(item_descr.item_type) or item_descr.item_type in {
-        ItemType.Material,
-        ItemType.Cache,
-        ItemType.Cosmetic,
-        ItemType.LairBossKey,
-    }:
-        return True
-    return item_descr.seasonal_attribute == SeasonalAttribute.sanctified
+    if item_descr.item_type == ItemType.EscalationSigil:
+        return get_settings().general.ignore_escalation_sigils
+    return (
+        is_consumable(item_descr.item_type)
+        or is_non_sigil_mapping(item_descr.item_type)
+        or is_socketable(item_descr.item_type)
+        or item_descr.item_type in {ItemType.Material, ItemType.Cache, ItemType.Cosmetic, ItemType.LairBossKey}
+        or item_descr.seasonal_attribute == SeasonalAttribute.sanctified
+    )
 
 
 def reset_canvas(root: tk.Tk | tk.Toplevel, canvas: tk.Canvas) -> None:

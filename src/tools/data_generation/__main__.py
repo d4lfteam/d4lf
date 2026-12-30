@@ -1,19 +1,12 @@
 import argparse
 from pathlib import Path
 
-from src.tools.data_generation.common import D4LF_BASE_DIR
 from src.tools.data_generation.datasets import main
 
-
-def run() -> int:
-    parser = argparse.ArgumentParser(description="Generate D4LF data from a d4data checkout")
-    parser.add_argument("d4data_dir", nargs="?", type=Path, default=D4LF_BASE_DIR.parent / "d4data")
-    path = parser.parse_args().d4data_dir
-    if not path.is_dir():
-        print(f"The provided path '{path}' does not exist or is not a directory.")
-        return 0
+parser = argparse.ArgumentParser(description="Generate D4LF data from a d4data checkout")
+parser.add_argument("d4data_dir", nargs="?", type=Path, default=Path(__file__).parents[4] / "d4data")
+path = parser.parse_args().d4data_dir
+if path.is_dir():
     main(path)
-    return 0
-
-
-raise SystemExit(run())
+else:
+    print(f"The provided path '{path}' does not exist or is not a directory.")

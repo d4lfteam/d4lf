@@ -29,7 +29,6 @@ from src.loot import (
     run_loot_filter,
 )
 from src.overlay import InventoryExpTracker, is_open, open_overlay, request_close
-from src.overlay import set_busy_checker as set_info_busy_checker
 from src.settings import HOTKEY_SETTING_KEYS, LANGUAGE_SETTING_KEYS, ItemRefreshType, VisionModeType, get_settings
 from src.settings.hotkeys import add_hotkey, remove_hotkey
 lazy from src.paragon.overlay import request_close as request_close_paragon
@@ -46,19 +45,15 @@ class ScriptHandler:
         self.paragon_overlay_thread: threading.Thread | None = None
         self._info_overlay_last_toggle_time: float = 0
         self.did_stop_scripts: bool = False
-        self._vision_mode_was_running_before_overlay: bool = False
         self._hotkey_handles: list[int] = []
         self._runtime_config_lock = threading.RLock()
         self._config = get_settings()
         self._win_spec = WindowSpec(self._config.advanced_options.process_name)
-        self._language = self._config.general.language
         self.vision_mode: FastVisionMode | HighlightingVisionMode = (
             create_fast_vision_mode()
             if self._config.general.vision_mode_type == VisionModeType.fast
             else create_highlighting_vision_mode()
         )
-
-        set_info_busy_checker(lambda: self.loot_interaction_thread is not None)
 
         self.setup_key_binds()
         self._config.register_change_listener(self._on_config_changed)
@@ -72,21 +67,14 @@ class ScriptHandler:
                 self.setup_key_binds()
                 LOGGER.info("Reloaded hotkeys from updated settings")
             if not LANGUAGE_SETTING_KEYS.isdisjoint(changed_keys):
-                self._refresh_language_assets()
-
-    def _refresh_language_assets(self) -> None:
-        if self._config.general.language == self._language:
-            return
-
-        GameCatalog().load_data()
-        self._language = self._config.general.language
-        LOGGER.info("Reloaded language assets for %s", self._language)
+                GameCatalog().load_data()
+                LOGGER.info("Reloaded language assets for %s", self._config.general.language)
 
     def toggle_paragon_overlay(self) -> None:
-        if self.paragon_overlay_thread is not None and self.paragon_overlay_thread.is_alive():
+        if (overlay_thread := self.paragon_overlay_thread) is not None:
             LOGGER.info("Closing Paragon overlay")
             request_close_paragon()
-            self.paragon_overlay_thread.join(timeout=2)
+            overlay_thread.join(timeout=2)
             # Vision mode is restored by the overlay thread cleanup.
             return
 
@@ -97,19 +85,21 @@ class ScriptHandler:
                 overlay_dir,
             )
 
-        self._vision_mode_was_running_before_overlay = self.vision_mode.running()
-        if self._vision_mode_was_running_before_overlay:
+        restore_vision_mode = self.vision_mode.running()
+        if restore_vision_mode:
             self.vision_mode.stop()
 
         LOGGER.info("Opening Paragon overlay (source: %s)", overlay_dir)
-        self.paragon_overlay_thread = threading.Thread(target=self._run_paragon_overlay, daemon=True)
+        self.paragon_overlay_thread = threading.Thread(
+            target=self._run_paragon_overlay, args=(restore_vision_mode,), daemon=True
+        )
         self.paragon_overlay_thread.start()
 
-    def _run_paragon_overlay(self) -> None:
+    def _run_paragon_overlay(self, restore_vision_mode: bool) -> None:
         try:
             run_paragon_overlay()
         finally:
-            if self._vision_mode_was_running_before_overlay and not self.vision_mode.running():
+            if restore_vision_mode and not self.vision_mode.running():
                 self.vision_mode.start()
             self.paragon_overlay_thread = None
 
@@ -148,7 +138,7 @@ class ScriptHandler:
         self._register_hotkey(advanced_options.exit_key, safe_exit, check_focus=False)
         self._register_hotkey(advanced_options.toggle_paragon_overlay, self.toggle_paragon_overlay)
         self._register_hotkey(advanced_options.info_overlay, self.toggle_info_overlay)
-        self._register_hotkey(self._config.char.inventory, lambda: InventoryExpTracker().on_inventory_open())
+        self._register_hotkey(self._config.char.inventory, self._on_inventory_open)
         if not advanced_options.vision_mode_only:
             self._register_hotkey(advanced_options.run_filter, self.filter_items)
             self._register_hotkey(advanced_options.run_filter_drop, lambda: self.filter_items(no_match_action="drop"))
@@ -160,6 +150,10 @@ class ScriptHandler:
             )
             self._register_hotkey(advanced_options.move_to_inv, self.move_items_to_inventory)
             self._register_hotkey(advanced_options.move_to_chest, self.move_items_to_stash)
+
+    def _on_inventory_open(self) -> None:
+        if self.loot_interaction_thread is None:
+            InventoryExpTracker().on_inventory_open()
 
     def filter_items(
         self, force_refresh: ItemRefreshType = ItemRefreshType.no_refresh, no_match_action: str = "junk"

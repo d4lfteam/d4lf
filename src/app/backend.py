@@ -11,8 +11,8 @@ from src.settings import IS_FROZEN, get_settings
 if sys.platform == "win32":
     from src.app.handler import ScriptHandler
     from src.automation import WindowSpec, start_detecting_window
+    from src.desktop import join_ui_thread
     from src.item.filter import Filter
-    from src.overlay import Overlay
     from src.perception import game_window_ready, prepare_capture, start_connection
 
 LOGGER = logging.getLogger(__name__)
@@ -43,7 +43,8 @@ class BackendWorker(QObject):
 
         self.script_handler = ScriptHandler()
         check_for_proper_tts_configuration()
-        Overlay().run()
+        # Keep the worker alive with the shared Tk loop.
+        join_ui_thread()
         self.finished.emit()
 
 

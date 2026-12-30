@@ -18,14 +18,11 @@ class InfoSettings:
     session_total_exp: int = 0
     font_family: str = "Consolas"
     orientation: str = "horizontal"
-    next_boss_name: str = "Unknown"
     show_wb: bool = True
     show_legion: bool = True
     show_ht: bool = True
-    show_gold: bool = True
     show_gph: bool = True
     show_total_gold: bool = True
-    show_exp: bool = True
     show_eph: bool = True
     show_total_exp: bool = True
     show_t2l: bool = True
@@ -60,21 +57,12 @@ def load_settings() -> InfoSettings:
     return settings
 
 
-@dataclass
-class _CapturePreferences:
-    revision: int = 0
-    scan_revision: int = 0
-
-
-_capture = _CapturePreferences()
-
-
-def scan_revision() -> int:
-    return _capture.scan_revision
+class _Capture:
+    revision = 0
 
 
 def capture_revision() -> int:
-    return _capture.revision
+    return _Capture.revision
 
 
 def save_settings(settings: InfoSettings, *keys: str) -> None:
@@ -87,7 +75,5 @@ def save_settings(settings: InfoSettings, *keys: str) -> None:
         elif key == "exp_bar_pos":
             value = str(value)
         store.setValue(key, value)
-    if "check_exp_on_inventory_open" in keys or "exp_age_before_refresh" in keys:
-        _capture.scan_revision += 1
     if "capture_gold_stats" in keys or "capture_exp_stats" in keys:
-        _capture.revision += 1
+        _Capture.revision += 1
