@@ -192,16 +192,17 @@ def _add_talisman(
     variant: Variant, item_type: ItemType, item_name: str, rarity: str, affixes: list[Affix], require_gas: bool
 ) -> None:
     unique_name = item_name if is_unique_like_rarity(rarity) else None
-    if item_type == ItemType.Charm:
-        # The catalog calls set charms "normal".
-        filter_rarity = match_to_enum(ItemRarity, "common" if rarity == "normal" else rarity)
-        talisman = create_charm_filter(affixes, require_gas, unique_name, _charm_set_name(item_name))
+    is_charm = item_type == ItemType.Charm
+    set_name = _charm_set_name(item_name) if is_charm else None
+    # The catalog calls set charms "normal".
+    filter_rarity = match_to_enum(ItemRarity, "common" if is_charm and rarity == "normal" else rarity)
+    if not affixes and unique_name is None and set_name is None and filter_rarity is None:
+        LOGGER.warning(f"Skipping {item_name} because it had no supported affixes, unique aspect, set, or rarity.")
+        return
+    if is_charm:
+        talisman = create_charm_filter(affixes, require_gas, unique_name, set_name)
         variant.charm_filters.append(talisman)
     else:
-        filter_rarity = match_to_enum(ItemRarity, rarity)
-        if not affixes and unique_name is None and filter_rarity is None:
-            LOGGER.warning(f"Skipping {item_name} because it had no supported affixes, unique aspect, or rarity.")
-            return
         talisman = create_seal_filter(affixes, require_gas, unique_name)
         variant.seal_filters.append(talisman)
     talisman.rarities = [filter_rarity] if filter_rarity else []
