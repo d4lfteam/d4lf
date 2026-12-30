@@ -12,7 +12,7 @@ The main UI is PyQt6. In-game overlays are tkinter windows rendered above the ga
 
 - `src/main.py` starts the PyQt6 shell or console mode. `src/app/` owns startup and hotkeys. On macOS and Linux
   the GUI runs without the Windows backend.
-- `src/perception/backend/windows.py` reads the TTS pipe. `src/perception/listener.py` groups lines and
+- `src/perception/pipe.py` reads the TTS pipe. `src/perception/listener.py` groups lines and
   `src/perception/parser/` turns item text into an `Item` from `src/item/models.py`.
 - `src/profiles/` owns YAML validation, saving, and editing. `src/importing/` converts planner builds into profiles.
   `src/item/filter/` loads active profiles and evaluates items.
