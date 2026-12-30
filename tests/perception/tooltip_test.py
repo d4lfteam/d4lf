@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import pytest
 
@@ -14,7 +15,7 @@ from src.perception.tooltip import (
     get_separator_match_in_crop,
     tooltip_region,
 )
-from src.settings import get_ui_coordinates
+from src.settings import BASE_DIR, get_ui_coordinates
 from src.tools.replay.common import game_resolution
 
 
@@ -40,6 +41,23 @@ def test_vendor_search_includes_full_magic_corner_at_1080p():
         assert corner is not None
         assert corner.name == name
         assert corner.region == [x, y, w, h]
+
+
+@pytest.mark.parametrize(
+    ("name", "slot", "top", "bottom"),
+    [("distilled_fear", 16, 960, 1647), ("stygian_stone", 33, 147, 925)],
+    ids=["corner lookalike in the stash tabs", "bottom edge lookalike in the stash frame"],
+)
+def test_short_material_tooltip_ignores_stash_edges(name, slot, top, bottom):
+    with game_resolution("3840x2036"):
+        anchor = SlotGrid.STASH.centers()[slot]
+        frame = cv2.imread(str(BASE_DIR / f"tests/assets/ui/tooltip_{name}_2036p.webp"))
+        assert frame is not None
+        detection = find_descr_with_diagnostics(frame, anchor, tooltip_region(anchor)[0])
+        assert detection.top_left_match is not None
+        assert detection.bottom_match is not None
+        assert detection.top_left_match.region[1] == pytest.approx(top, abs=2)
+        assert detection.bottom_match.region[1] == pytest.approx(bottom, abs=2)
 
 
 @pytest.mark.parametrize(
