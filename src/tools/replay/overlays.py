@@ -11,7 +11,6 @@ from src.loot.fast import FastVisionMode
 from src.loot.highlighting.overlay import HighlightingVisionMode
 from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
 from src.overlay import window as info_window
-from src.overlay.schedule import EventSchedule
 from src.overlay.settings import InfoSettings
 from src.paragon.overlay.data import OverlaySettings, compact_view, full_view
 from src.paragon.overlay.grid import ParagonGrid
@@ -106,7 +105,6 @@ def replay_timers(root: tk.Tk, rounds: int, times: Timings) -> None:
     settings = InfoSettings(check_exp_on_inventory_open=False)
     with (
         patch.object(info_window, "load_settings", return_value=settings) as load,
-        patch.object(EventSchedule, "refresh"),
         patch.object(overlay, "is_self_foreground", return_value=True),
         # Only Windows supports the transparent color, and the replay never shows the window.
         patch.object(overlay.OverlayWindow, "attributes"),

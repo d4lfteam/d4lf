@@ -1,84 +1,41 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
-import httpx2
 import pytest
 
-from src.overlay import schedule as schedule_module
-from src.overlay.schedule import EventSchedule
-from src.overlay.settings import InfoSettings
-
-NOON = datetime(2026, 1, 1, 12, tzinfo=UTC)
+from src.overlay.schedule import expansion_helltide, helltide, until_legion, until_world_boss
 
 
-@pytest.fixture
-def saved(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
-    saved: list[tuple[str, ...]] = []
-    monkeypatch.setattr(schedule_module, "save_settings", lambda _, *keys: saved.append(keys))
-    return saved
+# Start times seen in game or published by independent trackers.
+@pytest.mark.parametrize("start", ["2026-10-24T14:30Z", "2026-11-20T07:00Z", "2026-12-30T13:00Z"])
+def test_world_boss_counts_down_to_observed_starts(start: str) -> None:
+    spawn = datetime.fromisoformat(start)
+
+    assert until_world_boss(spawn - timedelta(minutes=10)) == timedelta(minutes=10)
+    assert until_world_boss(spawn) == timedelta(hours=3.5)
 
 
-def _respond(monkeypatch: pytest.MonkeyPatch, response: httpx2.Response) -> None:
-    client = httpx2.Client
-    transport = httpx2.MockTransport(lambda _: response)
-    monkeypatch.setattr(schedule_module.httpx2, "Client", lambda **_: client(transport=transport))
+@pytest.mark.parametrize("start", ["2026-03-18T05:20Z", "2026-10-24T19:55Z", "2026-11-20T06:05Z"])
+def test_legion_counts_down_to_observed_starts(start: str) -> None:
+    spawn = datetime.fromisoformat(start)
 
-
-def test_fetch_uses_the_next_world_boss_and_legion_and_the_current_helltide(
-    monkeypatch: pytest.MonkeyPatch, saved: list[tuple[str, ...]]
-) -> None:
-    now = datetime.now(UTC)
-
-    def starts(*minutes: int) -> list[dict[str, str]]:
-        return [{"startTime": (now + timedelta(minutes=offset)).isoformat(), "boss": "Ashava"} for offset in minutes]
-
-    events = {"world_boss": starts(-30, 170, 60), "legion": starts(-5, 45, 20), "helltide": starts(-70, -10, 50)}
-    _respond(monkeypatch, httpx2.Response(200, json=events))
-    settings = InfoSettings()
-    schedule = EventSchedule(settings)
-    schedule.fetch()
-
-    assert schedule.world_boss(now) == timedelta(minutes=60)
-    assert schedule.legion(now) == timedelta(minutes=20)
-    assert schedule.helltide(now) == (timedelta(minutes=45), True)
-    assert settings.wb_reference == now + timedelta(minutes=60)
-    assert saved == [("wb_reference",)]
+    assert until_legion(spawn - timedelta(minutes=10)) == timedelta(minutes=10)
+    assert until_legion(spawn) == timedelta(minutes=25)
 
 
 @pytest.mark.parametrize(
-    "response", [httpx2.Response(503), httpx2.Response(200, text="<html>"), httpx2.Response(200, json={"legion": [{}]})]
+    ("time", "minutes", "active"), [("12:00", 55, True), ("12:54", 1, True), ("12:55", 5, False), ("13:10", 45, True)]
 )
-def test_failed_fetch_is_logged_and_keeps_the_schedule(
-    monkeypatch: pytest.MonkeyPatch,
-    saved: list[tuple[str, ...]],
-    caplog: pytest.LogCaptureFixture,
-    response: httpx2.Response,
-) -> None:
-    _respond(monkeypatch, response)
-    schedule = EventSchedule(InfoSettings())
-    before = schedule.world_boss(NOON), schedule.legion(NOON), schedule.helltide(NOON)
-    schedule.fetch()
+def test_helltide_alternates_between_active_and_break(time: str, minutes: int, active: bool) -> None:
+    now = datetime.fromisoformat(f"2026-12-30T{time}Z")
 
-    assert (schedule.world_boss(NOON), schedule.legion(NOON), schedule.helltide(NOON)) == before
-    assert "Failed to auto-sync from helltides.com" in caplog.text
-    assert saved == []
-
-
-def test_events_repeat_after_the_last_known_start() -> None:
-    schedule = EventSchedule(InfoSettings(wb_reference=NOON))
-    schedule._legion = NOON
-
-    assert schedule.world_boss(NOON) == timedelta(hours=3.5)
-    assert schedule.world_boss(NOON + timedelta(hours=8)) == timedelta(hours=2.5)
-    # The fixed 25-minute cadence applies once the synced event has passed.
-    assert schedule.legion(NOON - timedelta(minutes=3)) == timedelta(minutes=3)
-    assert schedule.legion(datetime(2024, 1, 1, 0, 30, tzinfo=UTC) + timedelta(days=3650)) <= timedelta(minutes=25)
+    assert helltide(now) == (timedelta(minutes=minutes), active)
 
 
 @pytest.mark.parametrize(
-    ("minutes", "expected"), [(10, (45, True)), (54, (1, True)), (55, (5, False)), (70, (45, True)), (-2, (2, False))]
+    ("time", "minutes", "active"),
+    [("10:30", 55, True), ("11:24", 1, True), ("11:25", 65, False), ("11:30", 60, False), ("12:30", 55, True)],
 )
-def test_helltide_alternates_between_active_and_break(minutes: int, expected: tuple[int, bool]) -> None:
-    schedule = EventSchedule(InfoSettings())
-    schedule._helltide = NOON
+def test_expansion_helltide_runs_every_other_hour(time: str, minutes: int, active: bool) -> None:
+    now = datetime.fromisoformat(f"2026-12-30T{time}Z")
 
-    assert schedule.helltide(NOON + timedelta(minutes=minutes)) == (timedelta(minutes=expected[0]), expected[1])
+    assert expansion_helltide(now) == (timedelta(minutes=minutes), active)

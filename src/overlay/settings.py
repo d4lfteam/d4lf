@@ -1,11 +1,6 @@
 from dataclasses import dataclass, fields
-from datetime import UTC, datetime
-from typing import Final
 
 from PyQt6.QtCore import QSettings
-
-_DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
-WB_REFERENCE_DEFAULT: Final = datetime(2024, 1, 1, tzinfo=UTC)
 
 
 @dataclass(slots=True)
@@ -32,7 +27,6 @@ class InfoSettings:
     capture_exp_stats: bool = False
     check_exp_on_inventory_open: bool = True
     exp_bar_pos: tuple[int, ...] | None = None
-    wb_reference: datetime = WB_REFERENCE_DEFAULT
 
 
 def _parse_position(raw: str) -> tuple[int, ...] | None:
@@ -52,8 +46,6 @@ def load_settings() -> InfoSettings:
             # QSettings narrows type=int to 32 bits, which wraps the unbounded session totals.
             setattr(settings, field.name, int(store.value(field.name, str(default), type=str)))
     settings.exp_bar_pos = _parse_position(store.value("exp_bar_pos", "None", type=str))
-    raw_reference = store.value("wb_reference", WB_REFERENCE_DEFAULT.strftime(_DATETIME_FORMAT), type=str)
-    settings.wb_reference = datetime.strptime(raw_reference, _DATETIME_FORMAT).replace(tzinfo=UTC)
     return settings
 
 
@@ -70,9 +62,7 @@ def save_settings(settings: InfoSettings, *keys: str) -> None:
     store = QSettings("d4lf", "InfoOverlay")
     for key in keys:
         value = getattr(settings, key)
-        if isinstance(value, datetime):
-            value = value.strftime(_DATETIME_FORMAT)
-        elif key == "exp_bar_pos":
+        if key == "exp_bar_pos":
             value = str(value)
         store.setValue(key, value)
     if "capture_gold_stats" in keys or "capture_exp_stats" in keys:

@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 import pytest
 
 from src.overlay import InventoryExpTracker, is_open, open_overlay, request_close, window
-from src.overlay.schedule import EventSchedule
 from src.overlay.settings import InfoSettings, load_settings, save_settings
 from src.overlay.window import PROGRESS_YELLOW, TEXT, WARNING_ORANGE, BossTimerOverlay
 from tests.conftest import widgets
@@ -95,19 +94,21 @@ def test_stats_replace_pending_values_and_reset(
 
 def test_timers_flash_shortly_before_an_event(show_overlay: ShowOverlay, monkeypatch: pytest.MonkeyPatch) -> None:
     overlay = show_overlay()
-    monkeypatch.setattr(EventSchedule, "world_boss", lambda *_: timedelta(hours=1, seconds=2, milliseconds=7))
-    monkeypatch.setattr(EventSchedule, "legion", lambda *_: timedelta(minutes=4))
-    monkeypatch.setattr(EventSchedule, "helltide", lambda *_: (timedelta(minutes=6), True))
+    monkeypatch.setattr(window, "until_world_boss", lambda _: timedelta(hours=1, seconds=2, milliseconds=7))
+    monkeypatch.setattr(window, "until_legion", lambda _: timedelta(minutes=4))
+    monkeypatch.setattr(window, "helltide", lambda _: (timedelta(minutes=6), True))
+    monkeypatch.setattr(window, "expansion_helltide", lambda _: (timedelta(minutes=4), False))
     colors = []
     for _ in range(2):
         overlay._update_timers()
-        timers = [row.values[0] for row in (overlay._world_boss, overlay._legion, overlay._helltide)]
+        rows = (overlay._world_boss, overlay._legion, overlay._helltide, overlay._expansion_helltide)
+        timers = [row.values[0] for row in rows]
         colors.append([timer.cget("fg") for timer in timers])
 
-    assert [timer.cget("text") for timer in timers] == ["1:00:02", "0:04:00", "0:06:00"]
+    assert [timer.cget("text") for timer in timers] == ["1:00:02", "0:04:00", "0:06:00", "0:04:00"]
     assert {color[1] for color in colors} == {WARNING_ORANGE, TEXT}
     assert {color[2] for color in colors} == {PROGRESS_YELLOW}
-    assert colors[0][0] == colors[1][0]
+    assert colors[0][0] == colors[1][0] == colors[0][3] == colors[1][3]
 
 
 def test_hidden_overlay_polls_without_updating_timers(

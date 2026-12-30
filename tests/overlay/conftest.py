@@ -5,7 +5,6 @@ from PyQt6.QtCore import QSettings
 
 from src.desktop import overlay
 from src.overlay import settings, statistics, window
-from src.overlay.schedule import EventSchedule
 from src.overlay.window import BossTimerOverlay
 from src.settings import get_settings
 
@@ -38,7 +37,6 @@ def show_overlay(
     monkeypatch.setattr(window, "call_on_ui_thread", lambda callback: callback())
     monkeypatch.setattr(window, "post_to_ui_thread", lambda callback: callback())
     monkeypatch.setattr(window, "game_window_roi", lambda: {"left": 40, "top": 60, "width": 1000, "height": 700})
-    monkeypatch.setattr(EventSchedule, "refresh", lambda _: None)
     monkeypatch.setattr(get_settings().general, "colorblind_mode", False)
 
     def show() -> BossTimerOverlay:
