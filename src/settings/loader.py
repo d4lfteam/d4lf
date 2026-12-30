@@ -109,7 +109,10 @@ class _IniConfigLoader:
                 with config_path.open(encoding="utf-8") as config_file:
                     parser.read_file(config_file)
                 models = {
-                    section: model(**parser[section]) if section in parser else model()
+                    section: model(
+                        # Unknown keys can hold text that ConfigParser fails to interpolate.
+                        **{key: parser[section][key] for key in model.model_fields if parser.has_option(section, key)}
+                    )
                     for section, model in SECTION_MODELS.items()
                 }
             except (OSError, ValueError, configparser.Error) as error:
