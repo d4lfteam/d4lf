@@ -1,6 +1,8 @@
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
+from queue import Empty, Queue
 from typing import TYPE_CHECKING
 
 import cv2
@@ -14,13 +16,17 @@ from src.perception import (
     crop,
     get_center,
     match_grayscale_regions,
+    parse_item_text,
     to_grid,
+    tts_items,
     window_to_monitor,
 )
 from src.settings import get_settings, get_ui_coordinates
 
 if TYPE_CHECKING:
     from collections.abc import Collection
+
+    from src.item import Item
 
 FAVORITE_MIN_CENTER = 145
 FAVORITE_MIN_BLUE_EXCESS = 50
@@ -136,6 +142,47 @@ class Inventory:
     def require_slot(self, slot: ItemSlot) -> None:
         if not self.at_slot(slot):
             raise InterruptedError
+
+    def read_slot(self, slot: ItemSlot) -> Item | None:
+        target = window_to_monitor(slot.center)
+        first = self._hover_text(target)
+        if first is None:
+            return None
+        # TTS carries no slot id. Require a second matching hover after leaving the grid.
+        Mouse.move_direct(*abs_window_to_monitor((0, 0)))
+        time.sleep(0.02)
+        second = self._hover_text(target)
+        if second != first or not self.at_slot(slot):
+            raise InterruptedError
+        return second
+
+    def _hover_text(self, target: np.ndarray) -> Item | None:
+        try:
+            return self._wait_for_item(target, 0.12)
+        except Empty:
+            # The game can miss a short excursion outside the grid at low frame rates.
+            if not is_window_foreground(self.window) or not Mouse.at(*target):
+                raise InterruptedError from None
+            Mouse.move_direct(*abs_window_to_monitor((0, 0)))
+            time.sleep(0.08)
+            try:
+                return self._wait_for_item(target, 0.8)
+            except Empty as exc:
+                raise InterruptedError from exc
+
+    def _wait_for_item(self, target: np.ndarray, timeout: float) -> Item | None:
+        messages: Queue[list[str]] = Queue()
+        if not is_window_foreground(self.window):
+            raise InterruptedError
+        tts_items.subscribe(messages.put)
+        try:
+            Mouse.move_direct(*target)
+            lines = messages.get(timeout=timeout)
+        finally:
+            tts_items.unsubscribe(messages.put)
+        if not messages.empty() or not is_window_foreground(self.window) or not Mouse.at(*target):
+            raise InterruptedError
+        return parse_item_text(lines)
 
 
 def _has_favorite_flag(slot: np.ndarray, x: int, y: int, width: int, height: int) -> bool:
