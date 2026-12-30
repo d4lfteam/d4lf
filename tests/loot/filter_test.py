@@ -139,6 +139,22 @@ def test_stash_tabs_are_filtered_before_the_inventory(mocker, scan_succeeds, tab
     assert all(call.kwargs == {"stash_is_open": True} for call in check.call_args_list)
 
 
+def test_pointer_leaves_the_last_item_before_the_next_tab(mocker, caplog) -> None:
+    steps: list[str] = []
+    mocker.patch.object(get_settings().general, "check_chest_tabs", [0, 5])
+    mocker.patch.object(loot_filter.time, "sleep")
+    mocker.patch.object(CharInventory, "park_pointer", side_effect=lambda: steps.append("park"))
+    mocker.patch.object(Stash, "is_open", return_value=True)
+    # A tooltip over the stash tabs hides which one is active.
+    mocker.patch.object(Stash, "switch_to_tab", side_effect=lambda tab: tab == 0 and steps[-1] == "park")
+    mocker.patch.object(loot_filter, "check_items", side_effect=lambda *_, **__: steps.append("check"))
+
+    run_loot_filter()
+
+    assert steps == ["park", "check", "park"]
+    assert "Stopped before stash tab 6" in caplog.text
+
+
 @pytest.mark.parametrize("opens", [True, False])
 def test_inventory_is_filtered_alone_without_a_stash(mocker, opens) -> None:
     mocker.patch.object(CharInventory, "park_pointer")
