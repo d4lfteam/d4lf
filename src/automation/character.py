@@ -1,12 +1,11 @@
 import logging
 import time
-from queue import Empty, Queue
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import cv2
 
 from src.automation.inventory import Inventory, SlotGrid, named_region
-from src.perception import SearchConfig, capture, crop, parse_item_text, run_until_condition, search, tts_items
+from src.perception import SearchConfig, capture, crop, run_until_condition, search
 from src.settings import get_settings, get_ui_coordinates
 from src.settings.hotkeys import send
 
@@ -19,8 +18,6 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 OPEN_TIMEOUT = 10
-HOVER_SETTLE = 0.1
-HOVER_TIMEOUT = 0.4
 
 
 class CharInventory(Inventory):
@@ -46,23 +43,15 @@ class CharInventory(Inventory):
         time.sleep(1)  # Items fade in after the menu opens.
         return success
 
+    @override
     def read_slot(self, slot: ItemSlot) -> Item | None:
-        messages: Queue[list[str]] = Queue()
-        lines: list[str] | None = None
-        tts_items.subscribe(messages.put)
         try:
-            self.hover_item_with_delay(slot)
-            time.sleep(HOVER_SETTLE)
-            lines = messages.get(timeout=HOVER_TIMEOUT)
-            # The pointer can cross other items on the way, so the target is the last one read.
-            while not messages.empty():
-                lines = messages.get()
-        except Empty:
-            LOGGER.warning("Skipping an item because the game did not read it out")
-        finally:
-            tts_items.unsubscribe(messages.put)
-        self.require_slot(slot)
-        return None if lines is None else parse_item_text(lines)
+            return super().read_slot(slot)
+        except InterruptedError:
+            # The pointer is still on the item, so only its text is missing.
+            self.require_slot(slot)
+            LOGGER.warning("Skipping an item because its text could not be confirmed")
+            return None
 
     def is_open(self, img: np.ndarray | None = None) -> bool:
         templates = get_ui_coordinates().templates

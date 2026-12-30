@@ -118,6 +118,8 @@ class ConfigTab(QWidget):
         for changed in changed_keys:
             section, key = changed.split(".", 1)
             self._reset_control(section, key, getattr(models[section], key))
+        if self.theme_changed_callback and changed_keys & {f"general.{key}" for key in THEME_KEYS}:
+            self.theme_changed_callback()
 
     def _build_sections(self) -> None:
         categories_map = {}
