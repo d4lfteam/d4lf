@@ -4,13 +4,11 @@ from typing import TYPE_CHECKING
 
 from selenium.common.exceptions import TimeoutException
 
-from src.game_data import GameCatalog, ItemRarity, ItemType
+from src.game_data import GameCatalog, ItemType
 from src.importing.contracts import ImportRequest, ImportResult, ImportSourceError, VariantMetadata
 from src.importing.filters import (
     aspect_upgrade_name,
-    create_charm_filter,
     create_item_affix_pool,
-    create_seal_filter,
     is_unique_like_rarity,
     match_to_enum,
     update_mingreateraffixcount,
@@ -29,9 +27,9 @@ from src.importing.infinitybuilds.paragon import (
     extract_infinitybuilds_paragon_steps,
     fetch_infinitybuilds_paragon_catalog,
 )
+from src.importing.infinitybuilds.talisman import add_talisman
 from src.importing.pipeline import ExtractedBuild, Variant, save_build
 from src.importing.web import load_page, retry_undetected_browser_importer, validated_url
-from src.perception import correct_name
 from src.profiles import AspectUniqueFilterModel, ItemFilterModel
 
 if TYPE_CHECKING:
@@ -40,7 +38,6 @@ if TYPE_CHECKING:
 
     from src.importing.contracts import ImportOptions
     from src.importing.infinitybuilds.models import BuildData, GearPiece, ResolvedGearData
-    from src.item import Affix
 
 LOGGER = logging.getLogger(__name__)
 BUILD_GUIDE_BASE_URL = "https://infinitybuilds.gg/"
@@ -150,7 +147,7 @@ def _add_gear_piece(variant: Variant, piece: GearPiece, resolved: ResolvedGearDa
         piece.get("affixes", []), resolved.affixes, options.import_greater_affixes, item_type=item_type
     )
     if item_type in (ItemType.Charm, ItemType.HoradricSeal):
-        _add_talisman(variant, item_type, item_name, rarity, affixes, options.require_greater_affixes)
+        add_talisman(variant, item_type, item_name, rarity, affixes, options.require_greater_affixes)
         return
 
     aspect_name = resolved.aspects.get(_canonical_catalog_id(piece.get("aspectId", "")), {}).get("label", "")
@@ -186,28 +183,3 @@ def _add_gear_piece(variant: Variant, piece: GearPiece, resolved: ResolvedGearDa
         LOGGER.warning(f"Skipping {piece.get('slot')} because it had no supported affixes.")
         return
     variant.affix_filters.append(item_filter)
-
-
-def _add_talisman(
-    variant: Variant, item_type: ItemType, item_name: str, rarity: str, affixes: list[Affix], require_gas: bool
-) -> None:
-    unique_name = item_name if is_unique_like_rarity(rarity) else None
-    is_charm = item_type == ItemType.Charm
-    set_name = _charm_set_name(item_name) if is_charm else None
-    # The catalog calls set charms "normal".
-    filter_rarity = match_to_enum(ItemRarity, "common" if is_charm and rarity == "normal" else rarity)
-    if not affixes and unique_name is None and set_name is None and filter_rarity is None:
-        LOGGER.warning(f"Skipping {item_name} because it had no supported affixes, unique aspect, set, or rarity.")
-        return
-    if is_charm:
-        talisman = create_charm_filter(affixes, require_gas, unique_name, set_name)
-        variant.charm_filters.append(talisman)
-    else:
-        talisman = create_seal_filter(affixes, require_gas, unique_name)
-        variant.seal_filters.append(talisman)
-    talisman.rarities = [filter_rarity] if filter_rarity else []
-
-
-def _charm_set_name(label: str) -> str | None:
-    set_name = correct_name(label.partition(" of ")[2])
-    return set_name if set_name in GameCatalog().set_list else None
