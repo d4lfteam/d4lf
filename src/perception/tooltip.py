@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 ITEM_TOP_LEFT_THRESHOLD = 0.80
 ITEM_BOTTOM_EDGE_THRESHOLD = 0.54
+SAMPLED_BOTTOM_EDGE_THRESHOLD = 0.58
 SHORT_SEPARATOR_THRESHOLD = 0.85
 SHORT_SEPARATOR_TEMPLATES = tuple(
     f"item_seperator_short_{rarity}" for rarity in ("legendary", "magic", "mythic", "rare")
@@ -104,6 +105,19 @@ def _find_top_left(img: np.ndarray, anchor_x: int, relative_roi: Rectangle) -> T
     return None
 
 
+def _corner_above(img: np.ndarray, roi: Rectangle, separator: TemplateMatch) -> TemplateMatch | None:
+    x, y, width, _ = roi
+    area = (max(0, x), y, width, separator.region[1] - y)
+    matches = search(
+        ITEM_TOP_LEFT_TEMPLATES, img, SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=area, mode="all")
+    ).matches
+    if not matches:
+        return None
+    lowest = max(match.center[1] for match in matches)
+    nearby = [match for match in matches if lowest - match.center[1] <= match.region[3]]
+    return max(nearby, key=lambda match: match.score)
+
+
 def get_separator_match_in_crop(detection: DescrDetection) -> TemplateMatch | None:
     match = detection.separator_match
     if match is None or detection.crop_roi is None:
@@ -162,6 +176,31 @@ def _refine(gray: np.ndarray, small: np.ndarray, pixels: np.ndarray, candidates:
     return best
 
 
+def _find_bottom_edge(image: np.ndarray, area: Rectangle) -> TemplateMatch | None:
+    x, y, width, height = (max(0, value) for value in area)
+    column = image[y : y + height, x : x + width]
+    template = get_templates(["item_bottom_edge"])[0]
+    pixels = template.img_gray
+    if pixels is None or column.shape[0] <= pixels.shape[0] or column.shape[1] <= pixels.shape[1]:
+        return None
+    # The edge is a long horizontal line, so a few columns locate its row.
+    step = max(1, get_ui_coordinates().pos.window_dimensions[1] // 135)
+    sampled = cv2.cvtColor(np.ascontiguousarray(column[:, ::step]), cv2.COLOR_BGR2GRAY)
+    scores = cv2.matchTemplate(sampled, np.ascontiguousarray(pixels[:, ::step]), cv2.TM_CCOEFF_NORMED).max(axis=1)
+    # The frame of the stash below a short tooltip can look like a bottom edge, so take the first one.
+    row = 0
+    while (hits := np.flatnonzero(scores[row:] >= SAMPLED_BOTTOM_EDGE_THRESHOLD)).size:
+        row += int(hits[0])
+        top = max(0, row - 4)
+        patch = cv2.cvtColor(column[top : row + pixels.shape[0] + 4], cv2.COLOR_BGR2GRAY)
+        _, score, _, (left, offset) = cv2.minMaxLoc(cv2.matchTemplate(patch, pixels, cv2.TM_CCOEFF_NORMED))
+        if score >= ITEM_BOTTOM_EDGE_THRESHOLD:
+            region = (x + left, y + top + offset, pixels.shape[1], pixels.shape[0])
+            return TemplateMatch(center=get_center(region), name=template.name, region=list(region), score=score)
+        row += pixels.shape[0] // 2
+    return None
+
+
 def _find_first_edge(
     image: np.ndarray, refs: Sequence[str], areas: Iterable[Rectangle | None], threshold: float, *, candidates: int
 ) -> TemplateMatch | None:
@@ -197,14 +236,21 @@ def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int], left: 
         ),
     )
     separator_match = _find_first_edge(
-        img, SHORT_SEPARATOR_TEMPLATES, (header, roi), SHORT_SEPARATOR_THRESHOLD, candidates=2
+        img, SHORT_SEPARATOR_TEMPLATES, (header,), SHORT_SEPARATOR_THRESHOLD, candidates=2
     )
+    if separator_match is None:
+        separator_match = _find_first_edge(
+            img, SHORT_SEPARATOR_TEMPLATES, (roi,), SHORT_SEPARATOR_THRESHOLD, candidates=2
+        )
+        # A short tooltip opens far below the stash tabs, whose icons can look like its corner.
+        if separator_match is not None:
+            match = _corner_above(img, (roi[0], match.region[1], roi[2], roi[3]), separator_match) or match
     if separator_match is None:
         return DescrDetection(found=False, top_left_match=match, failure_reason="missing_separator")
 
     off_bottom_of_descr = ui_coordinates.offsets.item_descr_off_bottom_edge
-    lower = intersect(roi, (roi[0], window_height * 1100 // 2160, roi[2], window_height * 750 // 2160))
-    bottom_match = _find_first_edge(img, ["item_bottom_edge"], (lower, roi), ITEM_BOTTOM_EDGE_THRESHOLD, candidates=1)
+    below = separator_match.region[1] + separator_match.region[3]
+    bottom_match = _find_bottom_edge(img, (roi[0], below, roi[2], roi[1] + roi[3] - below))
     bottom = bottom_match.center[1] if bottom_match is not None else window_height - off_bottom_of_descr
     crop_roi = intersect(
         (
