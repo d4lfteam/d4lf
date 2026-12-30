@@ -111,4 +111,4 @@ rev = "v0.17.8"
 [[repos]]
 hooks = [{ id = "tombi-format", exclude = "^uv.lock", priority = "format" }]
 repo = "https://github.com/tombi-toml/tombi-pre-commit"
-rev = "v1.12.2"
+rev = "v1.12.11"
