@@ -49,18 +49,26 @@ def get_process_from_window_name(hwnd: int) -> str:
         return ""
 
 
+def matches_window(window_spec: WindowSpec, hwnd: int) -> bool:
+    return "diablo" in get_window_name_from_id(hwnd).lower() and matches_process(window_spec, hwnd)
+
+
+def matches_process(window_spec: WindowSpec, hwnd: int) -> bool:
+    return get_process_from_window_name(hwnd).casefold() == window_spec.process_name.casefold()
+
+
 def get_window_spec_id(window_spec: WindowSpec) -> int | None:
     cached = window_spec.cached_handle
-    if cached is not None and window_spec.match(cached):
+    if cached is not None and matches_window(window_spec, cached):
         return cached
     window_spec.cached_handle = None
     handles = list_active_window_ids()
     for hwnd in handles:
-        if window_spec.match(hwnd):
+        if matches_window(window_spec, hwnd):
             window_spec.cached_handle = hwnd
             return hwnd
     for hwnd in handles:
-        if window_spec.match(hwnd, check_window_name=False):
+        if matches_process(window_spec, hwnd):
             return hwnd
     return None
 

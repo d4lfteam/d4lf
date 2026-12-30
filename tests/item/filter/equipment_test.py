@@ -1,156 +1,97 @@
 import pytest
 
 from src.game_data import ItemRarity, ItemType
-from src.item import Affix, Item
-from src.item.filter.evaluator import FilterEvaluator
-from src.item.filter.rules import EvaluationSettings, LoadedRules
+from src.item import Affix, AffixType, Item
 from src.profiles import AffixFilterCountModel, AffixFilterModel, ItemFilterModel, ProfileModel
 
-from .conftest import affixes, filters, global_uniques, simple_mythics, uniques_with_affixes
+from .conftest import evaluator, filters, fixtures
+
+TABLES = (
+    (filters.affix, fixtures.affixes.affixes),
+    (filters.global_unique, fixtures.uniques.global_uniques),
+    (filters.unique_affixes, fixtures.uniques.uniques_with_affixes),
+    (filters.aspects_filters, fixtures.aspects.aspects),
+)
+CASES = [
+    pytest.param(profile, expected, item, id=f"{profile.name}-{name}")
+    for profile, cases in TABLES
+    for name, expected, item in cases
+]
 
 
-@pytest.mark.parametrize(("_name", "result", "item"), affixes, ids=[name for name, _, _ in affixes])
-def test_affixes(_name: str, result: list[str], item: Item) -> None:
-    test_filter = FilterEvaluator(LoadedRules(affix_filters={filters.affix.name: filters.affix.affixes}))
-    assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
+@pytest.mark.parametrize(("profile", "expected", "item"), CASES)
+def test_equipment_matches(profile: ProfileModel, expected: list[str], item: Item) -> None:
+    assert sorted(match.profile for match in evaluator(profile).should_keep(item).matched) == sorted(expected)
 
 
-@pytest.mark.parametrize(("_name", "result", "item"), global_uniques, ids=[name for name, _, _ in global_uniques])
-def test_global_uniques(_name: str, result: list[str], item: Item) -> None:
-    test_filter = FilterEvaluator(
-        LoadedRules(global_unique_filters={filters.global_unique.name: filters.global_unique.global_uniques})
-    )
-    assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
+@pytest.mark.parametrize(("_name", "keep", "item"), fixtures.uniques.simple_mythics)
+def test_mythic_always_kept(_name: str, keep: bool, item: Item) -> None:
+    assert evaluator(filters.always_keep_mythics).should_keep(item).keep == keep
 
 
 @pytest.mark.parametrize(
-    ("_name", "result", "item"), uniques_with_affixes, ids=[name for name, _, _ in uniques_with_affixes]
+    ("rarity", "expected"),
+    [
+        (ItemRarity.Rare, {"rarity_test.RareOnly", "rarity_test.AnyRarity"}),
+        (ItemRarity.Legendary, {"rarity_test.AnyRarity"}),
+    ],
 )
-def test_uniques_with_affixes(_name: str, result: list[str], item: Item) -> None:
-    test_filter = FilterEvaluator(
-        LoadedRules(affix_filters={filters.unique_affixes.name: filters.unique_affixes.affixes})
-    )
-    assert sorted(match.profile for match in test_filter.should_keep(item).matched) == sorted(result)
+def test_affix_rarity_gate(rarity: ItemRarity, expected: set[str]) -> None:
+    boots = Item(item_type=ItemType.Boots, power=900, rarity=rarity, affixes=[Affix(name="movement_speed", value=10)])
+    assert {match.profile for match in evaluator(filters.affix_rarity).should_keep(boots).matched} == expected
 
 
-@pytest.mark.parametrize(("_name", "result", "item"), simple_mythics, ids=[name for name, _, _ in simple_mythics])
-def test_mythic_always_kept(_name: str, result: bool, item: Item) -> None:
-    test_filter = FilterEvaluator(
-        LoadedRules(
-            global_unique_filters={filters.always_keep_mythics.name: filters.always_keep_mythics.global_uniques}
-        )
-    )
-    assert test_filter.should_keep(item).keep == result
+def _helm_profile(**config) -> ProfileModel:
+    return ProfileModel(name="build", affixes=[{"Helm": ItemFilterModel(item_type=[ItemType.Helm], **config)}])
 
 
-def test_enabled_equipment_keeps_matches_and_rejects_non_matches() -> None:
-    rules = LoadedRules(affix_filters={"profile": filters.affix.affixes})
-    test_filter = FilterEvaluator(rules)
-    matching = Item(
-        item_type=ItemType.Helm,
-        power=725,
-        rarity=ItemRarity.Rare,
-        affixes=[
-            Affix(name="intelligence", value=10),
-            Affix(name="cooldown_reduction", value=10),
-            Affix(name="maximum_life", value=700),
-            Affix(name="total_armor", value=10),
-        ],
-    )
-    non_matching = Item(item_type=ItemType.Helm, power=725, rarity=ItemRarity.Rare)
-
-    enabled_match = test_filter.should_keep(matching)
-    enabled_non_match = test_filter.should_keep(non_matching)
-
-    assert enabled_match.keep
-    assert not enabled_match.skipped
-    assert not enabled_non_match.keep
-    assert not enabled_non_match.skipped
-
-    disabled_filter = FilterEvaluator(rules, EvaluationSettings(filter_equipment=False))
-    assert disabled_filter.should_keep(matching).skipped
-    assert disabled_filter.should_keep(non_matching).skipped
+def _pool(*affixes: AffixFilterModel | str, **bounds: int) -> list[AffixFilterCountModel]:
+    count = [AffixFilterModel(name=affix) if isinstance(affix, str) else affix for affix in affixes]
+    return [AffixFilterCountModel(count=count, **bounds)]
 
 
-def test_affix_match_reports_filter_affixes_missing_from_item() -> None:
-    profile = ProfileModel(
-        name="build",
-        affixes=[
-            {
-                "Helm": ItemFilterModel(
-                    item_type=[ItemType.Helm],
-                    affix_pool=[
-                        AffixFilterCountModel(
-                            count=[
-                                AffixFilterModel(name="dexterity"),
-                                AffixFilterModel(name="maximum_resource"),
-                                AffixFilterModel(name="armor"),
-                                AffixFilterModel(name="maximum_life"),
-                            ],
-                            min_count=3,
-                        )
-                    ],
-                )
-            }
-        ],
-    )
-    test_filter = FilterEvaluator(LoadedRules(affix_filters={profile.name: profile.affixes}))
-    helm = Item(
-        item_type=ItemType.Helm,
-        power=900,
-        rarity=ItemRarity.Legendary,
-        affixes=[
-            Affix(name="dexterity"),
-            Affix(name="maximum_resource"),
-            Affix(name="armor"),
-            Affix(name="shadow_resistance"),
-        ],
+def _helm(*affixes: Affix, inherent: tuple[Affix, ...] = ()) -> Item:
+    return Item(
+        item_type=ItemType.Helm, power=900, rarity=ItemRarity.Rare, affixes=list(affixes), inherent=list(inherent)
     )
 
-    result = test_filter.should_keep(helm)
 
-    assert [affix.name for affix in result.matched[0].matched_affixes] == ["dexterity", "maximum_resource", "armor"]
-    assert result.matched[0].missing_affixes == ["maximum_life"]
+def test_duplicate_affix_requirements_match_distinct_item_rows() -> None:
+    test_filter = evaluator(_helm_profile(affix_pool=_pool("armor", "armor")))
+    first_armor, second_armor = Affix(name="armor", value=100), Affix(name="armor", value=200)
+
+    assert not test_filter.should_keep(_helm(first_armor)).keep
+    result = test_filter.should_keep(_helm(first_armor, second_armor))
+
+    assert result.keep
+    assert result.matched[0].matched_affixes[0] is first_armor
+    assert result.matched[0].matched_affixes[1] is second_armor
 
 
-def test_affix_match_reports_filter_inherents_missing_from_item() -> None:
-    profile = ProfileModel(
-        name="build",
-        affixes=[
-            {
-                "Helm": ItemFilterModel(
-                    item_type=[ItemType.Helm],
-                    affix_pool=[AffixFilterCountModel(count=[AffixFilterModel(name="dexterity")], min_count=1)],
-                    inherent_pool=[
-                        AffixFilterCountModel(
-                            count=[AffixFilterModel(name="maximum_life"), AffixFilterModel(name="armor")], min_count=1
-                        )
-                    ],
-                )
-            }
-        ],
+@pytest.mark.parametrize("greater_first", [False, True], ids=["direct_match", "requires_backtracking"])
+def test_duplicate_affix_requirements_assign_value_and_greater_constraints(greater_first: bool) -> None:
+    pool = _pool("armor", AffixFilterModel(name="armor", value=200, want_greater=True))
+    normal_armor = Affix(name="armor", value=100)
+    greater_armor = Affix(name="armor", value=200, type=AffixType.greater)
+    affixes = [greater_armor, normal_armor] if greater_first else [normal_armor, greater_armor]
+
+    result = evaluator(_helm_profile(min_greater_affix_count=1, affix_pool=pool)).should_keep(_helm(*affixes))
+
+    assert result.keep
+    assert result.matched[0].matched_affixes[0] is normal_armor
+    assert result.matched[0].matched_affixes[1] is greater_armor
+
+
+def test_match_reports_filter_affixes_and_inherents_missing_from_item() -> None:
+    profile = _helm_profile(
+        affix_pool=_pool("dexterity", "maximum_resource", "shadow_resistance", min_count=2),
+        inherent_pool=_pool("maximum_life", "armor", min_count=1),
     )
-    test_filter = FilterEvaluator(LoadedRules(affix_filters={profile.name: profile.affixes}))
-    helm = Item(
-        item_type=ItemType.Helm,
-        power=900,
-        rarity=ItemRarity.Legendary,
-        affixes=[Affix(name="dexterity")],
-        inherent=[Affix(name="armor")],
+    helm = _helm(
+        Affix(name="dexterity"), Affix(name="maximum_resource"), Affix(name="lucky"), inherent=(Affix(name="armor"),)
     )
 
-    result = test_filter.should_keep(helm)
+    (match,) = evaluator(profile).should_keep(helm).matched
 
-    assert [affix.name for affix in result.matched[0].matched_affixes] == ["dexterity", "armor"]
-    assert result.matched[0].missing_affixes == ["maximum_life"]
-
-
-def test_equipment_index_preserves_wildcard_order_and_deduplicates_types() -> None:
-    profile = ProfileModel.model_validate(
-        {"name": "mixed", "affixes": [{"first": {}}, {"ring": {"item_type": ["ring", "ring"]}}, {"last": {}}]}
-    )
-    evaluator = FilterEvaluator(LoadedRules(affix_filters={profile.name: profile.affixes}))
-    ring = evaluator.should_keep(Item(item_type=ItemType.Ring, power=800))
-    helm = evaluator.should_keep(Item(item_type=ItemType.Helm, power=800))
-    assert [match.profile for match in ring.matched] == ["mixed.first", "mixed.ring", "mixed.last"]
-    assert [match.profile for match in helm.matched] == ["mixed.first", "mixed.last"]
+    assert [affix.name for affix in match.matched_affixes] == ["dexterity", "maximum_resource", "armor"]
+    assert match.missing_affixes == ["shadow_resistance", "maximum_life"]

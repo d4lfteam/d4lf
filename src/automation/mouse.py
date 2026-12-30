@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 _MOUSE = Controller()
 _RNG = random.SystemRandom()
 
-_BUTTONS: dict[str, Button] = {"left": Button.left, "right": Button.right, "middle": Button.middle}
 _KNOTS_COUNT = 2
 _DISTORTION_MEAN = 1
 _DISTORTION_STDEV = 1
@@ -132,7 +131,7 @@ class Mouse:
 
     @staticmethod
     def click(button: str) -> None:
-        _MOUSE.click(_BUTTONS[button])
+        _MOUSE.click(Button[button])
 
     @staticmethod
     def get_position() -> tuple[int, int]:

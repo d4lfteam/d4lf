@@ -1,5 +1,4 @@
 import json
-import logging
 import pathlib
 import threading
 from dataclasses import dataclass
@@ -12,7 +11,6 @@ from src.settings import BASE_DIR, get_settings
 if TYPE_CHECKING:
     from src.type_aliases import JsonObject, JsonValue
 
-LOGGER = logging.getLogger(__name__)
 GAME_CATALOG_LOCK = threading.RLock()
 
 
@@ -84,9 +82,6 @@ class GameCatalog:
         }
 
         self.item_types_dict = cast("dict[str, str]", self._load_json(language_dir / "item_types.json"))
-        for item in self.item_types_dict:
-            if item not in ItemType.__members__:
-                LOGGER.warning("%s type not in item_type.py", item)
 
         self.sigils = cast("dict[str, dict[str, str]]", self._load_json(language_dir / "sigils.json"))
         self.tribute_dict = cast("dict[str, str]", self._load_json(language_dir / "tributes.json"))

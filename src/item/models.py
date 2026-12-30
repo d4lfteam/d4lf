@@ -1,11 +1,40 @@
+import enum
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from src.game_data import ItemRarity, ItemType
-    from src.item.data.affix import Affix
-    from src.item.data.aspect import Aspect
-    from src.item.data.seasonal_attribute import SeasonalAttribute
+
+
+class AffixType(enum.Enum):
+    greater = enum.auto()
+    inherent = enum.auto()
+    normal = enum.auto()
+    tempered = enum.auto()
+
+
+class SeasonalAttribute(enum.Enum):
+    bloodied = "bloodied"
+    sanctified = "sanctified"
+
+
+@dataclass
+class Affix:
+    max_value: float | None = None
+    min_value: float | None = None
+    name: str = ""
+    text: str = field(default="", compare=False)
+    type: AffixType = AffixType.normal
+    value: float | None = None
+
+
+@dataclass
+class Aspect:
+    name: str
+    min_value: float | None = field(default=None, compare=False)
+    max_value: float | None = field(default=None, compare=False)
+    text: str = field(default="", compare=False)
+    value: float | None = None
 
 
 @dataclass

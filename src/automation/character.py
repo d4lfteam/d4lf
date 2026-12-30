@@ -1,46 +1,59 @@
-from typing import TYPE_CHECKING, override
+import logging
+import time
+from typing import TYPE_CHECKING
 
 import cv2
 
-from src.automation.inventory import Inventory, SlotGrid
-from src.perception import SearchArgs, SearchConfig, capture, crop, search
+from src.automation.inventory import Inventory, SlotGrid, named_region
+from src.perception import SearchConfig, capture, crop, run_until_condition, search
 from src.settings import get_settings, get_ui_coordinates
+from src.settings.hotkeys import send
 
 if TYPE_CHECKING:
     import numpy as np
 
     from src.settings import Template
 
+LOGGER = logging.getLogger(__name__)
+OPEN_TIMEOUT = 10
+
 
 class CharInventory(Inventory):
+    menu_name = "Char_Inventory"
     grid = SlotGrid.CHARACTER
     junk_template = "junk_inv"
 
     def __init__(self) -> None:
         self._icon: tuple[dict[str, Template], list[int], np.ndarray] | None = None
-        self.menu_name = "Char_Inventory"
-        self.is_open_search_args = SearchArgs(ref=["sort_icon", "sort_icon_hover"], threshold=0.8, roi="sort_icon")
-        self.open_hotkey = get_settings().char.inventory
-        self.delay = 1  # Needed as they added a "fade-in" for the items
 
-    @override
+    def open(self) -> bool:
+        if self.is_open():
+            LOGGER.debug(f"{self.menu_name} already open")
+            return True
+        hotkey = get_settings().char.inventory
+        LOGGER.debug(f"Opening {self.menu_name} using hotkey {hotkey}")
+        send(hotkey)
+        _, success = run_until_condition(self.is_open, bool, OPEN_TIMEOUT)
+        if not success:
+            LOGGER.warning(f"Could not find {self.menu_name} after {OPEN_TIMEOUT} seconds")
+        time.sleep(1)  # Items fade in after the menu opens.
+        return success
+
     def is_open(self, img: np.ndarray | None = None) -> bool:
-        ui = get_ui_coordinates()
-        x, y, w, h = map(int, ui.roi.sort_icon)
-        bounds = (x, y, w, h)
+        templates = get_ui_coordinates().templates
+        bounds = named_region("sort_icon")
         panel = capture(region=bounds) if img is None else crop(img, bounds)
         if self._icon is not None:
-            templates, region, previous = self._icon
+            matched_templates, region, previous = self._icon
             current = crop(panel, region)
             if (
-                templates is ui.templates
+                matched_templates is templates
                 and current.shape == previous.shape
                 and cv2.norm(current, previous, cv2.NORM_INF) == 0
             ):
                 return True
-        query = self.is_open_search_args
-        result = search(query.ref, panel, SearchConfig(threshold=query.threshold))
+        result = search(("sort_icon", "sort_icon_hover"), panel, SearchConfig(threshold=0.8))
         if result.success:
             region = result.matches[0].region
-            self._icon = ui.templates, region, crop(panel, region).copy()
+            self._icon = templates, region, crop(panel, region).copy()
         return result.success

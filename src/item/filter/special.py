@@ -10,14 +10,15 @@ from src.settings import CosmeticFilterType
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from src.item.filter.rules import EvaluationSettings, LoadedRules
+    from src.item.filter.rules import LoadedRules
     from src.item.models import Item
     from src.profiles import DynamicCharmFilterModel, DynamicSealFilterModel
+    from src.settings import GeneralModel
 
 LOGGER = logging.getLogger(__name__)
 
 
-def check_cosmetic(settings: EvaluationSettings, item: Item) -> FilterResult:
+def check_cosmetic(settings: GeneralModel, item: Item) -> FilterResult:
     if settings.handle_cosmetics == CosmeticFilterType.junk or not item.cosmetic_upgrade:
         return FilterResult()
     LOGGER.info(f"{item.original_name} -- Matched new cosmetic")

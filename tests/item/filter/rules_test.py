@@ -1,49 +1,26 @@
-from types import SimpleNamespace
-from typing import cast
+from src.game_data import ItemType
+from src.item import Item
+from src.item.filter.rules import LoadedRules
+from src.profiles import ProfileModel, TributeFilterModel
 
-from src.item.filter.rules import EvaluationSettings, LoadedRules
-from src.settings import AspectFilterType, CosmeticFilterType, IniConfigLoaderType, UnfilteredUniquesType
-
-
-def test_empty_rules_are_independent_snapshots() -> None:
-    first = LoadedRules()
-    second = LoadedRules()
-
-    assert first == second
-    assert first is not second
-    assert first.affix_filters is not second.affix_filters
-    assert not first.has_profile_rules
+from .conftest import evaluator
 
 
-def test_loaded_rules_report_any_nonempty_profile_section() -> None:
-    rules = LoadedRules(affix_filters={"profile": []})
-
+def test_rules_report_any_nonempty_profile_section() -> None:
+    rules = LoadedRules()
+    assert not rules.has_profile_rules
+    assert rules.add_profile(ProfileModel(name="empty"), paragon_name="empty") == []
+    assert not rules.has_profile_rules
+    # An explicit empty Tributes section keeps no tributes, so it counts as a rule.
+    assert rules.add_profile(ProfileModel(name="b", tributes=TributeFilterModel()), paragon_name="b") == ["Tributes"]
     assert rules.has_profile_rules
 
 
-def test_evaluation_settings_copy_only_decision_settings() -> None:
-    settings = SimpleNamespace(
-        general=SimpleNamespace(
-            filter_equipment=False,
-            filter_sigils=True,
-            filter_tributes=False,
-            filter_seals=True,
-            filter_charms=False,
-            handle_cosmetics=CosmeticFilterType.junk,
-            keep_aspects=AspectFilterType.none,
-            handle_uniques=UnfilteredUniquesType.junk,
-        )
+def test_equipment_index_preserves_wildcard_order_and_deduplicates_types() -> None:
+    profile = ProfileModel.model_validate(
+        {"name": "mixed", "affixes": [{"first": {}}, {"ring": {"item_type": ["ring", "ring"]}}, {"last": {}}]}
     )
-
-    snapshot = EvaluationSettings.from_settings(cast("IniConfigLoaderType", settings))
-
-    assert snapshot == EvaluationSettings(
-        filter_equipment=False,
-        filter_sigils=True,
-        filter_tributes=False,
-        filter_seals=True,
-        filter_charms=False,
-        handle_cosmetics=CosmeticFilterType.junk,
-        keep_aspects=AspectFilterType.none,
-        handle_uniques=UnfilteredUniquesType.junk,
-    )
+    ring = evaluator(profile).should_keep(Item(item_type=ItemType.Ring, power=800))
+    helm = evaluator(profile).should_keep(Item(item_type=ItemType.Helm, power=800))
+    assert [match.profile for match in ring.matched] == ["mixed.first", "mixed.ring", "mixed.last"]
+    assert [match.profile for match in helm.matched] == ["mixed.first", "mixed.last"]
