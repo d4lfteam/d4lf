@@ -32,6 +32,8 @@ FAVORITE_MIN_CENTER = 145
 FAVORITE_MIN_BLUE_EXCESS = 50
 FAVORITE_MIN_EDGE_CONTRAST = 25
 JUNK_MAX_MEAN_VALUE = 75
+# The tempering icon hides part of the junk mark and lowers its score to about 0.6. Other items stay below 0.4.
+JUNK_MIN_MATCH = 0.5
 OCCUPIED_MIN_MEAN_VALUE = 37
 EMPTY_INTERIOR_MAX = 28
 STRIP_HEIGHT = 90
@@ -111,7 +113,9 @@ class Inventory:
                 candidates.append(slot)
                 regions.append(region)
 
-        for slot, junk in zip(candidates, match_grayscale_regions(self.junk_template, regions, 0.65), strict=True):
+        for slot, junk in zip(
+            candidates, match_grayscale_regions(self.junk_template, regions, JUNK_MIN_MATCH), strict=True
+        ):
             slot.is_junk = junk
         return (
             [slot for slot, occupied in slots if occupied or slot.is_junk],

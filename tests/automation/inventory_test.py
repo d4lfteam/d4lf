@@ -84,3 +84,17 @@ def test_favorite_bookmark_and_bright_unmarked_corner(resolution):
             occupied, empty = stash.classify(frame)
             assert not empty
             assert [slot.center for slot in occupied if slot.is_fav] == [centers[0], centers[49]]
+
+
+def test_junk_mark_is_found_behind_the_tempering_icon():
+    with game_resolution("3840x2036"):
+        inventory = CharInventory()
+        x, y, width, height = inventory.grid.bounds()
+        grid = np.zeros((height, width, 4), np.uint8)
+        left, top, columns, rows = inventory.grid.rectangles()[0]
+        slot = cv2.cvtColor(_read("junk_tempered_2036p.png"), cv2.COLOR_BGR2BGRA)
+        grid[top - y : top - y + rows, left - x : left - x + columns] = slot
+
+        occupied, _ = inventory.classify(grid)
+
+        assert [slot.is_junk for slot in occupied] == [True]
