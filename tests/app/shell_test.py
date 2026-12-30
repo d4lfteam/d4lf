@@ -125,6 +125,10 @@ def test_closing_restores_later_and_only_removes_the_console_handler(
     assert "visible in the log" in window.console_output.toPlainText()
     child = window._show_singleton_modal("child", QMainWindow)
     assert window._show_singleton_modal("child", QMainWindow) is child
+    child.close = lambda: False
+    assert not window.close()
+    assert window.console_handler in root_logger.handlers
+    del child.close
     window.close()
 
     assert not child.isVisible()

@@ -69,7 +69,16 @@ def test_update_notification_lists_changes_once_within_the_cooldown(monkeypatch,
         notify_if_update()
         notify_if_update()
 
-    assert len([message for message in caplog.messages if "v9.0.0 → v9.0.1" in message]) == 1
+    assert (
+        len(
+            [
+                message
+                for message in caplog.messages
+                if "Run autoupdater.bat" in message and "v9.0.0 → v9.0.1" in message
+            ]
+        )
+        == 1
+    )
     assert caplog.messages.count("- Fix hotkeys") == 1
 
 

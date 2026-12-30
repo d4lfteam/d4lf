@@ -78,12 +78,13 @@ class Stash(Inventory):
         return True
 
     def active_tab(self) -> int | None:
-        x, y, w, h = named_region("tab_slots")
+        tab_count = get_settings().general.max_stash_tabs
+        x, y, w, h = named_region(f"tab_slots_{tab_count}")
         left, top, width, height = named_region("stash_menu_icon")
         panel = capture(force_new=True, region=(x, top, w, y + h - top))
         if not self._matches_header(crop(panel, (left - x, 0, width, height))):
             return None
-        return selected_tab(panel[-h:], get_settings().general.max_stash_tabs)
+        return selected_tab(panel[-h:], tab_count)
 
     def read_slot(self, slot: ItemSlot) -> Item | None:
         target = window_to_monitor(slot.center)
@@ -138,7 +139,8 @@ class Stash(Inventory):
         if active == tab_idx:
             return True
         LOGGER.info(f"Switch Stash Tab to: {tab_idx}")
-        tabs = to_grid(named_region("tab_slots"), 1, get_settings().general.max_stash_tabs)
+        tab_count = get_settings().general.max_stash_tabs
+        tabs = to_grid(named_region(f"tab_slots_{tab_count}"), 1, tab_count)
         target = window_to_monitor(get_center(tabs[tab_idx]))
         Mouse.move_direct(*target)
         time.sleep(0.025)

@@ -214,7 +214,7 @@ def notify_if_update() -> None:
     if current_version != latest_version:
         LOGGER.info(_SEPARATOR)
         LOGGER.info(
-            f"An update has been detected. Run d4lf_autoupdater.exe to automatically update. Version {current_version} → {latest_version}"
+            f"An update has been detected. Run autoupdater.bat to automatically update. Version {current_version} → {latest_version}"
         )
         _print_changes_between_releases(current_version, latest_version)
         LOGGER.info(_SEPARATOR)
