@@ -9,6 +9,8 @@ import numpy as np
 from pynput.mouse import Button, Controller
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from src.type_aliases import Point
 
 _MOUSE = Controller()
@@ -110,7 +112,13 @@ class Mouse:
         return math.dist(Mouse.get_position(), (x, y)) <= _MAX_CURSOR_ERROR
 
     @staticmethod
-    def move(x: int, y: int, randomize: int = 5, delay_factor: tuple[float, float] = (0.2, 0.3)) -> None:
+    def move(
+        x: int,
+        y: int,
+        randomize: int = 5,
+        delay_factor: tuple[float, float] = (0.2, 0.3),
+        guard: Callable[[], None] | None = None,
+    ) -> None:
         from_point = Mouse.get_position()
         if randomize > 0:
             x = int(x) + _RNG.randrange(-randomize, +randomize)
@@ -125,6 +133,8 @@ class Mouse:
         delta = duration / len(points)
 
         for point in points:
+            if guard is not None:
+                guard()
             _move_mouse_abs(int(point[0]), int(point[1]))
             time.sleep(delta)
         time.sleep(0.05)

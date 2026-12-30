@@ -7,7 +7,7 @@ import cv2
 
 from src.automation.inventory import Inventory, SlotGrid, named_region
 from src.automation.mouse import Mouse
-from src.automation.window import WindowSpec, is_window_foreground
+from src.automation.window import is_window_foreground
 from src.perception import (
     SearchConfig,
     abs_window_to_monitor,
@@ -55,7 +55,7 @@ class Stash(Inventory):
     junk_template = "junk_stash"
 
     def __init__(self) -> None:
-        self.window = WindowSpec(get_settings().advanced_options.process_name)
+        super().__init__()
         self._header: tuple[str, tuple[int, int, int, int]] | None = None
 
     def is_open(self, img: np.ndarray | None = None) -> bool:
@@ -98,9 +98,6 @@ class Stash(Inventory):
         if second != first or not self.at_slot(slot):
             raise InterruptedError
         return second
-
-    def at_slot(self, slot: ItemSlot) -> bool:
-        return is_window_foreground(self.window) and Mouse.at(*window_to_monitor(slot.center))
 
     def _hover_text(self, target: np.ndarray) -> Item | None:
         try:

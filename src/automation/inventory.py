@@ -7,8 +7,17 @@ import cv2
 import numpy as np
 
 from src.automation.mouse import Mouse
-from src.perception import capture, crop, get_center, match_grayscale_regions, to_grid, window_to_monitor
-from src.settings import get_ui_coordinates
+from src.automation.window import WindowSpec, is_window_foreground
+from src.perception import (
+    abs_window_to_monitor,
+    capture,
+    crop,
+    get_center,
+    match_grayscale_regions,
+    to_grid,
+    window_to_monitor,
+)
+from src.settings import get_settings, get_ui_coordinates
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -57,6 +66,9 @@ class Inventory:
     grid: SlotGrid
     junk_template: str
 
+    def __init__(self) -> None:
+        self.window = WindowSpec(get_settings().advanced_options.process_name)
+
     def get_item_slots(self, img: np.ndarray | None = None) -> tuple[list[ItemSlot], list[ItemSlot]]:
         bounds = self.grid.bounds()
         grid = capture(region=bounds) if img is None else crop(img, bounds)
@@ -101,7 +113,29 @@ class Inventory:
         )
 
     def hover_item_with_delay(self, item: ItemSlot) -> None:
-        Mouse.move(*window_to_monitor(item.center), randomize=15, delay_factor=(2, 3))
+        Mouse.move(*window_to_monitor(item.center), randomize=15, delay_factor=(2, 3), guard=self.require_foreground)
+
+    def park_pointer(self) -> None:
+        Mouse.move(*abs_window_to_monitor((0, 0)), guard=self.require_foreground)
+
+    def require_foreground(self) -> None:
+        if not is_window_foreground(self.window):
+            raise InterruptedError
+
+    def at_slot(self, slot: ItemSlot) -> bool:
+        rows, columns = self.grid.value
+        _, _, width, height = self.grid.bounds()
+        x, y = map(int, window_to_monitor(slot.center))
+        pointer_x, pointer_y = Mouse.get_position()
+        return (
+            is_window_foreground(self.window)
+            and 2 * abs(pointer_x - x) <= width // columns
+            and 2 * abs(pointer_y - y) <= height // rows
+        )
+
+    def require_slot(self, slot: ItemSlot) -> None:
+        if not self.at_slot(slot):
+            raise InterruptedError
 
 
 def _has_favorite_flag(slot: np.ndarray, x: int, y: int, width: int, height: int) -> bool:

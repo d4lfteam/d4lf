@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from src.automation import ItemSlot, Stash
+from src.automation import inventory as inventory_module
 from src.automation import stash as stash_module
 from src.automation.stash import selected_tab
 from src.item import Item
@@ -16,11 +17,15 @@ BASE_PATH = BASE_DIR / "tests/assets/ui"
 
 @pytest.fixture
 def mouse(mocker):
-    mocker.patch.object(stash_module, "is_window_foreground", return_value=True)
+    for module in (inventory_module, stash_module):
+        mocker.patch.object(module, "is_window_foreground", return_value=True)
+        mocker.patch.object(module, "window_to_monitor", side_effect=lambda p: p)
     mocker.patch.object(stash_module.time, "sleep")
-    mocker.patch.object(stash_module, "window_to_monitor", side_effect=lambda p: p)
     mocker.patch.object(stash_module, "abs_window_to_monitor", side_effect=lambda p: p)
-    return mocker.patch.object(stash_module, "Mouse")
+    mouse = mocker.patch.object(stash_module, "Mouse")
+    mocker.patch.object(inventory_module, "Mouse", mouse)
+    mouse.get_position.return_value = 100, 200
+    return mouse
 
 
 def test_stash_detects_open_chest() -> None:
