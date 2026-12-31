@@ -26,8 +26,7 @@ Supported aspect ratios range from 16:10 to 21:9.
 
 ### Install D4LF
 
-Upgrading from the UTF-8 TTS DLL? Close Diablo IV and rerun `install_dll.cmd` from the new release.
-The UTF-16 pipe requires the updated DLL.
+Upgrading? If TTS stays disconnected, close Diablo IV and rerun `install_dll.cmd` from the new release.
 
 1. Download the D4LF ZIP from the [latest release](https://github.com/d4lfteam/d4lf/releases/latest) and extract it.
 1. Find the folder containing `Diablo IV.exe`. In Battle.net, click the gear next to **Play** and select

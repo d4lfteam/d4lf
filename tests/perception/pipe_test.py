@@ -48,16 +48,6 @@ def test_reads_messages_and_waits_for_a_new_client_after_disconnect_or_error(pip
         pipe.read_pipe(publish, connected)
 
     assert [call.args[0] for call in publish.call_args_list] == ["RING", "DISCONNECTED"]
-    buffers = [call.args[1] for call in pipe.win32file.ReadFile.call_args_list]
-    assert all(buffer is buffers[0] for buffer in buffers)
-    pipe.win32pipe.PeekNamedPipe.assert_not_called()
     assert [call.args[0] for call in connected.call_args_list] == [True, False, True, False]
     first.Close.assert_called_once_with()
     second.Close.assert_called_once_with()
-
-
-def test_oversized_message_decodes_after_reassembling_surrogate_pair(pipe) -> None:
-    text = "A" * (pipe.BUFFER_SIZE // 2 - 1) + "\U0001f48d"
-    payload = text.encode("utf-16-le")
-    pipe.win32file.ReadFile.side_effect = [(234, payload[: pipe.BUFFER_SIZE]), (0, payload[pipe.BUFFER_SIZE :])]
-    assert pipe._read_message(1, bytearray(pipe.BUFFER_SIZE)) == text

@@ -21,7 +21,7 @@ bool SendText(const wchar_t* text, DWORD size) {
             if (pipeHandle == INVALID_HANDLE_VALUE) return false;
         }
         DWORD written = 0;
-        if (WriteFile(pipeHandle, text, size, &written, nullptr)) return written == size;
+        if (WriteFile(pipeHandle, text, size, &written, nullptr)) return true;
         ClosePipe();
     }
     return false;

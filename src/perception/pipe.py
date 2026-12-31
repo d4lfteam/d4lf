@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 ERROR_PIPE_BUSY = 231
 ERROR_BROKEN_PIPE = 109
-ERROR_MORE_DATA = 234
 BUFFER_SIZE = 65536
 
 
@@ -45,19 +44,7 @@ def create_pipe() -> HANDLEType:
         raise
 
 
-def _read_message(handle: int, buffer: bytearray) -> str:
-    status, data = win32file.ReadFile(handle, buffer)
-    if status == ERROR_MORE_DATA:
-        chunks = [data]
-        while status == ERROR_MORE_DATA:
-            status, data = win32file.ReadFile(handle, buffer)
-            chunks.append(data)
-        data = b"".join(chunks)
-    return data.decode("utf-16-le", errors="replace")
-
-
 def read_pipe(publish: Callable[[str], None], set_connected: Callable[[bool], None]) -> Never:
-    buffer = bytearray(BUFFER_SIZE)
     while True:
         handle = create_pipe()
         try:
@@ -66,12 +53,11 @@ def read_pipe(publish: Callable[[str], None], set_connected: Callable[[bool], No
             LOGGER.info("TTS client connected")
             set_connected(True)
             while True:
-                if data := _read_message(int(handle), buffer):
-                    publish(data)
+                _, data = win32file.ReadFile(int(handle), BUFFER_SIZE)
+                publish(data.decode("utf-16-le", errors="replace"))
         except pywintypes.error as error:
             if error.args[0] != ERROR_BROKEN_PIPE:
                 LOGGER.exception("TTS pipe failed")
-        finally:
-            handle.Close()
-            LOGGER.info("TTS client disconnected")
-            set_connected(False)
+        handle.Close()
+        LOGGER.info("TTS client disconnected")
+        set_connected(False)
