@@ -6,7 +6,7 @@ import numpy as np
 
 from src.game_data import ItemRarity
 from src.perception.image import crop
-from src.perception.matching import BGRA_CHANNELS, SearchConfig, TemplateMatch, get_templates, search
+from src.perception.matching import SearchConfig, TemplateMatch, get_templates, search
 from src.perception.roi import get_center, intersect
 from src.settings import get_ui_coordinates
 
@@ -37,7 +37,6 @@ ITEM_TOP_LEFT_TEMPLATES = (
     "item_top_left_set",
     "item_top_left_unique",
 )
-
 
 CORNERS_BY_RARITY = {
     rarity: tuple(name for name in ITEM_TOP_LEFT_TEMPLATES if name.startswith(f"item_top_left_{rarity.value}"))
@@ -205,11 +204,9 @@ def _find_bottom_edge(image: np.ndarray, area: Rectangle) -> TemplateMatch | Non
         return None
     # The edge is a long horizontal line, so a few columns locate its row.
     step = max(1, get_ui_coordinates().pos.window_dimensions[1] // 135)
-    samples = column[:, ::step]
-    # Gather each BGRA pixel as one word instead of copying four separate bytes.
-    if samples.shape[2] == BGRA_CHANNELS:
-        samples = np.ascontiguousarray(samples.view(np.uint32)).view(np.uint8)
-    sampled = cv2.cvtColor(np.ascontiguousarray(samples), cv2.COLOR_BGR2GRAY)
+    # Copying whole pixels is several times faster than copying their channels one by one.
+    samples = np.ascontiguousarray(column[:, ::step].view(f"V{column.shape[2]}")).view(np.uint8)
+    sampled = cv2.cvtColor(samples, cv2.COLOR_BGR2GRAY)
     scores = cv2.matchTemplate(sampled, np.ascontiguousarray(pixels[:, ::step]), cv2.TM_CCOEFF_NORMED).max(axis=1)
     # The frame of the stash below a short tooltip can look like a bottom edge, so take the first one.
     row = 0
