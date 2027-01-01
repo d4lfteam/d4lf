@@ -5,7 +5,7 @@ from .image import compare_histograms, crop, identical
 from .listener import info as tts_info
 from .listener import items as tts_items
 from .listener import start_connection
-from .matching import SearchConfig, SearchResult, TemplateMatch, match_grayscale_regions, search
+from .matching import SearchConfig, SearchResult, TemplateMatch, search
 from .parser import parse_item_text
 from .polling import run_until_condition
 from .roi import get_center, to_grid
@@ -57,7 +57,6 @@ __all__ = [
     "is_connected",
     "latest_item_lines",
     "locate_affix_markers",
-    "match_grayscale_regions",
     "monitor_to_window",
     "parse_item_text",
     "prepare_capture",

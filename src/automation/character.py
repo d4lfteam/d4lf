@@ -2,9 +2,11 @@ import logging
 import time
 from typing import TYPE_CHECKING, override
 
+import cv2
+
 from src.automation.inventory import Inventory, SlotGrid, named_region
-from src.perception import SearchConfig, capture, crop, identical, run_until_condition, search
-from src.settings import get_settings, get_ui_coordinates
+from src.perception import capture, crop, identical, run_until_condition
+from src.settings import get_settings
 from src.settings.hotkeys import send
 
 if TYPE_CHECKING:
@@ -12,20 +14,20 @@ if TYPE_CHECKING:
 
     from src.automation.inventory import ItemSlot
     from src.item import Item
-    from src.settings import Template
 
 LOGGER = logging.getLogger(__name__)
 OPEN_TIMEOUT = 10
+MIN_ARROW_BALANCE = 12
+MIN_RED_EXCESS = 30
 
 
 class CharInventory(Inventory):
     menu_name = "Char_Inventory"
     grid = SlotGrid.CHARACTER
-    junk_template = "junk_inv"
 
     def __init__(self) -> None:
         super().__init__()
-        self._icon: tuple[dict[str, Template], list[int], np.ndarray] | None = None
+        self._icon: tuple[tuple[int, int, int, int], np.ndarray] | None = None
 
     def open(self) -> bool:
         if self.is_open():
@@ -52,16 +54,40 @@ class CharInventory(Inventory):
             return None
 
     def is_open(self, img: np.ndarray | None = None) -> bool:
-        templates = get_ui_coordinates().templates
         bounds = named_region("sort_icon")
         panel = capture(region=bounds) if img is None else crop(img, bounds)
         if self._icon is not None:
-            matched_templates, region, previous = self._icon
-            current = crop(panel, region)
-            if matched_templates is templates and identical(current, previous):
+            region, previous = self._icon
+            if identical(crop(panel, region), previous):
                 return True
-        result = search(("sort_icon", "sort_icon_hover"), panel, SearchConfig(threshold=0.8))
-        if result.success:
-            region = result.matches[0].region
-            self._icon = templates, region, crop(panel, region).copy()
-        return result.success
+        region = _find_sort_arrows(panel)
+        if region is None:
+            return False
+        self._icon = region, crop(panel, region).copy()
+        return True
+
+
+def _find_sort_arrows(panel: np.ndarray) -> tuple[int, int, int, int] | None:
+    _, mask = cv2.threshold(cv2.extractChannel(panel, 1), 95, 255, cv2.THRESH_BINARY)
+    contours, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    up = []
+    down = []
+    for contour in contours:
+        x, y, w, h = cv2.boundingRect(contour)
+        if not (0.24 * len(panel) <= h <= 0.42 * len(panel) and 0.2 * h <= w <= 0.48 * h):
+            continue
+        arrow = mask[y : y + h, x : x + w]
+        # The arrowhead fills more of its half than the shaft does.
+        balance = cv2.mean(arrow[: h // 2])[0] - cv2.mean(arrow[-(h // 2) :])[0]
+        if balance > MIN_ARROW_BALANCE:
+            up.append((x, y, w, h))
+        elif balance < -MIN_ARROW_BALANCE:
+            down.append((x, y, w, h))
+    for x, y, w, h in up:
+        for right, top, width, height in down:
+            if abs(y - top) > h * 0.15 or abs(h - height) > h * 0.2 or not w <= right - x <= h * 0.55:
+                continue
+            blue, _, red, _ = cv2.mean(panel[y : y + h, x : right + width])
+            if red - blue > MIN_RED_EXCESS:
+                return x, min(y, top), right + width - x, max(y + h, top + height) - min(y, top)
+    return None

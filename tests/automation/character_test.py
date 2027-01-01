@@ -100,10 +100,18 @@ def test_open_icon_revalidates_changed_pixels(mocker) -> None:
     update_window_position(0, 0, 1920, 1080)
     image = _read("char_inv_open_1080p.png")
     inventory = CharInventory()
-    with_search = mocker.spy(character, "search")
+    detect = mocker.spy(character, "_find_sort_arrows")
     assert inventory.is_open(image)
     assert inventory.is_open(image.copy())
-    assert with_search.call_count == 1
+    assert detect.call_count == 1
     image.fill(0)
     assert not inventory.is_open(image)
-    assert with_search.call_count == 2
+    assert detect.call_count == 2
+
+
+@pytest.mark.parametrize("scale", [0.9, 1.0, 1.1])
+def test_hovered_sort_button(scale):
+    panel = _read("sort_hover_2036p.webp")
+    image = cv2.warpAffine(panel, cv2.getRotationMatrix2D((58, 53), 0, scale), panel.shape[1::-1])
+    assert character._find_sort_arrows(image) is not None
+    assert character._find_sort_arrows(cv2.flip(image, 1)) is None

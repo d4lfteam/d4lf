@@ -17,7 +17,7 @@ from src.tools.replay.common import (
 
 MATCH_COLOR = (0, 255, 255)
 
-TEMPLATES = ["sort_icon", "sort_icon_hover"]
+TEMPLATES = ["stash_menu_icon", "stash_menu_icon_medium"]
 
 
 @dataclass

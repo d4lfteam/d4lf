@@ -79,16 +79,6 @@ def find_template(
     return matches
 
 
-def match_grayscale_regions(ref: str, regions: list[np.ndarray], threshold: float) -> list[bool]:
-    template = get_templates(ref)[0]
-    config = SearchConfig(threshold, use_grayscale=True)
-    return list(
-        _POOL.map(
-            lambda region: bool(find_template(template, cv2.cvtColor(region, cv2.COLOR_BGR2GRAY), config)), regions
-        )
-    )
-
-
 def _first_parallel(
     templates: list[Template], worker: Callable[[Template], list[TemplateMatch]]
 ) -> list[list[TemplateMatch]]:

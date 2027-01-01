@@ -38,7 +38,6 @@ def selected_tab(strip: np.ndarray, count: int) -> int | None:
 class Stash(Inventory):
     menu_name = "Stash"
     grid = SlotGrid.STASH
-    junk_template = "junk_stash"
 
     def __init__(self) -> None:
         super().__init__()
