@@ -2,10 +2,8 @@ import logging
 import time
 from typing import TYPE_CHECKING, override
 
-import cv2
-
 from src.automation.inventory import Inventory, SlotGrid, named_region
-from src.perception import SearchConfig, capture, crop, run_until_condition, search
+from src.perception import SearchConfig, capture, crop, identical, run_until_condition, search
 from src.settings import get_settings, get_ui_coordinates
 from src.settings.hotkeys import send
 
@@ -60,11 +58,7 @@ class CharInventory(Inventory):
         if self._icon is not None:
             matched_templates, region, previous = self._icon
             current = crop(panel, region)
-            if (
-                matched_templates is templates
-                and current.shape == previous.shape
-                and cv2.norm(current, previous, cv2.NORM_INF) == 0
-            ):
+            if matched_templates is templates and identical(current, previous):
                 return True
         result = search(("sort_icon", "sort_icon_hover"), panel, SearchConfig(threshold=0.8))
         if result.success:

@@ -17,6 +17,7 @@ from src.perception.tooltip import (
     tooltip_region,
 )
 from src.settings import BASE_DIR, get_ui_coordinates
+from src.tools.benchmark import cases
 from src.tools.replay.common import game_resolution
 
 
@@ -65,6 +66,35 @@ def test_short_material_tooltip_ignores_stash_edges(name, slot, top, bottom, qui
         assert detection.bottom_match is not None
         assert detection.top_left_match.region[1] == pytest.approx(top, abs=2)
         assert detection.bottom_match.region[1] == pytest.approx(bottom, abs=2)
+
+
+@pytest.mark.parametrize("name", ["stash0", "gear28", "pack39"])
+def test_quick_search_finds_tooltips_in_every_grid(name):
+    with game_resolution("3840x2160"):
+        case = next(case for case in cases() if case.name == name)
+        left, _, width, _ = tooltip_region(case.anchor)
+        detection = find_descr_with_diagnostics(case.frame()[:, left : left + width], case.anchor, left, quick=True)
+        assert detection.crop_roi == [case.crop[0] - left, *case.crop[1:]]
+
+
+@pytest.mark.parametrize(
+    ("name", "rarity", "corner", "region"),
+    [
+        ("stash11", None, "common", [61, 335, 44, 44]),
+        ("stash11", ItemRarity.Magic, "magic", [67, 338, 34, 34]),
+        ("pack39", None, "rare", [81, 157, 34, 34]),
+    ],
+    ids=["closest to a slot on the left", "rarity before distance", "closest to a slot on the right"],
+)
+def test_quick_search_chooses_between_overlapping_corners(name, rarity, corner, region):
+    with game_resolution("3840x2160"):
+        case = next(case for case in cases() if case.name == name)
+        left, _, width, _ = tooltip_region(case.anchor)
+        strip = case.frame()[:, left : left + width]
+        match = find_descr_with_diagnostics(strip, case.anchor, left, rarity, quick=True).top_left_match
+        assert match is not None
+        assert match.name == f"item_top_left_{corner}"
+        assert match.region == region
 
 
 @pytest.mark.parametrize(

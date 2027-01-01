@@ -9,7 +9,7 @@ from .geometry import (
     locate_affix_markers,
     locate_affix_markers_with_diagnostics,
 )
-from .image import compare_histograms, crop
+from .image import compare_histograms, crop, identical
 from .listener import info as tts_info
 from .listener import items as tts_items
 from .listener import start_connection
@@ -69,6 +69,7 @@ __all__ = [
     "game_window_roi",
     "get_center",
     "get_separator_match_in_crop",
+    "identical",
     "is_connected",
     "latest_item_lines",
     "locate_affix_markers",

@@ -5,8 +5,8 @@ import cv2
 import numpy as np
 
 from src.game_data import ItemRarity
-from src.perception.header import find_header_corner, find_header_line
-from src.perception.image import crop
+from src.perception.header import find_header_corners, find_header_line
+from src.perception.image import crop, identical
 from src.perception.matching import SearchConfig, TemplateMatch, get_templates, search
 from src.perception.roi import get_center, intersect
 from src.settings import get_ui_coordinates
@@ -40,8 +40,6 @@ ITEM_TOP_LEFT_TEMPLATES = (
     "item_top_left_unique",
 )
 
-# Common and set corners sit closer to the slot than their magic and rare lookalikes.
-_UNTYPED_CORNERS = ("item_top_left_common", "item_top_left_magic", "item_top_left_set")
 CORNERS_BY_RARITY = {
     rarity: tuple(name for name in ITEM_TOP_LEFT_TEMPLATES if name.startswith(f"item_top_left_{rarity.value}"))
     for rarity in ItemRarity
@@ -94,7 +92,7 @@ def confirmation_crop(
         frame.shape == second.shape
         and detection.crop_roi is not None
         and all(
-            marker is not None and cv2.norm(crop(frame, marker.region), crop(second, marker.region), cv2.NORM_INF) == 0
+            marker is not None and identical(crop(frame, marker.region), crop(second, marker.region))
             for marker in markers
         )
     ):
@@ -236,13 +234,15 @@ def find_descr_with_diagnostics(
 
     relative = _relative_search_roi(anchor)
     match = separator_match = None
-    if left and img.shape[0] == window_height:
+    # Full screenshots start at zero and skip the probe.
+    if left:
         origin = anchor[0] - left + relative[0]
         separator_match = find_header_line(img, origin, SHORT_SEPARATOR_TEMPLATES[0], SHORT_SEPARATOR_THRESHOLD)
         if separator_match is not None:
-            preferred = CORNERS_BY_RARITY[rarity] if rarity is not None else _UNTYPED_CORNERS
-            names = tuple(dict.fromkeys((*preferred, *ITEM_TOP_LEFT_TEMPLATES)))
-            match = find_header_corner(img, separator_match, names, HEADER_CORNER_THRESHOLD)
+            for names in (CORNERS_BY_RARITY[rarity] if rarity is not None else (), ITEM_TOP_LEFT_TEMPLATES):
+                if corners := find_header_corners(img, separator_match, names, HEADER_CORNER_THRESHOLD):
+                    match = _choose_best_match(corners, anchor[0] - left)
+                    break
         if quick and match is None:
             return DescrDetection(found=False, failure_reason="missing_header")
     if match is None:

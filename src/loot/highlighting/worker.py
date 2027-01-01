@@ -3,7 +3,6 @@ from threading import Event, Thread
 from time import monotonic, sleep
 from typing import TYPE_CHECKING
 
-import cv2
 import numpy as np
 
 import src.perception
@@ -26,6 +25,7 @@ from src.perception import (
     find_descr_with_diagnostics,
     get_center,
     get_separator_match_in_crop,
+    identical,
     locate_affix_markers,
     monitor_to_window,
     save_diagnostic,
@@ -102,7 +102,7 @@ class _TooltipPresence:
             return False
         if self.regions:
             patch = capture(region=self.patch)
-            if all(cv2.norm(crop(patch, region), pixels, cv2.NORM_INF) == 0 for region, pixels in self.regions):
+            if all(identical(crop(patch, region), pixels) for region, pixels in self.regions):
                 return True
         frame = capture(region=self.strip, force_new=True)
         detection = find_descr_with_diagnostics(frame, item_center, self.strip[0])
@@ -125,8 +125,7 @@ class _LastTooltip:
             self.center == center
             and self.strip == strip
             and self.templates is get_ui_coordinates().templates
-            and frame.shape == self.frame.shape
-            and cv2.norm(frame, self.frame, cv2.NORM_INF) == 0
+            and identical(frame, self.frame)
         )
 
 
@@ -310,18 +309,16 @@ class HighlightingWorker:
         )
         while not cancel_event.is_set():
             if slot is None:
-                if cancel_event.wait(0.15):
-                    return
-            elif _left_slot(slot, cancel_event):
-                break
+                cancel_event.wait(0.15)
+                left = False
+            else:
+                left = _left_slot(slot, cancel_event)
             if cancel_event.is_set():
                 return
-            if not presence.is_visible(item_center):
-                break
-        else:
-            return
-        self._last = None
-        self._overlay.clear()
+            if left or not presence.is_visible(item_center):
+                self._last = None
+                self._overlay.clear()
+                return
 
 
 def _left_slot(slot: ItemRoi, cancel: Event) -> bool:
