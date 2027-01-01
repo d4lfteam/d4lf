@@ -33,7 +33,11 @@ def test_menu_text_is_not_an_item(lines) -> None:
     [
         ("GREATER MATERIALS CACHE", "Legendary Cache", Item(item_type=ItemType.Cache)),
         ("MALIGNANT HEART", "Legendary Boss Key", Item(item_type=ItemType.LairBossKey)),
-        ("Compass", "Infernal Hordes Compass", Item(item_type=ItemType.Compass, rarity=ItemRarity.Common)),
+        (
+            "INFERNAL HORDES COMPASS (31)",
+            "Legendary Infernal Hordes Compass",
+            Item(item_type=ItemType.Compass, rarity=ItemRarity.Common),
+        ),
         ("WHISPERING KEY", "Opens a Silent Chest", Item(item_type=ItemType.Consumable)),
         ("BAC", "Rare Rune of Ritual", Item(item_type=ItemType.Rune, rarity=ItemRarity.Rare)),
         ("ELIXIR OF FORTITUDE", "Magic Elixir", Item(item_type=ItemType.Elixir, rarity=ItemRarity.Magic)),

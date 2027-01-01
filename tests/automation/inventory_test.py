@@ -24,14 +24,15 @@ def test_strip_brightness_matches_full_conversion_including_last_strip(scale):
     assert np.array_equal(_brightness(bgra), cv2.cvtColor(bgra, cv2.COLOR_BGR2HSV)[:, :, 2])
 
 
-def test_capacity_keeps_dark_junk_and_favorites():
-    with game_resolution("1920x1080"):
+@pytest.mark.parametrize(("name", "count"), [("inventory_2036p.webp", 3), ("inventory_keys_2036p.webp", 22)])
+def test_capacity_keeps_dark_junk_and_favorites(name, count):
+    with game_resolution("3840x2036"):
         inventory = CharInventory()
-        frame = _read("char_inventory_fav_junk_1080p_2.png")
+        frame = _read(name)
         occupied, empty = inventory.get_item_slots(frame)
         scanner = TransferGrid(inventory, capacity_only=True)
         result = scanner.scan(crop(frame, inventory.grid.bounds()))
-        assert len(result) == 31
+        assert len(result) == count
         assert [slot.center for slot in result] == [slot.center for slot in occupied]
         assert scanner.empty == {slot.center for slot in empty}
 

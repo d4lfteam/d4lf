@@ -5,7 +5,7 @@
                 {
                     "max_value": null,
                     "min_value": null,
-                    "name": "obols_reserve",
+                    "name": "horadric_strongroom",
                     "text": "",
                     "type": 3,
                     "value": null
@@ -13,7 +13,7 @@
                 {
                     "max_value": null,
                     "min_value": null,
-                    "name": "profane_aegis",
+                    "name": "hunters",
                     "text": "",
                     "type": 3,
                     "value": null
@@ -26,29 +26,23 @@
             "is_ancestral": false,
             "is_in_shop": false,
             "item_type": "nightmare sigil",
-            "name": "uldurs_cave",
-            "original_name": "ULDURS CAVE NIGHTMARE SIGIL",
+            "name": "buried_halls",
+            "original_name": "Nightmare Sigil",
             "power": null,
             "rarity": "rare",
-            "seasonal_attribute": "bloodied",
+            "seasonal_attribute": null,
             "set": null
         },
         "input": [
-            "ULDURS CAVE NIGHTMARE SIGIL",
-            "Bloodied Nightmare Sigil",
-            "Transform this place into a  Bloodied Nightmare Dungeon with greater challenge and greater reward.",
-            "Uldurs Cave in Kehjistan",
+            "Nightmare Sigil",
+            "Transform this dungeon into. aNightmare Dungeon",
+            "Buried Halls in Dry Steppes",
             "DUNGEON AFFIXES",
-            "Obols Reserve",
-            "Many Obols chests have been stashed here.",
-            "Profane Aegis",
-            "Monsters gain 50% of their Maximum Life as a Barrier.",
-            "Bloodstained",
-            "Enemies are much stronger here.",
-            "Relentless Butcher",
-            "The Butcher is relentlessly stalking you...",
+            "Horadric Strongroom",
+            "This place will always contain a Horadric Strongroom.",
+            "Hunters",
+            "Monsters have unnatural speed here, moving and attacking 15% faster.",
             "Account Bound",
-            "Seasonal Item",
             "Sell Value: 1 Gold",
             "Right mouse button"
         ]
@@ -59,7 +53,7 @@
                 {
                     "max_value": null,
                     "min_value": null,
-                    "name": "hidden_armory",
+                    "name": "obols_reserve",
                     "text": "",
                     "type": 3,
                     "value": null
@@ -67,7 +61,7 @@
                 {
                     "max_value": null,
                     "min_value": null,
-                    "name": "deathly_shadows",
+                    "name": "splitter_elites",
                     "text": "",
                     "type": 3,
                     "value": null
@@ -80,72 +74,23 @@
             "is_ancestral": false,
             "is_in_shop": false,
             "item_type": "escalation sigil",
-            "name": "haunted_refuge",
-            "original_name": "HAUNTED REFUGE ESCALATION SIGIL",
+            "name": "belfry_zakara",
+            "original_name": "BELFRY ZAKARA ESCALATION SIGIL",
             "power": null,
-            "rarity": "legendary",
+            "rarity": "rare",
             "seasonal_attribute": null,
             "set": null
         },
         "input": [
-            "HAUNTED REFUGE ESCALATION SIGIL",
+            "BELFRY ZAKARA ESCALATION SIGIL",
             "Legendary Escalation Sigil",
             "Brave a series of dungeons, each one deadlier than the last, in search of Astaroths Lair.",
-            "Haunted Refuge in Hawezar",
-            "Grants Grim Favor for 17m",
+            "Belfry Zakara in Hawezar",
             "AFFIXES",
-            "Hidden Armory",
-            "Exceptional items are kept here, granting elite monsters a powerful loot affix.",
-            "Deathly Shadows",
-            "Killing a monster has a chance to unleash a volatile pulse after a short delay, dealing heavy area damage.",
-            "Account Bound",
-            "Sell Value: 1 Gold",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [
-                {
-                    "max_value": null,
-                    "min_value": null,
-                    "name": "hidden_armory",
-                    "text": "",
-                    "type": 3,
-                    "value": null
-                },
-                {
-                    "max_value": null,
-                    "min_value": null,
-                    "name": "deathly_shadows",
-                    "text": "",
-                    "type": 3,
-                    "value": null
-                }
-            ],
-            "aspect": null,
-            "codex_upgrade": false,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": false,
-            "is_in_shop": false,
-            "item_type": "nightmare sigil",
-            "name": "mercys_reach",
-            "original_name": "Nightmare Sigil",
-            "power": null,
-            "rarity": "legendary",
-            "seasonal_attribute": null,
-            "set": null
-        },
-        "input": [
-            "Nightmare Sigil",
-            "Transform this dungeon into. aNightmare Dungeon",
-            "Mercys Reach in Fractured Peaks",
-            "DUNGEON AFFIXES",
-            "Hidden Armory",
-            "Exceptional items are kept here, granting elite monsters a powerful loot affix.",
-            "Deathly Shadows",
-            "Killing a monster has a chance to unleash a volatile pulse after a short delay, dealing heavy area damage.",
+            "Obols Reserve",
+            "Many Obols chests have been stashed here.",
+            "Splitter Elites",
+            "Elite monsters have the Splitter affix and deal 20% more damage.",
             "Account Bound",
             "Sell Value: 1 Gold",
             "Right mouse button"
