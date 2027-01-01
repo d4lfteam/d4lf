@@ -3,7 +3,7 @@ from PyQt6 import sip
 from src.game_data import GameCatalog
 from src.profiles import AffixFilterModel
 from src.profiles.pool_controls import AffixWidget
-from src.profiles.pool_controls.affix_widget import _affixes_for_set
+from src.profiles.pool_controls.affix_widget import NO_SET, _SealChoices
 
 
 def _widget(name: str = "movement_speed") -> AffixWidget:
@@ -16,11 +16,11 @@ def test_affixes_for_set_uses_longest_set_prefix_and_strips_its_label() -> None:
         "fury_of_the_storm_damage": "fury of the storm Damage",
         "movement_speed": "Movement Speed",
     }
-    sets = {"fury", "fury_of_the_storm"}
+    choices = _SealChoices(affixes, ["fury", "fury_of_the_storm"])
 
-    assert _affixes_for_set(affixes, sets, "fury") == {"fury_damage": "Damage"}
-    assert _affixes_for_set(affixes, sets, "fury_of_the_storm") == {"fury_of_the_storm_damage": "Damage"}
-    assert _affixes_for_set(affixes, sets, None) == {"movement_speed": "Movement Speed"}
+    assert choices.groups["fury"] == {"fury_damage": "Damage"}
+    assert choices.groups["fury_of_the_storm"] == {"fury_of_the_storm_damage": "Damage"}
+    assert choices.groups[NO_SET] == {"movement_speed": "Movement Speed"}
 
 
 def test_seal_affixes_are_grouped_by_set(qapp) -> None:
@@ -63,3 +63,17 @@ def test_affix_choices_rebuild_after_qt_disposes_model(qapp, monkeypatch) -> Non
     sip.delete(first)
     sip.delete(model)
     assert _widget().name_combo.currentText() == GameCatalog().affix_dict["movement_speed"]
+
+
+def test_seal_choices_rebuild_on_catalog_reload(qapp, monkeypatch):
+    name = "applied_alchemy_physical_damage"
+    a = AffixWidget(AffixFilterModel(name=name), "seal")
+    b = AffixWidget(AffixFilterModel(name=name), "seal")
+    assert a._seal_choices is b._seal_choices
+    a.set_combo.setCurrentIndex(0)
+    assert b.affix.name == name
+    catalog = GameCatalog()
+    monkeypatch.setattr(catalog, "seal_affix_dict", {**catalog.seal_affix_dict, name: "applied alchemy updated"})
+    c = AffixWidget(AffixFilterModel(name=name), "seal")
+    assert c.name_combo.currentText() == "updated"
+    assert b.name_combo.currentText() == "physical damage"
