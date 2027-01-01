@@ -39,7 +39,6 @@ def test_completed_menu_text_is_discarded_before_next_item(mocker, caplog) -> No
     caplog.set_level(logging.DEBUG, logger="src.perception.listener")
     lines = ["SELECT ALL", "Left mouse button", "RARE SWORD", "Right mouse button"]
     mocker.patch.object(listener._DATA_QUEUE, "get", side_effect=lines)
-    starts = mocker.spy(listener, "find_item_start")
     publish = mocker.patch.object(listener.items, "publish")
     mocker.patch.object(listener, "STATE", listener.ListenerState())
 
@@ -47,4 +46,33 @@ def test_completed_menu_text_is_discarded_before_next_item(mocker, caplog) -> No
         listener.find_item()
     assert f"Raw TTS payload: {lines[2:]}" in caplog.messages
     publish.assert_called_once_with(lines[2:])
-    assert starts.call_args.args[0] == lines[2:]
+
+
+def test_pending_text_starts_at_latest_title():
+    pending = []
+    for i in range(5000):
+        listener._collect(pending, f"Experience: {i} / 10000")
+    assert pending == []
+    for line in ["RARE HELM", "Armor", "Compass", "SELECT ALL", "AFFIXES", "Item power"]:
+        listener._collect(pending, line)
+    assert pending == ["Compass", "SELECT ALL", "AFFIXES", "Item power"]
+
+
+def test_stats_without_title_and_repeated_items(mocker):
+    lines = [
+        "101 Gold",
+        "Experience: 5 / 12",
+        "Action button",
+        "RARE HELM",
+        "Right mouse button",
+        "RARE AXE",
+        "Action button",
+    ]
+    mocker.patch.object(listener._DATA_QUEUE, "get", side_effect=lines)
+    info = mocker.patch.object(listener.info, "publish")
+    items = mocker.patch.object(listener.items, "publish")
+    mocker.patch.object(listener, "STATE", listener.ListenerState())
+    with pytest.raises(StopIteration):
+        listener.find_item()
+    assert info.call_args_list == [mocker.call(line) for line in lines[:2]]
+    assert items.call_args_list == [mocker.call(lines[3:5]), mocker.call(lines[5:])]

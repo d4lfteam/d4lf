@@ -29,16 +29,16 @@ MIN_UPPERCASE_LETTER_COUNT = 3
 ITEM_START_PREFIXES = ("Compass", "Escalation Sigil", "Nightmare Sigil", "TRIBUTE OF", "WHISPERING KEY")
 
 
+def _is_title(item: str) -> bool:
+    if "AFFIXES" in item or "SELECT ALL" in item:
+        return False
+    return item.startswith(ITEM_START_PREFIXES) or (
+        item.isupper() and len(re.sub(r"[^A-Za-z]", "", item)) >= MIN_UPPERCASE_LETTER_COUNT
+    )
+
+
 def find_item_start(data: list[str]) -> int | None:
-    for index in range(len(data) - 1, -1, -1):
-        item = data[index]
-        if "AFFIXES" in item or "SELECT ALL" in item:
-            continue
-        if item.startswith(ITEM_START_PREFIXES) or (
-            item.isupper() and len(re.sub(r"[^A-Za-z]", "", item)) >= MIN_UPPERCASE_LETTER_COUNT
-        ):
-            return index
-    return None
+    return next((i for i in reversed(range(len(data))) if _is_title(data[i])), None)
 
 
 def fix_data(data: str) -> str:
@@ -72,22 +72,29 @@ items = _Channel[list[str]]()
 info = _Channel[str]()
 
 
+def _collect(pending: list[str], line: str) -> None:
+    if _is_title(line):
+        pending.clear()
+        pending.append(line)
+    elif pending:
+        pending.append(line)
+
+
 def find_item() -> None:
-    local_cache: list[str] = []
+    pending: list[str] = []
     while True:
         data = fix_data(_DATA_QUEUE.get())
         lower = data.lower()
         if "gold" in lower or "experience" in lower:
             info.publish(data)
-        local_cache.append(data)
+        _collect(pending, data)
         if "Champions who earn the favor of" in data or ("mouse button" not in lower and "action button" not in lower):
             continue
-        start = find_item_start(local_cache)
-        if start is not None:
-            STATE.last_item = local_cache[start:]
+        if pending:
+            STATE.last_item = pending
             LOGGER.debug("Raw TTS payload: %s", STATE.last_item)
             items.publish(STATE.last_item)
-        local_cache = []
+        pending = []
 
 
 def set_connected(value: bool) -> None:
