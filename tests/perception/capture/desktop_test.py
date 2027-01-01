@@ -18,7 +18,8 @@ from win32more.Windows.Win32.Graphics.Dxgi.Common import (
 from src.perception.capture.desktop import DXGI_ERROR_WAIT_TIMEOUT, Desktop, _Display, _Readback, _texture_region
 
 
-def test_first_mouse_update_is_not_an_image_and_subsequent_timeout_uses_latest_desktop(mocker):
+@pytest.fixture
+def display(mocker):
     desktop = _Display.__new__(_Display)
     desktop.rotation = DXGI_MODE_ROTATION_IDENTITY
     desktop.bounds = (-1920, 0, 1920, 1080)
@@ -26,7 +27,13 @@ def test_first_mouse_update_is_not_an_image_and_subsequent_timeout_uses_latest_d
     desktop._mapped = None
     desktop.readback = mocker.MagicMock()
     desktop.duplication = mocker.Mock()
-    events = iter([0, 0, 0, 123, None, None, 456])
+    desktop.duplication.ReleaseFrame.return_value = 0
+    mocker.patch("src.perception.capture.desktop.IDXGIResource")
+    return desktop
+
+
+def _presents(desktop, *values):
+    events = iter(values)
 
     def acquire(timeout, info, frame):
         present = next(events)
@@ -36,14 +43,17 @@ def test_first_mouse_update_is_not_an_image_and_subsequent_timeout_uses_latest_d
         return 0
 
     desktop.duplication.AcquireNextFrame.side_effect = acquire
-    desktop.duplication.ReleaseFrame.return_value = 0
-    mocker.patch("src.perception.capture.desktop.IDXGIResource")
-    roi = (-1800, 100, 80, 40)
-    first = np.arange(40 * 80 * 4, dtype=np.uint8).reshape(40, 80, 4)
+
+
+def test_first_mouse_update_is_not_an_image_and_subsequent_timeout_uses_latest_desktop(display):
+    desktop = display
+    _presents(desktop, 0, 0, 0, 123, None, None, 456)
+    roi = (-1800, 100, 240, 120)
+    first = np.arange(120 * 240 * 4, dtype=np.uint8).reshape(120, 240, 4)
     desktop.readback.read.return_value = first
     desktop.grab(roi)
     subregion = desktop.grab((-1799, 100, 60, 40))
-    np.testing.assert_array_equal(subregion, first[:, 1:61])
+    np.testing.assert_array_equal(subregion, first[:40, 1:61])
     desktop.readback.read.assert_called_once()
     assert desktop.duplication.ReleaseFrame.call_count == 4
     desktop.readback.context.CopyResource.assert_called_once()
@@ -134,5 +144,56 @@ def test_resolution_change_during_idle_requires_new_display_bounds(mocker):
 
     display.output.GetDesc.side_effect = changed
     with pytest.raises(OSError, match="geometry"):
-        display._update(mocker.Mock())
+        display._update(mocker.Mock(), (0, 0, 80, 40))
     display.output.DuplicateOutput.assert_not_called()
+
+
+def test_small_capture_reads_before_release_and_reuses_only_covered_pixels(display):
+    _presents(display, 123, None, 0, None, 456)
+    roi = (-1800, 100, 80, 40)
+    first = np.ones((40, 80, 4), np.uint8)
+    second = np.zeros_like(first)
+
+    def read(_texture, x, y, width, height):
+        assert (y, width, height) == (100, 80, 40)
+        if x == 120:
+            display.duplication.ReleaseFrame.assert_not_called()
+            return first
+        assert x == 320
+        return second
+
+    display.readback.read.side_effect = read
+    np.testing.assert_array_equal(display.grab(roi), first)
+    assert np.shares_memory(display.grab((-1799, 100, 60, 40)), first)
+    np.testing.assert_array_equal(display.grab(roi), first)
+    with pytest.raises(TimeoutError, match="covering"):
+        display.grab((-1600, 100, 80, 40))
+    assert display.duplication.AcquireNextFrame.call_args.args[0] > 0
+    np.testing.assert_array_equal(display.grab((-1600, 100, 80, 40)), second)
+    display.readback.context.CopyResource.assert_not_called()
+    display.readback.texture.assert_not_called()
+    assert display.duplication.ReleaseFrame.call_count == 3
+
+
+def test_direct_read_invalidates_old_snapshot_and_releases_on_failure(display):
+    _presents(display, 123, 456)
+    display.grab((-1800, 100, 500, 500))
+    assert display.snapshot is not None
+    display.readback.read.side_effect = OSError("map failed")
+    with pytest.raises(OSError, match="map failed"):
+        display.grab((-1800, 100, 80, 40))
+    assert display.snapshot is display._mapped is None
+    assert display.duplication.ReleaseFrame.call_count == 2
+
+
+def test_new_region_after_icon_skips_pointer_only_frame_and_reads_rotated_display(display):
+    _presents(display, 123, 0, 456)
+    display.rotation = DXGI_MODE_ROTATION_ROTATE90
+    pixels = np.arange(20 * 40 * 4, dtype=np.uint8).reshape(20, 40, 4)
+    display.readback.read.return_value = np.rot90(pixels)
+    display.grab((-1800, 100, 40, 20))
+    image = display.grab((-1600, 80, 40, 20))
+    assert display.readback.read.call_args.args[1:] == (80, 1560, 20, 40)
+    np.testing.assert_array_equal(image, pixels)
+    assert not image.flags.writeable
+    assert display.duplication.ReleaseFrame.call_count == 3

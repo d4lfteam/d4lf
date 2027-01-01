@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from .core import WindowROI
 
 MAX_IDLE_TEXTURES = 4
+DIRECT_READ_FRACTION = 0.01
 
 
 def _check(hr: int) -> None:
@@ -218,26 +219,31 @@ class _Display:
     def grab(self, region: Rectangle) -> np.ndarray:
         readback = self.prepare()
         with readback.lock:
-            self._update(readback)
-            if self.snapshot is None:
-                msg = "No desktop image received"
-                raise TimeoutError(msg)
-            x, y, width, height = region
+            self._update(readback, region)
             if self._mapped is not None:
                 bounds, image = self._mapped
                 if intersect(bounds, region) == region:
+                    x, y, width, height = region
                     dx, dy = x - bounds[0], y - bounds[1]
                     return image[dy : dy + height, dx : dx + width]
-            left, top, w, h = self.bounds
-            rect, turns = _texture_region((x - left, y - top, width, height), w, h, self.rotation)
-            image = readback.read(self.snapshot, *rect)
-            if turns:
-                image = np.ascontiguousarray(np.rot90(image, turns))
-                image.flags.writeable = False
+            if self.snapshot is None:
+                msg = "No desktop image covering the requested region"
+                raise TimeoutError(msg)
+            image = self._read_region(readback, self.snapshot, region)
             self._mapped = region, image
             return image
 
-    def _update(self, readback: _Readback) -> None:
+    def _read_region(self, readback: _Readback, texture: ID3D11Texture2D, region: Rectangle) -> np.ndarray:
+        x, y, width, height = region
+        left, top, w, h = self.bounds
+        rect, turns = _texture_region((x - left, y - top, width, height), w, h, self.rotation)
+        image = readback.read(texture, *rect)
+        if turns:
+            image = np.ascontiguousarray(np.rot90(image, turns))
+            image.flags.writeable = False
+        return image
+
+    def _update(self, readback: _Readback, region: Rectangle) -> None:
         if self.duplication is None:
             # A mode change during idle cannot invalidate a session we already released.
             desc = DXGI_OUTPUT_DESC()
@@ -247,11 +253,13 @@ class _Display:
                 raise OSError(msg)
             self.duplication = IDXGIOutputDuplication(own=True)
             _check(self.output.DuplicateOutput(readback.device, self.duplication))
+        # A previous direct read only covers its own rectangle. Wait for a present when leaving it.
+        need_frame = self.snapshot is None and (self._mapped is None or intersect(self._mapped[0], region) != region)
         deadline = monotonic() + 0.05
         while True:
             frame = IDXGIResource(own=True)
             info = DXGI_OUTDUPL_FRAME_INFO()
-            timeout = max(0, round((deadline - monotonic()) * 1000)) if self.snapshot is None else 0
+            timeout = max(0, round((deadline - monotonic()) * 1000)) if need_frame else 0
             hr = self.duplication.AcquireNextFrame(timeout, info, frame)
             if hr == DXGI_ERROR_WAIT_TIMEOUT:
                 return
@@ -259,16 +267,21 @@ class _Display:
             try:
                 # Multiple pointer notifications can precede the first real desktop image.
                 if not info.LastPresentTime:
-                    if self.snapshot is None and monotonic() < deadline:
+                    if need_frame and monotonic() < deadline:
                         continue
                     return
-                # Keep the desktop on the GPU for different regions requested between updates.
+                _, _, w, h = self.bounds
+                self._mapped = None
+                if region[2] * region[3] <= w * h * DIRECT_READ_FRACTION:
+                    # The acquired texture is valid only until ReleaseFrame.
+                    self.snapshot = None
+                    image = self._read_region(readback, frame.as_(ID3D11Texture2D), region)
+                    self._mapped = region, image
+                    return
                 if self.snapshot is None:
-                    _, _, w, h = self.bounds
                     if self.rotation in (DXGI_MODE_ROTATION_ROTATE90, DXGI_MODE_ROTATION_ROTATE270):
                         w, h = h, w
                     self.snapshot = readback.texture(w, h, staging=False)
-                self._mapped = None
                 readback.context.CopyResource(self.snapshot, frame.as_(ID3D11Resource))
                 return
             finally:
