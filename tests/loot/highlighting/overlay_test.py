@@ -50,7 +50,7 @@ def test_match_draws_markers_and_missing_affixes_under_their_profile(overlay, te
             ITEM,
             ROI,
             FilterEvaluation(FilterOutcome.MATCH, FilterResult(keep=True, matched=matched)),
-            LocatorResult([LocatedMarker("affix", 0, (30, 40), 0.99)], reliable=True),
+            LocatorResult([LocatedMarker("affix", 0, (30, 40))], reliable=True),
         )
     )
 

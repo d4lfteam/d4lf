@@ -44,7 +44,7 @@ def replay_overlays(rounds: int, times: Timings) -> None:
                 item,
                 (100, 100, 500, 900),
                 FilterEvaluation(FilterOutcome.MATCH, result),
-                LocatorResult([LocatedMarker("affix", 0, (30, 40), 0.99)], reliable=True),
+                LocatorResult([LocatedMarker("affix", 0, (30, 40))], reliable=True),
             )
             settings = OverlaySettings(full_view(24, 24, 1), compact_view(1))
             settings.full = full_view(24, 24, 1)

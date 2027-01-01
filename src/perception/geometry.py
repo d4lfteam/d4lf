@@ -1,81 +1,26 @@
-import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
-from src.perception.matching import SearchConfig, TemplateMatch, search
-from src.settings import get_ui_coordinates
+import cv2
+import numpy as np
+
+from src.game_data import ItemType
+from src.perception.tooltip import cropped_divider
 
 if TYPE_CHECKING:
-    import numpy as np
-
     from src.item import Affix, Item
+    from src.perception.matching import TemplateMatch
 
-SHORT_SEPARATOR_THRESHOLD = 0.85
-SHORT_SEPARATOR_TEMPLATES = tuple(
-    f"item_seperator_short_{rarity}" for rarity in ("legendary", "magic", "mythic", "rare")
-)
-
-_AFFIX_BULLET_TEMPLATE_REFS = [
-    "affix_bullet_point_1",
-    "affix_bullet_point_1_medium",
-    "affix_bullet_point_2",
-    "affix_bullet_point_2_medium",
-    "greater_affix_bullet_point_1",
-    "greater_affix_bullet_point_1_medium",
-    "greater_affix_bullet_point_1080p_special",
-    "greater_affix_bullet_point_masterworked",
-    "greater_affix_bullet_point_masterworked_medium",
-    "greater_affix_bullet_point_masterworked_medium_1080p_special",
-    "masterworking_affix_bullet",
-    "masterworking_affix_bullet_2",
-    "masterworking_affix_bullet_2_medium",
-    "masterworking_affix_bullet_medium",
-    "masterworking_affix_bullet_medium_1080p_special",
-    "rerolled_bullet_point_1",
-    "rerolled_bullet_point_1_medium",
-    "rerolled_bullet_point_2",
-    "rerolled_bullet_point_2_medium",
-    "seal_set_bullet_point",
-    "seal_set_bullet_point_1080p_special",
-    "seal_set_bullet_point_medium",
-    "seal_set_bullet_point_medium_1080p_special",
-    *(f"tempered_affix_bullet_point_{i}{suffix}" for i in range(1, 7) for suffix in ("", "_medium")),
-]
-_ASPECT_BULLET_TEMPLATE_REFS = [
-    "legendary_bullet_point",
-    "legendary_bullet_point_medium",
-    "mythic_bullet_point",
-    "mythic_bullet_point_1080p_special",
-    "mythic_bullet_point_medium",
-    "mythic_bullet_point_medium_1080p_special",
-    "unique_bullet_point",
-    "unique_bullet_point_medium",
-]
-
-_LONG_SEPARATOR_TEMPLATE_REFS = [f"item_seperator_long_{rarity}" for rarity in ("legendary", "magic", "mythic", "rare")]
-
-MIN_SEPARATOR_SEARCH_WIDTH = 60
-ITEM_SEP_LONG_THRESHOLD = 0.7
-BULLET_THRESHOLD = 0.75
-DUPLICATE_MATCH_MAX_DISTANCE_PX = 10
-
-FailureReason = Literal["missing_separator", "insufficient_affix_rows", "missing_aspect_marker"]
-
-
-@dataclass
-class BulletSearchTrace:
-    raw: list[TemplateMatch] = field(default_factory=list)
-    rejected_outliers: list[TemplateMatch] = field(default_factory=list)
-    rejected_duplicates: list[TemplateMatch] = field(default_factory=list)
-    accepted: list[TemplateMatch] = field(default_factory=list)
+MIN_SECTION_CONTRAST = 10
+MIN_BULLET_CONTRAST = 28
+REFERENCE_WIDTH = 720
 
 
 @dataclass(frozen=True)
 class LocatedMarker:
-    kind: str
+    kind: Literal["affix", "aspect"]
     index: int
     center: tuple[int, int]
-    confidence: float
 
 
 @dataclass(frozen=True)
@@ -86,19 +31,47 @@ class LocatorResult:
 
 @dataclass
 class LocatorDiagnostics:
-    separator: TemplateMatch | None = None
-    long_separator: TemplateMatch | None = None
-    affix_bullets: BulletSearchTrace | None = None
-    aspect_bullets: BulletSearchTrace | None = None
-    all_markers: list[LocatedMarker] | None = None
-    selected_markers: list[LocatedMarker] = field(default_factory=list)
-    failure_reason: FailureReason | None = None
+    header: int | None = None
+    bottom: int | None = None
+    centers: list[tuple[int, int]] = field(default_factory=list)
+    failure_reason: str | None = None
 
 
-@dataclass(frozen=True)
-class DiagnosticLocatorResult:
-    result: LocatorResult
-    diagnostics: LocatorDiagnostics
+def _section_end(green: np.ndarray, scale: float, has_inherent: bool) -> int:
+    # Full dividers cross both sides of the central ornament. Stop before comparison rows.
+    columns = np.rint(np.array([90, 130, 170, 210, 250, 290, 430, 470, 510, 550, 590, 630]) * scale).astype(int)
+    samples = np.ascontiguousarray(green[:, columns])
+    gap = max(2, round(5 * scale))
+    if len(samples) <= 2 * gap:
+        return len(green)
+    contrast = cv2.subtract(samples[gap:-gap], np.maximum(samples[2 * gap :], samples[: -2 * gap]))
+    hits = np.flatnonzero(cv2.reduce(contrast, 1, cv2.REDUCE_MIN).ravel() > MIN_SECTION_CONTRAST)
+    if has_inherent and hits.size:
+        hits = hits[hits > hits[0] + gap]
+    return int(hits[0]) + gap if hits.size else len(green)
+
+
+def _bullet_centers(green: np.ndarray, top: int, scale: float, seal: bool) -> list[tuple[int, int]]:
+    if not green.size:
+        return []
+    gutter = np.ascontiguousarray(green[:, : round(55 * scale)])
+    mask = cv2.threshold(gutter, cv2.mean(gutter)[0] + MIN_BULLET_CONTRAST, 255, cv2.THRESH_BINARY)[1]
+    # Project onto the vertical axis so fragmented icons form one band and wrapped text adds no rows.
+    projection = cv2.reduce(mask, 1, cv2.REDUCE_MAX)
+    bands = cv2.dilate(projection, np.ones((round(5 * scale), 1), np.uint8))
+    contours, _ = cv2.findContours(bands, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    # The charm slot on a seal has a larger icon than equipment affixes.
+    max_width, max_height = (44, 50) if seal else (32, 42)
+    centers = []
+    for contour in contours:
+        _, start, _, height = cv2.boundingRect(contour)
+        if not 13 * scale < height < max_height * scale:
+            continue
+        x, y, w, h = cv2.boundingRect(mask[start : start + height])
+        # Exclude sockets, unindented stats and the branching weapon damage lines.
+        if x + w < gutter.shape[1] and 11 * scale <= w <= max_width * scale and 23 * scale <= x + w / 2 <= 41 * scale:
+            centers.append((x + w // 2, top + start + y + h // 2))
+    return sorted(centers, key=lambda point: point[1])
 
 
 def locate_affix_markers(
@@ -108,167 +81,41 @@ def locate_affix_markers(
     matched_affixes: list[Affix],
     aspect_matched: bool = False,
     short_separator_match: TemplateMatch | None = None,
+    diagnostics: LocatorDiagnostics | None = None,
 ) -> LocatorResult:
-    return locate_affix_markers_with_diagnostics(
-        tooltip_image=tooltip_image,
-        item=item,
-        matched_affixes=matched_affixes,
-        aspect_matched=aspect_matched,
-        short_separator_match=short_separator_match,
-    ).result
-
-
-def locate_affix_markers_with_diagnostics(
-    *,
-    tooltip_image: np.ndarray,
-    item: Item,
-    matched_affixes: list[Affix],
-    aspect_matched: bool = False,
-    short_separator_match: TemplateMatch | None = None,
-) -> DiagnosticLocatorResult:
-    diagnostics = LocatorDiagnostics()
-
-    def failed(reason: FailureReason) -> DiagnosticLocatorResult:
-        diagnostics.failure_reason = reason
-        return DiagnosticLocatorResult(LocatorResult(markers=[], reliable=False), diagnostics)
-
     if not matched_affixes and not aspect_matched:
-        return DiagnosticLocatorResult(LocatorResult(markers=[], reliable=True), diagnostics)
+        return LocatorResult([], reliable=True)
 
-    separator = short_separator_match or find_seperator_short(tooltip_image)
-    if separator is None:
+    def failed(reason: str) -> LocatorResult:
+        if diagnostics is not None:
+            diagnostics.failure_reason = reason
+        return LocatorResult([], reliable=False)
+
+    header = short_separator_match.center[1] if short_separator_match else cropped_divider(tooltip_image)
+    if header is None:
         return failed("missing_separator")
-    diagnostics.separator = separator
-    long_separator = find_seperator_long(tooltip_image, separator, match_index=1 if item.inherent else 0)
-    diagnostics.long_separator = long_separator
 
-    markers: list[LocatedMarker] = []
+    scale = tooltip_image.shape[1] / REFERENCE_WIDTH
+    top = header + round(30 * scale)
+    green = tooltip_image[top:, :, 1]
+    end = _section_end(green, scale, bool(item.inherent))
+    centers = _bullet_centers(green[:end], top, scale, item.item_type == ItemType.HoradricSeal)
+    if diagnostics is not None:
+        diagnostics.header = header
+        diagnostics.bottom = top + end
+        diagnostics.centers = centers
+
     rows = item.inherent + item.affixes
-    if matched_affixes:
-        diagnostics.affix_bullets = find_bullets_for_templates(
-            tooltip_image,
-            separator,
-            _AFFIX_BULLET_TEMPLATE_REFS,
-            expected_count=len(rows),
-            max_y=long_separator.region[1] if long_separator is not None else None,
-        )
-        bullets = diagnostics.affix_bullets.accepted
-        if len(bullets) < len(rows):
-            return failed("insufficient_affix_rows")
-        markers.extend(
-            LocatedMarker("affix", index, match.center, match.score) for index, match in enumerate(bullets[: len(rows)])
-        )
+    if len(centers) != len(rows) + int(item.aspect is not None):
+        return failed("row_count_mismatch")
+    if aspect_matched and item.aspect is None:
+        return failed("missing_aspect")
 
-    if aspect_matched and item.aspect is not None:
-        diagnostics.aspect_bullets = find_bullets_for_templates(
-            tooltip_image, separator, _ASPECT_BULLET_TEMPLATE_REFS, expected_count=1
-        )
-        if aspects := diagnostics.aspect_bullets.accepted:
-            best = max(aspects, key=lambda match: match.score)
-            markers.append(LocatedMarker("aspect", 0, best.center, best.score))
-
-    # Identical rolls can appear on several rows, so compare the affix objects rather than their values.
+    # Identical rolls can appear on several rows. Select the objects matched by the filter.
     matched_ids = {id(affix) for affix in matched_affixes}
-    selected = [marker for marker in markers if marker.kind == "aspect" or id(rows[marker.index]) in matched_ids]
-    diagnostics.all_markers = markers
-    diagnostics.selected_markers = selected
-    if aspect_matched and not any(marker.kind == "aspect" for marker in selected):
-        return failed("missing_aspect_marker")
-    return DiagnosticLocatorResult(LocatorResult(markers=selected, reliable=True), diagnostics)
-
-
-def find_seperator_short(tooltip: np.ndarray) -> TemplateMatch | None:
-    offset_top = get_ui_coordinates().offsets.find_seperator_short_offset_top
-    result = search(
-        SHORT_SEPARATOR_TEMPLATES,
-        tooltip,
-        SearchConfig(
-            threshold=SHORT_SEPARATOR_THRESHOLD,
-            roi=(0, offset_top // 5, tooltip.shape[1], offset_top),
-            use_grayscale=True,
-            mode="all",
-            use_parallel=False,
-        ),
-    )
-    return min(result.matches, key=lambda match: match.center[1], default=None)
-
-
-def find_seperator_long(
-    img_item_descr: np.ndarray, short_separator_match: TemplateMatch, match_index: int = 0
-) -> TemplateMatch | None:
-    roi = [
-        0,
-        short_separator_match.center[1],
-        img_item_descr.shape[1],
-        img_item_descr.shape[0] - short_separator_match.center[1],
+    markers = [
+        LocatedMarker("affix", index, centers[index]) for index, affix in enumerate(rows) if id(affix) in matched_ids
     ]
-    width = roi[2]
-    center_band = [width * 270 // 720, roi[1], width * 160 // 720, roi[3]]
-    for area in (center_band, roi) if center_band[2] > MIN_SEPARATOR_SEARCH_WIDTH else (roi,):
-        result = search(
-            _LONG_SEPARATOR_TEMPLATE_REFS,
-            img_item_descr,
-            SearchConfig(threshold=ITEM_SEP_LONG_THRESHOLD, roi=area, use_grayscale=True, mode="all"),
-        )
-        matches = sorted(_dedupe_matches(result.matches), key=lambda match: match.region[1])
-        if len(matches) > match_index:
-            return matches[match_index]
-    return None
-
-
-def _filter_outliers(template_matches: list[TemplateMatch]) -> list[TemplateMatch]:
-    target_center_x = min((tm.center[0] for tm in template_matches), default=0)
-    return [tm for tm in template_matches if abs(tm.center[0] - target_center_x) < 1.2 * tm.region[2]]
-
-
-def _dedupe_matches(template_matches: list[TemplateMatch]) -> list[TemplateMatch]:
-    matches_dict = {}
-    for match in template_matches:
-        for center, existing_match in matches_dict.items():
-            if math.dist(center, match.center) <= DUPLICATE_MATCH_MAX_DISTANCE_PX:
-                if match.score > existing_match.score:
-                    matches_dict[center] = match
-                break
-        else:
-            matches_dict[match.center] = match
-    return list(matches_dict.values())
-
-
-def find_bullets_for_templates(
-    tooltip: np.ndarray,
-    short_separator: TemplateMatch,
-    template_list: list[str],
-    *,
-    expected_count: int,
-    max_y: int | None = None,
-) -> BulletSearchTrace:
-    top = short_separator.center[1]
-    bottom = tooltip.shape[0] if max_y is None else min(max_y, tooltip.shape[0])
-    full_width = get_ui_coordinates().offsets.find_bullet_points_width
-
-    def has_expected_bullet_rows(matches: list[TemplateMatch]) -> bool:
-        return len(_dedupe_matches(_filter_outliers(matches))) >= expected_count
-
-    raw: list[TemplateMatch] = []
-    for width in (full_width * 66 // 150, full_width):
-        config = SearchConfig(
-            threshold=BULLET_THRESHOLD,
-            roi=(0, top, width, bottom - top),
-            use_grayscale=True,
-            mode="all",
-            stop_condition=has_expected_bullet_rows,
-        )
-        raw = search(template_list, tooltip, config).matches
-        if has_expected_bullet_rows(raw):
-            break
-
-    filtered = _filter_outliers(raw)
-    accepted = sorted(_dedupe_matches(filtered), key=lambda match: match.center[1])
-    filtered_ids = {id(match) for match in filtered}
-    accepted_ids = {id(match) for match in accepted}
-    return BulletSearchTrace(
-        raw=raw,
-        rejected_outliers=[match for match in raw if id(match) not in filtered_ids],
-        rejected_duplicates=[match for match in filtered if id(match) not in accepted_ids],
-        accepted=accepted,
-    )
+    if aspect_matched:
+        markers.append(LocatedMarker("aspect", 0, centers[-1]))
+    return LocatorResult(markers, reliable=True)

@@ -115,6 +115,12 @@ def _divider(panel: np.ndarray, step: int) -> tuple[int, float] | None:
     return line, brightness
 
 
+def cropped_divider(tooltip: np.ndarray) -> int | None:
+    width = tooltip.shape[1]
+    divider = _divider(tooltip[:width, :, 1], round(width / 30))
+    return divider[0] if divider else None
+
+
 def _header(green: np.ndarray, span: int, width: int, step: int, gap: int) -> tuple[int, int, int, float] | None:
     # Sample the part shared by all possible header positions, clear of the icon on the right.
     low, high = _row_extrema(green[:, span + step : 20 * step : step])

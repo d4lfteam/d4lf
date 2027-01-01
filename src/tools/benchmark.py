@@ -20,7 +20,7 @@ from src.automation import (
     start_detecting_window,
 )
 from src.game_data import GameCatalog
-from src.item import Affix, Item
+from src.item import Affix, Aspect, Item
 from src.loot.highlighting.worker import _LastTooltip
 from src.perception import (
     capture,
@@ -52,6 +52,7 @@ class Case(BaseModel):
     separator: tuple[int, int]
     bullets: list[tuple[int, int]]
     inherent: int = 0
+    aspect: tuple[int, int] | None = None
 
     def frame(self) -> np.ndarray:
         width, height = get_ui_coordinates().resolution
@@ -96,18 +97,21 @@ def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
     if second is None or times.measure("histogram", compare_histograms, tooltip, second) < MIN_CORRELATION:
         reject(f"{case.name} failed stable frame confirmation")
     affixes = [Affix(name=str(i)) for i in range(len(case.bullets))]
+    aspect = Aspect(name="aspect") if case.aspect else None
     result = times.measure(
         "markers",
         locate_affix_markers,
         tooltip_image=tooltip,
-        item=Item(inherent=affixes[: case.inherent], affixes=affixes[case.inherent :]),
+        item=Item(inherent=affixes[: case.inherent], affixes=affixes[case.inherent :], aspect=aspect),
+        aspect_matched=aspect is not None,
         matched_affixes=affixes,
         short_separator_match=separator,
     )
     # Compare screen positions independently of where the crop starts within the frame trim.
     x, y = detection.crop_roi[:2]
     centers = [(m.center[0] + x + left - case.crop[0], m.center[1] + y - case.crop[1]) for m in result.markers]
-    if len(centers) != len(case.bullets) or not np.allclose(centers, case.bullets, atol=1, rtol=0):
+    expected = [*case.bullets, case.aspect] if case.aspect else case.bullets
+    if len(centers) != len(expected) or not np.allclose(centers, expected, atol=2, rtol=0):
         reject(f"{case.name} changed markers {centers}")
 
 

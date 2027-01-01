@@ -1,14 +1,6 @@
 from . import listener as _listener
 from .capture import CAMERA
-from .geometry import (
-    BulletSearchTrace,
-    DiagnosticLocatorResult,
-    LocatedMarker,
-    LocatorDiagnostics,
-    LocatorResult,
-    locate_affix_markers,
-    locate_affix_markers_with_diagnostics,
-)
+from .geometry import LocatedMarker, LocatorDiagnostics, LocatorResult, locate_affix_markers
 from .image import compare_histograms, crop, identical
 from .listener import info as tts_info
 from .listener import items as tts_items
@@ -47,9 +39,7 @@ def is_connected() -> bool:
 
 
 __all__ = [
-    "BulletSearchTrace",
     "DescrDetection",
-    "DiagnosticLocatorResult",
     "LocatedMarker",
     "LocatorDiagnostics",
     "LocatorResult",
@@ -73,7 +63,6 @@ __all__ = [
     "is_connected",
     "latest_item_lines",
     "locate_affix_markers",
-    "locate_affix_markers_with_diagnostics",
     "match_grayscale_regions",
     "monitor_to_window",
     "parse_item_text",

@@ -19,7 +19,7 @@ def test_run_replay_rejects_invalid_inputs(replay_image, templates, threshold, m
 
 
 def test_run_replay_matches_all_templates_logs_confidence_and_saves_annotation(replay_image, mocker, caplog) -> None:
-    templates = ["rerolled_bullet_point_1", "rerolled_bullet_point_2"]
+    templates = TEMPLATES
     matches = [
         TemplateMatch(center=(40, 50), region=[30, 40, 20, 20], name=templates[0], score=0.93),
         TemplateMatch(center=(100, 120), region=[90, 110, 20, 20], name=templates[1], score=0.87),

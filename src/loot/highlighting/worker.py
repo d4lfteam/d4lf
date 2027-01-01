@@ -115,7 +115,7 @@ class _LastTooltip:
         self.frame = frame
         self.center = center
         self.strip = strip
-        self.templates = get_ui_coordinates().templates
+        self.resolution = get_ui_coordinates().resolution
         self.detection = detection
         self.markers: tuple[Item, FilterEvaluation, LocatorResult] | None = None
 
@@ -123,7 +123,7 @@ class _LastTooltip:
         return (
             self.center == center
             and self.strip == strip
-            and self.templates is get_ui_coordinates().templates
+            and self.resolution == get_ui_coordinates().resolution
             and identical(frame, self.frame)
         )
 
@@ -272,7 +272,7 @@ class HighlightingWorker:
                 if last is not None and locator_result.reliable:
                     last.markers = (item_descr, evaluation, locator_result)
             if not locator_result.reliable:
-                # Bullet templates may still be fading after the tooltip is confirmed.
+                # Bullets may still be fading after the tooltip is confirmed.
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
                 retry_detection = find_descr_with_diagnostics(
                     capture(region=presence.strip), item_center, presence.strip[0]

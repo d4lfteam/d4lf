@@ -245,7 +245,7 @@ def test_unreliable_markers_are_located_again_in_a_new_frame(overlay, mocker: Mo
         side_effect=[DescrDetection(True, first, [1, 2, 10, 10]), DescrDetection(True, second, [3, 4, 8, 8])],
     )
     _patch(mocker, "confirmation_crop", return_value=first)
-    located = LocatorResult([LocatedMarker("affix", 0, (1, 1), 1.0)], reliable=True)
+    located = LocatorResult([LocatedMarker("affix", 0, (1, 1))], reliable=True)
     locate = _patch(mocker, "locate_affix_markers", side_effect=[LocatorResult([], reliable=False), located])
     match = MatchedFilter("A", [affix], aspect_match=True)
     _patch(mocker, "Filter").return_value.should_keep.return_value = FilterResult(True, [match])
