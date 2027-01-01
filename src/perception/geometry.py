@@ -3,13 +3,17 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from src.perception.matching import SearchConfig, TemplateMatch, search
-from src.perception.tooltip import SHORT_SEPARATOR_TEMPLATES, SHORT_SEPARATOR_THRESHOLD
 from src.settings import get_ui_coordinates
 
 if TYPE_CHECKING:
     import numpy as np
 
     from src.item import Affix, Item
+
+SHORT_SEPARATOR_THRESHOLD = 0.85
+SHORT_SEPARATOR_TEMPLATES = tuple(
+    f"item_seperator_short_{rarity}" for rarity in ("legendary", "magic", "mythic", "rare")
+)
 
 _AFFIX_BULLET_TEMPLATE_REFS = [
     "affix_bullet_point_1",

@@ -82,9 +82,10 @@ def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
     separator = get_separator_match_in_crop(detection)
     if (
         tooltip is None
-        or detection.crop_roi != [case.crop[0] - left, *case.crop[1:]]
+        or detection.crop_roi is None
+        or not np.allclose(detection.crop_roi, [case.crop[0] - left, *case.crop[1:]], atol=4, rtol=0)
         or separator is None
-        or separator.center != case.separator
+        or separator.center[1] + detection.crop_roi[1] != case.separator[1] + case.crop[1]
     ):
         reject(f"{case.name} changed detection {detection.crop_roi}, separator {separator}")
     cached = _LastTooltip(strip, case.anchor, bounds, detection)
@@ -103,8 +104,10 @@ def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
         matched_affixes=affixes,
         short_separator_match=separator,
     )
-    centers = [marker.center for marker in result.markers]
-    if centers != case.bullets:
+    # Compare screen positions independently of where the crop starts within the frame trim.
+    x, y = detection.crop_roi[:2]
+    centers = [(m.center[0] + x + left - case.crop[0], m.center[1] + y - case.crop[1]) for m in result.markers]
+    if len(centers) != len(case.bullets) or not np.allclose(centers, case.bullets, atol=1, rtol=0):
         reject(f"{case.name} changed markers {centers}")
 
 

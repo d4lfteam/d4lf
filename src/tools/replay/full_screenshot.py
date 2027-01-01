@@ -62,7 +62,7 @@ def _annotate(image: np.ndarray, detection: DescrDetection, anchor: tuple[int, i
         annotated,
         "Full screenshot replay",
         [
-            (RAW_MATCH_COLOR, "Detected rarity border"),
+            (RAW_MATCH_COLOR, "Detected tooltip frame"),
             (SEPARATOR_MATCH_COLOR, "Detected short separator"),
             (BOTTOM_MATCH_COLOR, "Detected bottom edge"),
             (CROP_COLOR, "Cropped tooltip saved"),

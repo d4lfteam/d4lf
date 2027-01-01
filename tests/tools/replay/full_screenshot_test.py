@@ -39,4 +39,4 @@ def test_run_replay_annotates_a_blank_screenshot_as_a_failure(replay_image, capl
 
     assert tuple(replay_image.output("full_template_matches")[0, 0]) == (0, 0, 255)
     assert not replay_image.path.with_name("source_cropped.png").exists()
-    assert "failure_reason=missing_top_left_border" in caplog.text
+    assert "failure_reason=missing_frame" in caplog.text
