@@ -195,7 +195,7 @@ class HighlightingWorker:
                     # A view into a cached full-screen capture would keep the entire frame alive.
                     if isinstance(frame.base, np.ndarray):
                         frame = np.ascontiguousarray(frame)
-                    detection = find_descr_with_diagnostics(frame, item_center, strip[0])
+                    detection = find_descr_with_diagnostics(frame, item_center, strip[0], item_descr.rarity)
                     previous = None
                 if detection.cropped_descr is None or detection.crop_roi is None:
                     clear_done = self._overlay.clear()
@@ -206,7 +206,9 @@ class HighlightingWorker:
                 if strip != tooltip_region(item_center):
                     continue
                 second = capture(force_new=True, region=strip)
-                cropped_descr_check = confirmation_crop(frame, second, item_center, detection, strip[0])
+                cropped_descr_check = confirmation_crop(
+                    frame, second, item_center, detection, strip[0], item_descr.rarity
+                )
                 if (
                     cropped_descr_check is not None
                     and compare_histograms(detection.cropped_descr, cropped_descr_check) >= _MIN_STABLE_HISTOGRAM_SCORE
@@ -275,7 +277,7 @@ class HighlightingWorker:
                 # Bullet templates may still be fading after the tooltip is confirmed.
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
                 retry_detection = find_descr_with_diagnostics(
-                    capture(region=presence.strip), item_center, presence.strip[0]
+                    capture(region=presence.strip), item_center, presence.strip[0], item_descr.rarity
                 )
                 if retry_detection.cropped_descr is not None and retry_detection.crop_roi is not None:
                     locator_result = locate(retry_detection, retry_detection.cropped_descr)
