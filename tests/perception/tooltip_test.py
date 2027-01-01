@@ -52,12 +52,15 @@ def test_vendor_search_includes_full_magic_corner_at_1080p(rarity, mocker):
     [("distilled_fear", 16, 960, 1647), ("stygian_stone", 33, 147, 925)],
     ids=["corner lookalike in the stash tabs", "bottom edge lookalike in the stash frame"],
 )
-def test_short_material_tooltip_ignores_stash_edges(name, slot, top, bottom):
+@pytest.mark.parametrize("quick", [True, False])
+def test_short_material_tooltip_ignores_stash_edges(name, slot, top, bottom, quick, mocker):
     with game_resolution("3840x2036"):
         anchor = SlotGrid.STASH.centers()[slot]
         frame = cv2.imread(str(BASE_DIR / f"tests/assets/ui/tooltip_{name}_2036p.webp"))
         assert frame is not None
-        detection = find_descr_with_diagnostics(frame, anchor, tooltip_region(anchor)[0])
+        if not quick:
+            mocker.patch.object(tooltip, "find_header_line", return_value=None)
+        detection = find_descr_with_diagnostics(frame, anchor, tooltip_region(anchor)[0], quick=quick)
         assert detection.top_left_match is not None
         assert detection.bottom_match is not None
         assert detection.top_left_match.region[1] == pytest.approx(top, abs=2)

@@ -109,7 +109,7 @@ def drawn_at_detection(overlay, pointer, mocker: MockerFixture) -> list[list[str
     drawn: list[list[str]] = []
     _patch(mocker, "capture", return_value=np.zeros((10, 10, 4), np.uint8))
 
-    def detect(*_args):
+    def detect(*_args, **_kwargs):
         drawn.append([type(command).__name__ for command in overlay.drawn])
         raise CancellationRequestedError
 
@@ -272,10 +272,12 @@ def presence(mocker: MockerFixture):
 
 def test_pointer_departure_clears_without_another_screen_read(overlay, pointer, presence, mocker):
     center, adjacent, *_ = SlotGrid.STASH.centers()
+    overlay.worker._last = mocker.Mock()
     pointer.side_effect = [center, (center[0] + 3, center[1]), adjacent]
     clear = mocker.spy(overlay, "clear")
     overlay.worker.check_for_item_still_selected(center, presence, Event())
     clear.assert_called_once()
+    assert overlay.worker._last is None
     assert pointer.call_count == 3
     presence.is_visible.assert_not_called()
 
@@ -304,3 +306,17 @@ def test_vendor_hover_uses_tooltip_visibility_across_the_whole_row(overlay, poin
     overlay.worker.check_for_item_still_selected(center, presence, cancel)
     assert presence.is_visible.call_count == 2
     clear.assert_called_once()
+
+
+@pytest.mark.usefixtures("pointer", "cleared")
+def test_fade_probes_fall_back_to_full_search(overlay, mocker):
+    _patch(mocker, "capture", return_value=np.zeros((10, 10, 4), np.uint8))
+    detect = _patch(
+        mocker,
+        "find_descr_with_diagnostics",
+        side_effect=[DescrDetection(False), DescrDetection(False), CancellationRequestedError],
+    )
+    cancel = Event()
+    mocker.patch.object(cancel, "wait", return_value=False)
+    overlay.worker.evaluate_item_and_queue_draw(overlay.current_item, cancel)
+    assert [call.kwargs["quick"] for call in detect.call_args_list] == [True, True, False]

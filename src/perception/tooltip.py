@@ -5,17 +5,19 @@ import cv2
 import numpy as np
 
 from src.game_data import ItemRarity
+from src.perception.header import find_header_corner, find_header_line
 from src.perception.image import crop
 from src.perception.matching import SearchConfig, TemplateMatch, get_templates, search
 from src.perception.roi import get_center, intersect
 from src.settings import get_ui_coordinates
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Sequence
 
     from src.perception.roi import Rectangle
 
 ITEM_TOP_LEFT_THRESHOLD = 0.80
+HEADER_CORNER_THRESHOLD = 0.83
 ITEM_BOTTOM_EDGE_THRESHOLD = 0.54
 SAMPLED_BOTTOM_EDGE_THRESHOLD = 0.58
 SHORT_SEPARATOR_THRESHOLD = 0.85
@@ -38,6 +40,8 @@ ITEM_TOP_LEFT_TEMPLATES = (
     "item_top_left_unique",
 )
 
+# Common and set corners sit closer to the slot than their magic and rare lookalikes.
+_UNTYPED_CORNERS = ("item_top_left_common", "item_top_left_magic", "item_top_left_set")
 CORNERS_BY_RARITY = {
     rarity: tuple(name for name in ITEM_TOP_LEFT_TEMPLATES if name.startswith(f"item_top_left_{rarity.value}"))
     for rarity in ItemRarity
@@ -90,7 +94,7 @@ def confirmation_crop(
         frame.shape == second.shape
         and detection.crop_roi is not None
         and all(
-            marker is not None and np.array_equal(crop(frame, marker.region), crop(second, marker.region))
+            marker is not None and cv2.norm(crop(frame, marker.region), crop(second, marker.region), cv2.NORM_INF) == 0
             for marker in markers
         )
     ):
@@ -222,24 +226,28 @@ def _find_bottom_edge(image: np.ndarray, area: Rectangle) -> TemplateMatch | Non
     return None
 
 
-def _find_first_edge(
-    image: np.ndarray, refs: Sequence[str], areas: Iterable[Rectangle | None], threshold: float, *, candidates: int
-) -> TemplateMatch | None:
-    for area in areas:
-        if area is not None and (match := find_edge(image, refs, area, threshold, candidates=candidates)) is not None:
-            return match
-    return None
-
-
 def find_descr_with_diagnostics(
-    img: np.ndarray, anchor: tuple[int, int], left: int = 0, rarity: ItemRarity | None = None
+    img: np.ndarray, anchor: tuple[int, int], left: int = 0, rarity: ItemRarity | None = None, *, quick: bool = False
 ) -> DescrDetection:
     ui_coordinates = get_ui_coordinates()
     item_descr_width = ui_coordinates.offsets.item_descr_width
     item_descr_pad = ui_coordinates.offsets.item_descr_pad
     window_height = ui_coordinates.pos.window_dimensions[1]
 
-    match = _find_top_left(img, anchor[0] - left, _relative_search_roi(anchor), rarity)
+    relative = _relative_search_roi(anchor)
+    match = separator_match = None
+    if left and img.shape[0] == window_height:
+        origin = anchor[0] - left + relative[0]
+        separator_match = find_header_line(img, origin, SHORT_SEPARATOR_TEMPLATES[0], SHORT_SEPARATOR_THRESHOLD)
+        if separator_match is not None:
+            preferred = CORNERS_BY_RARITY[rarity] if rarity is not None else _UNTYPED_CORNERS
+            names = tuple(dict.fromkeys((*preferred, *ITEM_TOP_LEFT_TEMPLATES)))
+            match = find_header_corner(img, separator_match, names, HEADER_CORNER_THRESHOLD)
+        if quick and match is None:
+            return DescrDetection(found=False, failure_reason="missing_header")
+    if match is None:
+        separator_match = None
+        match = _find_top_left(img, anchor[0] - left, relative, rarity)
     if match is None:
         return DescrDetection(found=False, failure_reason="missing_top_left_border")
 
@@ -258,13 +266,10 @@ def find_descr_with_diagnostics(
             window_height * 550 // 2160,
         ),
     )
-    separator_match = _find_first_edge(
-        img, SHORT_SEPARATOR_TEMPLATES, (header,), SHORT_SEPARATOR_THRESHOLD, candidates=2
-    )
+    if separator_match is None and header is not None:
+        separator_match = find_edge(img, SHORT_SEPARATOR_TEMPLATES, header, SHORT_SEPARATOR_THRESHOLD, candidates=2)
     if separator_match is None:
-        separator_match = _find_first_edge(
-            img, SHORT_SEPARATOR_TEMPLATES, (roi,), SHORT_SEPARATOR_THRESHOLD, candidates=2
-        )
+        separator_match = find_edge(img, SHORT_SEPARATOR_TEMPLATES, roi, SHORT_SEPARATOR_THRESHOLD, candidates=2)
         # A short tooltip opens far below the stash tabs, whose icons can look like its corner.
         if separator_match is not None:
             match = _corner_above(img, (roi[0], match.region[1], roi[2], roi[3]), separator_match, rarity) or match
