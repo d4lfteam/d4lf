@@ -85,15 +85,19 @@ def test_read_slot_requires_matching_fresh_messages(mocker, mouse):
     publisher = inventory_module.tts_items
     slot = ItemSlot(center=(100, 200))
 
+    messages = iter(["HELM", "HELM", "HELM", "HELM WITH EXTRA TEXT", "HELM", "BOOTS", "HELM"])
+
     def move(x, y):
         if (x, y) == slot.center:
-            publisher.publish(["HELM"])
+            publisher.publish([next(messages)])
 
     mouse.move_direct.side_effect = move
     helm = Item(name="helm")
     parse = mocker.patch.object(inventory_module, "parse_item_text", return_value=helm)
     assert stash.read_slot(slot) == helm
-    assert parse.call_count == 2
+    parse.assert_called_once_with(["HELM"])
+    assert stash.read_slot(slot) == helm
+    assert parse.call_count == 3
     parse.side_effect = [helm, Item(name="boots")]
     with pytest.raises(InterruptedError):
         stash.read_slot(slot)
@@ -122,7 +126,8 @@ def test_missed_hover_retries_once_without_using_previous_item(mocker, mouse):
     stash = Stash()
     mouse.at.return_value = True
     helm = Item(name="helm")
-    wait = mocker.patch.object(stash, "_wait_for_item", side_effect=[helm, Empty, helm])
+    mocker.patch.object(inventory_module, "parse_item_text", return_value=helm)
+    wait = mocker.patch.object(stash, "_wait_for_item", side_effect=[["HELM"], Empty, ["HELM"]])
     slot = ItemSlot(center=(100, 200))
     assert stash.read_slot(slot) == helm
     assert wait.call_count == 3
