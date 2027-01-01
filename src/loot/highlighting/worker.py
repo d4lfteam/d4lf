@@ -17,6 +17,7 @@ from src.loot.highlighting.pipeline import (
     classify_filter_outcome,
     select_target_center,
 )
+from src.loot.highlighting.repeats import LastParse
 from src.perception import (
     capture,
     compare_histograms,
@@ -116,6 +117,7 @@ def slot_centers() -> tuple[np.ndarray, np.ndarray]:
 
 class HighlightingWorker:
     def __init__(self, overlay: HighlightingVisionMode) -> None:
+        self._last_parse = LastParse()
         self._overlay = overlay
         self._resolution: tuple[int, int] | None = None
         self._evaluation = _Task()
@@ -133,10 +135,11 @@ class HighlightingWorker:
     def stop(self) -> None:
         self._evaluation.stop()
         self._watcher.stop()
+        self._last_parse = LastParse()
 
     def on_tts(self, lines: list[str]) -> None:
         try:
-            item_descr = src.perception.parse_item_text(lines)
+            item_descr = self._last_parse.parse(lines)
         except Exception:
             save_diagnostic("tts_error", img=capture())
             LOGGER.exception(f"Error in TTS read_descr. {src.perception.latest_item_lines()=}")
