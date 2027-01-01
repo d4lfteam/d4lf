@@ -19,7 +19,6 @@ from src.settings.models.core import (
 )
 from src.settings.reload_groups import HOTKEY_SETTING_KEYS, LANGUAGE_SETTING_KEYS, LOG_LEVEL_SETTING_KEYS
 from src.settings.scaling import ResManager, ResManagerType
-from src.settings.types import Template
 
 
 def get_settings() -> IniConfigLoaderType:
@@ -51,7 +50,6 @@ __all__ = [
     "MoveItemsType",
     "SettingsCategory",
     "SettingsLoadError",
-    "Template",
     "UnfilteredUniquesType",
     "VisionModeType",
     "canonicalize_hotkey",

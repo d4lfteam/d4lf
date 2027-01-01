@@ -17,7 +17,7 @@ from src.item import Affix, FilterResult, Item, MatchedFilter
 from src.loot.highlighting.overlay import ClearCommand, HighlightingVisionMode, OverlayCommand
 from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
 from src.loot.highlighting.worker import CancellationRequestedError
-from src.perception import DescrDetection, LocatedMarker, LocatorResult, TemplateMatch
+from src.perception import DescrDetection, Feature, LocatedMarker, LocatorResult
 
 
 class _RecordingOverlay(HighlightingVisionMode):
@@ -152,8 +152,8 @@ def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(o
     frame = np.zeros((100, 100, 3), dtype=np.uint8)
     detection = DescrDetection(
         found=True,
-        top_left_match=TemplateMatch(center=(5, 5), name="border", region=[0, 0, 10, 10], score=1.0),
-        separator_match=TemplateMatch(center=(10, 20), name="separator", region=[0, 18, 20, 4], score=1.0),
+        top_left_match=Feature(center=(5, 5), name="border", region=[0, 0, 10, 10]),
+        separator_match=Feature(center=(10, 20), name="separator", region=[0, 18, 20, 4]),
     )
     strip = (320, 0, 100, 100)
     _patch(mocker, "tooltip_region", return_value=strip)

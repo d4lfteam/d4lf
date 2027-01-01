@@ -28,12 +28,3 @@ def test_resolution_scales_the_window_and_offsets_ultrawide_corners(resolution, 
     transform = _ResTransformer(resolution)
     for pixel, expected in zip(_PIXELS, corners, strict=True):
         np.testing.assert_array_equal(transform._transform_array(pixel), expected)
-
-
-def test_templates() -> None:
-    templates = ResManager().templates
-    assert {"stash_menu_icon", "stash_menu_icon_medium"} <= templates.keys()
-    for template in templates.values():
-        assert template.img_bgr is not None
-        assert template.img_gray is not None
-        assert template.img_gray.shape == template.img_bgr.shape[:2]

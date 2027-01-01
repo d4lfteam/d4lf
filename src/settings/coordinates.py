@@ -1,14 +1,6 @@
-import logging
-from functools import lru_cache
-
-import cv2
 import numpy as np
 
-from src.settings.constants import BASE_DIR
 from src.settings.models.ui import UiOffsetsModel, UiPosModel, UiRoiModel
-from src.settings.types import Template
-
-LOGGER = logging.getLogger("d4lf")
 
 POSITIONS = (
     (3840, 2160),
@@ -48,20 +40,8 @@ POSITIONS = (
         slots_3x11=np.array([2536, 1444, 1214, 486]),
         slots_5x10=np.array([92, 538, 1224, 972]),
         sort_icon=np.array([2440, 1332, 126, 124]),
-        stash_menu_icon=np.array([592, 144, 218, 96]),
+        stash_sort_icon=np.array([107, 412, 126, 124]),
         tab_slots_6=np.array([300, 284, 800, 102]),
         tab_slots_7=np.array([240, 292, 930, 106]),
     ),
 )
-
-
-@lru_cache
-def load_templates() -> dict[str, Template]:
-    result = {}
-    for template in (BASE_DIR / "assets/templates").rglob("*.png"):
-        template_img = cv2.imread(str(template), cv2.IMREAD_UNCHANGED)
-        if template_img is None:
-            LOGGER.error(f"Could not load image: {template}")
-            continue
-        result[template.stem.lower()] = Template.from_image(template_img, name=template.stem.lower())
-    return result

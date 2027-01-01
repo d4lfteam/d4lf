@@ -5,13 +5,12 @@ from .image import compare_histograms, crop, identical
 from .listener import info as tts_info
 from .listener import items as tts_items
 from .listener import start_connection
-from .matching import SearchConfig, SearchResult, TemplateMatch, search
 from .parser import parse_item_text
 from .polling import run_until_condition
 from .roi import get_center, to_grid
 from .screenshot import save_diagnostic
 from .text import clean_str, closest_match, correct_name
-from .tooltip import DescrDetection, confirmation_crop, find_descr_with_diagnostics, tooltip_region
+from .tooltip import DescrDetection, Feature, confirmation_crop, find_descr_with_diagnostics, tooltip_region
 
 capture = CAMERA.grab
 prepare_capture = CAMERA.prepare
@@ -34,11 +33,9 @@ def is_connected() -> bool:
 
 __all__ = [
     "DescrDetection",
+    "Feature",
     "LocatedMarker",
     "LocatorResult",
-    "SearchConfig",
-    "SearchResult",
-    "TemplateMatch",
     "TooltipRows",
     "abs_window_to_monitor",
     "capture",
@@ -63,7 +60,6 @@ __all__ = [
     "reset_window_position",
     "run_until_condition",
     "save_diagnostic",
-    "search",
     "start_connection",
     "to_grid",
     "tooltip_region",

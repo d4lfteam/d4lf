@@ -5,7 +5,6 @@ import cv2
 import numpy as np
 
 from src.perception.image import crop, identical
-from src.perception.matching import TemplateMatch
 from src.perception.roi import get_center, intersect
 from src.settings import get_ui_coordinates
 
@@ -22,14 +21,21 @@ DIVIDER_BRIGHTNESS = 88
 MIN_CALIBRATION_STEP = 10
 
 
+@dataclass
+class Feature:
+    center: tuple[int, int]
+    name: str
+    region: list[int]
+
+
 @dataclass(frozen=True)
 class DescrDetection:
     found: bool
     cropped_descr: np.ndarray | None = None
     crop_roi: list[int] | None = None
-    top_left_match: TemplateMatch | None = None
-    separator_match: TemplateMatch | None = None
-    bottom_match: TemplateMatch | None = None
+    top_left_match: Feature | None = None
+    separator_match: Feature | None = None
+    bottom_match: Feature | None = None
     failure_reason: str | None = None
 
 
@@ -67,9 +73,9 @@ def confirmation_crop(
     return find_descr_with_diagnostics(second, anchor, left=left).cropped_descr
 
 
-def _feature(name: str, x: int, y: int, width: int, height: int) -> TemplateMatch:
+def _feature(name: str, x: int, y: int, width: int, height: int) -> Feature:
     region = (x, y, width, height)
-    return TemplateMatch(get_center(region), name, list(region))
+    return Feature(get_center(region), name, list(region))
 
 
 def _row_extrema(samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
