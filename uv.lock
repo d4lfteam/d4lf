@@ -218,6 +218,7 @@ wheels = [
 name = "d4lf"
 source = { editable = "." }
 dependencies = [
+    { name = "d4lf-pixels" },
     { name = "httpx2" },
     { name = "lxml" },
     { name = "numpy" },
@@ -251,6 +252,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "d4lf-pixels", directory = "native" },
     { name = "httpx2" },
     { name = "lxml" },
     { name = "numpy" },
@@ -281,6 +283,11 @@ dev = [
     { name = "types-pywin32" },
     { name = "typing-extensions" },
 ]
+
+[[package]]
+name = "d4lf-pixels"
+version = "0.1.0"
+source = { directory = "native" }
 
 [[package]]
 name = "evdev"

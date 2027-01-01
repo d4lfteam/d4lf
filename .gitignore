@@ -25,6 +25,7 @@ assets/last_update
 build/
 coverage.xml
 d4lf_*
+!/native/d4lf_pixels/
 dist/
 downloaded_files/
 generated/
@@ -34,3 +35,4 @@ main.build/
 main.dist/
 main.onefile-build/
 venv
+/native/d4lf_pixels/_pixels.c

@@ -1,0 +1,3 @@
+import numpy as np
+
+def brightness(image: np.ndarray, boxes: np.ndarray) -> np.ndarray: ...

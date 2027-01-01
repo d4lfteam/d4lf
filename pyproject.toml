@@ -2,6 +2,7 @@
 name = "d4lf"
 requires-python = ">=3.15"
 dependencies = [
+  "d4lf-pixels",
   "httpx2",
   "lxml",
   "numpy",
@@ -113,3 +114,6 @@ python-version = "3.15"
 
 [tool.ty.rules]
 all = "error"
+
+[tool.uv.sources]
+d4lf-pixels = { path = "native" }

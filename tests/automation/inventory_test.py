@@ -1,9 +1,10 @@
 import cv2
 import numpy as np
 import pytest
+from d4lf_pixels import brightness
 
 from src.automation import CharInventory, Stash
-from src.automation.inventory import ItemSlot, TransferGrid, _brightness
+from src.automation.inventory import ItemSlot, TransferGrid, _interiors
 from src.perception import crop
 from src.settings import BASE_DIR
 from src.tools.replay.common import game_resolution
@@ -17,11 +18,26 @@ def _read(name: str) -> np.ndarray:
     return image
 
 
-@pytest.mark.parametrize("scale", [1, 2])
-def test_strip_brightness_matches_full_conversion_including_last_strip(scale):
+@pytest.mark.parametrize("channels", [3, 4])
+def test_slot_statistics_match_hsv_for_padded_readonly_frames(channels):
     grid = _read("stash_grid_1080p.webp")
-    bgra = cv2.cvtColor(cv2.resize(grid, None, fx=scale, fy=scale), cv2.COLOR_BGR2BGRA)
-    assert np.array_equal(_brightness(bgra), cv2.cvtColor(bgra, cv2.COLOR_BGR2HSV)[:, :, 2])
+    if channels == 4:
+        grid = cv2.cvtColor(grid, cv2.COLOR_BGR2BGRA)
+    with game_resolution("1920x1080"):
+        slots = Stash().grid
+        x, y, _, _ = slots.bounds()
+        boxes = _interiors(slots.rectangles(), x, y)
+        padded = cv2.copyMakeBorder(grid, 0, 0, 0, 7, cv2.BORDER_CONSTANT)[:, : grid.shape[1]]
+        padded.flags.writeable = False
+        value = cv2.cvtColor(padded, cv2.COLOR_BGR2HSV)[:, :, 2]
+        expected = [(area.sum(), area.max()) for box in boxes if (area := crop(value, box.tolist())).size]
+        np.testing.assert_array_equal(brightness(padded, boxes), expected)
+
+
+@pytest.mark.parametrize("box", [[-1, 0, 1, 1], [0, 0, 2, 1], [0, 0, 1, 0]])
+def test_brightness_rejects_invalid_interiors(box):
+    with pytest.raises(ValueError, match="Invalid slot"):
+        brightness(np.zeros((1, 1, 4), np.uint8), np.array([box], np.int32))
 
 
 @pytest.mark.parametrize(("name", "count"), [("inventory_2036p.webp", 3), ("inventory_keys_2036p.webp", 22)])

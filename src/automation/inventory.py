@@ -1,5 +1,4 @@
 import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
 from functools import lru_cache
@@ -8,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
+from d4lf_pixels import brightness
 
 from src.automation.mouse import Mouse
 from src.automation.sort_button import has_sort_button
@@ -38,9 +38,6 @@ JUNK_MIN_CONTRAST = 70
 JUNK_MAX_CHANNEL_SPREAD = 30
 JUNK_MIN_ROWS = 9
 EMPTY_INTERIOR_MAX = 35
-STRIP_HEIGHT = 90
-PARALLEL_GRID_PIXELS = 1_000_000
-_BRIGHTNESS_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="Brightness")
 
 
 def named_region(name: str) -> tuple[int, int, int, int]:
@@ -95,11 +92,14 @@ class Inventory:
         previous: np.ndarray | None = None,
         empty_centers: Collection[tuple[int, int]] = (),
     ) -> tuple[list[ItemSlot], list[ItemSlot]]:
-        x, y, _, _ = self.grid.bounds()
-        values = _brightness(grid)
+        bounds = self.grid.bounds()
+        x, y, _, _ = bounds
+        rectangles = to_grid(bounds, *self.grid.value)
+        boxes = _interiors(rectangles, x, y)
+        stats = brightness(grid, boxes)
         fx, fy, fw, fh = named_region("rel_fav_flag")
         slots: list[tuple[ItemSlot, bool]] = []
-        for rect in self.grid.rectangles():
+        for rect, box, (total, peak) in zip(rectangles, boxes, stats, strict=True):
             sx, sy, sw, sh = rect
             local = (sx - x, sy - y, sw, sh)
             slot = ItemSlot(center=get_center(rect))
@@ -107,16 +107,12 @@ class Inventory:
             if previous is not None and slot.center in empty_centers and identical(region, crop(previous, local)):
                 slots.append((slot, False))
                 continue
-            value = crop(values, local)
             slot.is_fav = _has_favorite_flag(region, fx, fy, fw, fh)
-            # Leave out the hover outline, which brightens empty slots.
-            inset = sw // 8
-            interior = value[inset:-inset, inset:-inset]
-            brightness = cv2.mean(interior)[0]
-            occupied = slot.is_fav or brightness > EMPTY_INTERIOR_MAX
+            area = int(box[2]) * int(box[3])
+            occupied = slot.is_fav or int(total) > EMPTY_INTERIOR_MAX * area
             slots.append((slot, occupied))
-            if not slot.is_fav and brightness < JUNK_MAX_INTERIOR and not (capacity_only and occupied):
-                slot.is_junk = cv2.minMaxLoc(interior)[1] > JUNK_MIN_CONTRAST and _has_junk_mark(region)
+            if not slot.is_fav and int(total) < JUNK_MAX_INTERIOR * area and not (capacity_only and occupied):
+                slot.is_junk = int(peak) > JUNK_MIN_CONTRAST and _has_junk_mark(region)
         return (
             [slot for slot, occupied in slots if occupied or slot.is_junk],
             [slot for slot, occupied in slots if not occupied and not slot.is_junk],
@@ -230,21 +226,13 @@ def _peak_blue_excess(pixels: np.ndarray, *, axis: int) -> float:
     return float(excess.mean(axis=axis).max())
 
 
-def _brightness(grid: np.ndarray) -> np.ndarray:
-    values = np.empty(grid.shape[:2], np.uint8)
-
-    def convert(start: int) -> None:
-        for y in range(start, min(start + 2 * STRIP_HEIGHT, len(grid)), STRIP_HEIGHT):
-            strip = grid[y : y + STRIP_HEIGHT]
-            cv2.extractChannel(cv2.cvtColor(strip, cv2.COLOR_BGR2HSV), 2, values[y : y + STRIP_HEIGHT])
-
-    starts = range(0, len(grid), 2 * STRIP_HEIGHT)
-    if values.size >= PARALLEL_GRID_PIXELS:
-        list(_BRIGHTNESS_POOL.map(convert, starts))
-    else:
-        for start in starts:
-            convert(start)
-    return values
+def _interiors(rectangles: list[tuple[int, int, int, int]], x: int, y: int) -> np.ndarray:
+    boxes = np.empty((len(rectangles), 4), dtype=np.int32)
+    for i, (sx, sy, sw, sh) in enumerate(rectangles):
+        # Leave out the hover outline, which brightens empty slots.
+        inset = sw // 8
+        boxes[i] = sx - x + inset, sy - y + inset, sw - 2 * inset, sh - 2 * inset
+    return boxes
 
 
 class TransferGrid:

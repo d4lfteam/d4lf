@@ -337,7 +337,9 @@ GlobalUniques:
 
 ## Development
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and [prek](https://prek.j178.dev/), then:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), [prek](https://prek.j178.dev/) and a C compiler.
+On Windows, install Visual Studio Build Tools with MSVC C++ and the Windows 11 SDK. The first sync compiles
+the pixel routines in `native/`. Downloaded releases include the compiled module.
 
 ```bash
 git clone https://github.com/d4lfteam/d4lf
@@ -347,8 +349,7 @@ uv run python -m src.main
 ```
 
 On macOS/Linux the app starts in GUI-only mode: settings and profiles work, but TTS, window detection, overlays,
-hotkeys, and automation are disabled. If installation asks for Visual Studio, install the Build Tools with "MSVC C++"
-and "Windows 11 SDK".
+hotkeys, and automation are disabled.
 
 See [AGENTS.md](AGENTS.md) for the code layout and conventions, and the
 [game data guide](assets/lang/enUS/How%20to%20add%20to%20these%20files.md) for catalog updates.

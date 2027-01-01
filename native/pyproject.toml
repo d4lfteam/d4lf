@@ -1,0 +1,18 @@
+[project]
+name = "d4lf-pixels"
+version = "0.1.0"
+requires-python = ">=3.15"
+
+[build-system]
+requires = ["cython>=3.2", "setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["d4lf_pixels"]
+ext-modules = [{ name = "d4lf_pixels._pixels", sources = ["d4lf_pixels/_pixels.pyx"] }]
+
+[tool.setuptools.package-data]
+d4lf_pixels = ["*.pyi", "py.typed"]
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "d4lf_pixels/*.pyx" }, { file = "d4lf_pixels/*.py" }, { file = "d4lf_pixels/*.pyi" }]
