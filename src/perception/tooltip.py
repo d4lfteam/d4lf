@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 import cv2
 import numpy as np
 
+from src.game_data import ItemRarity
 from src.perception.image import crop
 from src.perception.matching import SearchConfig, TemplateMatch, get_templates, search
 from src.perception.roi import get_center, intersect
@@ -36,6 +37,11 @@ ITEM_TOP_LEFT_TEMPLATES = (
     "item_top_left_set",
     "item_top_left_unique",
 )
+
+CORNERS_BY_RARITY = {
+    rarity: tuple(name for name in ITEM_TOP_LEFT_TEMPLATES if name.startswith(f"item_top_left_{rarity.value}"))
+    for rarity in ItemRarity
+}
 
 
 @dataclass(frozen=True)
@@ -72,7 +78,12 @@ def tooltip_region(anchor: tuple[int, int]) -> tuple[int, int, int, int]:
 
 
 def confirmation_crop(
-    frame: np.ndarray, second: np.ndarray, anchor: tuple[int, int], detection: DescrDetection, left: int = 0
+    frame: np.ndarray,
+    second: np.ndarray,
+    anchor: tuple[int, int],
+    detection: DescrDetection,
+    left: int = 0,
+    rarity: ItemRarity | None = None,
 ) -> np.ndarray | None:
     markers = (detection.top_left_match, detection.separator_match, detection.bottom_match)
     if (
@@ -84,10 +95,19 @@ def confirmation_crop(
         )
     ):
         return crop(second, detection.crop_roi)
-    return find_descr_with_diagnostics(second, anchor, left=left).cropped_descr
+    return find_descr_with_diagnostics(second, anchor, left=left, rarity=rarity).cropped_descr
 
 
-def _find_top_left(img: np.ndarray, anchor_x: int, relative_roi: Rectangle) -> TemplateMatch | None:
+def _corners(img: np.ndarray, area: Rectangle, rarity: ItemRarity | None) -> list[TemplateMatch]:
+    config = SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=area, mode="all")
+    if rarity is not None and (matches := search(CORNERS_BY_RARITY[rarity], img, config).matches):
+        return matches
+    return search(ITEM_TOP_LEFT_TEMPLATES, img, config).matches
+
+
+def _find_top_left(
+    img: np.ndarray, anchor_x: int, relative_roi: Rectangle, rarity: ItemRarity | None
+) -> TemplateMatch | None:
     window_width, window_height = get_ui_coordinates().pos.window_dimensions
     x, y, width, height = relative_roi
     roi = intersect((x + anchor_x, y, width, height), (0, 0, window_width, window_height))
@@ -99,18 +119,17 @@ def _find_top_left(img: np.ndarray, anchor_x: int, relative_roi: Rectangle) -> T
     for area in (intersect(roi, icon), intersect(roi, band), roi):
         if area is None:
             continue
-        config = SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=area, mode="all")
-        if result := search(ITEM_TOP_LEFT_TEMPLATES, img, config).matches:
+        if result := _corners(img, area, rarity):
             return _choose_best_match(result, anchor_x)
     return None
 
 
-def _corner_above(img: np.ndarray, roi: Rectangle, separator: TemplateMatch) -> TemplateMatch | None:
+def _corner_above(
+    img: np.ndarray, roi: Rectangle, separator: TemplateMatch, rarity: ItemRarity | None
+) -> TemplateMatch | None:
     x, y, width, _ = roi
     area = (max(0, x), y, width, separator.region[1] - y)
-    matches = search(
-        ITEM_TOP_LEFT_TEMPLATES, img, SearchConfig(threshold=ITEM_TOP_LEFT_THRESHOLD, roi=area, mode="all")
-    ).matches
+    matches = _corners(img, area, rarity)
     if not matches:
         return None
     lowest = max(match.center[1] for match in matches)
@@ -185,7 +204,9 @@ def _find_bottom_edge(image: np.ndarray, area: Rectangle) -> TemplateMatch | Non
         return None
     # The edge is a long horizontal line, so a few columns locate its row.
     step = max(1, get_ui_coordinates().pos.window_dimensions[1] // 135)
-    sampled = cv2.cvtColor(np.ascontiguousarray(column[:, ::step]), cv2.COLOR_BGR2GRAY)
+    # Copying whole pixels is several times faster than copying their channels one by one.
+    samples = np.ascontiguousarray(column[:, ::step].view(f"V{column.shape[2]}")).view(np.uint8)
+    sampled = cv2.cvtColor(samples, cv2.COLOR_BGR2GRAY)
     scores = cv2.matchTemplate(sampled, np.ascontiguousarray(pixels[:, ::step]), cv2.TM_CCOEFF_NORMED).max(axis=1)
     # The frame of the stash below a short tooltip can look like a bottom edge, so take the first one.
     row = 0
@@ -210,13 +231,15 @@ def _find_first_edge(
     return None
 
 
-def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int], left: int = 0) -> DescrDetection:
+def find_descr_with_diagnostics(
+    img: np.ndarray, anchor: tuple[int, int], left: int = 0, rarity: ItemRarity | None = None
+) -> DescrDetection:
     ui_coordinates = get_ui_coordinates()
     item_descr_width = ui_coordinates.offsets.item_descr_width
     item_descr_pad = ui_coordinates.offsets.item_descr_pad
     window_height = ui_coordinates.pos.window_dimensions[1]
 
-    match = _find_top_left(img, anchor[0] - left, _relative_search_roi(anchor))
+    match = _find_top_left(img, anchor[0] - left, _relative_search_roi(anchor), rarity)
     if match is None:
         return DescrDetection(found=False, failure_reason="missing_top_left_border")
 
@@ -244,7 +267,7 @@ def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int], left: 
         )
         # A short tooltip opens far below the stash tabs, whose icons can look like its corner.
         if separator_match is not None:
-            match = _corner_above(img, (roi[0], match.region[1], roi[2], roi[3]), separator_match) or match
+            match = _corner_above(img, (roi[0], match.region[1], roi[2], roi[3]), separator_match, rarity) or match
     if separator_match is None:
         return DescrDetection(found=False, top_left_match=match, failure_reason="missing_separator")
 

@@ -12,6 +12,8 @@ def crop(img: np.ndarray, roi: tuple[int, int, int, int] | list[int]) -> np.ndar
 
 
 def compare_histograms(image_a: np.ndarray, image_b: np.ndarray) -> float:
+    if image_a.shape == image_b.shape and cv2.norm(image_a, image_b, cv2.NORM_INF) == 0:
+        return 1.0
     hist_a = cv2.calcHist([image_a], [0], None, [256], [0, 256])
     hist_b = cv2.calcHist([image_b], [0], None, [256], [0, 256])
     return cv2.compareHist(hist_a, hist_b, cv2.HISTCMP_CORREL)

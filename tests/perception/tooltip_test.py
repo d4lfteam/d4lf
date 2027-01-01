@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from src.automation import SlotGrid
+from src.game_data import ItemRarity
 from src.perception import tooltip
 from src.perception.matching import SearchResult, TemplateMatch
 from src.perception.tooltip import (
@@ -25,7 +26,8 @@ def _make_match(
     return TemplateMatch(center=center, name=name, region=region or [*center, 1, 1], score=score)
 
 
-def test_vendor_search_includes_full_magic_corner_at_1080p():
+@pytest.mark.parametrize("rarity", [ItemRarity.Magic, ItemRarity.Legendary], ids=["matching family", "fallback"])
+def test_vendor_search_includes_full_magic_corner_at_1080p(rarity, mocker):
     with game_resolution("1920x1080"):
         anchor = SlotGrid.VENDOR.centers()[2]
         left, _, width, height = tooltip_region(anchor)
@@ -37,7 +39,9 @@ def test_vendor_search_includes_full_magic_corner_at_1080p():
         # The weapons vendor's third offer placed the corner here in a 1080p capture.
         x, y = 667 - left, 174
         frame[y : y + h, x : x + w, :3] = pixels
-        corner = find_descr_with_diagnostics(frame, anchor, left).top_left_match
+        search = mocker.spy(tooltip, "search")
+        corner = find_descr_with_diagnostics(frame, anchor, left, rarity).top_left_match
+        assert search.call_args_list[0].args[0] == tooltip.CORNERS_BY_RARITY[rarity]
         assert corner is not None
         assert corner.name == name
         assert corner.region == [x, y, w, h]
@@ -127,8 +131,8 @@ def test_confirmation_reads_new_pixels_and_redetects_changed_border(mocker) -> N
     assert np.shares_memory(result, second)
     detect.assert_not_called()
     second[90, 90] = 255
-    assert confirmation_crop(old, second, (300, 200), detection, 100) is None
-    detect.assert_called_once_with(second, (300, 200), left=100)
+    assert confirmation_crop(old, second, (300, 200), detection, 100, ItemRarity.Rare) is None
+    detect.assert_called_once_with(second, (300, 200), left=100, rarity=ItemRarity.Rare)
 
 
 @pytest.mark.parametrize("resolution", ["1920x1080", "2560x1440", "3840x2160"])
