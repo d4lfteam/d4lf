@@ -154,23 +154,31 @@ def replay_stash(rounds: int, times: Timings) -> None:
 
 
 def replay_inventory(rounds: int, times: Timings) -> None:
-    for path in sorted(UI_ASSETS.glob("char_inv_open_*.png")):
-        frame = read(path)
-        height, width = frame.shape[:2]
+    screen = read(UI_ASSETS / "inventory_2036p.webp")
+    for width, height in ((1280, 720), (1920, 1080), (2560, 1440), (3440, 1440), (5120, 1440), (3840, 2160)):
         resolution = f"{width}x{height}"
         with game_resolution(resolution):
             inventory = CharInventory()
+            frame = inventory_frame(screen, width, height)
             for sample in times.rounds(rounds):
                 if not sample.measure(f"inventory_open_{resolution}", inventory.is_open, frame.copy()):
                     reject(f"Inventory not found at {resolution}")
-    with game_resolution("1920x1080"):
+    with game_resolution("3840x2036"):
         inventory = CharInventory()
-        for suffix, expected in (("", (13, 2, 7)), ("_2", (31, 18, 3))):
-            frame = read(UI_ASSETS / f"char_inventory_fav_junk_1080p{suffix}.png")
+        keys = read(UI_ASSETS / "inventory_keys_2036p.webp")
+        for frame, expected in ((screen, (3, 0, 3)), (keys, (22, 3, 0))):
             for sample in times.rounds(rounds):
                 slots, _ = sample.measure("inventory_markings", inventory.get_item_slots, frame)
                 if (len(slots), sum(s.is_junk for s in slots), sum(s.is_fav for s in slots)) != expected:
                     reject(f"Incorrect inventory markings for {expected}")
+
+
+def inventory_frame(screen: np.ndarray, width: int, height: int) -> np.ndarray:
+    # The inventory stays against the right edge of the playable area, inside any black bars.
+    scale = height / screen.shape[0]
+    panel = cv2.resize(screen[:, screen.shape[1] // 2 :], None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    right = width - max(0, width - 3 * height) // 2
+    return cv2.copyMakeBorder(panel, 0, 0, right - panel.shape[1], width - right, cv2.BORDER_CONSTANT)
 
 
 def run(rounds: int) -> Timings:
@@ -181,7 +189,7 @@ def run(rounds: int) -> Timings:
         for sample in times.rounds(rounds):
             replay(case, frame, sample)
     inventory = CharInventory()
-    screen = read_bgra("char_inv_open_2160p.png")
+    screen = inventory_frame(read_bgra("inventory_2036p.webp"), 3840, 2160)
     catalog = GameCatalog().affix_dict
     labels = [label if i % 4 else label + "x" for i, label in enumerate(list(catalog.values())[::10])]
     for sample in times.rounds(rounds):

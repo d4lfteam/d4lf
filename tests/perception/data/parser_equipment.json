@@ -3,73 +3,77 @@
         "expected": {
             "affixes": [
                 {
-                    "max_value": 340.0,
-                    "min_value": 305.0,
-                    "name": "maximum_life",
-                    "text": "+305 Maximum Life [305 - 340]",
+                    "max_value": 121.0,
+                    "min_value": 100.0,
+                    "name": "strength",
+                    "text": "+118 Strength +[100 - 121] (-69)",
                     "type": 3,
-                    "value": 305.0
+                    "value": 118.0
                 },
                 {
-                    "max_value": 125.0,
-                    "min_value": 98.0,
-                    "name": "damage_for_seconds_after_picking_up_a_blood_orb",
-                    "text": "+125.0% Damage for 4 Seconds After Picking Up a Blood Orb [98.0 - 125.0]%[4]",
+                    "max_value": 400.0,
+                    "min_value": 325.0,
+                    "name": "resistance_to_all_elements",
+                    "text": "+386 Resistance to All Elements [325 - 400] (+386)",
                     "type": 3,
-                    "value": 125.0
+                    "value": 386.0
                 },
                 {
-                    "max_value": 12.0,
-                    "min_value": 8.0,
-                    "name": "blood_orbs_restore_essence",
-                    "text": "Blood Orbs Restore +9 Essence [8 - 12]",
+                    "max_value": 8.0,
+                    "min_value": 7.0,
+                    "name": "dodge_chance",
+                    "text": "7.0% Dodge Chance [7.0 - 8.0]% (+7.0%)",
                     "type": 3,
-                    "value": 9.0
+                    "value": 7.0
                 },
                 {
                     "max_value": 3.0,
                     "min_value": 2.0,
-                    "name": "to_bone_spirit",
-                    "text": "+3 to Bone Spirit [2 - 3]",
+                    "name": "to_lunging_strike",
+                    "text": "+3 to Lunging Strike [2 - 3] (+3)",
                     "type": 3,
                     "value": 3.0
                 }
             ],
             "aspect": {
-                "max_value": 3.0,
-                "min_value": 10.0,
-                "name": "blood_artisans_cuirass",
-                "text": "When you pick up 5 [10 - 3] Blood Orbs, a free Bone Spirit is spawned, dealing bonus damage based on your current Life percent.",
-                "value": 5.0
+                "max_value": 20.0,
+                "min_value": 15.0,
+                "name": "tibaults_will",
+                "text": "You deal 18%[x] [15 - 20]% increased damage and gain 25 Primary Resource Regeneration while Unstoppable and for 5 seconds after.",
+                "value": 18.0
             },
             "codex_upgrade": false,
             "cosmetic_upgrade": false,
             "inherent": [],
-            "is_ancestral": false,
+            "is_ancestral": true,
             "is_in_shop": false,
-            "item_type": "chest armor",
-            "name": "blood_artisans_cuirass",
-            "original_name": "BLOOD ARTISANS CUIRASS",
-            "power": 750,
+            "item_type": "pants",
+            "name": "tibaults_will",
+            "original_name": "TIBAULTS WILL",
+            "power": 900,
             "rarity": "unique",
             "seasonal_attribute": null,
             "set": null
         },
         "input": [
-            "BLOOD ARTISANS CUIRASS",
-            "Unique Chest Armor",
-            "750 Item Power",
-            "210 Armor",
-            "+305 Maximum Life [305 - 340]",
-            "+125.0% Damage for 4 Seconds After Picking Up a Blood Orb [98.0 - 125.0]%[4]",
-            "Blood Orbs Restore +9 Essence [8 - 12]",
-            "+3 to Bone Spirit [2 - 3]",
-            "When you pick up 5 [10 - 3] Blood Orbs, a free Bone Spirit is spawned, dealing bonus damage based on your current Life percent.",
-            "Empty Socket",
-            "The infamous Necromancer Gaza-Thuls mastery over blood magic was indisputable. Many suspect that upon his death, his skin was used to fashion this eldritch armor.. - Barretts Book of Implements",
-            "Requires Level 60Necromancer. Only. Unique Equipped",
-            "Sell Value: 184,341 Gold",
-            "Durability: 100/100",
+            "TIBAULTS WILL",
+            "Ancestral Unique Pants",
+            "900 Item Power",
+            "2,004 Armor (-16.5% Toughness)",
+            "+118 Strength +[100 - 121] (-69)",
+            "+386 Resistance to All Elements [325 - 400] (+386)",
+            "7.0% Dodge Chance [7.0 - 8.0]% (+7.0%)",
+            "+3 to Lunging Strike [2 - 3] (+3)",
+            "You deal 18%[x] [15 - 20]% increased damage and gain 25 Primary Resource Regeneration while Unstoppable and for 5 seconds after.",
+            "Properties lost when equipped:",
+            "+3,428 Physical Resistance",
+            "+2,641 Armor",
+            "+3,311 Maximum Life",
+            "Socket (2)",
+            "The younger apprentices think wearing heavy plate in the swamps is foolish. They fail to understand that our armor is our legacy, and without it we are nothing.. - Crusader Pembroke",
+            "Requires Level 70. Unique Equipped",
+            "Sell Value: 97,604 Gold",
+            "Durability: 100/100. Tempers: 3/3",
             "Right mouse button"
         ]
     },
@@ -77,44 +81,44 @@
         "expected": {
             "affixes": [
                 {
-                    "max_value": 180.0,
-                    "min_value": 150.0,
-                    "name": "willpower",
-                    "text": "+180 Willpower +[150 - 180]",
+                    "max_value": 12.0,
+                    "min_value": 12.0,
+                    "name": "all_stats",
+                    "text": "+12.0% All Stats [12.0]% (+12.0%)",
                     "type": 3,
-                    "value": 180.0
+                    "value": 12.0
                 },
                 {
-                    "max_value": 1225.0,
-                    "min_value": 981.0,
-                    "name": "armor",
-                    "text": "+1,225 Armor [981 - 1,225]",
+                    "max_value": 15.0,
+                    "min_value": 15.0,
+                    "name": "lucky_hit_chance",
+                    "text": "+15.0% Lucky Hit Chance [15.0]% (+15.0%)",
                     "type": 3,
-                    "value": 1225.0
+                    "value": 15.0
                 },
                 {
-                    "max_value": 10.0,
-                    "min_value": 8.0,
-                    "name": "attack_speed",
-                    "text": "+10.0% Attack Speed [8.0 - 10.0]%",
+                    "max_value": 25.0,
+                    "min_value": 25.0,
+                    "name": "movement_speed",
+                    "text": "+25% Movement Speed [25]% (+25%)",
                     "type": 3,
-                    "value": 10.0
+                    "value": 25.0
                 },
                 {
-                    "max_value": 24.0,
-                    "min_value": 14.0,
-                    "name": "shadow_damage_multiplier",
-                    "text": "x24% Shadow Damage Multiplier [14 - 24]%",
+                    "max_value": 20.0,
+                    "min_value": 20.0,
+                    "name": "resource_generation",
+                    "text": "20.0% Resource Generation [20.0]% (+20.0%)",
                     "type": 3,
-                    "value": 24.0
+                    "value": 20.0
                 }
             ],
             "aspect": {
                 "max_value": null,
                 "min_value": null,
-                "name": "blood-mad_idol",
-                "text": "You are always Berserking but take 200%[x] increased damage as Burning over 8 seconds. While Burning, Berserking grants an additional 195%[x] [156 - 195]% increased damage.",
-                "value": 200.0
+                "name": "melted_heart_of_selig",
+                "text": "Damage is dealt to your Primary Resource before Life and damage taken this way is drastically reduced.. Your Primary Resource is doubled but Maximum Life is reduced by 75%.",
+                "value": 75.0
             },
             "codex_upgrade": false,
             "cosmetic_upgrade": false,
@@ -122,27 +126,36 @@
             "is_ancestral": true,
             "is_in_shop": false,
             "item_type": "amulet",
-            "name": "blood-mad_idol",
-            "original_name": "BLOOD-MAD IDOL",
+            "name": "melted_heart_of_selig",
+            "original_name": "MELTED HEART OF SELIG",
             "power": 900,
             "rarity": "mythic",
             "seasonal_attribute": null,
             "set": null
         },
         "input": [
-            "BLOOD-MAD IDOL",
-            "Ancestral Mythic Unique Amulet",
+            "MELTED HEART OF SELIG",
+            "Ancestral Mythic Amulet",
             "900 Item Power",
-            "230 All Resist (-7.4% Toughness)",
-            "+180 Willpower +[150 - 180]",
-            "+1,225 Armor [981 - 1,225]",
-            "+10.0% Attack Speed [8.0 - 10.0]%",
-            "x24% Shadow Damage Multiplier [14 - 24]%",
-            "You are always Berserking but take 200%[x] increased damage as Burning over 8 seconds. While Burning, Berserking grants an additional 195%[x] [156 - 195]% increased damage.",
-            "The relic was fashioned for the broken-hearted and the battle-mad, for those whose rage has nowhere left to dwell. - Notes from Sister Octavia on the Burnt Knights",
+            "230 All Resist (-18.8% Toughness)",
+            "+12.0% All Stats [12.0]% (+12.0%)",
+            "+15.0% Lucky Hit Chance [15.0]% (+15.0%)",
+            "+25% Movement Speed [25]% (+25%)",
+            "20.0% Resource Generation [20.0]% (+20.0%)",
+            "Damage is dealt to your Primary Resource before Life and damage taken this way is drastically reduced.. Your Primary Resource is doubled but Maximum Life is reduced by 75%.",
+            "Properties lost when equipped:",
+            "+2,857 Physical Resistance",
+            "x30% Vulnerable Damage Multiplier",
+            "+3,798 Maximum Life",
+            "+218 Strength",
+            "Unique Power",
+            "Socket (1)",
+            "Do not allow your passions to become obsessions. Fuel the fire that burns within you, but it is madness to allow yourself to become ash to please an uncaring universe.. - Last words of Master Selig",
             "Requires Level 70. Account Bound. Unique Equipped",
-            "Sell Value: 1 Gold",
+            "Sell Value: 156,758 Gold",
             "Tempers: 3/3",
+            "Mousewheel scroll down",
+            "Scroll Down",
             "Right mouse button"
         ]
     },
@@ -150,75 +163,81 @@
         "expected": {
             "affixes": [
                 {
-                    "max_value": 1760.0,
-                    "min_value": 1760.0,
-                    "name": "maximum_life",
-                    "text": "+1,760 Maximum Life [1,760]",
-                    "type": 3,
-                    "value": 1760.0
+                    "max_value": null,
+                    "min_value": null,
+                    "name": "weapon_damage",
+                    "text": "+196 Weapon Damage (+89)",
+                    "type": 1,
+                    "value": 196.0
                 },
                 {
-                    "max_value": 26.0,
-                    "min_value": 26.0,
-                    "name": "maximum_resource",
-                    "text": "+26 Maximum Resource [26]",
+                    "max_value": 180.0,
+                    "min_value": 150.0,
+                    "name": "strength",
+                    "text": "+174 Strength +[150 - 180] (-11)",
                     "type": 3,
-                    "value": 26.0
+                    "value": 174.0
                 },
                 {
                     "max_value": null,
                     "min_value": null,
-                    "name": "armor",
-                    "text": "+682 Armor",
+                    "name": "life_on_hit",
+                    "text": "+790 Life On Hit (+790)",
                     "type": 1,
-                    "value": 682.0
+                    "value": 790.0
                 },
                 {
-                    "max_value": 29.0,
-                    "min_value": 29.0,
-                    "name": "cooldown_reduction",
-                    "text": "29.0% Cooldown Reduction [29.0]%",
-                    "type": 3,
-                    "value": 29.0
+                    "max_value": null,
+                    "min_value": null,
+                    "name": "physical_damage_multiplier",
+                    "text": "x13% Physical Damage Multiplier (+3%)",
+                    "type": 1,
+                    "value": 13.0
                 }
             ],
             "aspect": {
                 "max_value": null,
                 "min_value": null,
-                "name": "harlequin_crest",
-                "text": "Gain 20% Damage Reduction. In addition, gain +4 Ranks to all Skills.",
-                "value": 20.0
+                "name": "ferocious",
+                "text": "Your Maximum Ferocity stacks are increased by 6 [4 - 6].",
+                "value": null
             },
-            "codex_upgrade": false,
+            "codex_upgrade": true,
             "cosmetic_upgrade": false,
             "inherent": [],
             "is_ancestral": true,
             "is_in_shop": false,
-            "item_type": "helm",
-            "name": "harlequin_crest",
-            "original_name": "HARLEQUIN CREST",
-            "power": 800,
-            "rarity": "mythic",
+            "item_type": "sword",
+            "name": "ferocious_xiphos",
+            "original_name": "FEROCIOUS XIPHOS",
+            "power": 900,
+            "rarity": "legendary",
             "seasonal_attribute": null,
             "set": null
         },
         "input": [
-            "HARLEQUIN CREST",
-            "Ancestral Mythic Unique Helm",
-            "800 Item Power",
-            "Masterwork: 12 / 12",
-            "128 Armor",
-            "+1,760 Maximum Life [1,760]",
-            "+26 Maximum Resource [26]",
-            "+682 Armor",
-            "29.0% Cooldown Reduction [29.0]%",
-            "Gain 20% Damage Reduction. In addition, gain +4 Ranks to all Skills.",
-            "+60 Intelligence",
-            "+40 Intelligence",
-            "This headdress was once worn by an assassin disguised as a court mage. Her treachery was unveiled, but not before she used its magic to curse the kings entire lineage.. - The Fall of House Aston",
-            "Requires Level 35. Account Bound. Unique Equipped",
-            "Sell Value: 164,263 Gold",
-            "Durability: 100/100",
+            "FEROCIOUS XIPHOS",
+            "Ancestral Legendary Sword (Slashing)",
+            "900 Item Power",
+            "1,942 Damage Per Second  (+136)",
+            "[1,452 - 2,080] Damage per Hit",
+            "1.10 Attacks per Second (Fast)",
+            "+196 Weapon Damage (+89)",
+            "+174 Strength +[150 - 180] (-11)",
+            "+790 Life On Hit (+790)",
+            "x13% Physical Damage Multiplier (+3%)",
+            "Your Maximum Ferocity stacks are increased by 6 [4 - 6].",
+            "Properties lost when equipped:",
+            "x28% Critical Strike Damage Multiplier",
+            "+2.8% Critical Strike Chance",
+            "Unique Power",
+            "Socket (1)",
+            "Requires Level 70. Account Bound",
+            "Upgrades an Aspect in the Codex of Power on salvage",
+            "Sell Value: 35,492 Gold",
+            "Durability: 100/100. Tempers: 6/6",
+            "Mousewheel scroll down",
+            "Scroll Down",
             "Right mouse button"
         ]
     },
@@ -351,7 +370,6 @@
             "Empty Socket",
             "Properties lost when equipped:",
             "+6.0% Critical Strike Chance",
-            "Rampage: +6.0% Cooldown Reduction per Kill Streak Tier",
             "+100 All Stats",
             "+668 Maximum Life",
             "Legendary Power",
@@ -806,153 +824,6 @@
         "expected": {
             "affixes": [
                 {
-                    "max_value": 20.0,
-                    "min_value": 18.0,
-                    "name": "strength",
-                    "text": "+19 Strength +[18 - 20]",
-                    "type": 3,
-                    "value": 19.0
-                },
-                {
-                    "max_value": 10.0,
-                    "min_value": 8.0,
-                    "name": "maximum_life",
-                    "text": "+8 Maximum Life [8 - 10]",
-                    "type": 3,
-                    "value": 8.0
-                },
-                {
-                    "max_value": 1.0,
-                    "min_value": 1.0,
-                    "name": "faith_on_kill",
-                    "text": "+1 Faith On Kill +[1]",
-                    "type": 3,
-                    "value": 1.0
-                },
-                {
-                    "max_value": 11.6,
-                    "min_value": 6.6,
-                    "name": "movement_speed",
-                    "text": "+10.1% Movement Speed [6.6 - 11.6]%",
-                    "type": 3,
-                    "value": 10.1
-                },
-                {
-                    "max_value": 10.0,
-                    "min_value": 10.0,
-                    "name": "hunger_increased_chance_for_rampage_items_during_kill_streaks",
-                    "text": "Hunger: 10% increased chance for Rampage Items during Kill Streaks [10]%",
-                    "type": 3,
-                    "value": 10.0
-                }
-            ],
-            "aspect": {
-                "max_value": null,
-                "min_value": null,
-                "name": "of_pilgrims_progress",
-                "text": "Your Disciple Skills with Cooldowns generate up to 30 Faith based on how far your travel with them.",
-                "value": null
-            },
-            "codex_upgrade": true,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": false,
-            "is_in_shop": false,
-            "item_type": "amulet",
-            "name": "inimical_seal_of_pilgrims_progress",
-            "original_name": "INIMICAL SEAL OF PILGRIMS PROGRESS",
-            "power": 383,
-            "rarity": "legendary",
-            "seasonal_attribute": "bloodied",
-            "set": null
-        },
-        "input": [
-            "INIMICAL SEAL OF PILGRIMS PROGRESS",
-            "Bloodied Legendary Amulet",
-            "383 Item Power",
-            "70 All Resist (-2.2% Toughness)",
-            "+19 Strength +[18 - 20]",
-            "+8 Maximum Life [8 - 10]",
-            "+1 Faith On Kill +[1]",
-            "+10.1% Movement Speed [6.6 - 11.6]%",
-            "Hunger: 10% increased chance for Rampage Items during Kill Streaks [10]%",
-            "Your Disciple Skills with Cooldowns generate up to 30 Faith based on how far your travel with them.",
-            "Requires Level 34. Lord of Hatred Item",
-            "Unlocks new Aspect in the Codex of Power on salvage",
-            "Sell Value: 9,284 Gold",
-            "Tempers: 3/3",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [
-                {
-                    "max_value": 26.0,
-                    "min_value": 24.0,
-                    "name": "strength",
-                    "text": "+24 Strength +[24 - 26]",
-                    "type": 3,
-                    "value": 24.0
-                },
-                {
-                    "max_value": 10.0,
-                    "min_value": 8.0,
-                    "name": "maximum_life",
-                    "text": "+9 Maximum Life [8 - 10]",
-                    "type": 3,
-                    "value": 9.0
-                },
-                {
-                    "max_value": 2.5,
-                    "min_value": 2.2,
-                    "name": "resource_cost_reduction",
-                    "text": "2.5% Resource Cost Reduction [2.2 - 2.5]%",
-                    "type": 3,
-                    "value": 2.5
-                },
-                {
-                    "max_value": 8.0,
-                    "min_value": 8.0,
-                    "name": "rampage_critical_strike_chance_per_kill_streak_tier",
-                    "text": "Rampage: +8% Critical Strike Chance per Kill Streak Tier [8]%",
-                    "type": 3,
-                    "value": 8.0
-                }
-            ],
-            "aspect": null,
-            "codex_upgrade": false,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": false,
-            "is_in_shop": false,
-            "item_type": "gloves",
-            "name": "lurking_snare",
-            "original_name": "LURKING SNARE",
-            "power": 393,
-            "rarity": "rare",
-            "seasonal_attribute": "bloodied",
-            "set": null
-        },
-        "input": [
-            "LURKING SNARE",
-            "Bloodied Rare Gloves",
-            "393 Item Power",
-            "295 Armor (+1.6% Toughness)",
-            "+24 Strength +[24 - 26]",
-            "+9 Maximum Life [8 - 10]",
-            "2.5% Resource Cost Reduction [2.2 - 2.5]%",
-            "Rampage: +8% Critical Strike Chance per Kill Streak Tier [8]%",
-            "Requires Level 38",
-            "Sell Value: 2,775 Gold",
-            "Durability: 100/100. Tempers: 1/1",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [
-                {
                     "max_value": 980.0,
                     "min_value": 780.0,
                     "name": "armor",
@@ -1305,452 +1176,6 @@
             "Requires Level 70. Account Bound",
             "Sell Value: 13,381 Gold",
             "Durability: 100/100. Tempers: 1/1",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [],
-            "aspect": null,
-            "codex_upgrade": false,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": true,
-            "is_in_shop": false,
-            "item_type": "gloves",
-            "name": "archon_gauntlets_of_infestation",
-            "original_name": "ARCHON GAUNTLETS OF INFESTATION",
-            "power": 800,
-            "rarity": "legendary",
-            "seasonal_attribute": "sanctified",
-            "set": null
-        },
-        "input": [
-            "ARCHON GAUNTLETS OF INFESTATION",
-            "Ancestral Legendary Gloves",
-            "800 Item Power",
-            "[PH] 20 (+20) Quality",
-            "Sanctified",
-            "905 Armor",
-            "+118 Dexterity +[107 - 121]",
-            "+342 Life On Kill",
-            "+97.5% Overpower Damage",
-            "+451 Fire Resistance [441 - 490]",
-            "+54 All Stats +[51 - 65]",
-            "Lucky Hit: Centipede Skills have up to a 35% chance to spawn a Pestilent Swarm from the target which deals 436 [228 - 488] Poison damage per hit.. Pestilent Swarms now also deal 100% of their Base damage as Poisoning damage over 6 seconds.",
-            "+14.2% Critical Strike Damage [12.0 - 15.0]%",
-            "Requires Level 60. Account Bound. Vessel of Hatred Item",
-            "Unmodifiable",
-            "Sell Value: 19,254 Gold",
-            "Durability: 100/100",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [],
-            "aspect": null,
-            "codex_upgrade": false,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": true,
-            "is_in_shop": false,
-            "item_type": "quarterstaff",
-            "name": "ascendant_quarterstaff_of_unyielding_hits",
-            "original_name": "ASCENDANT QUARTERSTAFF OF UNYIELDING HITS",
-            "power": 800,
-            "rarity": "legendary",
-            "seasonal_attribute": "sanctified",
-            "set": null
-        },
-        "input": [
-            "ASCENDANT QUARTERSTAFF OF UNYIELDING HITS",
-            "Ancestral Legendary Quarterstaff",
-            "800 Item Power",
-            "Sanctified",
-            "596 Damage Per Second",
-            "[434 - 650] Damage per Hit",
-            "1.10 Attacks per Second (Fast)",
-            "45% Block Chance [45]%",
-            "+231 Dexterity +[214 - 242]",
-            "+1,370 Maximum Life",
-            "+292 Life On Hit [292 - 318]",
-            "+114.0% Overpower Damage [110.0 - 130.0]%",
-            "Ignore Durability Loss",
-            "Casting a Gorilla Skill increases your Weapon Damage by 52% [20 - 60]% of your Armor for 3 seconds. Maximum 1,500 bonus Weapon Damage.",
-            "Empty Socket",
-            "Requires Level 60. Account Bound. Only. Vessel of Hatred Item",
-            "Unmodifiable",
-            "Sell Value: 52,949 Gold",
-            "Durability: Indestructible",
-            "Mousewheel scroll down",
-            "Scroll Down",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [
-                {
-                    "max_value": 99.0,
-                    "min_value": 89.0,
-                    "name": "strength",
-                    "text": "+90 Strength +[89 - 99] (Barbarian  Only)",
-                    "type": 3,
-                    "value": 90.0
-                },
-                {
-                    "max_value": 7.0,
-                    "min_value": 6.0,
-                    "name": "critical_strike_chance",
-                    "text": "+7.0% Critical Strike Chance [6.0 - 7.0]% (+7.0%)",
-                    "type": 3,
-                    "value": 7.0
-                },
-                {
-                    "max_value": 45.0,
-                    "min_value": 35.0,
-                    "name": "vulnerable_damage",
-                    "text": "+39.0% Vulnerable Damage [35.0 - 45.0]% (+39.0%)",
-                    "type": 3,
-                    "value": 39.0
-                },
-                {
-                    "max_value": 350.0,
-                    "min_value": 321.0,
-                    "name": "lightning_resistance",
-                    "text": "+340 Lightning Resistance [321 - 350] (+340)",
-                    "type": 3,
-                    "value": 340.0
-                }
-            ],
-            "aspect": {
-                "max_value": null,
-                "min_value": null,
-                "name": "of_celestial_strife",
-                "text": "While in Arbiter, kills grant 1.5%[x] [1.5 - 2.3]% increased Vulnerable damage, up to a maximum of 75%[x] [75 - 113]%. ( Only)",
-                "value": null
-            },
-            "codex_upgrade": true,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": false,
-            "is_in_shop": false,
-            "item_type": "gloves",
-            "name": "boneweave_gauntlets_of_celestial_strife",
-            "original_name": "BONEWEAVE GAUNTLETS OF CELESTIAL STRIFE",
-            "power": 750,
-            "rarity": "legendary",
-            "seasonal_attribute": null,
-            "set": null
-        },
-        "input": [
-            "BONEWEAVE GAUNTLETS OF CELESTIAL STRIFE",
-            "Legendary Gloves",
-            "750 Item Power",
-            "562 Armor (+15.4% Toughness)",
-            "+90 Strength +[89 - 99] (Barbarian  Only)",
-            "+7.0% Critical Strike Chance [6.0 - 7.0]% (+7.0%)",
-            "+39.0% Vulnerable Damage [35.0 - 45.0]% (+39.0%)",
-            "+340 Lightning Resistance [321 - 350] (+340)",
-            "While in Arbiter, kills grant 1.5%[x] [1.5 - 2.3]% increased Vulnerable damage, up to a maximum of 75%[x] [75 - 113]%. ( Only)",
-            "Properties lost when equipped:",
-            "1.9% Resource Cost Reduction",
-            "2.0% Cooldown Reduction",
-            "+2 Life On Hit",
-            "Requires Level 60. Lord of Hatred Item",
-            "Unlocks new Aspect in the Codex of Power on salvage",
-            "Sell Value: 17,198 Gold",
-            "Durability: 100/100. Tempers: 3/3",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [
-                {
-                    "max_value": 8.7,
-                    "min_value": 0.1,
-                    "name": "attack_speed",
-                    "text": "+2.6% Attack Speed [0.1 - 8.7]% (+2.6%)",
-                    "type": 3,
-                    "value": 2.6
-                },
-                {
-                    "max_value": 8.7,
-                    "min_value": 0.1,
-                    "name": "critical_strike_chance",
-                    "text": "+8.1% Critical Strike Chance [0.1 - 8.7]% (+8.1%)",
-                    "type": 3,
-                    "value": 8.1
-                },
-                {
-                    "max_value": 51.8,
-                    "min_value": 1.0,
-                    "name": "lucky_hit_chance",
-                    "text": "+51.0% Lucky Hit Chance [1.0 - 51.8]% (+51.0%)",
-                    "type": 3,
-                    "value": 51.0
-                },
-                {
-                    "max_value": 51.8,
-                    "min_value": 1.0,
-                    "name": "lucky_hit_up_to_a_chance_to_make_enemies_vulnerable_for_seconds",
-                    "text": "Lucky Hit: Up to a +30.0% Chance to Make Enemies Vulnerable for 3 Seconds [1.0 - 51.8]%[3] (+30.0%)",
-                    "type": 3,
-                    "value": 30.0
-                }
-            ],
-            "aspect": {
-                "max_value": 300.0,
-                "min_value": 200.0,
-                "name": "fists_of_fate",
-                "text": "Your attacks randomly deal 1% to 205% [200 - 300]% of their normal damage.",
-                "value": 205.0
-            },
-            "codex_upgrade": false,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": false,
-            "is_in_shop": false,
-            "item_type": "gloves",
-            "name": "fists_of_fate",
-            "original_name": "FISTS OF FATE",
-            "power": 750,
-            "rarity": "unique",
-            "seasonal_attribute": null,
-            "set": null
-        },
-        "input": [
-            "FISTS OF FATE",
-            "Unique Gloves",
-            "750 Item Power",
-            "60 Armor  (-4)",
-            "+2.6% Attack Speed [0.1 - 8.7]% (+2.6%)",
-            "+8.1% Critical Strike Chance [0.1 - 8.7]% (+8.1%)",
-            "+51.0% Lucky Hit Chance [1.0 - 51.8]% (+51.0%)",
-            "Lucky Hit: Up to a +30.0% Chance to Make Enemies Vulnerable for 3 Seconds [1.0 - 51.8]%[3] (+30.0%)",
-            "Your attacks randomly deal 1% to 205% [200 - 300]% of their normal damage.",
-            "Properties lost when equipped:",
-            "+4 to Primordial Binding",
-            "+2 to Familiar",
-            "+53.5% Familiar Explosion Size",
-            "+27.5% Chance for Familiars to Hit Twice",
-            "Unique Power",
-            "Will you let fear cheat you, or will you risk everything to find understanding? After all, death is simply the coin with which we purchase life.. - Zurke",
-            "Requires Level 60. Account Bound. Unique Equipped",
-            "Sell Value: 90,289 Gold",
-            "Durability: 100/100",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [
-                {
-                    "max_value": null,
-                    "min_value": null,
-                    "name": "willpower",
-                    "text": "+212 Willpower",
-                    "type": 1,
-                    "value": 212.0
-                },
-                {
-                    "max_value": 457.0,
-                    "min_value": 424.0,
-                    "name": "maximum_life",
-                    "text": "+555 Maximum Life [424 - 457]",
-                    "type": 3,
-                    "value": 555.0
-                },
-                {
-                    "max_value": 6.0,
-                    "min_value": 5.2,
-                    "name": "critical_strike_chance",
-                    "text": "+7.5% Critical Strike Chance [5.2 - 6.0]%",
-                    "type": 3,
-                    "value": 7.5
-                },
-                {
-                    "max_value": 47.2,
-                    "min_value": 43.3,
-                    "name": "lucky_hit_up_to_a_chance_to_make_enemies_vulnerable_for_seconds",
-                    "text": "Lucky Hit: Up to a +54.1% Chance to Make Enemies Vulnerable for 2 Seconds [43.3 - 47.2]%[2]",
-                    "type": 3,
-                    "value": 54.1
-                }
-            ],
-            "aspect": {
-                "max_value": null,
-                "min_value": null,
-                "name": "of_the_rabid_beast",
-                "text": "Imprinted: Deal 58%[x] [40 - 80]% more Poison damage. While Shapeshifted, your direct damage is converted into Poison damage.",
-                "value": null
-            },
-            "codex_upgrade": false,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": true,
-            "is_in_shop": false,
-            "item_type": "ring",
-            "name": "limbic_boundary_of_the_rabid_beast",
-            "original_name": "LIMBIC BOUNDARY OF THE RABID BEAST",
-            "power": 800,
-            "rarity": "legendary",
-            "seasonal_attribute": null,
-            "set": null
-        },
-        "input": [
-            "LIMBIC BOUNDARY OF THE RABID BEAST",
-            "Ancestral Legendary Ring",
-            "800 Item Power",
-            "25 ( +25) Quality",
-            "204 All Resist",
-            "+212 Willpower",
-            "+555 Maximum Life [424 - 457]",
-            "+7.5% Critical Strike Chance [5.2 - 6.0]%",
-            "Lucky Hit: Up to a +54.1% Chance to Make Enemies Vulnerable for 2 Seconds [43.3 - 47.2]%[2]",
-            "Imprinted: Deal 58%[x] [40 - 80]% more Poison damage. While Shapeshifted, your direct damage is converted into Poison damage.",
-            "+125 Resistance to All Elements",
-            "Requires Level 60. Account Bound",
-            "Sell Value: 33,288 Gold",
-            "Tempers: 4/4",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [
-                {
-                    "max_value": 55.0,
-                    "min_value": 37.0,
-                    "name": "all_stats",
-                    "text": "+41 All Stats +[37 - 55]",
-                    "type": 3,
-                    "value": 41.0
-                },
-                {
-                    "max_value": 12.5,
-                    "min_value": 8.0,
-                    "name": "attack_speed",
-                    "text": "+12.5% Attack Speed [8.0 - 12.5]%",
-                    "type": 3,
-                    "value": 12.5
-                },
-                {
-                    "max_value": 7.0,
-                    "min_value": 6.0,
-                    "name": "critical_strike_chance",
-                    "text": "+6.8% Critical Strike Chance [6.0 - 7.0]%",
-                    "type": 3,
-                    "value": 6.8
-                },
-                {
-                    "max_value": 7.0,
-                    "min_value": 6.0,
-                    "name": "lucky_hit_chance",
-                    "text": "+6.3% Lucky Hit Chance [6.0 - 7.0]%",
-                    "type": 3,
-                    "value": 6.3
-                }
-            ],
-            "aspect": {
-                "max_value": 60.0,
-                "min_value": 30.0,
-                "name": "mothers_embrace",
-                "text": "If a Core Skill hits 4 or more enemies, 44% [30 - 60]% of the Resource cost is refunded.",
-                "value": 44.0
-            },
-            "codex_upgrade": false,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": false,
-            "is_in_shop": false,
-            "item_type": "ring",
-            "name": "mothers_embrace",
-            "original_name": "MOTHERS EMBRACE",
-            "power": 750,
-            "rarity": "unique",
-            "seasonal_attribute": null,
-            "set": null
-        },
-        "input": [
-            "MOTHERS EMBRACE",
-            "Unique Ring",
-            "750 Item Power",
-            "104 All Resist (-9.4% Toughness)",
-            "+41 All Stats +[37 - 55]",
-            "+12.5% Attack Speed [8.0 - 12.5]%",
-            "+6.8% Critical Strike Chance [6.0 - 7.0]%",
-            "+6.3% Lucky Hit Chance [6.0 - 7.0]%",
-            "If a Core Skill hits 4 or more enemies, 44% [30 - 60]% of the Resource cost is refunded.",
-            "Every tome, every scroll, every book in this temple produces the same answer. The only being willing to stand against the Eternal Conflict, against the Prime Evils, was Lilith.. - Elias",
-            "Requires Level 60. Unique Equipped",
-            "Sell Value: 94,589 Gold",
-            "Right mouse button"
-        ]
-    },
-    {
-        "expected": {
-            "affixes": [
-                {
-                    "max_value": 15.0,
-                    "min_value": 12.0,
-                    "name": "maximum_life",
-                    "text": "+14 Maximum Life [12 - 15]",
-                    "type": 3,
-                    "value": 14.0
-                },
-                {
-                    "max_value": 4.5,
-                    "min_value": 4.0,
-                    "name": "critical_strike_chance",
-                    "text": "+4.3% Critical Strike Chance [4.0 - 4.5]%",
-                    "type": 3,
-                    "value": 4.3
-                },
-                {
-                    "max_value": 3.4,
-                    "min_value": 3.0,
-                    "name": "cooldown_reduction",
-                    "text": "3.0% Cooldown Reduction [3.0 - 3.4]%",
-                    "type": 3,
-                    "value": 3.0
-                }
-            ],
-            "aspect": {
-                "max_value": null,
-                "min_value": null,
-                "name": "shepherds",
-                "text": "Imprinted: Companion Skills deal an additional 14.3%[x] [7.5 - 19.5]% damage per Companion you have.",
-                "value": null
-            },
-            "codex_upgrade": false,
-            "cosmetic_upgrade": false,
-            "inherent": [],
-            "is_ancestral": false,
-            "is_in_shop": false,
-            "item_type": "amulet",
-            "name": "shepherds_deathlings_eyelet",
-            "original_name": "SHEPHERDS DEATHLINGS EYELET",
-            "power": 495,
-            "rarity": "legendary",
-            "seasonal_attribute": null,
-            "set": null
-        },
-        "input": [
-            "SHEPHERDS DEATHLINGS EYELET",
-            "Legendary Amulet",
-            "495 Item Power",
-            "91 All Resist",
-            "+14 Maximum Life [12 - 15]",
-            "+4.3% Critical Strike Chance [4.0 - 4.5]%",
-            "3.0% Cooldown Reduction [3.0 - 3.4]%",
-            "Imprinted: Companion Skills deal an additional 14.3%[x] [7.5 - 19.5]% damage per Companion you have.",
-            "Empty Socket",
-            "Requires Level 48. Account Bound",
-            "Sell Value: 15,584 Gold",
-            "Tempers: 3/3",
             "Right mouse button"
         ]
     },

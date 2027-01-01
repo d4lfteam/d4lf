@@ -59,23 +59,38 @@ def clean_item(lines: list[str]) -> list[str]:
     return cleaned
 
 
-def expected_feedback(category: str, index: int) -> list[tuple[str, str]] | None:
+def expected_feedback(category: str, title: str) -> list[tuple[str, str]] | None:
     colors = get_filter_colors()
     matched = colors.matched
-    match category, index:
-        case "equipment", 1 | 2 | 18 | 28 | 29:
+    match category, title:
+        case "equipment", "TIBAULTS WILL":
+            return [("profile.tibaults_will", matched), ("  - Aspect", matched)]
+        case "equipment", "MELTED HEART OF SELIG" | "THE GRANDFATHER" | "HARLEQUIN CREST" | "RING OF STARLESS SKIES":
             return [("Mythics always kept", matched)]
-        case "equipment", 3 | 9 | 10 | 12 | 16 | 19 | 24:
+        case (
+            "equipment",
+            "AGONY WEDGE"
+            | "ELDER MACE OF CHANNELING"
+            | "EMBATTLED BONEWEAVE ARMOR"
+            | "FOE SCAR"
+            | "RIP NEXUS"
+            | "VICTORY SPINE",
+        ):
             return [("profile.Armor", matched), ("  - maximum_life", matched)]
-        case "equipment", 15:
+        case "equipment", "MARCH INCEPTION":
             return [("profile.Armor", matched), ("  - movement_speed", matched)]
-        case "equipment", 13 | 22:
+        case "equipment", "FEROCIOUS XIPHOS":
             return [("AspectUpgrades", colors.codex_upgrade), ("  - Aspect", colors.codex_upgrade)]
-        case "seals", 0 | 1 | 3:
+        case (
+            "seals",
+            "FOCUSED HORADRIC SEAL OF DETERMINATION"
+            | "KEEN HORADRIC SEAL OF GLORY"
+            | "RESISTANT HORADRIC SEAL OF GLORY",
+        ):
             return [("profile.Seals.Utility", matched), ("  - charm_slot", matched)]
-        case "tributes", 0 | 1 | 2:
+        case "tributes", name if name.startswith("GREATER TRIBUTE"):
             return [("profile", matched)]
-        case "tributes", 3:
+        case "tributes", "MYTHIC TRIBUTE OF ARMAMENTS":
             return [("Mythic Tribute", matched)]
         case _:
             return None
@@ -119,7 +134,7 @@ def replay_features(rounds: int, times: Timings) -> None:
                 messages.append(cleaned)
                 decisions.append((item, result))
                 outputs.append(feedback)
-                expected_lines = expected_feedback(category, index)
+                expected_lines = expected_feedback(category, lines[0])
                 if result.skipped or result.keep != (expected_lines is not None) or feedback != expected_lines:
                     reject(f"Unexpected filter result for {category}[{index}]: {result}, feedback={feedback}")
             replay_decisions(engine, messages, decisions, outputs, sample)
