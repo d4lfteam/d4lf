@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 
-import src.perception
 from src.game_data import GameCatalog
+from src.perception import parse_item_text
 
 if TYPE_CHECKING:
     from src.item import Item
@@ -16,7 +16,7 @@ class LastParse:
     def parse(self, lines: list[str]) -> Item | None:
         catalog = GameCatalog().affix_dict
         if catalog is not self._catalog or lines != self._lines:
-            item = src.perception.parse_item_text(lines)
+            item = parse_item_text(lines)
             self._lines = lines.copy()
             self._catalog = catalog
             self._item = item

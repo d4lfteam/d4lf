@@ -10,10 +10,10 @@ if typing.TYPE_CHECKING:
     from pytest_mock import MockerFixture, MockType
 
 import src.loot.highlighting.worker as worker_module
-import src.perception
 from src.automation import SlotGrid
 from src.game_data import ItemType
 from src.item import Affix, FilterResult, Item, MatchedFilter
+from src.loot.highlighting import repeats
 from src.loot.highlighting.overlay import ClearCommand, HighlightingVisionMode, OverlayCommand
 from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
 from src.loot.highlighting.worker import CancellationRequestedError
@@ -69,9 +69,28 @@ def _patch(mocker: MockerFixture, name: str, **kwargs) -> MockType:
     return mocker.patch.object(worker_module, name, **kwargs)
 
 
+def test_repeated_tts_reuses_parse_until_stop(overlay, mocker: MockerFixture) -> None:
+    worker = overlay.worker
+    parse = mocker.patch.object(repeats, "parse_item_text", side_effect=[Item(), Item()])
+    evaluate = mocker.patch.object(worker, "evaluate_item_and_queue_draw")
+
+    worker.on_tts(["helm"])
+    worker.on_tts(["helm"])
+    worker.stop()
+
+    parse.assert_called_once_with(["helm"])
+    assert evaluate.call_count == 2
+
+    worker.on_tts(["helm"])
+    worker.stop()
+
+    assert parse.call_count == 2
+    assert evaluate.call_count == 3
+
+
 def test_unparsed_tts_keeps_existing_item_overlay(overlay, mocker: MockerFixture) -> None:
     item = overlay.current_item
-    mocker.patch.object(src.perception, "parse_item_text", return_value=None)
+    mocker.patch.object(repeats, "parse_item_text", return_value=None)
 
     overlay.worker.on_tts([])
     overlay.drain()
@@ -132,7 +151,7 @@ def test_detection_waits_for_own_clear_behind_pending_match_draw(overlay, drawn_
 
 
 def test_cancellation_ends_thread_waiting_for_clear(overlay, drawn_at_detection, mocker: MockerFixture) -> None:
-    mocker.patch.object(src.perception, "parse_item_text", return_value=overlay.current_item)
+    mocker.patch.object(repeats, "parse_item_text", return_value=overlay.current_item)
     worker = overlay.worker
     worker.on_tts([])
     thread = worker._evaluation.thread
