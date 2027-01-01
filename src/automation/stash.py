@@ -2,7 +2,7 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-import cv2
+from d4lf_pixels import red_counts
 
 from src.automation.inventory import Inventory, SlotGrid, named_region
 from src.automation.mouse import Mouse
@@ -22,17 +22,10 @@ TAB_TIMEOUT = 1.5
 
 
 def selected_tab(strip: np.ndarray, count: int) -> int | None:
-    red = cv2.subtract(cv2.extractChannel(strip, 2), cv2.extractChannel(strip, 0))
-    _, mask = cv2.threshold(red, MIN_RED_DIFFERENCE, 255, cv2.THRESH_BINARY)
-    width, extra = divmod(mask.shape[1], count)
-    active = []
-    left = 0
-    for i in range(count):
-        right = left + width + (i < extra)
-        section = mask[:, left:right]
-        if cv2.countNonZero(section) > MIN_RED_SHARE * section.size:
-            active.append(i)
-        left = right
+    height, width = strip.shape[:2]
+    base, extra = divmod(width, count)
+    counts = red_counts(strip, count, MIN_RED_DIFFERENCE)
+    active = [i for i, hits in enumerate(counts) if int(hits) > MIN_RED_SHARE * (height * (base + (i < extra)))]
     return active[0] if len(active) == 1 else None
 
 

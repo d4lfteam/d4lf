@@ -33,3 +33,24 @@ def brightness(const uint8_t[:, :, :] image, const int32_t[:, :] boxes):
         stats[i, 0] = total
         stats[i, 1] = peak
     return result
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+def red_counts(const uint8_t[:, :, :] image, int count, int threshold):
+    cdef Py_ssize_t h = image.shape[0], w = image.shape[1]
+    cdef Py_ssize_t i, x, y, left = 0, right
+    cdef uint32_t hits
+    if image.shape[2] < 3 or count <= 0 or count > w or h * w > 0xffffffff:
+        raise ValueError("Invalid tab strip")
+    result = np.empty(count, dtype=np.uint32)
+    cdef uint32_t[:] counts = result
+    for i in range(count):
+        right = left + w // count + (i < w % count)
+        hits = 0
+        for y in range(h):
+            for x in range(left, right):
+                hits += <int>image[y, x, 2] - <int>image[y, x, 0] > threshold
+        counts[i] = hits
+        left = right
+    return result

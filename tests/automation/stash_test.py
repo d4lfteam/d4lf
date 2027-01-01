@@ -3,6 +3,7 @@ from queue import Empty
 import cv2
 import numpy as np
 import pytest
+from d4lf_pixels import red_counts
 
 from src.automation import ItemSlot, Stash
 from src.automation import inventory as inventory_module
@@ -153,3 +154,13 @@ def test_missed_hover_retries_once_without_using_previous_item(mocker, mouse):
     with pytest.raises(InterruptedError):
         stash.read_slot(slot)
     assert wait.call_count == 5
+
+
+@pytest.mark.parametrize("channels", [3, 4])
+@pytest.mark.parametrize("count", [6, 7])
+def test_tab_counts_match_opencv_on_strided_pixels(channels, count):
+    strip = np.random.default_rng(42).integers(0, 256, (30, 168, channels), dtype=np.uint8)[:, 1:166]
+    strip.flags.writeable = False
+    red = cv2.subtract(cv2.extractChannel(strip, 2), cv2.extractChannel(strip, 0))
+    expected = [np.count_nonzero(part > 60) for part in np.array_split(red, count, axis=1)]
+    np.testing.assert_array_equal(red_counts(strip, count, 60), expected)
