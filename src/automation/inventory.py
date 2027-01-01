@@ -44,8 +44,7 @@ _BRIGHTNESS_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="Brightn
 
 
 def named_region(name: str) -> tuple[int, int, int, int]:
-    x, y, width, height = map(int, getattr(get_ui_coordinates().roi, name))
-    return x, y, width, height
+    return get_ui_coordinates().regions[name]
 
 
 @dataclass

@@ -182,7 +182,7 @@ def inventory_frame(screen: np.ndarray, width: int, height: int) -> np.ndarray:
 
 
 def run(rounds: int) -> Timings:
-    get_ui_coordinates().set_resolution("3840x2160")
+    get_ui_coordinates().set_resolution((3840, 2160))
     times = Timings()
     for case in cases():
         frame = case.frame()
@@ -216,10 +216,14 @@ def live(rounds: int) -> Timings:
     times = Timings()
     grid = CharInventory().grid
     strip = tooltip_region(grid.centers()[0])
-    x, y, w, h = map(int, get_ui_coordinates().roi.sort_icon)
     capture(force_new=True)
     sleep(0.35)
-    for name, region in (("full", None), ("strip", strip), ("grid", grid.bounds()), ("icon", (x, y, w, h))):
+    for name, region in (
+        ("full", None),
+        ("strip", strip),
+        ("grid", grid.bounds()),
+        ("icon", get_ui_coordinates().regions["sort_icon"]),
+    ):
         capture(force_new=True, region=region)
         cpu = process_time_ns()
         for i in range(rounds):

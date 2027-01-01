@@ -41,20 +41,17 @@ class DescrDetection:
 
 def _relative_search_roi(anchor: tuple[int, int]) -> tuple[int, int, int, int]:
     ui = get_ui_coordinates()
-    on_left = anchor[0] < ui.pos.window_dimensions[0] / 2
-    x, y, width, height = map(int, ui.roi.rel_descr_search_right if on_left else ui.roi.rel_descr_search_left)
-    return x, y, width, height
+    return ui.regions["rel_descr_search_right" if anchor[0] < ui.right_edge / 2 else "rel_descr_search_left"]
 
 
 def tooltip_region(anchor: tuple[int, int]) -> tuple[int, int, int, int]:
     ui = get_ui_coordinates()
-    width, height = ui.pos.window_dimensions
     x, _, search_width, _ = _relative_search_roi(anchor)
-    margin = int(ui.offsets.item_descr_width * 0.03)
+    margin = int(ui.tooltip_width * 0.03)
     start = anchor[0] + x
     left = max(0, start - margin)
-    right = min(width, start + search_width + ui.offsets.item_descr_width + margin)
-    return left, 0, right - left, height
+    right = min(ui.right_edge, start + search_width + ui.tooltip_width + margin)
+    return left, 0, right - left, ui.resolution[1]
 
 
 def confirmation_crop(
@@ -162,9 +159,9 @@ def _footer(panel: np.ndarray, step: int, gap: int, brightness: float) -> int | 
 
 
 def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int], left: int = 0) -> DescrDetection:
-    offsets = get_ui_coordinates().offsets
-    width = offsets.item_descr_width
-    pad = offsets.item_descr_pad
+    ui = get_ui_coordinates()
+    width = ui.tooltip_width
+    pad = ui.tooltip_padding
     # Express sampling positions in 32nds of the scaled tooltip width.
     step = round(width / 32)
     dx, _, span, _ = _relative_search_roi(anchor)
@@ -182,15 +179,14 @@ def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int], left: 
     footer = _footer(green[below:, x:], step, gap, brightness)
     x += origin
     bottom = None
-    end = img.shape[0] - offsets.item_descr_off_bottom_edge
+    end = img.shape[0] - ui.tooltip_footer
     if footer is not None:
         end = below + footer
         bottom = _feature("footer", x + 2 * step, end - gap, 26 * step, 2 * gap)
     corner = _feature("frame", x, y, pad, pad)
     separator = _feature("divider", x + pad, line - gap, 15 * step, 2 * gap)
     roi = intersect(
-        (x + pad, y + pad, width - 2 * pad, end - offsets.item_descr_off_bottom_edge - y),
-        (0, 0, img.shape[1], img.shape[0]),
+        (x + pad, y + pad, width - 2 * pad, end - ui.tooltip_footer - y), (0, 0, img.shape[1], img.shape[0])
     )
     if roi is not None:
         return DescrDetection(

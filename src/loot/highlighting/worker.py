@@ -128,7 +128,7 @@ class _LastTooltip:
 
 
 def slot_centers() -> tuple[np.ndarray, np.ndarray]:
-    common = SlotGrid.CHARACTER.centers() + get_ui_coordinates().pos.possible_centers
+    common = SlotGrid.CHARACTER.centers() + get_ui_coordinates().item_centers
     return np.array(common + SlotGrid.STASH.centers()), np.array(common + SlotGrid.VENDOR.centers())
 
 

@@ -77,4 +77,4 @@ def test_live_captures_read_only_the_slot_grid_and_icon(mocker) -> None:
 
     grab.reset_mock()
     assert inventory.is_open()
-    grab.assert_called_once_with(force_new=True, region=tuple(get_ui_coordinates().roi.sort_icon))
+    grab.assert_called_once_with(force_new=True, region=get_ui_coordinates().regions["sort_icon"])
