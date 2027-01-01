@@ -12,14 +12,7 @@ LOGGER = logging.getLogger("d4lf")
 
 POSITIONS = (
     (3840, 2160),
-    UiOffsetsModel(
-        find_bullet_points_width=150,
-        find_seperator_short_offset_top=500,
-        item_descr_line_height=50,
-        item_descr_off_bottom_edge=104,
-        item_descr_pad=30,
-        item_descr_width=780,
-    ),
+    UiOffsetsModel(item_descr_off_bottom_edge=104, item_descr_pad=30, item_descr_width=780),
     UiPosModel(
         possible_centers=[
             (2994, 244),

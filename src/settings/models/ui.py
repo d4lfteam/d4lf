@@ -7,9 +7,6 @@ type NpArray = InstanceOf[ndarray]
 
 
 class UiOffsetsModel(_IniBaseModel):
-    find_bullet_points_width: int
-    find_seperator_short_offset_top: int
-    item_descr_line_height: int
     item_descr_off_bottom_edge: int
     item_descr_pad: int
     item_descr_width: int

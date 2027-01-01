@@ -24,7 +24,6 @@ from src.perception import (
     crop,
     find_descr_with_diagnostics,
     get_center,
-    get_separator_match_in_crop,
     identical,
     locate_affix_markers,
     monitor_to_window,
@@ -115,7 +114,7 @@ class _LastTooltip:
         self.frame = frame
         self.center = center
         self.strip = strip
-        self.templates = get_ui_coordinates().templates
+        self.resolution = get_ui_coordinates().resolution
         self.detection = detection
         self.markers: tuple[Item, FilterEvaluation, LocatorResult] | None = None
 
@@ -123,7 +122,7 @@ class _LastTooltip:
         return (
             self.center == center
             and self.strip == strip
-            and self.templates is get_ui_coordinates().templates
+            and self.resolution == get_ui_coordinates().resolution
             and identical(frame, self.frame)
         )
 
@@ -215,7 +214,6 @@ class HighlightingWorker:
                     self._render_confirmed_item(
                         item_descr,
                         item_center,
-                        detection,
                         detection.cropped_descr,
                         as_item_roi(detection.crop_roi, strip[0]),
                         _TooltipPresence(frame, detection, strip),
@@ -233,7 +231,6 @@ class HighlightingWorker:
         self,
         item_descr: Item,
         item_center: Point,
-        detection: DescrDetection,
         tooltip_image: np.ndarray,
         item_roi: ItemRoi,
         presence: _TooltipPresence,
@@ -255,30 +252,29 @@ class HighlightingWorker:
         if evaluation.outcome is FilterOutcome.MATCH and not is_sigil(item_descr.item_type):
             matched = evaluation.filter_result.matched
 
-            def locate(detection: DescrDetection, tooltip_image: np.ndarray) -> LocatorResult:
+            def locate(tooltip_image: np.ndarray) -> LocatorResult:
                 return locate_affix_markers(
                     tooltip_image=tooltip_image,
                     item=item_descr,
                     matched_affixes=matched[0].matched_affixes if matched else [],
                     aspect_matched=any(match.aspect_match for match in matched),
-                    short_separator_match=get_separator_match_in_crop(detection),
                 )
 
             last = self._last
             if last is not None and last.markers is not None and last.markers[:2] == (item_descr, evaluation):
                 locator_result = last.markers[2]
             else:
-                locator_result = locate(detection, tooltip_image)
+                locator_result = locate(tooltip_image)
                 if last is not None and locator_result.reliable:
                     last.markers = (item_descr, evaluation, locator_result)
             if not locator_result.reliable:
-                # Bullet templates may still be fading after the tooltip is confirmed.
+                # Bullets may still be fading after the tooltip is confirmed.
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
                 retry_detection = find_descr_with_diagnostics(
                     capture(region=presence.strip), item_center, presence.strip[0]
                 )
                 if retry_detection.cropped_descr is not None and retry_detection.crop_roi is not None:
-                    locator_result = locate(retry_detection, retry_detection.cropped_descr)
+                    locator_result = locate(retry_detection.cropped_descr)
                     item_roi = as_item_roi(retry_detection.crop_roi, presence.strip[0])
 
         self._overlay.submit(RenderCommand(item_descr, item_roi, evaluation, locator_result))

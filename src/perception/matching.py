@@ -43,7 +43,6 @@ class SearchConfig:
     use_grayscale: bool = False
     mode: Literal["first", "all"] = "first"
     use_parallel: bool = True
-    stop_condition: Callable[[list[TemplateMatch]], bool] | None = None
 
 
 def get_templates(refs: str | Sequence[str]) -> list[Template]:
@@ -114,10 +113,9 @@ def _find_templates(
 
     if not config.use_parallel or len(templates) <= 1:
         return map(worker, templates)
-    if config.mode == "first" and config.stop_condition is None:
+    if config.mode == "first":
         return _first_parallel(templates, worker)
-    # Preserve template order while limiting speculative work when enough rows may be found early.
-    return _POOL.map(worker, templates, buffersize=4 if config.stop_condition is not None else None)
+    return _POOL.map(worker, templates)
 
 
 def _collect_matches(refs: str | Sequence[str], img: np.ndarray, config: SearchConfig) -> list[TemplateMatch]:
@@ -136,7 +134,7 @@ def _collect_matches(refs: str | Sequence[str], img: np.ndarray, config: SearchC
     for template_matches in _find_templates(get_templates(refs), img, config, (x, y)):
         for match in template_matches:
             matches.append(match)
-            if config.mode == "first" or (config.stop_condition is not None and config.stop_condition(matches)):
+            if config.mode == "first":
                 return matches
     return matches
 

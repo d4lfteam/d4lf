@@ -9,10 +9,10 @@ def test_resolution_manager_preserves_uhd_reference() -> None:
     manager = settings.get_ui_coordinates()
     manager.set_resolution("3840x2160")
     assert manager.resolution == (3840, 2160)
-    assert manager.offsets.item_descr_line_height == 50
+    assert manager.offsets.item_descr_width == 780
     manager.set_resolution("1920x1080")
     assert manager.resolution == (1920, 1080)
-    assert manager.offsets.item_descr_line_height == 25
+    assert manager.offsets.item_descr_width == 390
     manager.set_resolution("3840x2160")
 
 

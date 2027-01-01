@@ -3,7 +3,6 @@ from functools import partial
 from pathlib import Path
 
 from src.perception import SearchConfig, search
-from src.settings import BASE_DIR
 from src.tools.replay.common import (
     LOGGER,
     draw_legend,
@@ -18,7 +17,7 @@ from src.tools.replay.common import (
 
 MATCH_COLOR = (0, 255, 255)
 
-TEMPLATES = [path.stem for path in (BASE_DIR / "assets/templates/item_descr").glob("affix_bullet_point*.png")]
+TEMPLATES = ["sort_icon", "sort_icon_hover"]
 
 
 @dataclass

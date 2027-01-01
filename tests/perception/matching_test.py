@@ -1,5 +1,4 @@
 from threading import Event
-from time import sleep
 from types import SimpleNamespace
 
 import cv2
@@ -53,43 +52,11 @@ def test_unknown_template_is_reported_and_skipped(slots, caplog) -> None:
     assert "Template not defined: missing" in caplog.text
 
 
-def test_search_all_stops_when_condition_is_met(slots) -> None:
-    config = SearchConfig(
-        threshold=0.98, mode="all", use_parallel=False, stop_condition=lambda matches: len(matches) >= 2
-    )
-    assert len(search("empty", slots, config).matches) == 2
-
-
 def test_sequential_first_search_skips_templates_after_match(slots, mocker) -> None:
     find = mocker.patch.object(matching, "find_template", side_effect=[[], FOUND])
 
     assert search(["empty", "slash", "cross"], slots, SearchConfig(use_parallel=False)).matches == FOUND
     assert [call.args[0].name for call in find.call_args_list] == ["empty", "slash"]
-
-
-@pytest.mark.parametrize("mode", ["all", "first"])
-def test_parallel_stop_condition_preserves_template_order(slots, mocker, mode) -> None:
-    fast_template_finished = Event()
-
-    def find(template, *_args):
-        if template.name == "slash":
-            assert fast_template_finished.wait(timeout=1)
-            sleep(0.05)
-        else:
-            fast_template_finished.set()
-        return [TemplateMatch((2, 2), template.name, [0, 0, 4, 4], 0.9)]
-
-    mocker.patch.object(matching, "find_template", side_effect=find)
-    result = search(["slash", "cross"], slots, SearchConfig(mode=mode, stop_condition=bool))
-
-    assert [match.name for match in result.matches] == ["slash"]
-
-
-def test_parallel_stop_condition_limits_pending_searches(slots, mocker) -> None:
-    find = mocker.patch.object(matching, "find_template", return_value=FOUND)
-
-    assert search(["empty"] * 35, slots, SearchConfig(mode="all", stop_condition=bool)).matches == FOUND
-    assert find.call_count < 35
 
 
 def test_first_parallel_result_does_not_wait_for_a_slower_worker(slots, mocker) -> None:

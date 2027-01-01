@@ -30,3 +30,16 @@ Medians over 50 slots, replaying the same captures taken 25 and 450 ms after ent
 On settled frames the complete detector took 1.19 ms instead of 20.13 ms at the median.
 
 All 50 settled tooltips were found. On slots 11 and 21 the crop starts 5 pixels farther right and 3 pixels lower than on main because a better matching corner was selected. One of the 50 TTS pairs had different text and needed the second parse.
+
+## Affix and aspect placement
+
+The template matcher from `c4506468` and the row detector located the affixes and aspects on the same 71 settled tooltip crops. Each crop had one warmup and five timed calls. Times exclude capture, tooltip detection, TTS and rendering.
+
+| Marker placement |  Median |      P95 | Correct tooltips |
+| ---------------- | ------: | -------: | ---------------: |
+| Templates        | 3.99 ms | 17.56 ms |            68/71 |
+| Row detection    | 0.24 ms |  0.36 ms |            71/71 |
+
+On stash slots 2, 3 and 10 the template matcher selected the aspect in the comparison section.
+
+The crops were also replayed at six sizes from 33% to 100% and seven gamma values from 0.6 to 1.5. Row detection placed every marker correctly on all 2,982 images. In a 3840 × 2036 game window it placed every marker correctly on 19 stash and three backpack items.
