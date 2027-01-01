@@ -197,11 +197,11 @@ class HighlightingWorker:
                         frame = np.ascontiguousarray(frame)
                     detection = find_descr_with_diagnostics(frame, item_center, strip[0])
                     previous = None
-                if detection.cropped_descr is None or detection.crop_roi is None:
-                    check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
-                    continue
-
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
+                if monotonic() >= deadline:
+                    return
+                if detection.cropped_descr is None or detection.crop_roi is None:
+                    continue
                 if strip != tooltip_region(item_center):
                     continue
                 second = capture(force_new=True, region=strip)
@@ -209,6 +209,7 @@ class HighlightingWorker:
                 if (
                     cropped_descr_check is not None
                     and compare_histograms(detection.cropped_descr, cropped_descr_check) >= _MIN_STABLE_HISTOGRAM_SCORE
+                    and monotonic() < deadline
                 ):
                     self._last = previous or _LastTooltip(frame, item_center, strip, detection)
                     self._render_confirmed_item(
