@@ -35,19 +35,19 @@ def test_reads_messages_and_waits_for_a_new_client_after_disconnect_or_error(pip
     first, second = mocker.MagicMock(), mocker.MagicMock()
     stop = PipeError(5, "CreateNamedPipe", "denied")
     pipe.win32pipe.CreateNamedPipe.side_effect = [first, second, stop]
-    pipe.win32pipe.PeekNamedPipe.return_value = (b"", 0, 9)
-    # Every message is announced by an empty read before its payload is fetched.
-    payloads = [b"R\x00ING\x00", b"\x00", b"DISCONNECTED", PipeError(109, "ReadFile", "broken pipe")]
-    reads = [
-        read for payload in payloads for read in ((0, b""), payload if isinstance(payload, Exception) else (0, payload))
+    broken = PipeError(109, "ReadFile", "broken pipe")
+    pipe.win32file.ReadFile.side_effect = [
+        (0, "RING".encode("utf-16-le")),
+        broken,
+        (0, "DISCONNECTED".encode("utf-16-le")),
+        broken,
     ]
-    pipe.win32file.ReadFile.side_effect = reads
     publish, connected = mocker.Mock(), mocker.Mock()
 
     with pytest.raises(PipeError, match="denied"):
         pipe.read_pipe(publish, connected)
 
-    publish.assert_called_once_with("RING")
+    assert [call.args[0] for call in publish.call_args_list] == ["RING", "DISCONNECTED"]
     assert [call.args[0] for call in connected.call_args_list] == [True, False, True, False]
     first.Close.assert_called_once_with()
     second.Close.assert_called_once_with()

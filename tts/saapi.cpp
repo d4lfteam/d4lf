@@ -1,40 +1,46 @@
 #include "saapi.h"
 
-#include <tchar.h>
-
-#include <string>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-HANDLE hPipe;
+namespace {
+HANDLE pipeHandle = INVALID_HANDLE_VALUE;
+SRWLOCK pipeLock = SRWLOCK_INIT;
 
-BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
-    switch (ul_reason_for_call) {
-        case DLL_PROCESS_ATTACH:
-            InitPipe();
-            SA_SayW(L"CONNECTED");
-            break;
-
-        case DLL_PROCESS_DETACH:
-            SA_SayW(L"DISCONNECTED");
-            break;
+void ClosePipe() {
+    if (pipeHandle != INVALID_HANDLE_VALUE) {
+        CloseHandle(pipeHandle);
+        pipeHandle = INVALID_HANDLE_VALUE;
     }
+}
+
+bool SendText(const wchar_t* text, DWORD size) {
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        if (pipeHandle == INVALID_HANDLE_VALUE) {
+            pipeHandle = CreateFileW(LR"(\\.\pipe\d4lf-utf16)", GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            if (pipeHandle == INVALID_HANDLE_VALUE) return false;
+        }
+        DWORD written = 0;
+        if (WriteFile(pipeHandle, text, size, &written, nullptr)) return true;
+        ClosePipe();
+    }
+    return false;
+}
+}  // namespace
+
+BOOL APIENTRY DllMain(HMODULE, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_DETACH) ClosePipe();
     return TRUE;
 }
 
-void InitPipe() { hPipe = CreateFile(_T("\\\\.\\pipe\\d4lf"), GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL); }
-
 extern "C" bool SA_SayW(const wchar_t* str) {
     if (!str) return false;
-
-    int size_needed = WideCharToMultiByte(CP_UTF8, 0, str, -1, nullptr, 0, nullptr, nullptr);
-    std::string narrowStr(size_needed, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, str, -1, &narrowStr[0], size_needed, nullptr, nullptr);
-
-    DWORD bytesWritten = 0;
-    BOOL flg = WriteFile(hPipe, narrowStr.c_str(), static_cast<DWORD>(narrowStr.length()), &bytesWritten, NULL);
-    if (!flg) InitPipe();
-    return true;
+    const DWORD size = static_cast<DWORD>(lstrlenW(str) * sizeof(wchar_t));
+    if (!size) return true;
+    AcquireSRWLockExclusive(&pipeLock);
+    const bool sent = SendText(str, size);
+    ReleaseSRWLockExclusive(&pipeLock);
+    return sent;
 }
 
 extern "C" bool SA_BrlShowTextW(const wchar_t* str) { return true; }
