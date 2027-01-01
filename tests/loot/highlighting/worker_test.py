@@ -18,6 +18,7 @@ from src.loot.highlighting.overlay import ClearCommand, HighlightingVisionMode, 
 from src.loot.highlighting.pipeline import FilterEvaluation, FilterOutcome, RenderCommand
 from src.loot.highlighting.worker import CancellationRequestedError
 from src.perception import DescrDetection, Feature, LocatedMarker, LocatorResult
+from src.settings import coordinates, get_ui_coordinates
 
 
 class _RecordingOverlay(HighlightingVisionMode):
@@ -351,3 +352,26 @@ def test_confirmation_finishing_after_deadline_does_not_draw(overlay, mocker):
 
     assert capture.call_count == 2
     render.assert_not_called()
+
+
+@pytest.mark.usefixtures("cleared")
+def test_hover_after_resize_uses_new_centers(overlay, pointer, mocker, monkeypatch):
+    ui = get_ui_coordinates()
+    original = ui.resolution
+    pointer.return_value = (1497, 122)
+    strip = _patch(mocker, "tooltip_region", side_effect=CancellationRequestedError)
+
+    def hover_during_resize(centers):
+        overlay.worker.evaluate_item_and_queue_draw(overlay.current_item, Event())
+        yield from centers
+
+    try:
+        ui.set_resolution((3840, 2160))
+        with monkeypatch.context() as patch:
+            patch.setattr(coordinates, "ITEM_CENTERS", hover_during_resize(coordinates.ITEM_CENTERS))
+            ui.set_resolution((1920, 1080))
+        overlay.worker.evaluate_item_and_queue_draw(overlay.current_item, Event())
+        assert strip.call_count == 2
+        assert strip.call_args == mocker.call((1497, 122))
+    finally:
+        ui.set_resolution(original)

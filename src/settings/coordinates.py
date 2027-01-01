@@ -1,4 +1,5 @@
 import logging
+from threading import Lock
 
 from src.singleton import singleton
 
@@ -54,6 +55,7 @@ RELATIVE_REGIONS = {
 
 class _UiCoordinates:
     def __init__(self) -> None:
+        self.lock = Lock()
         self._scale_to(REFERENCE)
 
     def set_resolution(self, resolution: tuple[int, int]) -> None:
@@ -76,15 +78,19 @@ class _UiCoordinates:
             x, y, w, h = values
             return int(x * scale), int(y * scale), int(w * scale), int(h * scale)
 
-        self.resolution = resolution
-        self.right_edge = width - black_bar
-        self.tooltip_width = int(TOOLTIP_WIDTH * scale)
-        self.tooltip_padding = int(TOOLTIP_PADDING * scale)
-        self.tooltip_footer = int(TOOLTIP_FOOTER * scale)
-        self.item_centers: list[Point] = [(place(x), int(y * scale)) for x, y in ITEM_CENTERS]
-        self.regions: dict[str, Region] = {name: scaled(region) for name, region in RELATIVE_REGIONS.items()}
+        item_centers: list[Point] = [(place(x), int(y * scale)) for x, y in ITEM_CENTERS]
+        regions: dict[str, Region] = {name: scaled(region) for name, region in RELATIVE_REGIONS.items()}
         for name, region in SCREEN_REGIONS.items():
-            self.regions[name] = place(region[0]), *scaled(region)[1:]
+            regions[name] = place(region[0]), *scaled(region)[1:]
+
+        with self.lock:
+            self.right_edge = width - black_bar
+            self.tooltip_width = int(TOOLTIP_WIDTH * scale)
+            self.tooltip_padding = int(TOOLTIP_PADDING * scale)
+            self.tooltip_footer = int(TOOLTIP_FOOTER * scale)
+            self.item_centers = item_centers
+            self.regions = regions
+            self.resolution = resolution
 
 
 UiCoordinates = singleton(_UiCoordinates)
