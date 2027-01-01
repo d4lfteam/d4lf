@@ -48,12 +48,25 @@ def test_tooltip_ignores_stash_tabs_and_grid_lines(resolution, name, slot, top, 
         assert detection.bottom_match.center[1] == pytest.approx(bottom, abs=3)
 
 
-def test_empty_stash_slot_has_no_tooltip():
-    with game_resolution("1280x720"):
-        anchor = SlotGrid.STASH.centers()[0]
-        frame = cv2.imread(str(BASE_DIR / "tests/assets/ui/tooltip_empty_720p.webp"))
+@pytest.mark.parametrize(
+    ("resolution", "name", "slot"), [("1280x720", "empty_720p", 0), ("1920x1018", "grid_1018p", 2)]
+)
+def test_stash_without_tooltip(resolution, name, slot):
+    with game_resolution(resolution):
+        anchor = SlotGrid.STASH.centers()[slot]
+        frame = cv2.imread(str(BASE_DIR / f"tests/assets/ui/tooltip_{name}.webp"))
         assert frame is not None
         assert not find_descr_with_diagnostics(frame, anchor, tooltip_region(anchor)[0]).found
+
+
+@pytest.mark.parametrize("gamma", [0.6, 1.5])
+@pytest.mark.parametrize("name", ["stash0", "stash11"])
+def test_display_gamma_does_not_move_the_crop(name, gamma):
+    with game_resolution("3840x2160"):
+        case = next(case for case in cases() if case.name == name)
+        levels = np.uint8(255 * (np.arange(256) / 255) ** gamma)
+        frame = cv2.LUT(case.frame(), levels)
+        assert find_descr_with_diagnostics(frame, case.anchor).crop_roi == pytest.approx(case.crop, abs=4)
 
 
 @pytest.mark.parametrize("name", ["stash0", "stash11", "gear28", "pack39"])

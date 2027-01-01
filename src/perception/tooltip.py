@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from math import log
 
 import cv2
 import numpy as np
@@ -10,13 +11,15 @@ from src.settings import get_ui_coordinates
 
 MIN_DIVIDER_CONTRAST = 2
 MIN_MEAN_DIVIDER_CONTRAST = 15
-MAX_DIVIDER_BRIGHTNESS = 120
 MIN_TOP_CONTRAST = 32
 MIN_SIDE_CONTRAST = 18
 MAX_BODY_MEAN = 21
 MAX_BODY_PEAK = 35
 MIN_FOOTER_MEAN = 46
 MAX_FOOTER_PEAK = 100
+# Every tooltip has the same divider color, so it reveals the display gamma.
+DIVIDER_BRIGHTNESS = 88
+MIN_CALIBRATION_STEP = 10
 
 
 @dataclass(frozen=True)
@@ -88,31 +91,31 @@ def _row_extrema(samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return cv2.reduce(pixels, 1, cv2.REDUCE_MIN).ravel(), cv2.reduce(pixels, 1, cv2.REDUCE_MAX).ravel()
 
 
-def _divider(panel: np.ndarray, step: int) -> int | None:
+def _divider(panel: np.ndarray, step: int) -> tuple[int, float] | None:
     samples = np.ascontiguousarray(panel[:, 4 * step : 12 * step : step])
     gap = max(2, step // 5)
     background = np.maximum(samples[: -2 * gap], samples[2 * gap :])
     contrast = cv2.subtract(samples[gap:-gap], background)
     weakest = cv2.reduce(contrast, 1, cv2.REDUCE_MIN).ravel()
     mean = cv2.reduce(contrast, 1, cv2.REDUCE_AVG).ravel()
-    peak = cv2.reduce(samples, 1, cv2.REDUCE_MAX).ravel()
-    hits = np.flatnonzero(
-        (weakest > MIN_DIVIDER_CONTRAST)
-        & (mean > MIN_MEAN_DIVIDER_CONTRAST)
-        & (peak[gap:-gap] < MAX_DIVIDER_BRIGHTNESS)
-    )
+    spread = np.ptp(samples, axis=1)
+    # Text is uneven along its row. The divider is not.
+    even = spread[gap:-gap] < 2 * mean
+    hits = np.flatnonzero((weakest > MIN_DIVIDER_CONTRAST) & (mean > MIN_MEAN_DIVIDER_CONTRAST) & even)
     if not hits.size:
         return None
     start = int(hits[0])
-    line = start + gap + int(mean[start : start + gap].argmax())
-    # Full-width grid lines continue past the midpoint. The header divider stops there.
-    right = panel[line, 18 * step : 25 * step]
-    if samples[line].mean() < right.mean() + 14:
+    row = start + int(mean[start : start + gap].argmax())
+    line = row + gap
+    brightness = float(samples[line].mean())
+    # Grid lines continue past the midpoint or border on item icons. The header divider does neither.
+    continues = brightness - panel[line, 18 * step : 25 * step].mean() < mean[row] / 2
+    if continues or max(spread[row], spread[line + gap]) > mean[row] / 2:
         return None
-    return line
+    return line, brightness
 
 
-def _header(green: np.ndarray, span: int, width: int, step: int, gap: int) -> tuple[int, int, int] | None:
+def _header(green: np.ndarray, span: int, width: int, step: int, gap: int) -> tuple[int, int, int, float] | None:
     # Sample the part shared by all possible header positions, clear of the icon on the right.
     low, high = _row_extrema(green[:, span + step : 20 * step : step])
     rises = cv2.subtract(low[gap:], high[:-gap]).ravel()
@@ -133,20 +136,26 @@ def _header(green: np.ndarray, span: int, width: int, step: int, gap: int) -> tu
         start = y + 5 * step
         divider = _divider(green[start : y + width, x:], step)
         if divider is not None:
-            return x, y, start + divider
+            line, brightness = divider
+            return x, y, start + line, brightness
     return None
 
 
-def _footer(panel: np.ndarray, step: int, gap: int) -> int | None:
+def _footer(panel: np.ndarray, step: int, gap: int, brightness: float) -> int | None:
     # The dark end of the item body gives way to a lighter, textured controls panel.
     distance = 2 * gap + 1
     if len(panel) <= distance:
         return None
+    # At 720p the divider is thinner than a pixel and blends into the background.
+    gamma = log(brightness / 255) / log(DIVIDER_BRIGHTNESS / 255) if step >= MIN_CALIBRATION_STEP else 1
+    body_mean, body_peak, footer_mean, footer_peak = (
+        255 * (level / 255) ** gamma for level in (MAX_BODY_MEAN, MAX_BODY_PEAK, MIN_FOOTER_MEAN, MAX_FOOTER_PEAK)
+    )
     pixels = np.ascontiguousarray(panel[:, 3 * step : 27 * step : 2 * step])
     mean = cv2.reduce(pixels, 1, cv2.REDUCE_AVG).ravel()
     high = cv2.reduce(pixels, 1, cv2.REDUCE_MAX).ravel()
-    dark = (mean[:-distance] < MAX_BODY_MEAN) & (high[:-distance] < MAX_BODY_PEAK)
-    light = (mean[distance:] > MIN_FOOTER_MEAN) & (high[distance:] < MAX_FOOTER_PEAK)
+    dark = (mean[:-distance] < body_mean) & (high[:-distance] < body_peak)
+    light = (mean[distance:] > footer_mean) & (high[distance:] < footer_peak)
     hits = np.flatnonzero(dark & light)
     if not hits.size:
         return None
@@ -170,9 +179,9 @@ def find_descr_with_diagnostics(img: np.ndarray, anchor: tuple[int, int], left: 
     header = _header(green, span, width, step, gap)
     if header is None:
         return DescrDetection(found=False, failure_reason="missing_header")
-    x, y, line = header
+    x, y, line, brightness = header
     below = line + 3 * step
-    footer = _footer(green[below:, x:], step, gap)
+    footer = _footer(green[below:, x:], step, gap, brightness)
     x += origin
     bottom = None
     end = img.shape[0] - offsets.item_descr_off_bottom_edge
