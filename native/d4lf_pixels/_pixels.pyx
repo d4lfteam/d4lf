@@ -1,6 +1,7 @@
 import cython
 import numpy as np
 from libc.stdint cimport uint8_t, int32_t, uint32_t
+from libc.string cimport memcmp
 
 
 @cython.boundscheck(False)
@@ -54,3 +55,21 @@ def red_counts(const uint8_t[:, :, :] image, int count, int threshold):
         counts[i] = hits
         left = right
     return result
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+def same_pixels(const uint8_t[:, :, :] a, const uint8_t[:, :, :] b):
+    cdef Py_ssize_t y, channels = a.shape[2], row_bytes = a.shape[1] * channels
+    if a.shape[0] != b.shape[0] or a.shape[1] != b.shape[1] or channels != b.shape[2]:
+        return False
+    if a.strides[2] != 1 or b.strides[2] != 1 or a.strides[1] != channels or b.strides[1] != channels:
+        raise ValueError("Expected packed pixels within each row")
+    if row_bytes == 0 or a.shape[0] == 0:
+        return True
+    if &a[0, 0, 0] == &b[0, 0, 0] and a.strides[0] == b.strides[0]:
+        return True
+    for y in range(a.shape[0]):
+        if memcmp(&a[y, 0, 0], &b[y, 0, 0], row_bytes) != 0:
+            return False
+    return True

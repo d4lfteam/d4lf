@@ -1,9 +1,8 @@
-from typing import TYPE_CHECKING
-
 import cv2
+import numpy as np
+from d4lf_pixels import same_pixels
 
-if TYPE_CHECKING:
-    import numpy as np
+COLOR_IMAGE_DIMENSIONS = 3
 
 
 def crop(img: np.ndarray, roi: tuple[int, int, int, int] | list[int]) -> np.ndarray:
@@ -12,7 +11,15 @@ def crop(img: np.ndarray, roi: tuple[int, int, int, int] | list[int]) -> np.ndar
 
 
 def identical(a: np.ndarray, b: np.ndarray) -> bool:
-    return a.shape == b.shape and cv2.norm(a, b, cv2.NORM_INF) == 0
+    if a.shape != b.shape:
+        return False
+    if (
+        a.ndim == COLOR_IMAGE_DIMENSIONS
+        and a.dtype == b.dtype == np.uint8
+        and a.strides[1:] == b.strides[1:] == (a.shape[2], 1)
+    ):
+        return same_pixels(a, b)
+    return cv2.norm(a, b, cv2.NORM_INF) == 0
 
 
 def compare_histograms(image_a: np.ndarray, image_b: np.ndarray) -> float:
