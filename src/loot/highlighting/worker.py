@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 _FRAME_RETRY_DELAY_SECONDS = 0.01
-_RETRY_DELAYS = (0.09, 0.09, 0.15, 0.15, 0.15)
+_TOOLTIP_TIMEOUT_SECONDS = 1
 _MIN_STABLE_HISTOGRAM_SCORE = 0.99
 
 
@@ -171,7 +171,11 @@ class HighlightingWorker:
 
         # Wait for two matching captures to avoid reading the tooltip during its fade-in.
         try:
-            for delay in _RETRY_DELAYS:
+            while not clear_done.wait(0.10):
+                check_for_thread_cancellation(cancel_event)
+            check_for_thread_cancellation(cancel_event)
+            deadline = monotonic() + _TOOLTIP_TIMEOUT_SECONDS
+            while monotonic() < deadline:
                 if self._resolution != get_ui_coordinates().resolution:
                     self._possible_centers, self._possible_vendor_centers = slot_centers()
                     self._resolution = get_ui_coordinates().resolution
@@ -182,9 +186,6 @@ class HighlightingWorker:
                     is_in_shop=item_descr.is_in_shop,
                 )
 
-                check_for_thread_cancellation(cancel_event)
-                while not clear_done.wait(0.10):
-                    check_for_thread_cancellation(cancel_event)
                 strip = tooltip_region(item_center)
                 frame = capture(region=strip)
                 previous = self._last
@@ -196,12 +197,11 @@ class HighlightingWorker:
                         frame = np.ascontiguousarray(frame)
                     detection = find_descr_with_diagnostics(frame, item_center, strip[0])
                     previous = None
-                if detection.cropped_descr is None or detection.crop_roi is None:
-                    clear_done = self._overlay.clear()
-                    check_for_thread_cancellation(cancel_event, delay)
-                    continue
-
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
+                if monotonic() >= deadline:
+                    return
+                if detection.cropped_descr is None or detection.crop_roi is None:
+                    continue
                 if strip != tooltip_region(item_center):
                     continue
                 second = capture(force_new=True, region=strip)
@@ -209,6 +209,7 @@ class HighlightingWorker:
                 if (
                     cropped_descr_check is not None
                     and compare_histograms(detection.cropped_descr, cropped_descr_check) >= _MIN_STABLE_HISTOGRAM_SCORE
+                    and monotonic() < deadline
                 ):
                     self._last = previous or _LastTooltip(frame, item_center, strip, detection)
                     self._render_confirmed_item(

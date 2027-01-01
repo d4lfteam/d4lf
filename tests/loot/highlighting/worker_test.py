@@ -309,14 +309,45 @@ def test_vendor_hover_uses_tooltip_visibility_across_the_whole_row(overlay, poin
 
 
 @pytest.mark.usefixtures("pointer", "cleared")
-def test_retries_missing_tooltip_during_fade(overlay, mocker):
-    _patch(mocker, "capture", return_value=np.zeros((10, 10, 4), np.uint8))
-    detect = _patch(
-        mocker,
-        "find_descr_with_diagnostics",
-        side_effect=[DescrDetection(False), DescrDetection(False), CancellationRequestedError],
-    )
+@pytest.mark.parametrize(("found", "captures"), [(False, 2), (True, 3)])
+def test_tooltip_polling_stops_at_deadline(overlay, mocker, found, captures):
+    frame = np.zeros((10, 10, 4), np.uint8)
+    clock = _patch(mocker, "monotonic", return_value=0.0)
     cancel = Event()
-    mocker.patch.object(cancel, "wait", return_value=False)
+
+    def advance(_delay: float) -> None:
+        clock.return_value += 0.6
+
+    mocker.patch.object(cancel, "wait", side_effect=advance)
+    capture = _patch(mocker, "capture", side_effect=[frame] * captures + [pytest.fail.Exception("late capture")])
+    detection = DescrDetection(True, frame, [0, 0, 10, 10]) if found else DescrDetection(False)
+    detect = _patch(mocker, "find_descr_with_diagnostics", return_value=detection)
+    confirm = _patch(mocker, "confirmation_crop", return_value=None)
+    render = mocker.patch.object(overlay.worker, "_render_confirmed_item")
+
     overlay.worker.evaluate_item_and_queue_draw(overlay.current_item, cancel)
-    assert detect.call_count == 3
+
+    assert detect.call_count == 2
+    assert confirm.call_count == int(found)
+    assert capture.call_count == captures
+    render.assert_not_called()
+
+
+@pytest.mark.usefixtures("pointer", "cleared")
+def test_confirmation_finishing_after_deadline_does_not_draw(overlay, mocker):
+    frame = np.zeros((10, 10, 4), np.uint8)
+    clock = _patch(mocker, "monotonic", return_value=0.0)
+
+    def confirm(*_args):
+        clock.return_value = 1.1
+        return frame
+
+    capture = _patch(mocker, "capture", side_effect=[frame, frame])
+    _patch(mocker, "find_descr_with_diagnostics", return_value=DescrDetection(True, frame, [0, 0, 10, 10]))
+    _patch(mocker, "confirmation_crop", side_effect=confirm)
+    render = mocker.patch.object(overlay.worker, "_render_confirmed_item")
+
+    overlay.worker.evaluate_item_and_queue_draw(overlay.current_item, Event())
+
+    assert capture.call_count == 2
+    render.assert_not_called()
