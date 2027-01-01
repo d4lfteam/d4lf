@@ -1,5 +1,6 @@
 from src.settings.binding import canonicalize_hotkey, normalize_hotkey
 from src.settings.constants import BASE_DIR, IS_FROZEN, PARAMS_INI
+from src.settings.coordinates import UiCoordinates, UiCoordinatesType
 from src.settings.loader import IniConfigLoader, IniConfigLoaderType, SettingsLoadError
 from src.settings.models import GeneralModel
 from src.settings.models.core import (
@@ -18,15 +19,14 @@ from src.settings.models.core import (
     VisionModeType,
 )
 from src.settings.reload_groups import HOTKEY_SETTING_KEYS, LANGUAGE_SETTING_KEYS, LOG_LEVEL_SETTING_KEYS
-from src.settings.scaling import ResManager, ResManagerType
 
 
 def get_settings() -> IniConfigLoaderType:
     return IniConfigLoader()
 
 
-def get_ui_coordinates() -> ResManagerType:
-    return ResManager()
+def get_ui_coordinates() -> UiCoordinatesType:
+    return UiCoordinates()
 
 
 __all__ = [

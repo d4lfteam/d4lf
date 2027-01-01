@@ -128,7 +128,7 @@ class _LastTooltip:
 
 
 def slot_centers() -> tuple[np.ndarray, np.ndarray]:
-    common = SlotGrid.CHARACTER.centers() + get_ui_coordinates().pos.possible_centers
+    common = SlotGrid.CHARACTER.centers() + get_ui_coordinates().item_centers
     return np.array(common + SlotGrid.STASH.centers()), np.array(common + SlotGrid.VENDOR.centers())
 
 
@@ -136,10 +136,18 @@ class HighlightingWorker:
     def __init__(self, overlay: HighlightingVisionMode) -> None:
         self._last: _LastTooltip | None = None
         self._overlay = overlay
-        self._resolution = get_ui_coordinates().resolution
-        self._possible_centers, self._possible_vendor_centers = slot_centers()
+        self._resolution: tuple[int, int] | None = None
         self._evaluation = _Task()
         self._watcher = _Task()
+
+    def _slot_centers(self) -> tuple[np.ndarray, np.ndarray]:
+        ui = get_ui_coordinates()
+        # All three grids and the equipment slots must match the cached resolution.
+        with ui.lock:
+            if self._resolution != ui.resolution:
+                self._centers = slot_centers()
+                self._resolution = ui.resolution
+            return self._centers
 
     def stop(self) -> None:
         self._evaluation.stop()
@@ -175,14 +183,8 @@ class HighlightingWorker:
             check_for_thread_cancellation(cancel_event)
             deadline = monotonic() + _TOOLTIP_TIMEOUT_SECONDS
             while monotonic() < deadline:
-                if self._resolution != get_ui_coordinates().resolution:
-                    self._possible_centers, self._possible_vendor_centers = slot_centers()
-                    self._resolution = get_ui_coordinates().resolution
                 item_center = select_target_center(
-                    monitor_to_window(pointer_position()),
-                    self._possible_centers,
-                    self._possible_vendor_centers,
-                    is_in_shop=item_descr.is_in_shop,
+                    monitor_to_window(pointer_position()), *self._slot_centers(), is_in_shop=item_descr.is_in_shop
                 )
 
                 strip = tooltip_region(item_center)

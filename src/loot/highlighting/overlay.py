@@ -40,7 +40,7 @@ def draw_text(canvas: tk.Canvas, text: str, color: str, previous_text_y: int, ca
         return previous_text_y
 
     minimum_font_size = get_settings().general.minimum_overlay_font_size
-    window_height = get_ui_coordinates().pos.window_dimensions[1]
+    window_height = get_ui_coordinates().resolution[1]
     font_size = minimum_font_size + FONT_SIZE_BONUS.get(window_height, 0)
 
     width_per_character = Font(family=FONT_NAME, size=font_size).measure(text) / len(text)

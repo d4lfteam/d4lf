@@ -122,7 +122,7 @@ def _watch_window(window_spec: WindowSpec, hwnd: int) -> None:
         return
     try:
         while True:
-            # Drain a burst of move and DPI notifications before scaling templates.
+            # Drain a burst of move and DPI notifications before scaling coordinates.
             timeout = MsgWaitForMultipleObjectsEx([], 1000, QS_ALLINPUT, 0) == WAIT_TIMEOUT
             PumpWaitingMessages()
             if changed or timeout:

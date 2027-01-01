@@ -98,8 +98,9 @@ def game_resolution(resolution: str) -> Generator[None]:
     if re.fullmatch(r"[1-9]\d*x[1-9]\d*", resolution) is None:
         raise_configuration_error(f"Game resolution must use WIDTHxHEIGHT form, got {resolution!r}.")
     ui = get_ui_coordinates()
-    previous = "x".join(map(str, ui.resolution))
-    ui.set_resolution(resolution)
+    previous = ui.resolution
+    width, height = map(int, resolution.split("x"))
+    ui.set_resolution((width, height))
     try:
         yield
     finally:

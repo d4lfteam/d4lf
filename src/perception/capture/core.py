@@ -42,10 +42,9 @@ class Cam:
         with self._lock:
             if self.window_roi == roi:
                 return
-            res_key = f"{width}x{height}"
-            LOGGER.debug(f"Found Window Res: {res_key}")
+            LOGGER.debug(f"Found Window Res: {width}x{height}")
             # Startup polls for the window without the lock, so scale the coordinates before publishing it.
-            get_ui_coordinates().set_resolution(res_key)
+            get_ui_coordinates().set_resolution((width, height))
             self._set_window(roi)
 
         if width / height < 16 / 10:

@@ -64,7 +64,7 @@ def test_live_startup_waits_for_1080p_coordinates(mocker, monkeypatch) -> None:
         ui = benchmark.get_ui_coordinates()
         scale = ui.set_resolution
 
-        def check_readiness(resolution: str) -> None:
+        def check_readiness(resolution: tuple[int, int]) -> None:
             assert not benchmark.game_window_ready()
             scale(resolution)
 
