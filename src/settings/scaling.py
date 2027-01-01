@@ -35,15 +35,15 @@ class _ResTransformer:
         return new_value.astype(int)
 
     def _transform_templates(self, templates: dict[str, Template]) -> dict[str, Template]:
-        result = {}
-        for key, value in templates.items():
-            result[key] = Template(
+        return {
+            key: Template(
                 name=value.name,
                 img_bgr=self._resize_image(value.img_bgr),
                 img_gray=self._resize_image(value.img_gray),
                 alpha_mask=self._resize_image(value.alpha_mask),
             )
-        return result
+            for key, value in templates.items()
+        }
 
     def _transform_point(self, value: tuple[int, int]) -> tuple[int, int]:
         values = self._transform_array(value=np.array(value, dtype=int))

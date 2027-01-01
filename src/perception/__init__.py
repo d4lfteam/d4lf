@@ -1,6 +1,6 @@
 from . import listener as _listener
 from .capture import CAMERA
-from .geometry import LocatedMarker, LocatorDiagnostics, LocatorResult, locate_affix_markers
+from .geometry import LocatedMarker, LocatorResult, TooltipRows, find_rows, locate_affix_markers
 from .image import compare_histograms, crop, identical
 from .listener import info as tts_info
 from .listener import items as tts_items
@@ -11,13 +11,7 @@ from .polling import run_until_condition
 from .roi import get_center, to_grid
 from .screenshot import save_diagnostic
 from .text import clean_str, closest_match, correct_name
-from .tooltip import (
-    DescrDetection,
-    confirmation_crop,
-    find_descr_with_diagnostics,
-    get_separator_match_in_crop,
-    tooltip_region,
-)
+from .tooltip import DescrDetection, confirmation_crop, find_descr_with_diagnostics, tooltip_region
 
 capture = CAMERA.grab
 prepare_capture = CAMERA.prepare
@@ -41,11 +35,11 @@ def is_connected() -> bool:
 __all__ = [
     "DescrDetection",
     "LocatedMarker",
-    "LocatorDiagnostics",
     "LocatorResult",
     "SearchConfig",
     "SearchResult",
     "TemplateMatch",
+    "TooltipRows",
     "abs_window_to_monitor",
     "capture",
     "clean_str",
@@ -55,10 +49,10 @@ __all__ = [
     "correct_name",
     "crop",
     "find_descr_with_diagnostics",
+    "find_rows",
     "game_window_ready",
     "game_window_roi",
     "get_center",
-    "get_separator_match_in_crop",
     "identical",
     "is_connected",
     "latest_item_lines",

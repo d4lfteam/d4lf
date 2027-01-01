@@ -5,13 +5,7 @@ import pytest
 from src.automation import SlotGrid
 from src.perception import tooltip
 from src.perception.matching import TemplateMatch
-from src.perception.tooltip import (
-    DescrDetection,
-    confirmation_crop,
-    find_descr_with_diagnostics,
-    get_separator_match_in_crop,
-    tooltip_region,
-)
+from src.perception.tooltip import DescrDetection, confirmation_crop, find_descr_with_diagnostics, tooltip_region
 from src.settings import BASE_DIR
 from src.tools.benchmark import cases
 from src.tools.replay.common import game_resolution
@@ -80,10 +74,8 @@ def test_full_frame_and_strip_locate_the_same_tooltip(name):
         assert full.crop_roi == pytest.approx(case.crop, abs=4)
         assert strip.cropped_descr is not None
         np.testing.assert_array_equal(full.cropped_descr, strip.cropped_descr)
-        separator = get_separator_match_in_crop(strip)
-        assert separator is not None
-        assert strip.crop_roi is not None
-        assert separator.center[1] + strip.crop_roi[1] == case.separator[1] + case.crop[1]
+        assert strip.separator_match is not None
+        assert strip.separator_match.center[1] == case.separator[1] + case.crop[1]
 
 
 def test_full_width_grid_line_cannot_replace_the_header_divider():

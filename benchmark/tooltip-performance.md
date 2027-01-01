@@ -33,13 +33,13 @@ All 50 settled tooltips were found. On slots 11 and 21 the crop starts 5 pixels 
 
 ## Affix and aspect placement
 
-On the same 71 settled tooltip crops, the template matcher from `c4506468` and the row detector received the same header position, affix list and aspect flag. Each crop had one warmup and five timed calls. Times exclude capture, tooltip detection, TTS and rendering.
+The template matcher from `c4506468` and the row detector located the affixes and aspects on the same 71 settled tooltip crops. Each crop had one warmup and five timed calls. Times exclude capture, tooltip detection, TTS and rendering.
 
 | Marker placement |  Median |      P95 | Correct tooltips |
 | ---------------- | ------: | -------: | ---------------: |
-| Templates        | 3.78 ms | 18.03 ms |            68/71 |
-| Row detection    | 0.15 ms |  0.28 ms |            71/71 |
+| Templates        | 3.99 ms | 17.56 ms |            68/71 |
+| Row detection    | 0.24 ms |  0.36 ms |            71/71 |
 
-The replay now checks 36 aspect positions and includes six visible affixes missing from the original labels. It allows two pixels of variation between icon bounds and template centers. On stash slots 2, 3 and 10 the template matcher selected the aspect in the comparison section.
+On stash slots 2, 3 and 10 the template matcher selected the aspect in the comparison section.
 
-Run `uv run python -m src.tools.benchmark --rounds 5` for current timings. The live check used 19 stash items and three backpack items in a 3840 × 2036 window. Each produced the expected number of rows when paired with its TTS message. The check requested every affix and any aspect, and retried missed captures.
+The crops were also replayed at six sizes from 33% to 100% and seven gamma values from 0.6 to 1.5. Row detection placed every marker on 2,966 of 2,982 images, showed none on 16 and misplaced none. In a 3840 × 2036 game window it placed every marker correctly on 19 stash and three backpack items.

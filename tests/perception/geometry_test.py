@@ -5,14 +5,7 @@ import pytest
 from src.automation import SlotGrid
 from src.game_data import ItemType
 from src.item import Affix, Aspect, Item
-from src.perception import (
-    LocatedMarker,
-    LocatorDiagnostics,
-    find_descr_with_diagnostics,
-    get_separator_match_in_crop,
-    locate_affix_markers,
-    tooltip_region,
-)
+from src.perception import LocatedMarker, find_descr_with_diagnostics, locate_affix_markers, tooltip_region
 from src.tools.benchmark import DATA, UI_ASSETS, cases, read
 from src.tools.replay.common import game_resolution
 
@@ -37,7 +30,6 @@ def test_native_tooltips_exclude_weapon_stats_sockets_and_comparisons(height, na
         item=Item(affixes=rows, aspect=aspect),
         matched_affixes=rows,
         aspect_matched=aspect is not None,
-        short_separator_match=get_separator_match_in_crop(detection),
     )
     assert result.reliable
     assert np.allclose([marker.center for marker in result.markers], expected, atol=1)
@@ -82,13 +74,9 @@ def test_row_count_mismatch_suppresses_markers(count):
     image[300:316, 24:40] = 150
     image[400:416, 24:40] = 150
     rows = [Affix(name=str(index)) for index in range(count)]
-    diagnostics = LocatorDiagnostics()
-    result = locate_affix_markers(
-        tooltip_image=image, item=Item(affixes=rows), matched_affixes=rows, diagnostics=diagnostics
-    )
+    result = locate_affix_markers(tooltip_image=image, item=Item(affixes=rows), matched_affixes=rows)
     assert not result.reliable
     assert not result.markers
-    assert diagnostics.failure_reason == "row_count_mismatch"
 
 
 def test_no_matches_need_no_image_analysis():

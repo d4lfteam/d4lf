@@ -7,7 +7,7 @@ import cv2
 
 from src.game_data import ItemType
 from src.item import Affix, Item
-from src.perception import LocatorDiagnostics, locate_affix_markers
+from src.perception import find_rows, locate_affix_markers
 from src.settings import get_ui_coordinates
 from src.tools.replay.common import (
     LOGGER,
@@ -24,7 +24,7 @@ from src.tools.replay.common import (
 if TYPE_CHECKING:
     import numpy as np
 
-    from src.perception import LocatorResult
+    from src.perception import LocatorResult, TooltipRows
 
 ROW_COLOR = (255, 255, 0)
 FINAL_MARKER_COLOR = (93, 252, 35)
@@ -58,18 +58,13 @@ REPLAY_CONFIG = ReplayConfig(
 )
 
 
-def _annotate(
-    image: np.ndarray, result: LocatorResult, diagnostics: LocatorDiagnostics, marker_size: int
-) -> np.ndarray:
+def _annotate(image: np.ndarray, result: LocatorResult, rows: TooltipRows | None, marker_size: int) -> np.ndarray:
     annotated = image.copy()
-    LOGGER.info(
-        "Row search: header=%s bottom=%s centers=%s", diagnostics.header, diagnostics.bottom, diagnostics.centers
-    )
-    for y in (diagnostics.header, diagnostics.bottom):
-        if y is not None:
+    if rows is not None:
+        for y in (rows.header, rows.bottom):
             cv2.line(annotated, (0, y), (image.shape[1], y), ROW_COLOR, 2)
-    for point in diagnostics.centers:
-        cv2.circle(annotated, point, marker_size // 2, ROW_COLOR, 2)
+        for point in rows.centers:
+            cv2.circle(annotated, point, marker_size // 2, ROW_COLOR, 2)
     draw_legend(
         annotated,
         "Tooltip row replay",
@@ -84,7 +79,7 @@ def _annotate(
         cv2.rectangle(annotated, (x - half_size, y - half_size), (x + half_size, y + half_size), FINAL_MARKER_COLOR, -1)
         draw_text(annotated, f"{marker.kind}[{marker.index}]", (x + half_size + 4, y), FINAL_MARKER_COLOR, 1)
     if not result.reliable:
-        draw_failure(annotated, diagnostics.failure_reason)
+        draw_failure(annotated, "missing_separator" if rows is None else "row_count_mismatch")
     return annotated
 
 
@@ -101,17 +96,17 @@ def run_replay(config: ReplayConfig, *, display: bool = True) -> bool:
     LOGGER.info("Replay inputs: %s", config)
 
     with game_resolution(config.game_resolution):
-        diagnostics = LocatorDiagnostics()
         result = locate_affix_markers(
-            diagnostics=diagnostics,
             tooltip_image=image,
             item=config.item,
             matched_affixes=[rows[index] for index in indices],
             aspect_matched=config.aspect_matched,
         )
         marker_size = int(get_ui_coordinates().resolution[1] * _MARKER_THICKNESS_RATIO) * 3
-    annotated = _annotate(image, result, diagnostics, marker_size)
-    LOGGER.info("Replay reliability: reliable=%s failure_reason=%s", result.reliable, diagnostics.failure_reason)
+    found = find_rows(image, config.item)
+    LOGGER.info("Row search: %s", found)
+    annotated = _annotate(image, result, found, marker_size)
+    LOGGER.info("Replay reliability: reliable=%s", result.reliable)
     save_replay_output(
         config.image_path.with_name(f"{config.image_path.stem}_rows.png"),
         annotated,

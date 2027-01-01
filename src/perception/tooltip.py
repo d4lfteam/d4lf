@@ -67,20 +67,6 @@ def confirmation_crop(
     return find_descr_with_diagnostics(second, anchor, left=left).cropped_descr
 
 
-def get_separator_match_in_crop(detection: DescrDetection) -> TemplateMatch | None:
-    match = detection.separator_match
-    if match is None or detection.crop_roi is None:
-        return None
-    crop_x, crop_y, _, _ = detection.crop_roi
-    region_x, region_y, region_width, region_height = match.region
-    return TemplateMatch(
-        center=(match.center[0] - crop_x, match.center[1] - crop_y),
-        region=[region_x - crop_x, region_y - crop_y, region_width, region_height],
-        name=match.name,
-        score=match.score,
-    )
-
-
 def _feature(name: str, x: int, y: int, width: int, height: int) -> TemplateMatch:
     region = (x, y, width, height)
     return TemplateMatch(get_center(region), name, list(region))

@@ -61,4 +61,4 @@ def test_run_replay_annotates_a_blank_tooltip_as_a_failure(config, replay_image,
         assert not run_replay(config, display=False)
 
     assert tuple(replay_image.output("rows")[0, 0]) == (0, 0, 255)
-    assert "failure_reason=missing_separator" in caplog.text
+    assert "Row search: None" in caplog.text
