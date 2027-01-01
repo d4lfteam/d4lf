@@ -10,8 +10,8 @@ from src.perception.tooltip import cropped_divider
 if TYPE_CHECKING:
     from src.item import Affix, Item
 
-MIN_SECTION_CONTRAST = 10
-MIN_BULLET_CONTRAST = 28
+MIN_SECTION_CONTRAST = 5
+MIN_BULLET_CONTRAST = 16
 REFERENCE_WIDTH = 720
 
 

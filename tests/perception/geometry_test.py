@@ -35,8 +35,8 @@ def test_native_tooltips_exclude_weapon_stats_sockets_and_comparisons(height, na
     assert np.allclose([marker.center for marker in result.markers], expected, atol=1)
 
 
-@pytest.mark.parametrize("name", ["stash25", "gear28", "gear37", "pack47", "pack51", "pack57"])
-@pytest.mark.parametrize(("scale", "gamma"), [(0.5, 1.35), (2 / 3, 0.7), (1, 1)])
+@pytest.mark.parametrize("name", ["stash25", "gear28", "gear37", "pack47", "pack50", "pack51", "pack57"])
+@pytest.mark.parametrize(("scale", "gamma"), [(0.4, 1.5), (0.5, 1.5), (2 / 3, 0.7), (1, 1)])
 def test_resized_tooltips_keep_tts_order(name, scale, gamma):
     case = next(case for case in cases() if case.name == name)
     x, y, width, height = case.crop

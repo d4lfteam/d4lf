@@ -42,4 +42,4 @@ The template matcher from `c4506468` and the row detector located the affixes an
 
 On stash slots 2, 3 and 10 the template matcher selected the aspect in the comparison section.
 
-The crops were also replayed at six sizes from 33% to 100% and seven gamma values from 0.6 to 1.5. Row detection placed every marker on 2,966 of 2,982 images, showed none on 16 and misplaced none. In a 3840 × 2036 game window it placed every marker correctly on 19 stash and three backpack items.
+The crops were also replayed at six sizes from 33% to 100% and seven gamma values from 0.6 to 1.5. Row detection placed every marker correctly on all 2,982 images. In a 3840 × 2036 game window it placed every marker correctly on 19 stash and three backpack items.
