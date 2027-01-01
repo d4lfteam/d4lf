@@ -43,8 +43,7 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 _FRAME_RETRY_DELAY_SECONDS = 0.01
-_MAX_CONFIRMATION_ATTEMPTS = 5
-_QUICK_ATTEMPTS = 2
+_RETRY_DELAYS = (0.09, 0.09, 0.15, 0.15, 0.15)
 _MIN_STABLE_HISTOGRAM_SCORE = 0.99
 
 
@@ -172,9 +171,7 @@ class HighlightingWorker:
 
         # Wait for two matching captures to avoid reading the tooltip during its fade-in.
         try:
-            for attempt in range(_MAX_CONFIRMATION_ATTEMPTS):
-                # During fade-in, defer the exhaustive search until the cheap probes have missed.
-                quick = attempt < _QUICK_ATTEMPTS and not item_descr.is_in_shop
+            for delay in _RETRY_DELAYS:
                 if self._resolution != get_ui_coordinates().resolution:
                     self._possible_centers, self._possible_vendor_centers = slot_centers()
                     self._resolution = get_ui_coordinates().resolution
@@ -197,22 +194,18 @@ class HighlightingWorker:
                     # A view into a cached full-screen capture would keep the entire frame alive.
                     if isinstance(frame.base, np.ndarray):
                         frame = np.ascontiguousarray(frame)
-                    detection = find_descr_with_diagnostics(
-                        frame, item_center, strip[0], item_descr.rarity, quick=quick
-                    )
+                    detection = find_descr_with_diagnostics(frame, item_center, strip[0])
                     previous = None
                 if detection.cropped_descr is None or detection.crop_roi is None:
                     clear_done = self._overlay.clear()
-                    check_for_thread_cancellation(cancel_event, 0.09 if quick else 0.15)
+                    check_for_thread_cancellation(cancel_event, delay)
                     continue
 
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
                 if strip != tooltip_region(item_center):
                     continue
                 second = capture(force_new=True, region=strip)
-                cropped_descr_check = confirmation_crop(
-                    frame, second, item_center, detection, strip[0], item_descr.rarity
-                )
+                cropped_descr_check = confirmation_crop(frame, second, item_center, detection, strip[0])
                 if (
                     cropped_descr_check is not None
                     and compare_histograms(detection.cropped_descr, cropped_descr_check) >= _MIN_STABLE_HISTOGRAM_SCORE
@@ -281,7 +274,7 @@ class HighlightingWorker:
                 # Bullet templates may still be fading after the tooltip is confirmed.
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
                 retry_detection = find_descr_with_diagnostics(
-                    capture(region=presence.strip), item_center, presence.strip[0], item_descr.rarity
+                    capture(region=presence.strip), item_center, presence.strip[0]
                 )
                 if retry_detection.cropped_descr is not None and retry_detection.crop_roi is not None:
                     locator_result = locate(retry_detection, retry_detection.cropped_descr)

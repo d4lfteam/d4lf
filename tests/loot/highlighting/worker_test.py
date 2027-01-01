@@ -309,7 +309,7 @@ def test_vendor_hover_uses_tooltip_visibility_across_the_whole_row(overlay, poin
 
 
 @pytest.mark.usefixtures("pointer", "cleared")
-def test_fade_probes_fall_back_to_full_search(overlay, mocker):
+def test_retries_missing_tooltip_during_fade(overlay, mocker):
     _patch(mocker, "capture", return_value=np.zeros((10, 10, 4), np.uint8))
     detect = _patch(
         mocker,
@@ -319,4 +319,4 @@ def test_fade_probes_fall_back_to_full_search(overlay, mocker):
     cancel = Event()
     mocker.patch.object(cancel, "wait", return_value=False)
     overlay.worker.evaluate_item_and_queue_draw(overlay.current_item, cancel)
-    assert [call.kwargs["quick"] for call in detect.call_args_list] == [True, True, False]
+    assert detect.call_count == 3

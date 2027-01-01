@@ -18,7 +18,7 @@ from src.tools.replay.common import (
 
 MATCH_COLOR = (0, 255, 255)
 
-TEMPLATES = [path.stem for path in (BASE_DIR / "assets/templates/item_descr").glob("*item_top*.png")]
+TEMPLATES = [path.stem for path in (BASE_DIR / "assets/templates/item_descr").glob("affix_bullet_point*.png")]
 
 
 @dataclass
