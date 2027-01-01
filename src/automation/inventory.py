@@ -15,6 +15,7 @@ from src.perception import (
     capture,
     crop,
     get_center,
+    identical,
     match_grayscale_regions,
     parse_item_text,
     to_grid,
@@ -101,7 +102,7 @@ class Inventory:
             local = (sx - x, sy - y, sw, sh)
             slot = ItemSlot(center=get_center(rect))
             region = crop(grid, local)
-            if previous is not None and slot.center in empty_centers and _identical(region, crop(previous, local)):
+            if previous is not None and slot.center in empty_centers and identical(region, crop(previous, local)):
                 slots.append((slot, False))
                 continue
             value = crop(values, local)
@@ -232,10 +233,6 @@ def _brightness(grid: np.ndarray) -> np.ndarray:
     return values
 
 
-def _identical(a: np.ndarray, b: np.ndarray) -> bool:
-    return cv2.norm(a, b, cv2.NORM_INF) == 0
-
-
 class TransferGrid:
     def __init__(self, inventory: Inventory, *, capacity_only: bool) -> None:
         self.inventory = inventory
@@ -247,7 +244,7 @@ class TransferGrid:
     def scan(self, grid: np.ndarray | None = None) -> list[ItemSlot]:
         if grid is None:
             grid = capture(force_new=True, region=self.inventory.grid.bounds())
-        if self.previous is None or not _identical(grid, self.previous):
+        if self.previous is None or not identical(grid, self.previous):
             self.occupied, empty = self.inventory.classify(
                 grid, capacity_only=self.capacity_only, previous=self.previous, empty_centers=self.empty
             )

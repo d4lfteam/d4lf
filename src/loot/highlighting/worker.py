@@ -3,7 +3,6 @@ from threading import Event, Thread
 from time import monotonic, sleep
 from typing import TYPE_CHECKING
 
-import cv2
 import numpy as np
 
 import src.perception
@@ -26,6 +25,7 @@ from src.perception import (
     find_descr_with_diagnostics,
     get_center,
     get_separator_match_in_crop,
+    identical,
     locate_affix_markers,
     monitor_to_window,
     save_diagnostic,
@@ -44,6 +44,7 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 _FRAME_RETRY_DELAY_SECONDS = 0.01
 _MAX_CONFIRMATION_ATTEMPTS = 5
+_QUICK_ATTEMPTS = 2
 _MIN_STABLE_HISTOGRAM_SCORE = 0.99
 
 
@@ -101,7 +102,7 @@ class _TooltipPresence:
             return False
         if self.regions:
             patch = capture(region=self.patch)
-            if all(np.array_equal(crop(patch, region), pixels) for region, pixels in self.regions):
+            if all(identical(crop(patch, region), pixels) for region, pixels in self.regions):
                 return True
         frame = capture(region=self.strip, force_new=True)
         detection = find_descr_with_diagnostics(frame, item_center, self.strip[0])
@@ -124,8 +125,7 @@ class _LastTooltip:
             self.center == center
             and self.strip == strip
             and self.templates is get_ui_coordinates().templates
-            and frame.shape == self.frame.shape
-            and cv2.norm(frame, self.frame, cv2.NORM_INF) == 0
+            and identical(frame, self.frame)
         )
 
 
@@ -172,7 +172,9 @@ class HighlightingWorker:
 
         # Wait for two matching captures to avoid reading the tooltip during its fade-in.
         try:
-            for _ in range(_MAX_CONFIRMATION_ATTEMPTS):
+            for attempt in range(_MAX_CONFIRMATION_ATTEMPTS):
+                # During fade-in, defer the exhaustive search until the cheap probes have missed.
+                quick = attempt < _QUICK_ATTEMPTS and not item_descr.is_in_shop
                 if self._resolution != get_ui_coordinates().resolution:
                     self._possible_centers, self._possible_vendor_centers = slot_centers()
                     self._resolution = get_ui_coordinates().resolution
@@ -195,11 +197,13 @@ class HighlightingWorker:
                     # A view into a cached full-screen capture would keep the entire frame alive.
                     if isinstance(frame.base, np.ndarray):
                         frame = np.ascontiguousarray(frame)
-                    detection = find_descr_with_diagnostics(frame, item_center, strip[0], item_descr.rarity)
+                    detection = find_descr_with_diagnostics(
+                        frame, item_center, strip[0], item_descr.rarity, quick=quick
+                    )
                     previous = None
                 if detection.cropped_descr is None or detection.crop_roi is None:
                     clear_done = self._overlay.clear()
-                    check_for_thread_cancellation(cancel_event, 0.15)
+                    check_for_thread_cancellation(cancel_event, 0.09 if quick else 0.15)
                     continue
 
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
@@ -305,14 +309,16 @@ class HighlightingWorker:
         )
         while not cancel_event.is_set():
             if slot is None:
-                if cancel_event.wait(0.15):
-                    break
-            elif _left_slot(slot, cancel_event):
+                cancel_event.wait(0.15)
+                left = False
+            else:
+                left = _left_slot(slot, cancel_event)
+            if cancel_event.is_set():
+                return
+            if left or not presence.is_visible(item_center):
+                self._last = None
                 self._overlay.clear()
-                break
-            if not cancel_event.is_set() and not presence.is_visible(item_center):
-                self._overlay.clear()
-                break
+                return
 
 
 def _left_slot(slot: ItemRoi, cancel: Event) -> bool:
