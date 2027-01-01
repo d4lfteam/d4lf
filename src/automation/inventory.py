@@ -2,6 +2,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
+from functools import lru_cache
 from queue import Empty, Queue
 from typing import TYPE_CHECKING
 
@@ -9,6 +10,7 @@ import cv2
 import numpy as np
 
 from src.automation.mouse import Mouse
+from src.automation.sort_button import has_sort_button
 from src.automation.window import WindowSpec, is_window_foreground
 from src.perception import (
     abs_window_to_monitor,
@@ -16,7 +18,6 @@ from src.perception import (
     crop,
     get_center,
     identical,
-    match_grayscale_regions,
     parse_item_text,
     to_grid,
     tts_items,
@@ -32,11 +33,11 @@ if TYPE_CHECKING:
 FAVORITE_MIN_CENTER = 145
 FAVORITE_MIN_BLUE_EXCESS = 50
 FAVORITE_MIN_EDGE_CONTRAST = 25
-JUNK_MAX_MEAN_VALUE = 75
-# The tempering icon hides part of the junk mark and lowers its score to about 0.6. Other items stay below 0.4.
-JUNK_MIN_MATCH = 0.5
-OCCUPIED_MIN_MEAN_VALUE = 37
-EMPTY_INTERIOR_MAX = 28
+JUNK_MAX_INTERIOR = 75
+JUNK_MIN_CONTRAST = 70
+JUNK_MAX_CHANNEL_SPREAD = 30
+JUNK_MIN_ROWS = 9
+EMPTY_INTERIOR_MAX = 35
 STRIP_HEIGHT = 90
 PARALLEL_GRID_PIXELS = 1_000_000
 _BRIGHTNESS_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="Brightness")
@@ -73,10 +74,14 @@ class SlotGrid(Enum):
 class Inventory:
     menu_name: str
     grid: SlotGrid
-    junk_template: str
+    sort_icon: str
 
     def __init__(self) -> None:
         self.window = WindowSpec(get_settings().advanced_options.process_name)
+
+    def is_open(self, img: np.ndarray | None = None) -> bool:
+        bounds = named_region(self.sort_icon)
+        return has_sort_button(capture(force_new=True, region=bounds) if img is None else crop(img, bounds))
 
     def get_item_slots(self, img: np.ndarray | None = None) -> tuple[list[ItemSlot], list[ItemSlot]]:
         bounds = self.grid.bounds()
@@ -95,8 +100,6 @@ class Inventory:
         values = _brightness(grid)
         fx, fy, fw, fh = named_region("rel_fav_flag")
         slots: list[tuple[ItemSlot, bool]] = []
-        candidates: list[ItemSlot] = []
-        regions: list[np.ndarray] = []
         for rect in self.grid.rectangles():
             sx, sy, sw, sh = rect
             local = (sx - x, sy - y, sw, sh)
@@ -107,17 +110,14 @@ class Inventory:
                 continue
             value = crop(values, local)
             slot.is_fav = _has_favorite_flag(region, fx, fy, fw, fh)
-            brightness = cv2.mean(value)[0]
-            occupied = slot.is_fav or (brightness > OCCUPIED_MIN_MEAN_VALUE and _has_content(value))
+            # Leave out the hover outline, which brightens empty slots.
+            inset = sw // 8
+            interior = value[inset:-inset, inset:-inset]
+            brightness = cv2.mean(interior)[0]
+            occupied = slot.is_fav or brightness > EMPTY_INTERIOR_MAX
             slots.append((slot, occupied))
-            if not slot.is_fav and brightness < JUNK_MAX_MEAN_VALUE and not (capacity_only and occupied):
-                candidates.append(slot)
-                regions.append(region)
-
-        for slot, junk in zip(
-            candidates, match_grayscale_regions(self.junk_template, regions, JUNK_MIN_MATCH), strict=True
-        ):
-            slot.is_junk = junk
+            if not slot.is_fav and brightness < JUNK_MAX_INTERIOR and not (capacity_only and occupied):
+                slot.is_junk = cv2.minMaxLoc(interior)[1] > JUNK_MIN_CONTRAST and _has_junk_mark(region)
         return (
             [slot for slot, occupied in slots if occupied or slot.is_junk],
             [slot for slot, occupied in slots if not occupied and not slot.is_junk],
@@ -192,6 +192,26 @@ class Inventory:
         return lines
 
 
+@lru_cache
+def _stroke_samples(height: int, width: int) -> tuple[np.ndarray, np.ndarray]:
+    # The tips can be covered by tempering and hover decorations.
+    rows = np.linspace(0.30, 0.70, 11)[:, None]
+    columns = 1 - rows + np.array([-0.16, -0.03, 0, 0.03, 0.16])
+    return np.rint(rows * (height - 1)).astype(int), np.rint(columns * (width - 1)).astype(int)
+
+
+def _has_junk_mark(slot: np.ndarray) -> bool:
+    y, x = _stroke_samples(*slot.shape[:2])
+    samples = slot[y, x, :3].astype(np.int16)
+    stroke = samples[:, 1:4]
+    background = np.maximum(samples[:, 0], samples[:, 4]).max(axis=1)
+    # Bones and weapons can run along the same diagonal. The slash is nearly gray.
+    dimmest = stroke.min(axis=2)
+    neutral = stroke.max(axis=2) - dimmest < JUNK_MAX_CHANNEL_SPREAD
+    bright = dimmest > background[:, None] + JUNK_MIN_CONTRAST
+    return int(np.count_nonzero((neutral & bright).any(axis=1))) >= JUNK_MIN_ROWS
+
+
 def _has_favorite_flag(slot: np.ndarray, x: int, y: int, width: int, height: int) -> bool:
     inset = width // 4
     center = slot[y : y + height, x + inset : x + width - inset]
@@ -209,12 +229,6 @@ def _has_favorite_flag(slot: np.ndarray, x: int, y: int, width: int, height: int
 def _peak_blue_excess(pixels: np.ndarray, *, axis: int) -> float:
     excess = np.subtract(pixels[:, :, 0], pixels[:, :, 2], dtype=np.int16)
     return float(excess.mean(axis=axis).max())
-
-
-def _has_content(value: np.ndarray) -> bool:
-    # The hover outline can push an empty slot above the brightness threshold.
-    inset = max(1, value.shape[1] // 8)
-    return cv2.mean(value[inset:-inset, inset:-inset])[0] > EMPTY_INTERIOR_MAX
 
 
 def _brightness(grid: np.ndarray) -> np.ndarray:

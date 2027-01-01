@@ -44,14 +44,11 @@ def test_transfer_reuses_exact_pixels_and_rescans_changed_cells(mocker):
         updated = empty.copy()
         updated[:98, :62] = 55
         capture = mocker.patch("src.automation.inventory.capture", side_effect=[empty, empty.copy(), updated])
-        match = mocker.patch(
-            "src.automation.inventory.match_grayscale_regions",
-            side_effect=lambda _, regions, _threshold: [False] * len(regions),
-        )
+        flag = mocker.patch("src.automation.inventory._has_favorite_flag", return_value=False)
         assert not scanner.scan()
         assert not scanner.scan()
         assert scanner.scan() == [ItemSlot(stash.grid.centers()[0])]
-        assert [len(call.args[1]) for call in match.call_args_list] == [50, 1]
+        assert flag.call_count == 51
         assert capture.call_args_list == [mocker.call(force_new=True, region=stash.grid.bounds())] * 3
 
 
@@ -98,3 +95,23 @@ def test_junk_mark_is_found_behind_the_tempering_icon():
         occupied, _ = inventory.classify(grid)
 
         assert [slot.is_junk for slot in occupied] == [True]
+
+
+@pytest.mark.parametrize("brightness", [1.0, 1.15])
+def test_hovered_stash_junk(brightness):
+    with game_resolution("3840x2036"):
+        stash = Stash()
+        x, y, width, height = stash.grid.bounds()
+        grid = np.zeros((height, width, 3), np.uint8)
+        left, top, columns, rows = stash.grid.rectangles()[49]
+        slot = _read("junk_hover_2036p.webp")
+        grid[top - y : top - y + rows, left - x : left - x + columns] = cv2.convertScaleAbs(slot, alpha=brightness)
+        occupied, _ = stash.classify(grid)
+        assert occupied == [ItemSlot(stash.grid.centers()[49], is_junk=True)]
+
+
+@pytest.mark.parametrize("name", ["stash_grid_1080p.webp", "stash_full_1080p.webp"])
+def test_diagonal_items_are_not_junk(name):
+    with game_resolution("1920x1080"):
+        occupied, _ = Stash().classify(_read(name))
+        assert not any(slot.is_junk for slot in occupied)

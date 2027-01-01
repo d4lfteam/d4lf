@@ -25,6 +25,6 @@ class UiRoiModel(BaseModel):
     slots_3x11: NpArray
     slots_5x10: NpArray
     sort_icon: NpArray
-    stash_menu_icon: NpArray
+    stash_sort_icon: NpArray
     tab_slots_6: NpArray
     tab_slots_7: NpArray

@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     import numpy as np
 
-    from src.perception import TemplateMatch
+    from src.perception import Feature
 
 type Color = tuple[int, int, int]
 
@@ -106,18 +106,11 @@ def game_resolution(resolution: str) -> Generator[None]:
         ui.set_resolution(previous)
 
 
-def log_match(stage: str, match: TemplateMatch | None) -> None:
+def log_match(stage: str, match: Feature | None) -> None:
     if match is None:
         LOGGER.info("%s: unavailable", stage)
         return
-    LOGGER.info(
-        "%s: template=%s center=%s region=%s confidence=%.4f",
-        stage,
-        match.name,
-        match.center,
-        match.region,
-        match.score,
-    )
+    LOGGER.info("%s: name=%s center=%s region=%s", stage, match.name, match.center, match.region)
 
 
 def font_scale(image: np.ndarray) -> float:
@@ -134,9 +127,9 @@ def draw_region(image: np.ndarray, region: Sequence[int], label: str, color: Col
     draw_text(image, label, (max(0, x), max(18, y - 2 * thickness)), color, min(2, thickness - 1))
 
 
-def draw_match(image: np.ndarray, stage: str, match: TemplateMatch | None, color: Color, thickness: int = 3) -> None:
+def draw_match(image: np.ndarray, stage: str, match: Feature | None, color: Color, thickness: int = 3) -> None:
     if match is not None:
-        draw_region(image, match.region, f"{stage}: {match.name} ({match.score:.2f})", color, thickness)
+        draw_region(image, match.region, f"{stage}: {match.name}", color, thickness)
 
 
 def draw_failure(image: np.ndarray, reason: str | None) -> None:

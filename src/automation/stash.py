@@ -6,8 +6,9 @@ import cv2
 
 from src.automation.inventory import Inventory, SlotGrid, named_region
 from src.automation.mouse import Mouse
+from src.automation.sort_button import has_sort_button
 from src.automation.window import is_window_foreground
-from src.perception import SearchConfig, capture, crop, get_center, search, to_grid, window_to_monitor
+from src.perception import capture, crop, get_center, to_grid, window_to_monitor
 from src.settings import get_settings
 
 if TYPE_CHECKING:
@@ -38,39 +39,17 @@ def selected_tab(strip: np.ndarray, count: int) -> int | None:
 class Stash(Inventory):
     menu_name = "Stash"
     grid = SlotGrid.STASH
-    junk_template = "junk_stash"
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._header: tuple[str, tuple[int, int, int, int]] | None = None
-
-    def is_open(self, img: np.ndarray | None = None) -> bool:
-        bounds = named_region("stash_menu_icon")
-        header = capture(force_new=True, region=bounds) if img is None else crop(img, bounds)
-        return self._matches_header(header)
-
-    def _matches_header(self, header: np.ndarray) -> bool:
-        config = SearchConfig(threshold=0.8, use_grayscale=True)
-        if self._header:
-            name, area = self._header
-            if search(name, crop(header, area), config).success:
-                return True
-        result = search(("stash_menu_icon", "stash_menu_icon_medium"), header, config)
-        if not result.success:
-            return False
-        match = result.matches[0]
-        left, top, width, height = match.region
-        self._header = match.name, (max(0, left - 4), max(0, top - 4), width + 8, height + 8)
-        return True
+    sort_icon = "stash_sort_icon"
 
     def active_tab(self) -> int | None:
         tab_count = get_settings().general.max_stash_tabs
         x, y, w, h = named_region(f"tab_slots_{tab_count}")
-        left, top, width, height = named_region("stash_menu_icon")
-        panel = capture(force_new=True, region=(x, top, w, y + h - top))
-        if not self._matches_header(crop(panel, (left - x, 0, width, height))):
+        left, top, width, height = named_region(self.sort_icon)
+        panel = capture(force_new=True, region=(left, y, x + w - left, top + height - y))
+        # Firelight and the tabs of other menus can be just as red. Only the stash has a sort button here.
+        if not has_sort_button(crop(panel, (0, top - y, width, height))):
             return None
-        return selected_tab(panel[-h:], tab_count)
+        return selected_tab(crop(panel, (x - left, 0, w, h)), tab_count)
 
     def switch_to_tab(self, tab_idx: int) -> bool:
         if not is_window_foreground(self.window):

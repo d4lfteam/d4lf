@@ -4,17 +4,20 @@ import pytest
 
 from src.automation import SlotGrid
 from src.perception import tooltip
-from src.perception.matching import TemplateMatch
-from src.perception.tooltip import DescrDetection, confirmation_crop, find_descr_with_diagnostics, tooltip_region
+from src.perception.tooltip import (
+    DescrDetection,
+    Feature,
+    confirmation_crop,
+    find_descr_with_diagnostics,
+    tooltip_region,
+)
 from src.settings import BASE_DIR
 from src.tools.benchmark import cases
 from src.tools.replay.common import game_resolution
 
 
-def _make_match(
-    center: tuple[int, int], score: float = 0.9, name: str = "", region: list[int] | None = None
-) -> TemplateMatch:
-    return TemplateMatch(center=center, name=name, region=region or [*center, 1, 1], score=score)
+def _make_match(center: tuple[int, int], name: str = "", region: list[int] | None = None) -> Feature:
+    return Feature(center=center, name=name, region=region or [*center, 1, 1])
 
 
 @pytest.mark.parametrize(

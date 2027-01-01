@@ -90,7 +90,7 @@ def run_replay(config: ReplayConfig, *, display: bool = True) -> bool:
     if detection.cropped_descr is not None:
         write_image(config.image_path.with_name(f"{stem}_cropped.png"), detection.cropped_descr)
     save_replay_output(
-        config.image_path.with_name(f"{stem}_full_template_matches.png"),
+        config.image_path.with_name(f"{stem}_full_matches.png"),
         annotated,
         window_name="D4LF full screenshot replay",
         display=display,

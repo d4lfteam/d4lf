@@ -9,7 +9,7 @@ from src.automation import inventory as inventory_module
 from src.automation import stash as stash_module
 from src.automation.stash import selected_tab
 from src.item import Item
-from src.perception import update_window_position
+from src.perception import crop, update_window_position
 from src.settings import BASE_DIR
 
 BASE_PATH = BASE_DIR / "tests/assets/ui"
@@ -28,16 +28,34 @@ def mouse(mocker):
     return mouse
 
 
-def test_stash_detects_open_chest() -> None:
-    update_window_position(0, 0, 3440, 1440)
-    image = cv2.imread(f"{BASE_PATH}/chest_open_1440p_wide.png")
-    assert image is not None
-
-    stash = Stash()
-    assert stash.is_open(image)
-    assert stash.is_open(image)
-    assert not stash.is_open(np.zeros_like(image))
-    assert stash.is_open(np.roll(image, 6, axis=1))
+@pytest.mark.parametrize(
+    ("name", "tab_count", "tab"),
+    [
+        ("inventory", 7, 0),
+        ("inventory_keys", 7, 2),
+        ("stash_tooltip", 7, 0),
+        ("stash_town", 7, None),
+        ("stash_vendor", 7, None),
+        ("stash_blacksmith", 6, None),
+    ],
+)
+@pytest.mark.parametrize("resolution", [(1280, 720), (1920, 1080), (3440, 1440), (5120, 1440), (3840, 2036)])
+def test_open_stash_is_told_apart_from_other_red_screens(mocker, resolution, name, tab_count, tab) -> None:
+    screen = cv2.imread(str(BASE_PATH / f"{name}_2036p.webp"))
+    assert screen is not None
+    width, height = resolution
+    update_window_position(0, 0, width, height)
+    scale = height / len(screen)
+    frame = cv2.resize(screen, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    black_bar = max(0, width - 3 * height) // 2
+    frame = cv2.copyMakeBorder(frame, 0, 0, black_bar, 0, cv2.BORDER_CONSTANT)
+    for module in (inventory_module, stash_module):
+        mocker.patch.object(module, "capture", side_effect=lambda *, region, **_: crop(frame, region))
+    mocker.patch.object(stash_module.get_settings().general, "max_stash_tabs", tab_count)
+    assert Stash().active_tab() == tab
+    assert Stash().is_open() == (tab is not None)
+    x, y, w, h = inventory_module.named_region(f"tab_slots_{tab_count}")
+    assert selected_tab(crop(frame, (x, y, w, h)), tab_count) is not None
 
 
 def test_detect_each_selected_tab_and_reject_ambiguous_selection():

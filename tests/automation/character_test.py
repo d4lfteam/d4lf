@@ -48,62 +48,33 @@ def _read(name: str) -> np.ndarray:
 
 
 @pytest.mark.parametrize(
-    ("img_res", "input_img"),
+    ("name", "occupied", "junk", "favorites"),
     [
-        ((1920, 1080), "char_inv_open_1080p.png"),
-        ((2560, 1440), "char_inv_open_1440p.png"),
-        ((3440, 1440), "char_inv_open_1440p_wide.png"),
-        ((5120, 1440), "char_inv_open_1440p_ultra_wide.png"),
-        ((3840, 2160), "char_inv_open_2160p.png"),
+        ("inventory_2036p.webp", [5, 9, 31], [], [5, 9, 31]),
+        ("inventory_keys_2036p.webp", list(range(22)), [18, 19, 20], []),
     ],
 )
-def test_character_inventory_detects_open_inventory(img_res, input_img) -> None:
-    update_window_position(0, 0, *img_res)
-
-    assert CharInventory().is_open(_read(input_img))
-
-
-@pytest.mark.parametrize(
-    ("img_res", "input_img", "occupied", "junk", "fav"),
-    [
-        ((1920, 1080), "char_inventory_fav_junk_1080p.png", 13, 2, 7),
-        ((1920, 1080), "char_inventory_fav_junk_1080p_2.png", 31, 18, 3),
-        ((3440, 1440), "char_inv_open_1440p_wide.png", 12, 0, 0),
-    ],
-)
-def test_character_inventory_classifies_item_slots(img_res, input_img, occupied, junk, fav) -> None:
-    update_window_position(0, 0, *img_res)
-
-    occupied_slots, _ = CharInventory().get_item_slots(_read(input_img))
-
-    assert len(occupied_slots) == occupied
-    assert sum(slot.is_junk for slot in occupied_slots) == junk
-    assert sum(slot.is_fav for slot in occupied_slots) == fav
+def test_character_inventory_classifies_item_slots(name, occupied, junk, favorites):
+    update_window_position(0, 0, 3840, 2036)
+    inventory = CharInventory()
+    frame = _read(name)
+    assert inventory.is_open(frame)
+    slots, _ = inventory.get_item_slots(frame)
+    centers = inventory.grid.centers()
+    assert [s.center for s in slots] == [centers[i] for i in occupied]
+    assert [s.center for s in slots if s.is_junk] == [centers[i] for i in junk]
+    assert [s.center for s in slots if s.is_fav] == [centers[i] for i in favorites]
 
 
 def test_live_captures_read_only_the_slot_grid_and_icon(mocker) -> None:
-    update_window_position(0, 0, 1920, 1080)
+    update_window_position(0, 0, 3840, 2036)
     inventory = CharInventory()
-    image = _read("char_inventory_fav_junk_1080p.png")
+    image = _read("inventory_keys_2036p.webp")
     frame = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)
-    grab = mocker.patch.object(inventory_module, "capture", side_effect=lambda *, region: crop(frame, region))
+    grab = mocker.patch.object(inventory_module, "capture", side_effect=lambda *, region, **_: crop(frame, region))
     assert inventory.get_item_slots() == inventory.get_item_slots(image)
     grab.assert_called_once_with(region=inventory.grid.bounds())
 
-    opened = cv2.cvtColor(_read("char_inv_open_1080p.png"), cv2.COLOR_BGR2BGRA)
-    grab = mocker.patch.object(character, "capture", side_effect=lambda *, region: crop(opened, region))
+    grab.reset_mock()
     assert inventory.is_open()
-    grab.assert_called_once_with(region=tuple(get_ui_coordinates().roi.sort_icon))
-
-
-def test_open_icon_revalidates_changed_pixels(mocker) -> None:
-    update_window_position(0, 0, 1920, 1080)
-    image = _read("char_inv_open_1080p.png")
-    inventory = CharInventory()
-    with_search = mocker.spy(character, "search")
-    assert inventory.is_open(image)
-    assert inventory.is_open(image.copy())
-    assert with_search.call_count == 1
-    image.fill(0)
-    assert not inventory.is_open(image)
-    assert with_search.call_count == 2
+    grab.assert_called_once_with(force_new=True, region=tuple(get_ui_coordinates().roi.sort_icon))
