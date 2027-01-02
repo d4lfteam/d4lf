@@ -213,7 +213,7 @@ def test_import_covers_every_supported_module(profile_store) -> None:
     )
 
     assert len(result.saved_file_names) == 9
-    profiles = {call.kwargs["file_name"]: call.kwargs["profile"] for call in profile_store.save_new.call_args_list}
+    profiles = {call.kwargs["file_name"]: call.kwargs["profile"] for call in profile_store.prepare_new.call_args_list}
     assert profiles["matrix_2"].aspect_upgrades == ["accelerating"]
     assert profiles["matrix_3"].affixes[0].root["Helm"].unique_aspect[0].name == "100000_steps"
     assert profiles["matrix_4"].charms[0].root["Charm"].affix_pool[0].count[0].name == "all_stats"

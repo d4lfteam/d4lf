@@ -43,9 +43,9 @@ def _reports(engine: FilterEngine) -> list[ProfileLoadReport]:
 def test_paragon_payloads_are_keyed_by_file_name(settings) -> None:
     board = {"Name": "Starting Board", "Glyph": "glyph_name", "Rotation": 0, "Nodes": [False] * 441}
     profile = ProfileModel(name="any", Paragon={"Name": "Build Name", "ParagonBoardsList": [[board]]})
-    ProfileDocumentStore(settings.user_dir / "profiles", full_dump=False).save_new(
-        file_name="typed_paragon", profile=profile, source="https://example.invalid"
-    )
+    store = ProfileDocumentStore(settings.user_dir / "profiles", full_dump=False)
+    document = store.prepare_new(file_name="typed_paragon", profile=profile)
+    store.save_new(document, source="https://example.invalid")
     settings.general.profiles = ["typed_paragon"]
 
     assert isinstance(FilterEngine().get_paragon_filters()["typed_paragon"], ParagonPayloadModel)

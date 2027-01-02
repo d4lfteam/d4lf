@@ -292,7 +292,7 @@ def test_import_maps_talisman_charms_and_seal(page, profile_store) -> None:
 
     page.run()
 
-    first, second = (call.kwargs["profile"] for call in profile_store.save_new.call_args_list)
+    first, second = (call.kwargs["profile"] for call in profile_store.prepare_new.call_args_list)
     charms = [charm for group in first.charms for charm in group.root.values()]
     set_charm = next(charm for charm in charms if charm.set)
     assert set_charm.set == ["sescherons_fury"]

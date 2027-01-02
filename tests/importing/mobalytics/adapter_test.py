@@ -89,7 +89,7 @@ def test_import_mobalytics_names_unresolved_weapon_filter_by_slot(profile_store,
     assert result is not None
     assert result.source_name == "mobalytics"
     assert not result.selected_variant
-    assert result.profile is profile_store.save_new.call_args.kwargs["profile"]
+    assert result.profile is profile_store.prepare_new.call_args.kwargs["profile"]
     assert result.paragon is not None
     assert result.paragon.name == "Pulverize Druid"
     assert list(result.profile.affixes[0].root) == ["Weapon"]

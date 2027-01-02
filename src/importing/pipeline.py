@@ -99,21 +99,20 @@ def save_build(build: ExtractedBuild, request: ImportRequest, source_url: str) -
 
     store = ProfileDocumentStore.default()
     # Check the whole batch before the first write, so a bad variant leaves existing profiles alone.
+    documents = []
     for file_name, profile in profiles.items():
         try:
-            store.validate_new(file_name=file_name, profile=profile)
+            documents.append(store.prepare_new(file_name=file_name, profile=profile))
         except ProfileDocumentError as error:
             message = f"Nothing was imported because {file_name} would not load. Please report this build. {error}"
             LOGGER.error(message)
             raise InvalidImportError(message) from error
     saved_file_names = [
-        store.save_new(file_name=file_name, profile=profile, source=source_url, overwrite=overwrite).file_name
-        for file_name, profile in profiles.items()
+        store.save_new(document, source=source_url, overwrite=overwrite).file_name for document in documents
     ]
 
     if options.add_to_profiles:
-        for saved_file_name in saved_file_names:
-            add_to_profiles(saved_file_name)
+        add_to_profiles(saved_file_names)
 
     LOGGER.info("Finished")
     return ImportResult(

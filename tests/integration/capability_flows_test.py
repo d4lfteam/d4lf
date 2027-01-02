@@ -12,9 +12,8 @@ def test_saved_profile_round_trips_typed_paragon_and_transforms_board(tmp_path) 
     }
 
     store = ProfileDocumentStore(tmp_path / "profiles", full_dump=False)
-    saved = store.save_new(
-        file_name="imported", profile=ProfileModel(name="imported", Paragon=payload), source="fixture"
-    )
+    document = store.prepare_new(file_name="imported", profile=ProfileModel(name="imported", Paragon=payload))
+    saved = store.save_new(document, source="fixture")
     assert "Paragon:" in saved.path.read_text(encoding="utf-8")
     loaded = store.load(saved.path).profile
 

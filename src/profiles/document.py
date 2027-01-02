@@ -78,6 +78,12 @@ class LoadedProfile:
 
 
 @dataclass(frozen=True)
+class PreparedProfile:
+    path: pathlib.Path
+    contents: str
+
+
+@dataclass(frozen=True)
 class SavedProfile:
     path: pathlib.Path
     file_name: str
@@ -98,12 +104,11 @@ class ProfileDocumentStore:
         with profile_path.open(encoding="utf-8") as file:
             return LoadedProfile(path=profile_path, profile=self._parse(profile_path, file))
 
-    def validate_new(self, *, file_name: str, profile: ProfileModel) -> None:
-        save_path = self._new_profile_path(file_name)
-        self._parse(save_path, to_yaml_str(profile, exclude_defaults=not self.full_dump, exclude=NEW_PROFILE_EXCLUDE))
-
-    def _new_profile_path(self, file_name: str) -> pathlib.Path:
-        return self.profiles_dir / f"{normalize_profile_file_name(file_name)}.yaml"
+    def prepare_new(self, *, file_name: str, profile: ProfileModel) -> PreparedProfile:
+        save_path = self.profiles_dir / f"{normalize_profile_file_name(file_name)}.yaml"
+        contents = to_yaml_str(profile, exclude_defaults=not self.full_dump, exclude=NEW_PROFILE_EXCLUDE)
+        self._parse(save_path, contents)
+        return PreparedProfile(save_path, contents)
 
     @staticmethod
     def _parse(profile_path: pathlib.Path, source: TextIO | str) -> ProfileModel:
@@ -138,22 +143,17 @@ class ProfileDocumentStore:
             backup_path.parent.mkdir(parents=True, exist_ok=True)
             if not backup_path.exists():
                 shutil.copyfile(save_path, backup_path)
-        return self._write_profile(save_path=save_path, profile=profile, source=source, exclude={"name"})
+        contents = to_yaml_str(profile, exclude_defaults=not self.full_dump, exclude={"name"})
+        return self._write_profile(save_path=save_path, contents=contents, source=source)
 
-    def save_new(self, *, file_name: str, profile: ProfileModel, source: str, overwrite: bool = True) -> SavedProfile:
+    def save_new(self, document: PreparedProfile, *, source: str, overwrite: bool = True) -> SavedProfile:
         return self._write_profile(
-            save_path=self._new_profile_path(file_name),
-            profile=profile,
-            source=source,
-            exclude=NEW_PROFILE_EXCLUDE,
-            overwrite=overwrite,
+            save_path=document.path, contents=document.contents, source=source, overwrite=overwrite
         )
 
-    def _write_profile(
-        self, *, save_path: pathlib.Path, profile: ProfileModel, source: str, exclude: set[str], overwrite: bool = True
-    ) -> SavedProfile:
+    @staticmethod
+    def _write_profile(*, save_path: pathlib.Path, contents: str, source: str, overwrite: bool = True) -> SavedProfile:
         save_path.parent.mkdir(parents=True, exist_ok=True)
-        contents = to_yaml_str(profile, exclude_defaults=not self.full_dump, exclude=exclude)
         candidate = save_path
         suffixes = count(2)
         while not overwrite:

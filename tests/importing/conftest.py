@@ -10,5 +10,6 @@ if TYPE_CHECKING:
 @pytest.fixture
 def profile_store(mock_ini_loader, mocker: MockerFixture):
     store = mocker.patch("src.profiles.ProfileDocumentStore.default").return_value
-    store.save_new.side_effect = lambda *, file_name, **_: SimpleNamespace(file_name=file_name)
+    store.prepare_new.side_effect = lambda *, file_name, **_: SimpleNamespace(file_name=file_name)
+    store.save_new.side_effect = lambda document, **_: document
     return store

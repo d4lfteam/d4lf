@@ -30,9 +30,8 @@ def test_run_saves_single_variant_and_attaches_paragon(profile_store, mocker) ->
     result = _save(variant, export_paragon=True)
 
     assert result.saved_file_names == ("maxroll_s12_spiritborn_touch_of_death_pit_push",)
-    profile_store.save_new.assert_called_once_with(
-        file_name="maxroll_s12_spiritborn_touch_of_death_pit_push", profile=result.profile, source=URL, overwrite=True
-    )
+    profile_store.prepare_new.assert_called_once_with(file_name=result.saved_file_names[0], profile=result.profile)
+    profile_store.save_new.assert_called_once_with(mocker.ANY, source=URL, overwrite=True)
     assert result.selected_variant == "Pit Push"
     assert result.profile.aspect_upgrades == ["accelerating"]
     assert result.paragon is not None
@@ -50,8 +49,8 @@ def test_run_adds_every_saved_variant_to_profiles(profile_store, mocker) -> None
         "maxroll_s12_spiritborn_touch_of_death_variant_one",
         "maxroll_s12_spiritborn_touch_of_death_variant_two",
     )
-    assert tuple(call.kwargs["file_name"] for call in profile_store.save_new.call_args_list) == result.saved_file_names
-    assert tuple(call.args[0] for call in add_to_profiles.call_args_list) == result.saved_file_names
+    assert tuple(call.args[0].file_name for call in profile_store.save_new.call_args_list) == result.saved_file_names
+    add_to_profiles.assert_called_once_with(list(result.saved_file_names))
 
 
 @pytest.mark.parametrize(
@@ -87,7 +86,7 @@ def test_run_only_saves_enabled_categories_for_each_variant(profile_store, charm
 
     _save(*variants, import_charms=charms, import_seals=seals)
 
-    profiles = [call.kwargs["profile"] for call in profile_store.save_new.call_args_list]
+    profiles = [call.kwargs["profile"] for call in profile_store.prepare_new.call_args_list]
     assert [(bool(profile.charms), bool(profile.seals)) for profile in profiles] == [(charms, seals)] * 2
 
 

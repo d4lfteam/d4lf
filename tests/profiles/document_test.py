@@ -25,7 +25,9 @@ def test_save_new_normalizes_file_name_and_owns_yaml_format(store) -> None:
         AspectUpgrades=["snowveiled", "accelerating"],
     )
 
-    saved = store.save_new(file_name="Rob's Cpt. America", profile=profile, source="https://example.invalid")
+    document = store.prepare_new(file_name="Rob's Cpt. America", profile=profile)
+    profile.aspect_upgrades.clear()
+    saved = store.save_new(document, source="https://example.invalid")
 
     assert saved.file_name == "Robs_Cpt_America"
     assert saved.path == store.profiles_dir / "Robs_Cpt_America.yaml"
@@ -37,10 +39,8 @@ def test_save_new_normalizes_file_name_and_owns_yaml_format(store) -> None:
 
 
 def test_save_new_without_overwrite_keeps_existing_files(store) -> None:
-    saved = [
-        store.save_new(file_name="build", profile=ProfileModel(name="b"), source=source, overwrite=False)
-        for source in ("first", "second", "third")
-    ]
+    document = store.prepare_new(file_name="build", profile=ProfileModel(name="b"))
+    saved = [store.save_new(document, source=source, overwrite=False) for source in ("first", "second", "third")]
     assert [result.file_name for result in saved] == ["build", "build_2", "build_3"]
     assert [result.path.read_text(encoding="utf-8").splitlines()[0] for result in saved] == [
         "# first",
