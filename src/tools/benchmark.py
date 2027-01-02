@@ -21,7 +21,6 @@ from src.automation import (
 )
 from src.game_data import GameCatalog
 from src.item import Affix, Aspect, Item
-from src.loot.highlighting.worker import _LastTooltip
 from src.perception import (
     capture,
     closest_match,
@@ -88,10 +87,7 @@ def replay(case: Case, frame: np.ndarray, times: Timings) -> None:
         or separator.center[1] != case.separator[1] + case.crop[1]
     ):
         reject(f"{case.name} changed detection {detection.crop_roi}, separator {separator}")
-    cached = _LastTooltip(strip, case.anchor, bounds, detection)
     repeated = strip.copy()
-    if not times.measure("tooltip_unchanged", cached.matches, repeated, case.anchor, bounds):
-        reject(f"{case.name} no longer matches its unchanged tooltip")
     second = times.measure("confirm", confirmation_crop, strip, repeated, case.anchor, detection, left)
     if second is None or times.measure("histogram", compare_histograms, tooltip, second) < MIN_CORRELATION:
         reject(f"{case.name} failed stable frame confirmation")

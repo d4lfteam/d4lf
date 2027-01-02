@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
     from src.item import Item
     from src.loot.highlighting.overlay import HighlightingVisionMode
-    from src.loot.highlighting.pipeline import FilterEvaluation, ItemRoi, Point
+    from src.loot.highlighting.pipeline import ItemRoi, Point
     from src.perception import DescrDetection, LocatorResult
 
 LOGGER = logging.getLogger(__name__)
@@ -109,24 +109,6 @@ class _TooltipPresence:
         return detection.found
 
 
-class _LastTooltip:
-    def __init__(self, frame: np.ndarray, center: Point, strip: ItemRoi, detection: DescrDetection) -> None:
-        self.frame = frame
-        self.center = center
-        self.strip = strip
-        self.resolution = get_ui_coordinates().resolution
-        self.detection = detection
-        self.markers: tuple[Item, FilterEvaluation, LocatorResult] | None = None
-
-    def matches(self, frame: np.ndarray, center: Point, strip: ItemRoi) -> bool:
-        return (
-            self.center == center
-            and self.strip == strip
-            and self.resolution == get_ui_coordinates().resolution
-            and identical(frame, self.frame)
-        )
-
-
 def slot_centers() -> tuple[np.ndarray, np.ndarray]:
     common = SlotGrid.CHARACTER.centers() + get_ui_coordinates().item_centers
     return np.array(common + SlotGrid.STASH.centers()), np.array(common + SlotGrid.VENDOR.centers())
@@ -134,7 +116,6 @@ def slot_centers() -> tuple[np.ndarray, np.ndarray]:
 
 class HighlightingWorker:
     def __init__(self, overlay: HighlightingVisionMode) -> None:
-        self._last: _LastTooltip | None = None
         self._overlay = overlay
         self._resolution: tuple[int, int] | None = None
         self._evaluation = _Task()
@@ -152,7 +133,6 @@ class HighlightingWorker:
     def stop(self) -> None:
         self._evaluation.stop()
         self._watcher.stop()
-        self._last = None
 
     def on_tts(self, lines: list[str]) -> None:
         try:
@@ -189,15 +169,7 @@ class HighlightingWorker:
 
                 strip = tooltip_region(item_center)
                 frame = capture(region=strip)
-                previous = self._last
-                if previous is not None and previous.matches(frame, item_center, strip):
-                    detection = previous.detection
-                else:
-                    # A view into a cached full-screen capture would keep the entire frame alive.
-                    if isinstance(frame.base, np.ndarray):
-                        frame = np.ascontiguousarray(frame)
-                    detection = find_descr_with_diagnostics(frame, item_center, strip[0])
-                    previous = None
+                detection = find_descr_with_diagnostics(frame, item_center, strip[0])
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
                 if monotonic() >= deadline:
                     return
@@ -212,7 +184,6 @@ class HighlightingWorker:
                     and compare_histograms(detection.cropped_descr, cropped_descr_check) >= _MIN_STABLE_HISTOGRAM_SCORE
                     and monotonic() < deadline
                 ):
-                    self._last = previous or _LastTooltip(frame, item_center, strip, detection)
                     self._render_confirmed_item(
                         item_descr,
                         item_center,
@@ -262,13 +233,7 @@ class HighlightingWorker:
                     aspect_matched=any(match.aspect_match for match in matched),
                 )
 
-            last = self._last
-            if last is not None and last.markers is not None and last.markers[:2] == (item_descr, evaluation):
-                locator_result = last.markers[2]
-            else:
-                locator_result = locate(tooltip_image)
-                if last is not None and locator_result.reliable:
-                    last.markers = (item_descr, evaluation, locator_result)
+            locator_result = locate(tooltip_image)
             if not locator_result.reliable:
                 # Bullets may still be fading after the tooltip is confirmed.
                 check_for_thread_cancellation(cancel_event, _FRAME_RETRY_DELAY_SECONDS)
@@ -308,7 +273,6 @@ class HighlightingWorker:
             if cancel_event.is_set():
                 return
             if left or not presence.is_visible(item_center):
-                self._last = None
                 self._overlay.clear()
                 return
 

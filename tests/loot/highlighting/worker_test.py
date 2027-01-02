@@ -159,6 +159,7 @@ def test_visibility_poll_reuses_unchanged_regions_and_clears_after_redetection(o
     strip = (320, 0, 100, 100)
     _patch(mocker, "tooltip_region", return_value=strip)
     presence = worker_module._TooltipPresence(frame, detection, strip)
+    assert all(not np.shares_memory(frame, pixels) for _, pixels in presence.regions)
     changed_background = frame.copy()
     changed_background[90, 90] = 255
     moved_tooltip = frame.copy()
@@ -210,27 +211,12 @@ def test_repeat_tooltip_verifies_fresh_frame_and_rechecks_changed_matches(overla
     confirm = _patch(mocker, "confirmation_crop", return_value=frame)
     locate = _patch(mocker, "locate_affix_markers", return_value=LocatorResult([], True))
     result = _patch(mocker, "Filter").return_value.should_keep
-    result.return_value = FilterResult(True, [MatchedFilter("A")])
-    worker = overlay.worker
-
-    def hover() -> None:
-        worker.evaluate_item_and_queue_draw(overlay.current_item, Event())
-
-    hover()
-    hover()
-    assert capture.call_count == 4
-    assert confirm.call_count == 2
-    assert result.call_count == 2
-    assert detect.call_count == locate.call_count == 1
-    result.return_value = FilterResult(True, [MatchedFilter("B")])
-    hover()
-    assert locate.call_count == 2
-    frame[0, 0, 0] = 255
-    hover()
-    assert detect.call_count == 2
-    assert locate.call_count == 3
-    worker.stop()
-    assert worker._last is None
+    for profile in ("A", "A", "B"):
+        result.return_value = FilterResult(True, [MatchedFilter(profile)])
+        overlay.worker.evaluate_item_and_queue_draw(overlay.current_item, Event())
+    assert capture.call_count == 6
+    assert confirm.call_count == result.call_count == detect.call_count == locate.call_count == 3
+    overlay.worker.stop()
 
 
 @pytest.mark.usefixtures("pointer", "cleared")
@@ -273,12 +259,10 @@ def presence(mocker: MockerFixture):
 
 def test_pointer_departure_clears_without_another_screen_read(overlay, pointer, presence, mocker):
     center, adjacent, *_ = SlotGrid.STASH.centers()
-    overlay.worker._last = mocker.Mock()
     pointer.side_effect = [center, (center[0] + 3, center[1]), adjacent]
     clear = mocker.spy(overlay, "clear")
     overlay.worker.check_for_item_still_selected(center, presence, Event())
     clear.assert_called_once()
-    assert overlay.worker._last is None
     assert pointer.call_count == 3
     presence.is_visible.assert_not_called()
 
