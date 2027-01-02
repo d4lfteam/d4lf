@@ -4,6 +4,7 @@ from .geometry import LocatedMarker, LocatorResult, TooltipRows, find_rows, loca
 from .image import compare_histograms, crop, identical
 from .listener import info as tts_info
 from .listener import items as tts_items
+from .listener import marks as tts_marks
 from .listener import start_connection
 from .parser import parse_item_text
 from .polling import run_until_condition
@@ -65,6 +66,7 @@ __all__ = [
     "tooltip_region",
     "tts_info",
     "tts_items",
+    "tts_marks",
     "update_window_position",
     "window_to_monitor",
 ]

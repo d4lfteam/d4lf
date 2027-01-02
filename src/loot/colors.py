@@ -1,12 +1,14 @@
 import logging
 import time
 from dataclasses import dataclass
+from threading import Event
 from typing import TYPE_CHECKING
 
 from src import automation
 from src.game_data import ItemType, is_consumable, is_non_sigil_mapping, is_socketable
 from src.item import Item, SeasonalAttribute
-from src.settings import get_settings
+from src.perception import tts_marks
+from src.settings import MoveItemsType, get_settings
 from src.settings.hotkeys import press, release, send
 
 if TYPE_CHECKING:
@@ -60,37 +62,44 @@ def reset_canvas(root: tk.Tk | tk.Toplevel, canvas: tk.Canvas) -> None:
     root.update()
 
 
-def mark_as_junk(guard: Callable[[], None]) -> None:
-    guard()
-    send("space")
-    time.sleep(0.13)
+def _cycle_mark(guard: Callable[[], None], name: str | None, expected: MoveItemsType, timeout: float) -> None:
+    confirmed = Event()
+
+    def on_mark(mark: tuple[str, MoveItemsType]) -> None:
+        if mark == (name, expected):
+            confirmed.set()
+
+    tts_marks.subscribe(on_mark)
+    try:
+        guard()
+        send("space")
+        confirmed.wait(timeout)
+    finally:
+        tts_marks.unsubscribe(on_mark)
 
 
-def mark_as_favorite(guard: Callable[[], None]) -> None:
+def mark_as_junk(guard: Callable[[], None], name: str | None) -> None:
+    _cycle_mark(guard, name, MoveItemsType.junk, 0.13)
+
+
+def mark_as_favorite(guard: Callable[[], None], name: str | None) -> None:
     LOGGER.info("Mark as favorite")
-    guard()
-    send("space")
-    time.sleep(0.17)
-    guard()
-    send("space")
-    time.sleep(0.13)
+    _cycle_mark(guard, name, MoveItemsType.junk, 0.17)
+    _cycle_mark(guard, name, MoveItemsType.favorites, 0.13)
 
 
 def reset_item_status(occupied: list[ItemSlot], inv: Inventory) -> None:
-    for item_slot in occupied:
-        if item_slot.is_fav:
-            inv.hover_item_with_delay(item_slot)
-            inv.require_slot(item_slot)
-            send("space")
+    marked = [slot for slot in occupied if slot.is_fav or slot.is_junk]
+    for item_slot in marked:
+        inv.hover_item_with_delay(item_slot)
+        inv.require_slot(item_slot)
+        send("space")
         if item_slot.is_junk:
-            inv.hover_item_with_delay(item_slot)
-            inv.require_slot(item_slot)
-            send("space")
             time.sleep(0.15)
             inv.require_slot(item_slot)
             send("space")
         time.sleep(0.15)
-    if occupied:
+    if marked:
         inv.park_pointer()
 
 
