@@ -52,7 +52,7 @@ QPushButton#primary { background-color: #721c24; border: 1px solid #f5c6cb; colo
 QPushButton:pressed { background-color: @border@; }
 QGroupBox { font-weight: bold; font-size: 15px; border: 1px solid @border@; margin-top: 20px; padding-top: 20px; }
 QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 10px; }
-QTextEdit { background-color: @editor@; color: @text@; border: 1px solid @border@; border-radius: 5px; padding: 8px; }
+QTextEdit, QPlainTextEdit { background-color: @editor@; color: @text@; border: 1px solid @border@; border-radius: 5px; padding: 8px; }
 QLineEdit { background-color: @editor@; color: @text@; border: 1px solid @border@; border-radius: 5px; padding: 3px; }
 QTabBar::tab { background-color: @button@; color: @text@; padding: 5px 15px; margin: 2px; border-top-left-radius: 5px; border-top-right-radius: 5px; min-width: 80px; }
 QTabBar::tab:selected { background-color: @selected@; border: 1px solid @hover_border@; border-bottom: none; border-top-left-radius: 5px; border-top-right-radius: 5px; }

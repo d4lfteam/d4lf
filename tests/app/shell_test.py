@@ -2,8 +2,10 @@ import logging
 import threading
 from pathlib import Path
 from types import SimpleNamespace
+lazy from collections.abc import Iterator
 
 import pytest
+from PyQt6 import sip
 from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QSystemTrayIcon
 
@@ -16,10 +18,11 @@ type ModalCall = tuple[str, type[QMainWindow], dict[str, str | bool]]
 
 
 @pytest.fixture
-def window(qapp: QApplication) -> UnifiedMainWindow:
+def window(qapp: QApplication) -> Iterator[UnifiedMainWindow]:
     window = UnifiedMainWindow.__new__(UnifiedMainWindow)
     QMainWindow.__init__(window)
-    return window
+    yield window
+    sip.delete(window)
 
 
 @pytest.fixture
