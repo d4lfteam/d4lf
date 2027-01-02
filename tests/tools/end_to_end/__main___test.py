@@ -53,3 +53,16 @@ def test_p95_uses_the_nearest_rank():
 
 def test_count_groups_marks():
     assert count({(0, 0): "junk", (1, 0): "unmarked", (2, 0): "junk"}) == {"junk": 2, "unmarked": 1}
+
+
+def test_fast_exit_times_empty_space_separately_from_another_item(game, mocker):
+    benchmark = Benchmark([1], 1, 1)
+    mocker.patch.object(end_to_end, "pause")
+    mocker.patch.object(end_to_end, "text_shown", return_value=None)
+    mocker.patch.object(end_to_end, "wait_for", side_effect=[(20, "match"), (25, None)])
+
+    benchmark.fast_slot((0, 0), None, record=True)
+
+    game.move.assert_called_once_with((0, 0))
+    game.leave.assert_called_once_with()
+    assert benchmark.times["pointer exit to Fast Vision text cleared"] == [25]

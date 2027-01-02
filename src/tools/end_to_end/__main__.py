@@ -155,18 +155,25 @@ class Benchmark:
             if sample:
                 self.usage["Fast Vision, matching items and one other item each"].append(usage)
 
-    def fast_slot(self, slot: Point, other: Point, *, record: bool) -> None:
-        # Text from an item that was not replaced disappears after five seconds.
+        for slot in matches:
+            self.fast_slot(slot, None, record=True)
+
+    def fast_slot(self, slot: Point, other: Point | None, *, record: bool) -> None:
         while text_shown() is not None:
             time.sleep(0.1)
         pause(0.25)
         shown = wait_for(text_shown, shown=True, start=self.game.move(slot))
         pause(0.2)
-        cleared = wait_for(text_shown, shown=False, start=self.game.move(other))
+        if other is None:
+            cleared = wait_for(text_shown, shown=False, start=self.game.leave(), timeout=6)
+            name = "pointer exit to Fast Vision text cleared"
+        else:
+            cleared = wait_for(text_shown, shown=False, start=self.game.move(other))
+            name = "next item to Fast Vision text cleared"
         if record:
             self.record("hover to visible Fast Vision text", slot, shown)
             if shown is not None:
-                self.record("next item to Fast Vision text cleared", other, cleared)
+                self.record(name, other or slot, cleared)
 
     def filter(self, app: App) -> None:
         name = "filter stash tabs and inventory"

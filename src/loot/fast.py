@@ -2,16 +2,18 @@ import logging
 import tkinter as tk
 from dataclasses import dataclass
 from functools import lru_cache
+from time import monotonic
 from tkinter.font import Font
 from typing import TYPE_CHECKING, Literal, override
 
 import src.perception
+from src.automation import SlotGrid, pointer_position
 from src.game_data import GameCatalog, ItemRarity
 from src.item import ASPECT_UPGRADES_LABEL, MYTHICS_ALWAYS_KEPT_LABEL, FilterResult, Item, MatchedFilter
 from src.item.filter import Filter
 from src.loot.colors import FilterColors, get_filter_colors, is_ignored_item
 from src.loot.vision_mode import VisionMode, create_on_ui_thread
-from src.perception import capture, save_diagnostic
+from src.perception import capture, monitor_to_window, save_diagnostic
 from src.settings import get_settings, get_ui_coordinates
 
 if TYPE_CHECKING:
@@ -22,7 +24,17 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 type ColoredLine = tuple[str, str]
-type FastVisionTask = tuple[Literal["clear"]] | tuple[Literal["text"], list[ColoredLine]]
+type Slot = tuple[int, int, int, int]
+type FastVisionTask = tuple[Literal["clear"]] | tuple[Literal["text"], list[ColoredLine], Slot | None]
+
+
+def hovered_slot() -> Slot | None:
+    px, py = monitor_to_window(pointer_position())
+    for grid in (SlotGrid.CHARACTER, SlotGrid.STASH):
+        for x, y, width, height in grid.rectangles():
+            if x <= px < x + width and y <= py < y + height:
+                return x, y, width, height
+    return None
 
 
 @dataclass(frozen=True)
@@ -79,7 +91,13 @@ class FastVisionMode(VisionMode[FastVisionTask]):
         self._decisions = None
         self._last_draw = None
 
+    def _cancel_timer(self) -> None:
+        if self.clear_timer_id is not None:
+            self.root.after_cancel(self.clear_timer_id)
+            self.clear_timer_id = None
+
     def clear_textbox(self) -> None:
+        self._cancel_timer()
         self._last_draw = None
         if self.textbox is not None:
             self.textbox.place_forget()
@@ -110,11 +128,10 @@ class FastVisionMode(VisionMode[FastVisionTask]):
                 self.root.geometry(geometry)
                 self._geometry = geometry
             key = (command[1], self._coordinates.resolution)
-            if self._last_draw == key:
-                self.refresh_clear_timer()
-                return
-            self.insert_colored_lines(command[1])
-            self._last_draw = key
+            if self._last_draw != key:
+                self.insert_colored_lines(command[1])
+                self._last_draw = key
+            self.refresh_clear_timer(command[2])
 
     def insert_colored_lines(self, lines: list[ColoredLine]) -> None:
         textbox, font = self._prepare_textbox()
@@ -134,13 +151,25 @@ class FastVisionMode(VisionMode[FastVisionTask]):
             width=box_width,
             height=box_height,
         )
-        self.refresh_clear_timer()
 
-    def refresh_clear_timer(self) -> None:
-        if self.clear_timer_id is not None:
-            self.root.after_cancel(self.clear_timer_id)
+    def refresh_clear_timer(self, slot: Slot | None) -> None:
+        self._cancel_timer()
+        if slot is None:
+            self.clear_timer_id = self.root.after(5000, self.clear_textbox)
+            return
 
-        self.clear_timer_id = self.root.after(5000, self.clear_textbox)
+        x, y, width, height = slot
+        deadline = monotonic() + 5
+
+        def check_pointer() -> None:
+            self.clear_timer_id = None
+            px, py = monitor_to_window(pointer_position())
+            if monotonic() >= deadline or not (x <= px < x + width and y <= py < y + height):
+                self.clear_textbox()
+            else:
+                self.clear_timer_id = self.root.after(10, check_pointer)
+
+        self.clear_timer_id = self.root.after(10, check_pointer)
 
     @override
     def on_tts(self, lines: list[str]) -> None:
@@ -154,7 +183,14 @@ class FastVisionMode(VisionMode[FastVisionTask]):
             if item_descr is None:
                 return
             feedback = None if result is None else fast_feedback(item_descr, result, decisions.style)
-            self.submit(("clear",) if feedback is None else ("text", feedback))
+            if feedback is None:
+                self.submit(("clear",))
+                return
+            # Controller navigation can leave the mouse parked over an unrelated slot.
+            slot = (
+                hovered_slot() if lines and "mouse button" in lines[-1].lower() and not item_descr.is_in_shop else None
+            )
+            self.submit(("text", feedback, slot))
         except Exception:
             save_diagnostic("tts_error", img=capture())
             LOGGER.exception(f"Error in vision mode. {src.perception.latest_item_lines()=}")
