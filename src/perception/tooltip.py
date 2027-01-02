@@ -3,6 +3,7 @@ from math import log
 
 import cv2
 import numpy as np
+from d4lf_pixels import divider as find_divider
 
 from src.perception.image import crop, identical
 from src.perception.roi import get_center, intersect
@@ -81,27 +82,7 @@ def _row_extrema(samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _divider(panel: np.ndarray, step: int) -> tuple[int, float] | None:
-    samples = np.ascontiguousarray(panel[:, 4 * step : 12 * step : step])
-    gap = max(2, step // 5)
-    background = np.maximum(samples[: -2 * gap], samples[2 * gap :])
-    contrast = cv2.subtract(samples[gap:-gap], background)
-    weakest = cv2.reduce(contrast, 1, cv2.REDUCE_MIN).ravel()
-    mean = cv2.reduce(contrast, 1, cv2.REDUCE_AVG).ravel()
-    spread = np.ptp(samples, axis=1)
-    # Text is uneven along its row. The divider is not.
-    even = spread[gap:-gap] < 2 * mean
-    hits = np.flatnonzero((weakest > MIN_DIVIDER_CONTRAST) & (mean > MIN_MEAN_DIVIDER_CONTRAST) & even)
-    if not hits.size:
-        return None
-    start = int(hits[0])
-    row = start + int(mean[start : start + gap].argmax())
-    line = row + gap
-    brightness = float(samples[line].mean())
-    # Grid lines continue past the midpoint or border on item icons. The header divider does neither.
-    continues = brightness - panel[line, 18 * step : 25 * step].mean() < mean[row] / 2
-    if continues or max(spread[row], spread[line + gap]) > mean[row] / 2:
-        return None
-    return line, brightness
+    return find_divider(panel, step, MIN_DIVIDER_CONTRAST, MIN_MEAN_DIVIDER_CONTRAST)
 
 
 def cropped_divider(tooltip: np.ndarray) -> int | None:

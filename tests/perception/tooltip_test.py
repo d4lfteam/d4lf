@@ -105,3 +105,25 @@ def test_confirmation_reads_new_pixels_and_redetects_changed_border(mocker) -> N
     second[90, 90] = 255
     assert confirmation_crop(old, second, (300, 200), detection, 100) is None
     detect.assert_called_once_with(second, (300, 200), left=100)
+
+
+def test_divider_ranks_the_whole_band_after_the_first_qualifying_row():
+    panel = np.zeros((32, 800, 4), dtype=np.uint8)[:, :720, 1]
+    samples = panel[:, 96:288:24]
+    samples[5] = 60
+    samples[5, -1] = 2
+    samples[12] = 40
+    samples[13:15] = 80
+    samples[13:15, 0] = 0
+    samples[19] = 100
+    panel.flags.writeable = False
+    assert tooltip._divider(panel, 24) == (13, 70.0)
+
+
+@pytest.mark.parametrize(("extra", "line"), [(3, 10), (4, 5)])
+def test_divider_rounds_mean_contrast_before_testing_the_threshold(extra, line):
+    panel = np.zeros((13, 300), dtype=np.uint8)
+    panel[5, 40:120:10] = 15
+    panel[5, 40] += extra
+    panel[10, 40:120:10] = 25
+    assert tooltip._divider(panel, 10) == (line, 15.5 if line == 5 else 25.0)

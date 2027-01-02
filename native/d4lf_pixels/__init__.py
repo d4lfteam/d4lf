@@ -1,3 +1,3 @@
-from ._pixels import brightness, red_counts, same_pixels
+from ._pixels import brightness, divider, red_counts, same_pixels
 
-__all__ = ["brightness", "red_counts", "same_pixels"]
+__all__ = ["brightness", "divider", "red_counts", "same_pixels"]

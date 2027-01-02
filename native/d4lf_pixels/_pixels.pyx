@@ -1,6 +1,7 @@
 import cython
 import numpy as np
 from libc.stdint cimport uint8_t, int32_t, uint32_t
+from libc.math cimport nearbyint
 from libc.string cimport memcmp
 
 
@@ -73,3 +74,66 @@ def same_pixels(const uint8_t[:, :, :] a, const uint8_t[:, :, :] b):
         if memcmp(&a[y, 0, 0], &b[y, 0, 0], row_bytes) != 0:
             return False
     return True
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+cdef inline int spread(const uint8_t[:, :] panel, Py_ssize_t y, Py_ssize_t step) noexcept:
+    cdef int i, low = 255, high = 0, value
+    for i in range(4, 12):
+        value = panel[y, i * step]
+        low = min(low, value)
+        high = max(high, value)
+    return high - low
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+cdef inline int row_contrast(const uint8_t[:, :] panel, Py_ssize_t y, Py_ssize_t step,
+                             Py_ssize_t gap, int threshold) noexcept:
+    cdef Py_ssize_t x
+    cdef int i, contrast, total = 0
+    for i in range(4, 12):
+        x = i * step
+        contrast = max(0, <int>panel[y, x] - max(panel[y - gap, x], panel[y + gap, x]))
+        if contrast <= threshold:
+            return 0
+        total += contrast
+    # Match the nearest-even rounding of OpenCV's uint8 REDUCE_AVG.
+    return <int>nearbyint(total / 8.0)
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+def divider(const uint8_t[:, :] panel, Py_ssize_t step, int min_contrast, int min_mean):
+    cdef Py_ssize_t y, x, line, gap = max(2, step // 5)
+    cdef int i, mean, peak
+    cdef Py_ssize_t right = 0
+    cdef double brightness = 0
+    if step <= 0 or step > panel.shape[1] // 25:
+        raise ValueError("Invalid divider sampling step")
+    for line in range(gap, panel.shape[0] - gap):
+        peak = row_contrast(panel, line, step, gap, min_contrast)
+        # Text is uneven along its row. Preserve uint8 arithmetic for the spread threshold.
+        if peak > min_mean and spread(panel, line, step) < <uint8_t>(2 * peak):
+            break
+    else:
+        return None
+
+    # Only the start of the band needs eight strong samples. Rank the rest by mean alone.
+    for y in range(line + 1, min(line + gap, panel.shape[0] - gap)):
+        mean = row_contrast(panel, y, step, gap, -1)
+        if mean > peak:
+            peak = mean
+            line = y
+    if max(spread(panel, line - gap, step), spread(panel, line + gap, step)) > peak / 2.0:
+        return None
+    for i in range(4, 12):
+        brightness += panel[line, i * step]
+    brightness /= 8.0
+    # Grid lines continue past the midpoint. The header divider does not.
+    for x in range(18 * step, 25 * step):
+        right += panel[line, x]
+    if brightness - right / (7.0 * step) < peak / 2.0:
+        return None
+    return line, brightness
