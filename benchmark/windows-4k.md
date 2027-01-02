@@ -1,8 +1,18 @@
-# D4LF end-to-end performance on Windows 11 | 2026-12-30
+# D4LF end-to-end performance on Windows 11
 
 These results measure what a user waits for. The benchmark starts the real GUI app, presses its hotkeys, moves the pointer over real items in Diablo IV and times what appears on screen. RAM and CPU time belong to the D4LF process alone.
 
-## Results
+## Live comparison on 2027-01-02
+
+Medians for the same items in one session, with D4LF 11.0.0 from source at `3476e95f` and with the change. The December results below used an older version.
+
+| Interaction                                                                   |   Before |   After | Speedup |
+| ----------------------------------------------------------------------------- | -------: | ------: | ------: |
+| Leave a matching stash slot for empty space until Fast Vision text disappears | 4,804 ms | 25.2 ms |    191× |
+
+**Fast Vision.** Five baseline and 25 updated exits from five matches in tab 1. The updated P95 was 34.5 ms. The text used to stay until its five-second timeout because the game announces nothing over empty space.
+
+## December 2026 results
 
 | What the user does                                  | Samples | Median ms | P95 ms |
 | --------------------------------------------------- | ------: | --------: | -----: |

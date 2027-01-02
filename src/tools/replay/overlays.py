@@ -54,7 +54,7 @@ def replay_overlays(rounds: int, times: Timings) -> None:
             replay_timers(root, rounds, times)
             for sample in times.rounds(rounds):
                 sample.measure(
-                    "fast_draw", fast.draw, ("text", [("Build", "#23fc5d"), ("  - maximum_life", "#ffffff")])
+                    "fast_draw", fast.draw, ("text", [("Build", "#23fc5d"), ("  - maximum_life", "#ffffff")], None)
                 )
                 sample.measure("paragon_draw", board.redraw, nodes, "#23fc5d")
                 left = board.bbox("all")[0]

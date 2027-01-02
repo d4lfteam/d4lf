@@ -94,9 +94,9 @@ def test_fast_mode_reuses_widget_and_refreshes_text_and_timer(mode, mocker: Mock
     font.measure.return_value = 100
     font.metrics.return_value = 20
     font.cget.return_value = 10
-    mode.insert_colored_lines([("old", "red")])
+    mode.draw(("text", [("old", "red")], None))
     mode.clear_textbox()
-    mode.insert_colored_lines([("new", "green")])
+    mode.draw(("text", [("new", "green")], None))
     create.assert_called_once()
     box = create.return_value
     box.place_forget.assert_called_once()
@@ -134,7 +134,7 @@ def test_draw_dispatches_text_and_queued_clear_on_stop(mode, mocker: MockerFixtu
     insert = mocker.patch.object(mode, "insert_colored_lines")
     clear = mocker.patch.object(mode, "clear_textbox")
 
-    mode.draw(("text", BUILD))
+    mode.draw(("text", BUILD, None))
     insert.assert_called_once_with(BUILD)
     clear.assert_not_called()
 
@@ -146,14 +146,14 @@ def test_draw_dispatches_text_and_queued_clear_on_stop(mode, mocker: MockerFixtu
 def test_identical_draw_renews_timer_until_clear_or_settings_change(mode, mocker: MockerFixture) -> None:
     insert = mocker.patch.object(mode, "insert_colored_lines")
     renew = mocker.patch.object(mode, "refresh_clear_timer")
-    mode.draw(("text", BUILD))
-    mode.draw(("text", BUILD.copy()))
+    mode.draw(("text", BUILD, None))
+    mode.draw(("text", BUILD.copy(), None))
     insert.assert_called_once_with(BUILD)
-    renew.assert_called_once()
+    assert renew.call_count == 2
     mode.clear_textbox()
-    mode.draw(("text", BUILD))
+    mode.draw(("text", BUILD, None))
     mode._invalidate(frozenset({"minimum_overlay_font_size"}))
-    mode.draw(("text", BUILD))
+    mode.draw(("text", BUILD, None))
     assert insert.call_count == 3
 
 
@@ -175,9 +175,9 @@ def test_same_fast_feedback_moves_with_the_game(mode, mocker):
     mocker.patch.object(mode, "insert_colored_lines")
     window = {"left": 0, "top": 0, "width": 1920, "height": 1080}
     mocker.patch("src.perception.game_window_roi", return_value=window)
-    mode.draw(("text", BUILD))
+    mode.draw(("text", BUILD, None))
     window["left"] = 3840
-    mode.draw(("text", BUILD))
+    mode.draw(("text", BUILD, None))
     mode.root.geometry.assert_called_with("1920x1080+3840+0")
 
 
@@ -202,5 +202,39 @@ def test_vendor_hover_shows_the_same_fast_feedback_as_inventory(mode, submit, ev
     assert not inventory.args[0].is_in_shop
     assert vendor.args[0].is_in_shop
     first, second = submit.call_args_list
-    assert first == second
+    assert first.args[0][:2] == second.args[0][:2]
     assert first.args[0][0] == "text"
+
+
+def test_mouse_feedback_clears_on_slot_exit(mode, evaluator, mocker):
+    evaluator.should_keep.return_value = FilterResult(True, [MatchedFilter("Build")])
+    mocker.patch.object(fast_module.src.perception, "parse_item_text", return_value=Item())
+    mocker.patch.object(fast_module, "pointer_position", side_effect=[(150, 150), (199, 100), (200, 150)])
+    mocker.patch.object(fast_module, "monitor_to_window", side_effect=lambda point: point)
+    mocker.patch.object(fast_module.SlotGrid, "rectangles", return_value=[(100, 100, 100, 100)])
+    textbox = mocker.patch.object(fast_module.tk, "Text").return_value
+    font = mocker.patch.object(fast_module, "Font").return_value
+    font.measure.return_value = 100
+    font.metrics.return_value = 20
+
+    mode.on_tts(["Right mouse button"])
+    mode.draw_from_queue()
+    delay, poll = mode.root.after.call_args.args
+    assert delay < 50
+    poll()
+    textbox.place_forget.assert_not_called()
+    poll()
+    textbox.place_forget.assert_called_once()
+
+
+def test_controller_feedback_uses_timeout_even_with_mouse_over_grid(mode, evaluator, mocker):
+    evaluator.should_keep.return_value = FilterResult(True, [MatchedFilter("Build")])
+    mocker.patch.object(fast_module.src.perception, "parse_item_text", return_value=Item())
+    mocker.patch.object(mode, "insert_colored_lines")
+    pointer = mocker.patch.object(fast_module, "pointer_position")
+
+    mode.on_tts(["Action button"])
+    mode.draw_from_queue()
+
+    pointer.assert_not_called()
+    mode.root.after.assert_called_once_with(5000, mode.clear_textbox)
