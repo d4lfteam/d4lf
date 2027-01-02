@@ -176,10 +176,8 @@ class Game:
         raise RuntimeError(msg)
 
 
-def wait_for(
-    read: Callable[[], str | None], *, shown: bool, start: float, timeout: float = FEEDBACK_TIMEOUT
-) -> tuple[float, str | None] | None:
-    while time.perf_counter() - start < timeout:
+def wait_for(read: Callable[[], str | None], *, shown: bool, start: float) -> tuple[float, str | None] | None:
+    while time.perf_counter() - start < FEEDBACK_TIMEOUT:
         seen = read()
         if (seen is not None) == shown:
             return (time.perf_counter() - start) * 1000, seen

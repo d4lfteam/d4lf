@@ -4,13 +4,13 @@ These results measure what a user waits for. The benchmark starts the real GUI a
 
 ## Live comparison on 2027-01-02
 
-We ran D4LF 11.0.0 from source before and after the changes, starting at `3476e95f`. The real GUI used the benchmark profile in a temporary home. Diablo IV ran at 3840 × 2036. These medians compare the same items within this session. The December results below used a different version.
+Medians for the same items in one session, with D4LF 11.0.0 from source at `3476e95f` and with the change. The December results below used an older version.
 
 | Interaction                                                                   |   Before |   After | Speedup |
 | ----------------------------------------------------------------------------- | -------: | ------: | ------: |
 | Leave a matching stash slot for empty space until Fast Vision text disappears | 4,804 ms | 25.2 ms |    191× |
 
-**Fast Vision.** We hovered five matches in tab 1, waited 200 ms after the text appeared, then moved the pointer to the center of the game. We timed the move until a fresh screen capture showed the text was gone. The old overlay waited for its five-second timeout when no new item was announced. The new overlay checks whether the mouse has left the slot. All five baseline exits and 25 updated exits cleared. The updated P95 was 34.5 ms. This measures clearing stale text, separately from showing a match or moving directly to another item.
+**Fast Vision.** Five baseline and 25 updated exits from five matches in tab 1. The updated P95 was 34.5 ms. The text used to stay until its five-second timeout because the game announces nothing over empty space.
 
 ## December 2026 results
 

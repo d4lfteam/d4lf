@@ -164,16 +164,13 @@ class Benchmark:
         pause(0.25)
         shown = wait_for(text_shown, shown=True, start=self.game.move(slot))
         pause(0.2)
-        if other is None:
-            cleared = wait_for(text_shown, shown=False, start=self.game.leave(), timeout=6)
-            name = "pointer exit to Fast Vision text cleared"
-        else:
-            cleared = wait_for(text_shown, shown=False, start=self.game.move(other))
-            name = "next item to Fast Vision text cleared"
+        start = self.game.leave() if other is None else self.game.move(other)
+        cleared = wait_for(text_shown, shown=False, start=start)
         if record:
             self.record("hover to visible Fast Vision text", slot, shown)
             if shown is not None:
-                self.record(name, other or slot, cleared)
+                name = "pointer exit" if other is None else "next item"
+                self.record(f"{name} to Fast Vision text cleared", other or slot, cleared)
 
     def filter(self, app: App) -> None:
         name = "filter stash tabs and inventory"

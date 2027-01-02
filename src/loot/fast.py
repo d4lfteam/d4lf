@@ -158,13 +158,10 @@ class FastVisionMode(VisionMode[FastVisionTask]):
             self.clear_timer_id = self.root.after(5000, self.clear_textbox)
             return
 
-        x, y, width, height = slot
         deadline = monotonic() + 5
 
         def check_pointer() -> None:
-            self.clear_timer_id = None
-            px, py = monitor_to_window(pointer_position())
-            if monotonic() >= deadline or not (x <= px < x + width and y <= py < y + height):
+            if monotonic() >= deadline or hovered_slot() != slot:
                 self.clear_textbox()
             else:
                 self.clear_timer_id = self.root.after(10, check_pointer)
@@ -187,9 +184,7 @@ class FastVisionMode(VisionMode[FastVisionTask]):
                 self.submit(("clear",))
                 return
             # Controller navigation can leave the mouse parked over an unrelated slot.
-            slot = (
-                hovered_slot() if lines and "mouse button" in lines[-1].lower() and not item_descr.is_in_shop else None
-            )
+            slot = hovered_slot() if "mouse button" in lines[-1].lower() and not item_descr.is_in_shop else None
             self.submit(("text", feedback, slot))
         except Exception:
             save_diagnostic("tts_error", img=capture())
