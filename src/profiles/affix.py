@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QMessageBox, QPushButton, QWidget
 from src.game_data import MAX_POWER, GameCatalog, ItemType, is_armor, is_jewelry, is_weapon
 from src.profiles import AffixFilterCountModel, AffixFilterModel, DynamicItemFilterModel, ItemFilterModel
 from src.profiles.editor import FilterPicker, PickerRow, ask_number, threshold_input
-from src.profiles.pool_controls import FilterTabGroup, GroupEditor
+from src.profiles.pool_controls import FilterTabGroup, GreaterAffixControls, GroupEditor
 
 if TYPE_CHECKING:
     from src.profiles.pool_controls import GeneralRow
@@ -86,10 +86,13 @@ class AffixesTab(FilterTabGroup[ItemFilterModel]):
             page.deleteLater()
 
     @override
-    def editors(self) -> list[GroupEditor[ItemFilterModel]]:
-        for index in range(self.tab_widget.count()):
-            self._open_group(index)
-        return super().editors()
+    def set_min_greater(self, page: QWidget | None, count: int) -> None:
+        if isinstance(page, _PendingGroup):
+            name, config = next(iter(page.model.root.items()))
+            if not GreaterAffixControls.auto_sync_enabled(f"affix_{name}"):
+                config.min_greater_affix_count = count
+        else:
+            super().set_min_greater(page, count)
 
     @override
     def prepare_models(self) -> str | None:
@@ -122,6 +125,9 @@ class AffixesTab(FilterTabGroup[ItemFilterModel]):
     def set_all_min_power(self) -> None:
         min_power = ask_number(self, "Min Power", MAX_POWER, default=MAX_POWER)
         if min_power is not None:
-            for editor in self.editors():
-                if isinstance(editor, AffixGroupEditor):
-                    editor.min_power.setValue(min_power)
+            for index in range(self.tab_widget.count()):
+                page = self.tab_widget.widget(index)
+                if isinstance(page, _PendingGroup):
+                    next(iter(page.model.root.values())).min_power = min_power
+                elif isinstance(page, AffixGroupEditor):
+                    page.min_power.setValue(min_power)

@@ -76,15 +76,15 @@ class FilterTabGroup[ConfigT: ItemFilterModel | CharmFilterModel | SealFilterMod
             buttons.append(button)
         return buttons
 
-    def editors(self) -> list[GroupEditor[ConfigT]]:
-        widgets = (self.tab_widget.widget(i) for i in range(self.tab_widget.count()))
-        return [widget for widget in widgets if isinstance(widget, GroupEditor)]
-
     def set_all_min_greater_affix(self) -> None:
         count = ask_number(self, "Min Greater Affix", MAX_GREATER_AFFIX_COUNT)
         if count is not None:
-            for editor in self.editors():
-                editor.greater_controls.set_min_greater(count)
+            for index in range(self.tab_widget.count()):
+                self.set_min_greater(self.tab_widget.widget(index), count)
+
+    def set_min_greater(self, page: QWidget | None, count: int) -> None:
+        if isinstance(page, GroupEditor):
+            page.greater_controls.set_min_greater(count)
 
     def convert_all_to_min_percent_of_affix(self) -> None:
         current_tab = self.tab_widget.currentWidget()
