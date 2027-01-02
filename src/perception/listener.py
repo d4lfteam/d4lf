@@ -6,6 +6,8 @@ import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from src.settings import MoveItemsType
+
 if sys.platform == "win32":
     from src.perception.pipe import read_pipe
 
@@ -27,6 +29,7 @@ MIN_UPPERCASE_LETTER_COUNT = 3
 
 # TTS line prefixes that start an item whose name is not upper case
 ITEM_START_PREFIXES = ("Compass", "Escalation Sigil", "Nightmare Sigil", "TRIBUTE OF", "WHISPERING KEY")
+_MARKS = {"[FAVORITED ITEM]. ": MoveItemsType.favorites, "[MARKED AS JUNK]. ": MoveItemsType.junk}
 
 
 def find_item_start(data: list[str]) -> int | None:
@@ -42,7 +45,7 @@ def find_item_start(data: list[str]) -> int | None:
 
 
 def fix_data(data: str) -> str:
-    for token in ["&apos;", "&quot;", "[FAVORITED ITEM]. ", "ￂﾠ", "(Spiritborn Only)", "[MARKED AS JUNK]. "]:
+    for token in ["&apos;", "&quot;", *_MARKS, "ￂﾠ", "(Spiritborn Only)"]:
         data = data.replace(token, "")
     return data.strip()
 
@@ -70,12 +73,15 @@ class _Channel[T]:
 
 items = _Channel[list[str]]()
 info = _Channel[str]()
+marks = _Channel[MoveItemsType]()
 
 
 def find_item() -> None:
     local_cache: list[str] = []
+    raw: list[str] = []
     while True:
-        data = fix_data(_DATA_QUEUE.get())
+        raw.append(_DATA_QUEUE.get())
+        data = fix_data(raw[-1])
         lower = data.lower()
         if "gold" in lower or "experience" in lower:
             info.publish(data)
@@ -87,6 +93,11 @@ def find_item() -> None:
             STATE.last_item = local_cache[start:]
             LOGGER.debug("Raw TTS payload: %s", STATE.last_item)
             items.publish(STATE.last_item)
+            # Deliver the item before waking a scan that may subscribe for the next hover.
+            for prefix, mark in _MARKS.items():
+                if raw[start].startswith(prefix):
+                    marks.publish(mark)
+        raw.clear()
         local_cache = []
 
 

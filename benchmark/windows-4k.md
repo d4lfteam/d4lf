@@ -9,8 +9,11 @@ Medians for the same items in one session, with D4LF 11.0.0 from source at `3476
 | Interaction                                                                   |   Before |   After | Speedup |
 | ----------------------------------------------------------------------------- | -------: | ------: | ------: |
 | Leave a matching stash slot for empty space until Fast Vision text disappears | 4,804 ms | 25.2 ms |    191× |
+| Press F11 until filtering finishes across two tabs and inventory              |  12.97 s |  5.26 s |   2.46× |
 
 **Fast Vision.** Five baseline and 25 updated exits from five matches in tab 1. The updated P95 was 34.5 ms. The text used to stay until its five-second timeout because the game announces nothing over empty space.
+
+**F11.** Two baseline and three updated runs over 69 stash items and three carried favorites. Every run produced the same marks: 23 favorites, 10 junk and 36 unmarked. D4LF now continues once the game announces the new mark instead of always waiting 130 to 170 ms per keypress.
 
 ## December 2026 results
 
