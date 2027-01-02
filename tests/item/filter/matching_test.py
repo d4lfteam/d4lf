@@ -1,7 +1,7 @@
 import pytest
 
 from src.item import Affix, AffixType
-from src.item.filter.matching import match_affixes_count, missing_affix_names
+from src.item.filter.matching import match_affixes_count
 from src.profiles import AffixFilterCountModel, AffixFilterModel
 
 
@@ -59,7 +59,9 @@ def test_missing_affix_names(
 ) -> None:
     pool = [AffixFilterCountModel(count=expected, min_count=1, max_count=max_count)]
 
-    assert missing_affix_names(pool, item_affixes) == missing
+    absent = []
+    match_affixes_count(pool, item_affixes, missing=absent)
+    assert absent == missing
 
 
 def test_tied_assignments_use_item_order_for_greater_affix_constraint() -> None:
@@ -80,5 +82,6 @@ def test_threshold_failure_leaves_affix_available_for_later_requirement() -> Non
     group = AffixFilterCountModel(
         count=[AffixFilterModel(name="armor", value=40), AffixFilterModel(name="armor", value=20)], min_count=1
     )
-    assert match_affixes_count([group], [armor]) == [armor]
-    assert missing_affix_names([group], [armor]) == ["armor"]
+    missing = []
+    assert match_affixes_count([group], [armor], missing=missing) == [armor]
+    assert missing == ["armor"]

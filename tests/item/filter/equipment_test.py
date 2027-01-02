@@ -95,3 +95,13 @@ def test_match_reports_filter_affixes_and_inherents_missing_from_item() -> None:
 
     assert [affix.name for affix in match.matched_affixes] == ["dexterity", "maximum_resource", "armor"]
     assert match.missing_affixes == ["shadow_resistance", "maximum_life"]
+
+
+def test_highlight_limit_keeps_first_match_but_reports_only_truly_missing_affixes() -> None:
+    pool = _pool("armor", AffixFilterModel(name="armor", value=200), "dexterity", min_count=1, max_count=1)
+    high, low = Affix(name="armor", value=200), Affix(name="armor", value=100)
+
+    (match,) = evaluator(_helm_profile(affix_pool=pool)).should_keep(_helm(high, low)).matched
+
+    assert match.matched_affixes == [high]
+    assert match.missing_affixes == ["dexterity"]

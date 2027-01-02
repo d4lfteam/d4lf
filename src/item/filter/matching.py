@@ -36,23 +36,36 @@ def unique_aspects_match(item: Item, unique_aspects: list[AspectUniqueFilterMode
 
 
 def _match_count_group(
-    count_group: AffixFilterCountModel, item_affixes: list[Affix], *, uncapped: bool = False
+    group: AffixFilterCountModel, item_affixes: list[Affix], missing: list[str]
 ) -> list[tuple[AffixFilterModel, Affix]]:
-    limit = sys.maxsize if uncapped else count_group.max_count
     by_name = {affix.name: affix for affix in item_affixes}
     # With one candidate per name, the first eligible rule always wins ties.
     if len(by_name) == len(item_affixes):
         matches = []
-        for expected in count_group.count:
-            if len(matches) == limit:
-                break
+        for expected in group.count:
             candidate = by_name.get(expected.name)
-            if candidate is not None and aspect_or_affix_matches(expected, candidate):
-                matches.append((expected, candidate))
+            if candidate is None or not aspect_or_affix_matches(expected, candidate):
+                missing.append(expected.name)
+            else:
                 del by_name[expected.name]
-        if not uncapped or len(matches) >= count_group.min_count:
-            return matches
+                if len(matches) < group.max_count:
+                    matches.append((expected, candidate))
+        return matches
 
+    matches = _assign_rows(group, item_affixes, group.max_count)
+    if len(matches) < len(group.count):
+        # A capped assignment may choose a different row than the full assignment.
+        present = matches
+        if len(matches) == group.max_count and len(matches) < len(item_affixes):
+            present = _assign_rows(group, item_affixes, sys.maxsize)
+        matched_ids = {id(rule) for rule, _ in present}
+        missing.extend(rule.name for rule in group.count if id(rule) not in matched_ids)
+    return matches
+
+
+def _assign_rows(
+    count_group: AffixFilterCountModel, item_affixes: list[Affix], limit: int
+) -> list[tuple[AffixFilterModel, Affix]]:
     indices_by_name: dict[str, list[int]] = {}
     for item_index, affix in enumerate(item_affixes):
         indices_by_name.setdefault(affix.name, []).append(item_index)
@@ -97,11 +110,17 @@ def _match_count_group(
 
 
 def match_affixes_count(
-    expected_affixes: list[AffixFilterCountModel], item_affixes: list[Affix], min_greater_affix_count: int = 0
+    expected_affixes: list[AffixFilterCountModel],
+    item_affixes: list[Affix],
+    min_greater_affix_count: int = 0,
+    *,
+    missing: list[str] | None = None,
 ) -> list[Affix]:
     result = []
+    if missing is None:
+        missing = []
     for count_group in expected_affixes:
-        best_matches = _match_count_group(count_group, item_affixes)
+        best_matches = _match_count_group(count_group, item_affixes, missing)
         if len(best_matches) < count_group.min_count:
             return []
 
@@ -114,16 +133,9 @@ def match_affixes_count(
                 flagged = sum(rule.want_greater and affix.type == AffixType.greater for rule, affix in best_matches)
                 if flagged < min_greater_affix_count:
                     return []
-        result.extend(matched for _, matched in best_matches)
+        for _, matched in best_matches:
+            result.append(matched)
     return result
-
-
-def missing_affix_names(expected_affixes: list[AffixFilterCountModel], item_affixes: list[Affix]) -> list[str]:
-    missing: list[str] = []
-    for count_group in expected_affixes:
-        matched_ids = {id(expected) for expected, _ in _match_count_group(count_group, item_affixes, uncapped=True)}
-        missing.extend(expected.name for expected in count_group.count if id(expected) not in matched_ids)
-    return missing
 
 
 def greater_affix_count_ok(expected_min_count: int, item_affixes: list[Affix]) -> bool:
@@ -183,10 +195,10 @@ def match_entry(
     if not unique_aspects_match(item, spec.unique_aspect):
         return None
     matched: list[Affix] = []
+    missing: list[str] = []
     for pool, affixes in pools:
         if pool:
-            if not (pool_matches := match_affixes_count(pool, affixes, spec.min_greater_affix_count)):
+            if not (pool_matches := match_affixes_count(pool, affixes, spec.min_greater_affix_count, missing=missing)):
                 return None
             matched += pool_matches
-    missing = [missing_name for pool, affixes in pools for missing_name in missing_affix_names(pool, affixes)]
     return MatchedFilter(name, matched, aspect_match=bool(spec.unique_aspect), missing_affixes=missing)
