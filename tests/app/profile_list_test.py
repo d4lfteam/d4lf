@@ -64,6 +64,7 @@ def test_row_expands_to_a_summary(profiles: ProfileList, tmp_path: Path) -> None
     row, _, broken = profiles._rows
     (summary,) = [label for label in row.findChildren(QLabel) if label.objectName() == "description-label"]
     assert not summary.isVisible()
+    assert not summary.text()
     _button(row, "▶").click()
     assert summary.isVisible()
     assert summary.text().startswith("Last Modified: 2001-09-09 01:46\n")
@@ -71,6 +72,10 @@ def test_row_expands_to_a_summary(profiles: ProfileList, tmp_path: Path) -> None
     assert "Paragon" not in summary.text()
     _button(row, "▼").click()
     assert not summary.isVisible()
+    (tmp_path / "profiles" / "gamma.yaml").write_text("Affixes: []", encoding="utf-8")
+    _button(row, "▶").click()
+    assert "Affix Filters" not in summary.text()
+    _button(broken, "▶").click()
     assert broken._summary.text() == (
         f"Path: {tmp_path / 'profiles' / 'Beta_one.yaml'}\n(Could not parse profile details)"
     )

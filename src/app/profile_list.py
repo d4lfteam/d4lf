@@ -97,8 +97,7 @@ class ProfileRow(QWidget):
         delete_button.setToolTip("Delete Profile")
         delete_button.clicked.connect(lambda: profiles.delete_profile(self.name))
 
-        header_widget = QWidget()
-        header = QHBoxLayout(header_widget)
+        header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(5)
         header.addWidget(self._expand_button)
@@ -108,7 +107,8 @@ class ProfileRow(QWidget):
         header.addWidget(edit_button)
         header.addWidget(delete_button)
 
-        self._summary = QLabel(_summarize(path))
+        self._path = path
+        self._summary = QLabel()
         self._summary.setObjectName("description-label")
         self._summary.setContentsMargins(30, 2, 10, 8)
         self._summary.setWordWrap(True)
@@ -117,11 +117,13 @@ class ProfileRow(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 5, 10, 5)
         layout.setSpacing(0)
-        layout.addWidget(header_widget)
+        layout.addLayout(header)
         layout.addWidget(self._summary)
 
     def _toggle_summary(self) -> None:
         expand = self._summary.isHidden()
+        if expand:
+            self._summary.setText(_summarize(self._path))
         self._summary.setVisible(expand)
         self._expand_button.setText("▼" if expand else "▶")
 
