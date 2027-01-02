@@ -11,6 +11,10 @@ if TYPE_CHECKING:
     from src.profiles import CharmFilterModel, ItemFilterModel, SealFilterModel
 
 
+def _settings() -> QSettings:
+    return QSettings("d4lf", "profile_editor")
+
+
 def _count_text(count: int) -> str:
     if count == 0:
         return "(no greater affixes marked)"
@@ -23,7 +27,6 @@ class GreaterAffixControls(QWidget):
     def __init__(self, config: ItemFilterModel | CharmFilterModel | SealFilterModel, settings_key: str) -> None:
         super().__init__()
         self._config = config
-        self._settings = QSettings("d4lf", "profile_editor")
         self._settings_key = settings_key
 
         self.min_greater = QSpinBox()
@@ -42,7 +45,7 @@ class GreaterAffixControls(QWidget):
             "When checked: Min Greater Affixes automatically matches the number of affixes marked as 'want greater'\n"
             "When unchecked: You can manually set Min Greater Affixes to any value"
         )
-        self.auto_sync_checkbox.setChecked(self.auto_sync_enabled(self._settings, settings_key))
+        self.auto_sync_checkbox.setChecked(self.auto_sync_enabled(settings_key))
         self.auto_sync_checkbox.toggled.connect(self._toggle_auto_sync)
 
         self.count_label = QLabel(_count_text(self._count_greater()))
@@ -58,8 +61,8 @@ class GreaterAffixControls(QWidget):
         self._apply_auto_sync_style()
 
     @staticmethod
-    def auto_sync_enabled(settings: QSettings, settings_key: str) -> bool:
-        return bool(settings.value(f"auto_sync_ga_{settings_key}", defaultValue=False, type=bool))
+    def auto_sync_enabled(settings_key: str) -> bool:
+        return bool(_settings().value(f"auto_sync_ga_{settings_key}", defaultValue=False, type=bool))
 
     def refresh(self) -> None:
         count = self._count_greater()
@@ -75,7 +78,7 @@ class GreaterAffixControls(QWidget):
         return sum(affix.want_greater for pool in self._config.affix_pool for affix in pool.count)
 
     def _toggle_auto_sync(self, checked: bool) -> None:
-        self._settings.setValue(f"auto_sync_ga_{self._settings_key}", checked)
+        _settings().setValue(f"auto_sync_ga_{self._settings_key}", checked)
         self._apply_auto_sync_style()
         self.refresh()
 

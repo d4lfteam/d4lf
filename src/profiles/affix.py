@@ -1,7 +1,7 @@
 from collections import Counter
 from typing import TYPE_CHECKING, override
 
-from PyQt6.QtCore import QSettings, QSignalBlocker
+from PyQt6.QtCore import QSignalBlocker
 from PyQt6.QtWidgets import QMessageBox, QPushButton, QWidget
 
 from src.game_data import MAX_POWER, GameCatalog, ItemType, is_armor, is_jewelry, is_weapon
@@ -62,7 +62,6 @@ class AffixesTab(FilterTabGroup[ItemFilterModel]):
 
     def __init__(self, affixes_model: list[DynamicItemFilterModel], parent: QWidget | None = None) -> None:
         super().__init__(affixes_model, "Item", DynamicItemFilterModel, AffixGroupEditor, parent)
-        self._settings = QSettings("d4lf", "profile_editor")
 
     @override
     def setup_ui(self) -> None:
@@ -90,7 +89,7 @@ class AffixesTab(FilterTabGroup[ItemFilterModel]):
     def set_min_greater(self, page: QWidget | None, count: int) -> None:
         if isinstance(page, _PendingGroup):
             name, config = next(iter(page.model.root.items()))
-            if not GreaterAffixControls.auto_sync_enabled(self._settings, f"affix_{name}"):
+            if not GreaterAffixControls.auto_sync_enabled(f"affix_{name}"):
                 config.min_greater_affix_count = count
         else:
             super().set_min_greater(page, count)
