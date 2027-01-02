@@ -13,7 +13,7 @@ Medians for the same items in one session, with D4LF 11.0.0 from source at `3476
 
 **Fast Vision.** Five baseline and 25 updated exits from five matches in tab 1. The updated P95 was 34.5 ms. The text used to stay until its five-second timeout because the game announces nothing over empty space.
 
-**F11.** We cleared the marks on tabs 1 and 2 before each run. They held 19 and 50 items, and the inventory contained three favorites. The two baseline runs took 12.98 and 12.95 seconds. The three updated runs took 5.26, 5.23 and 5.30 seconds. All five produced the same marks in every stash slot, with 23 favorites, 10 junk and 36 unmarked. We restored the original marks and verified both tabs and inventory. D4LF now proceeds as soon as the game announces the expected mark on the same item. If the announcement is missing, the previous keypress delays still apply.
+**F11.** Two baseline and three updated runs over 69 stash items and three carried favorites. Every run produced the same marks: 23 favorites, 10 junk and 36 unmarked. D4LF now continues once the game announces the new mark instead of always waiting 130 to 170 ms per keypress.
 
 ## December 2026 results
 

@@ -31,7 +31,7 @@ def test_colorblind_setting_switches_palette(mocker: MockerFixture) -> None:
     assert get_filter_colors() == FILTER_COLORS_DEFAULT
 
 
-def test_mark_waits_only_for_the_expected_item_and_status(mocker):
+def test_mark_waits_for_the_expected_status(mocker):
     event = mocker.patch.object(colors, "Event").return_value
     guard = mocker.Mock()
     expected = iter([MoveItemsType.junk, MoveItemsType.favorites])
@@ -39,19 +39,18 @@ def test_mark_waits_only_for_the_expected_item_and_status(mocker):
     def send(key):
         assert key == "space"
         status = next(expected)
-        tts_marks.publish(("HELM", status))
-        tts_marks.publish(("RING", MoveItemsType.unmarked))
+        tts_marks.publish(MoveItemsType.unmarked)
         event.set.assert_not_called()
-        tts_marks.publish(("RING", status))
+        tts_marks.publish(status)
         event.set.assert_called_once()
         event.set.reset_mock()
 
     mocker.patch.object(colors, "send", side_effect=send)
-    colors.mark_as_favorite(guard, "RING")
+    colors.mark_as_favorite(guard)
 
     assert guard.call_count == 2
     assert event.wait.call_args_list == [mocker.call(0.17), mocker.call(0.13)]
-    tts_marks.publish(("RING", MoveItemsType.favorites))
+    tts_marks.publish(MoveItemsType.favorites)
     event.set.assert_not_called()
 
 

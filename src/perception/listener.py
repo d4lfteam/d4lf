@@ -29,6 +29,7 @@ MIN_UPPERCASE_LETTER_COUNT = 3
 
 # TTS line prefixes that start an item whose name is not upper case
 ITEM_START_PREFIXES = ("Compass", "Escalation Sigil", "Nightmare Sigil", "TRIBUTE OF", "WHISPERING KEY")
+_MARKS = {"[FAVORITED ITEM]. ": MoveItemsType.favorites, "[MARKED AS JUNK]. ": MoveItemsType.junk}
 
 
 def find_item_start(data: list[str]) -> int | None:
@@ -41,9 +42,6 @@ def find_item_start(data: list[str]) -> int | None:
         ):
             return index
     return None
-
-
-_MARKS = {"[FAVORITED ITEM]. ": MoveItemsType.favorites, "[MARKED AS JUNK]. ": MoveItemsType.junk}
 
 
 def fix_data(data: str) -> str:
@@ -75,7 +73,7 @@ class _Channel[T]:
 
 items = _Channel[list[str]]()
 info = _Channel[str]()
-marks = _Channel[tuple[str, MoveItemsType]]()
+marks = _Channel[MoveItemsType]()
 
 
 def find_item() -> None:
@@ -98,7 +96,7 @@ def find_item() -> None:
             # Deliver the item before waking a scan that may subscribe for the next hover.
             for prefix, mark in _MARKS.items():
                 if raw[start].startswith(prefix):
-                    marks.publish((STATE.last_item[0], mark))
+                    marks.publish(mark)
         raw.clear()
         local_cache = []
 

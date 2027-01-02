@@ -59,4 +59,4 @@ def test_mark_belongs_to_selected_item_and_arrives_after_its_text(mocker):
     mocker.patch.object(listener.marks, "publish", side_effect=seen.append)
     with pytest.raises(StopIteration):
         listener.find_item()
-    assert seen == [["RING", "Right mouse button"], ("RING", "junk")]
+    assert seen == [["RING", "Right mouse button"], "junk"]

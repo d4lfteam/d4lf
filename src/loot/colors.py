@@ -62,11 +62,11 @@ def reset_canvas(root: tk.Tk | tk.Toplevel, canvas: tk.Canvas) -> None:
     root.update()
 
 
-def _cycle_mark(guard: Callable[[], None], name: str | None, expected: MoveItemsType, timeout: float) -> None:
+def _cycle_mark(guard: Callable[[], None], expected: MoveItemsType, timeout: float) -> None:
     confirmed = Event()
 
-    def on_mark(mark: tuple[str, MoveItemsType]) -> None:
-        if mark == (name, expected):
+    def on_mark(mark: MoveItemsType) -> None:
+        if mark is expected:
             confirmed.set()
 
     tts_marks.subscribe(on_mark)
@@ -78,14 +78,14 @@ def _cycle_mark(guard: Callable[[], None], name: str | None, expected: MoveItems
         tts_marks.unsubscribe(on_mark)
 
 
-def mark_as_junk(guard: Callable[[], None], name: str | None) -> None:
-    _cycle_mark(guard, name, MoveItemsType.junk, 0.13)
+def mark_as_junk(guard: Callable[[], None]) -> None:
+    _cycle_mark(guard, MoveItemsType.junk, 0.13)
 
 
-def mark_as_favorite(guard: Callable[[], None], name: str | None) -> None:
+def mark_as_favorite(guard: Callable[[], None]) -> None:
     LOGGER.info("Mark as favorite")
-    _cycle_mark(guard, name, MoveItemsType.junk, 0.17)
-    _cycle_mark(guard, name, MoveItemsType.favorites, 0.13)
+    _cycle_mark(guard, MoveItemsType.junk, 0.17)
+    _cycle_mark(guard, MoveItemsType.favorites, 0.13)
 
 
 def reset_item_status(occupied: list[ItemSlot], inv: Inventory) -> None:
