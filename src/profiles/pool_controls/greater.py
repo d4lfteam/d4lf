@@ -24,7 +24,7 @@ class GreaterAffixControls(QWidget):
         super().__init__()
         self._config = config
         self._settings = QSettings("d4lf", "profile_editor")
-        self._settings_key = f"auto_sync_ga_{settings_key}"
+        self._settings_key = settings_key
 
         self.min_greater = QSpinBox()
         self.min_greater.setRange(0, MAX_GREATER_AFFIX_COUNT)
@@ -42,7 +42,7 @@ class GreaterAffixControls(QWidget):
             "When checked: Min Greater Affixes automatically matches the number of affixes marked as 'want greater'\n"
             "When unchecked: You can manually set Min Greater Affixes to any value"
         )
-        self.auto_sync_checkbox.setChecked(self._settings.value(self._settings_key, defaultValue=False, type=bool))
+        self.auto_sync_checkbox.setChecked(self.auto_sync_enabled(self._settings, settings_key))
         self.auto_sync_checkbox.toggled.connect(self._toggle_auto_sync)
 
         self.count_label = QLabel(_count_text(self._count_greater()))
@@ -56,6 +56,10 @@ class GreaterAffixControls(QWidget):
         layout.addWidget(self.count_label)
         layout.addStretch()
         self._apply_auto_sync_style()
+
+    @staticmethod
+    def auto_sync_enabled(settings: QSettings, settings_key: str) -> bool:
+        return bool(settings.value(f"auto_sync_ga_{settings_key}", defaultValue=False, type=bool))
 
     def refresh(self) -> None:
         count = self._count_greater()
@@ -71,7 +75,7 @@ class GreaterAffixControls(QWidget):
         return sum(affix.want_greater for pool in self._config.affix_pool for affix in pool.count)
 
     def _toggle_auto_sync(self, checked: bool) -> None:
-        self._settings.setValue(self._settings_key, checked)
+        self._settings.setValue(f"auto_sync_ga_{self._settings_key}", checked)
         self._apply_auto_sync_style()
         self.refresh()
 

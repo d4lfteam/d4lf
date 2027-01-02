@@ -25,7 +25,7 @@ def fake_settings(monkeypatch: pytest.MonkeyPatch) -> dict[str, SettingValue]:
         def setValue(self, key: str, value: SettingValue) -> None:  # ruff:ignore[N802]
             store[key] = value
 
-    for module in ("pool_controls.greater", "sigil", "ui.profile", "ui.window"):
+    for module in ("affix", "pool_controls.greater", "sigil", "ui.profile", "ui.window"):
         monkeypatch.setattr(f"src.profiles.{module}.QSettings", FakeSettings)
     return store
 

@@ -4,6 +4,7 @@ from src.game_data import GameCatalog, ItemType
 from src.profiles import DynamicItemFilterModel, ItemFilterModel, affix
 from src.profiles.affix import AffixesTab, AffixGroupEditor, ItemTypePicker
 from src.profiles.editor import FilterPicker, NewNameDialog
+from src.profiles.pool_controls import filter_tabs
 
 
 def test_item_types_use_catalog_labels_and_update_the_filter(qapp, monkeypatch, click) -> None:
@@ -93,6 +94,11 @@ def test_bulk_power_includes_unopened_and_skips_removed_groups(qapp, monkeypatch
     assert [config.min_power for config in configs] == [800, 0, 800]
     assert tab.tab_widget.currentIndex() == 0
     assert tab.tab_names() == ["0", "2"]
+    assert not isinstance(tab.tab_widget.widget(1), AffixGroupEditor)
+    tab.tab_widget.setCurrentIndex(1)
+    editor = tab.tab_widget.currentWidget()
+    assert isinstance(editor, AffixGroupEditor)
+    assert editor.min_power.value() == 800
 
 
 def test_created_item_defaults_to_an_amulet_filter(qapp, monkeypatch, click) -> None:
@@ -116,3 +122,20 @@ def test_created_item_defaults_to_an_amulet_filter(qapp, monkeypatch, click) -> 
     assert config.min_power == 100
     assert config.affix_pool[0].min_count == 2
     assert tab.tab_names() == ["amulet"]
+
+
+def test_bulk_greater_respects_unopened_auto_sync_without_opening_tabs(qapp, fake_settings, monkeypatch, click):
+    configs = [ItemFilterModel() for _ in range(3)]
+    tab = AffixesTab([DynamicItemFilterModel(root={str(i): config}) for i, config in enumerate(configs)])
+    tab.load()
+    fake_settings["auto_sync_ga_affix_1"] = True
+    monkeypatch.setattr(filter_tabs, "ask_number", lambda *_args: 2)
+
+    click(tab, "Set All Min GAs (Excludes Auto Synced Items)")
+
+    assert [config.min_greater_affix_count for config in configs] == [2, 0, 2]
+    assert len(tab.findChildren(AffixGroupEditor)) == 1
+    tab.tab_widget.setCurrentIndex(2)
+    editor = tab.tab_widget.currentWidget()
+    assert isinstance(editor, AffixGroupEditor)
+    assert editor.greater_controls.min_greater.value() == 2
